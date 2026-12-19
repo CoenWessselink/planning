@@ -194,3 +194,32 @@ test('sequence resource, type and own-planning filters never expand hidden queue
 for(const [lang,position,unassigned]of [['en','Position','Not assigned yet'],['de','Position','Noch zuweisen']])test('sequence structural context is authored in '+lang,async t=>{
  const f=await fixture(t);await sequenceFixture(f);const p=await prepare(f,sequenceSource({columns:['hours']},['W:UNASSIGNED'],lang));assert.equal(p.board.document.columns[1].name,position);assert.equal(p.board.document.columns[0].name,lang==='de'?'Ressource':'Resource');assert.equal(p.board.document.rows[0].cells.c0.text,unassigned);assert.equal(p.board.document.rows[0].cells.c2.text,'');
 });
+
+test('A30/A44 work filters, stock numbering and dated publication respect exact resource and booking scopes',async t=>{
+ const f=await fixture(t),s=f.state;
+ const work=s.projects.byId.P1.planWork;
+ s.projects.planboardFields=[
+   {id:'fBooking',label:'Boekingswaarde',kind:'free',scope:'booking',binding:'work.action'},
+   {id:'fResource',label:'Vak',kind:'free',scope:'resource',binding:'work.action'},
+   {id:'fHours',label:'Bronuren',kind:'data',binding:'booking.hours'}
+ ];
+ s.planningAssignments[0].location='Hal noord';
+ s.planningAssignments.push({...s.planningAssignments[0],id:'N3',date:'2026-12-18'});
+ s.resources.byId.EMP2={...s.resources.byId.EMP,id:'EMP2',name:'Other person',email:'other@cws.test'};s.resources.order.push('EMP2');
+ work.byId['T:P1:T1'].resourceIds.push('EMP2');
+ work.bookingValues={N1:{fBooking:'Maandag'},N3:{fBooking:'ANDERE-DAG'}};
+ work.resourceValues={EMP:{fResource:'Lasser'},EMP2:{fResource:'ANDERE-RESOURCE'}};
+ await writeStateCAS(scopedDatabase(f.db,TENANT),{state:s,baseVersion:2,email:OWNER});
+ const dated=await prepare(f,source('dayplanning',{stateVersion:3,view:{periodStart:'2026-12-17',periodEnd:'2026-12-17',columns:['location','work:fBooking','work:fResource','work:fHours']}}),'dated-fields');
+ const first=dated.board.document.rows[0].cells;
+ assert.deepEqual([first.c0.text,first.c1.text,first.c2.text,first.c3.text],['Hal noord','Maandag','Lasser','4']);
+ assert.doesNotMatch(JSON.stringify(dated.board.document),/ANDERE-|PRIVATE-CLIENT/);
+ const queue=await prepare(f,source('work-sequence',{stateVersion:3,view:{resourceId:'EMP',columns:['title','field:fResource']}}),'queue-fields');
+ assert.match(JSON.stringify(queue.board.document),/Lasser/);assert.doesNotMatch(JSON.stringify(queue.board.document),/ANDERE-|PRIVATE-CLIENT/);
+ const view={projectId:'P1',columns:['title','client','projectNumber','order'],workFilter:{key:'title',text:'Original task'}};
+ const stock=await prepare(f,source('work-stock',{stateVersion:3,view}),'stock-fields');
+ const cells=stock.board.document.rows[0].cells;
+ assert.deepEqual([cells.c1.text,cells.c2.text,cells.c3.text],['PRIVATE-CLIENT','101','1']);
+ const mismatch=source('work-stock',{stateVersion:3,view:{...view,workFilter:{key:'title',text:'Missing'}}});
+ assert.equal((await f.write({action:'prepare-workboard',requestId:'stock-mismatch',source:mismatch})).status,403);
+});

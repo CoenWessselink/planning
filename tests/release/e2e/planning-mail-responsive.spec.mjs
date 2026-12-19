@@ -7,6 +7,7 @@ test('Planning mail fits a narrow reading pane without images or media queries',
   await page.route('**/*',route=>{assets.push(route.request().url());return route.abort('blockedbyclient');});
   const login=customerMailUrl('https://planning-cop.pages.dev/beheer/?tab=overzicht&expectedCompany=demo');
   const mails=[
+    productTextMail('planning','Your CWS Planning demo is active','Your demo is ready.\n\nDemo access ends on 2026-12-18 17:00:00 UTC.\n\nOpen demo: https://www.cws-planning.com/demo/aanvragen/?resume=1'),
     productTextMail('planning','Welcome to CWS Planning','Your trial is active.\n\nYour free trial ends in 14 days.\n\nOpen your company workspace: '+login),
     productEventMail('planning','sign_in_code',{code:'00000000',expires:'10 minutes'}).html,
     productEventMail('planning','invitation',{details:{Workspace:'Example workspace',Project:'Demo'},url:login}).html

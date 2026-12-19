@@ -9,12 +9,12 @@
 <link rel="stylesheet" href="../css/activity-details-r02.css?v=20261218-r04-final">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261203-language-complete2">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
-<link rel="stylesheet" href="../css/planboard-grid.css?v=20261214-planbord-r1"><script defer src="../js/core/free-board-print.js?v=20261214-planbord-r1"></script>
+<link rel="stylesheet" href="../css/planboard-grid.css?v=20261219-r08-final"><script defer src="../js/core/free-board-print.js?v=20261214-planbord-r1"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-fields.js?v=20261213-upgrade-r02"></script>
 <script defer src="../js/core/planboard-excel.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-sharing.js?v=20261213-planbord-fix1"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261218-r04-final"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261219-r08-final"></script>
 <style>
   #weekWrap .days,#weekWrap .pb-gridrow{grid-template-columns:repeat(var(--week-days,5),minmax(0,1fr))}
   #weekWrap .pb-timeline{min-width:calc(var(--week-days,5) * 152px)}
@@ -111,7 +111,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -134,13 +134,13 @@ var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261218-r04-final"></script>
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script src="../js/core/dayplanning_locale.js?v=20261219-r10"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261219-r08-final"></script>
 <script src="../js/core/activity-details-model.js?v=20261219-r10"></script>
 <script src="../js/core/capacity-r02-model.js?v=20261218-r04-final"></script>
-<script src="../js/core/dayplanning_model.js?v=20261218-r04-final"></script>
+<script src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
 <script src="../js/core/planning-settings-dialog.js"></script>
 <script src="../js/core/activity-details-r02.js?v=20261219-r10"></script>
-<script src="../js/core/dayplanning_dialogs.js?v=20261219-r10"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261219-r08-final"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   const CP=CWS_InteractivePlanning, DM=window.CWS_DayPlanningModel;

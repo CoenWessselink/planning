@@ -98,6 +98,18 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
   const escaped = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tr = value => window.CWSLocale?.t?.(value) || value;
   window.CWSLocale?.register({"Bordnaam wijzigen": {"en": "Rename board", "de": "Plan umbenennen"}, "Indeling dupliceren": {"en": "Duplicate layout", "de": "Anordnung duplizieren"}, "Bord archiveren": {"en": "Archive board", "de": "Plan archivieren"}, "Bord herstellen": {"en": "Restore board", "de": "Plan wiederherstellen"}, "Gearchiveerd": {"en": "Archived", "de": "Archiviert"}, "Alleen kolommen en indeling worden gekopieerd. Boekingen, celwaarden, deelnemers, uitnodigingen en verzendopdrachten blijven op het oorspronkelijke bord.": {"en": "Only columns and layout are copied. Bookings, cell values, participants, invitations and deliveries remain on the original board.", "de": "Nur Spalten und Anordnung werden kopiert. Einsätze, Zellwerte, Teilnehmer, Einladungen und Versandaufträge verbleiben im ursprünglichen Plan."}, "Het bord wordt alleen-lezen. Bestaande inzet, bezetting en gepubliceerde revisies blijven behouden.": {"en": "The board becomes read-only. Existing assignments, capacity and published revisions are preserved.", "de": "Der Plan wird schreibgeschützt. Bestehende Einsätze, Auslastung und veröffentlichte Revisionen bleiben erhalten."}, "Herstellen brengt het bord terug naar de eerdere vergrendelstand. Boekingen en historie veranderen niet.": {"en": "Restore returns the board to its previous lock state. Bookings and history stay unchanged.", "de": "Wiederherstellen setzt den Plan auf den vorherigen Sperrstatus zurück. Einsätze und Historie bleiben unverändert."}});
+  window.CWSLocale?.register({
+    'Gekoppelde boekingen ook kopiëren':{en:'Also copy linked bookings',de:'Verknüpfte Buchungen ebenfalls kopieren'},
+    'Eerste doeldag':{en:'First day of the new period',de:'Erster Tag des Zielzeitraums'},
+    'Nieuwe conceptboekingen tellen mee voor de bezetting. De bron blijft staan.':{en:'New drafts count towards utilisation. The original bookings are kept.',de:'Neue Entwürfe zählen zur Auslastung. Bestehende Buchungen bleiben erhalten.'},
+    'Indeling en boekingen kopiëren':{en:'Copy layout and bookings',de:'Layout und Buchungen kopieren'},
+    'Controleer de bronboekingen en vergrendelingen.':{en:'Check the original bookings and locks.',de:'Prüfen Sie die ursprünglichen Buchungen und Sperren.'},
+    'Controleer het voorbeeld opnieuw na het opslaan.':{en:'After saving, check the preview again.',de:'Prüfen Sie nach dem Speichern die Vorschau erneut.'},
+    'Boekingen opgeslagen. Controleer de koppelingen op het nieuwe bord.':{en:'Bookings saved. Check the links on the new board.',de:'Buchungen gespeichert. Prüfen Sie die Verknüpfungen im neuen Plan.'},
+    'Indeling aangemaakt. Controleer de opslagstatus van de boekingen.':{en:'Layout created. Check whether the bookings were saved.',de:'Layout erstellt. Prüfen Sie, ob die Buchungen gespeichert wurden.'},
+    'Open het nieuwe planbord.':{en:'Open the new board.',de:'Öffnen Sie den neuen Plan.'},
+    'Controleer beide dagen van de nachtdienst.':{en:'Check both days of the night shift.',de:'Prüfen Sie beide Tage der Nachtschicht.'}
+  });
   const txt = value => escaped(tr(value));
   const clone = value => structuredClone(value);
   const fields = window.CWSBoardFields;
@@ -1195,6 +1207,60 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         try{await saveAction('create');form.remove();}catch(err){board=previous;status(err.message);}finally{busy=false;render();if(form.isConnected)form.querySelector('button').disabled=false;}
       };
     }
+    // The duplicate command itself never clones bookings, sharing or audit state.
+    // Preview the linked work separately, then use the normal guarded write path.
+    function bookingPreview(form,original){
+      const ids=new Set(original.document.rows.map(row=>row.assignmentId).filter(Boolean));
+      if(!ids.size)return null;
+      const model=window.CWS_DayPlanningModel||parent.CWS_DayPlanningModel;
+      const dialogs=window.CWS_DayPlanningDialogs||parent.CWS_DayPlanningDialogs;
+      const store=parent.CWS,submit=form.querySelector('button');
+      const panel=document.createElement('fieldset');
+      panel.className='pb-booking-copy';
+      panel.innerHTML='<label><input type="checkbox" name="withBookings"> '+txt('Gekoppelde boekingen ook kopiëren')+'</label><div hidden><label>'+txt('Eerste doeldag')+' <input type="date" name="targetStart"></label><p>'+txt('Nieuwe conceptboekingen tellen mee voor de bezetting. De bron blijft staan.')+'</p><ol></ol><output aria-live="polite"></output></div>';
+      form.insertBefore(panel,submit);
+      const toggle=form.elements.withBookings,start=form.elements.targetStart,details=panel.querySelector('div'),list=panel.querySelector('ol'),summary=panel.querySelector('output');
+      let preview;
+      function update(){
+        preview=null;details.hidden=!toggle.checked;start.required=toggle.checked;
+        list.replaceChildren();summary.textContent='';
+        submit.textContent=txt(toggle.checked?'Indeling en boekingen kopiëren':'Indeling dupliceren');
+        submit.disabled=toggle.checked;
+        if(!toggle.checked||!start.value)return;
+        try{
+          const sources=assignments().filter(a=>ids.has(a.id)||ids.has(a.nightShift?.id));
+          const shifts=new Set(sources.map(a=>a.nightShift?.id).filter(Boolean));
+          for(const row of assignments())if(row.nightShift&&shifts.has(row.nightShift.id)&&!sources.includes(row))sources.push(row);
+          sources.sort((a,b)=>a.date.localeCompare(b.date));
+          if([...ids].some(id=>!sources.some(item=>item.id===id))||sources.some(a=>!model.validDate(a.date)||a.locked||a.status==='geannuleerd'))throw Error(tr('Controleer de bronboekingen en vergrendelingen.'));
+          if(!model.validDate(start.value))throw Error(tr('Controleer de datum.'));
+          const shift=Math.round((Date.parse(start.value)-Date.parse(sources[0].date))/86400000);
+          const newIds=new Map(sources.map(item=>[item.id,uid()]));
+          const items=sources.map(item=>{
+            const night=item.nightShift,root=night&&newIds.get(night.id);
+            if(night&&!root)throw Error(tr('Controleer beide dagen van de nachtdienst.'));
+            const id=night&&item.id!==night.id?root+'_nacht':newIds.get(item.id);
+            const copy=dialogs.copyWork(item,model.addDays(item.date,shift),id);
+            if(night)copy.nightShift={...night,id:root,startDate:model.addDays(night.startDate,shift),endDate:model.addDays(night.endDate,shift)};
+            const line=document.createElement('li');
+            line.textContent=[item.title||item.projectId,item.date+' → '+copy.date,copy.startTime,copy.endTime,copy.hours==null?tr('Uren niet ingesteld'):copy.hours+' '+tr('uur')].filter(Boolean).join(' · ');
+            list.append(line);return copy;
+          });
+          const check=model.validate(store.getState(),items,{replacingIds:[]});
+          const impact=items.length+' · '+items[0].date+' – '+items.at(-1).date;
+          summary.textContent=[impact,...[...(check.errors||[]),...(check.warnings||[])].map(e=>e.message)].join(' · ');
+          if(!check.ok)return;
+          preview={items,version:store.getRemoteVersion()};submit.disabled=false;
+        }catch(error){summary.textContent=error.message;}
+      }
+      panel.addEventListener('input',update);panel.addEventListener('change',update);
+      return ()=>{if(!toggle.checked)return null;
+        if(!preview||store.hasPendingChanges()||preview.version!==store.getRemoteVersion()){
+          update();throw Error(tr('Controleer het voorbeeld opnieuw na het opslaan.'));
+        }
+        return preview;
+      };
+    }
     function lifecycleForm(action){
       if(!board||!canShare||dirty||conflicted||dialog.querySelector('.pb-new'))return;
       const original=board,form=document.createElement('form');form.className='pb-new';
@@ -1202,12 +1268,36 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       const explanation=action==='duplicate'?'Alleen kolommen en indeling worden gekopieerd. Boekingen, celwaarden, deelnemers, uitnodigingen en verzendopdrachten blijven op het oorspronkelijke bord.':action==='archive'?'Het bord wordt alleen-lezen. Bestaande inzet, bezetting en gepubliceerde revisies blijven behouden.':action==='restore'?'Herstellen brengt het bord terug naar de eerdere vergrendelstand. Boekingen en historie veranderen niet.':'';
       form.innerHTML='<strong>'+txt(original.name)+'</strong><p>'+txt(explanation)+'</p>'+(naming?'<label>'+txt('Naam')+' <input required maxlength="180" name="name" value="'+escaped(original.name+(action==='duplicate'?' · 2':''))+'"></label>':'')+'<button>'+txt(title)+'</button>'+actionButton('dismiss-new','Annuleren');
       toolbar.after(form);const requestId=uid(),destination=uid();
+      const selected=action==='duplicate'?bookingPreview(form,original):null;
       form.onsubmit=async event=>{event.preventDefault();if(busy||board!==original||!contextValid()||!form.reportValidity())return;
         let payload={action,boardId:original.boardId,version:original.version,requestId};
         if(action==='duplicate')payload={...payload,boardId:destination,version:0,sourceBoardId:original.boardId,sourceVersion:original.version,name:form.elements.name.value.trim()};
         if(action==='rename')payload={...payload,action:'save',name:form.elements.name.value.trim(),document:clone(original.document)};
         busy=true;tools();form.querySelector('button').disabled=true;
-        try{const response=await request('',payload);form.remove();adopt(response.board);}catch(error){status(error.message);}finally{busy=false;render();if(form.isConnected)form.querySelector('button').disabled=false;}
+        let created=false,linked=false;
+        try{
+          const proposal=selected?.();
+          if(proposal)for(const field of form.elements)field.disabled=true;
+          const response=await request('',payload);form.remove();adopt(response.board);
+          if(proposal){
+            created=true;
+            const current=()=>contextValid()&&board.boardId===destination&&dialog.isConnected;
+            if(!current()||parent.CWS.hasPendingChanges()||parent.CWS.getRemoteVersion()!==proposal.version)throw Error(tr('Controleer het voorbeeld opnieuw na het opslaan.'));
+            const rows=proposal.items.map(item=>({id:sheetKey(),cells:{},assignmentId:item.id,assignmentDate:item.date}));
+            if(!sizeOK({...doc(),rows}))throw Error(words[4]);
+            const dialogs=window.CWS_DayPlanningDialogs||parent.CWS_DayPlanningDialogs;
+            await dialogs.saveItems(proposal.items,{reason:'dayplanning_copied',compare:true});
+            linked=true;
+            if(!current())throw Error(tr('Open het nieuwe planbord.'));
+            doc().rows=rows;dirty=true;
+            await saveAction('save');
+          }
+        }catch(error){
+          status((created?tr(linked?'Boekingen opgeslagen. Controleer de koppelingen op het nieuwe bord.':'Indeling aangemaakt. Controleer de opslagstatus van de boekingen.')+' ':'')+error.message);
+        }finally{
+          busy=false;render();
+          if(form.isConnected){for(const field of form.elements)field.disabled=false;form.elements.withBookings?.dispatchEvent(new Event('change',{bubbles:true}));}
+        }
       };
       form.elements.name?.focus();
     }

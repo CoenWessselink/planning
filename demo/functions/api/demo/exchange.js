@@ -1,5 +1,23 @@
-import {demoDigest, demoError, DEMO_SESSION_SECONDS, newDemoToken, verifyDemoGrant} from '../../_demo_core.js';
+import {demoActivationReceipt, demoDigest, demoOrigins, demoError, DEMO_SESSION_SECONDS, newDemoToken, verifyDemoGrant} from '../../_demo_core.js';
 import {assertDemoOrigin, demoDatabase, demoErrorResponse, demoJson, demoSessionCookie, demoSessionResponse, readDemoJson} from '../../_gateway.js';
+
+// The receipt goes only to the configured website. It cannot grant access or
+// alter the committed session. A lost acknowledgement can be retried safely.
+async function reportActivation(env, grant, started) {
+  const {issuer} = demoOrigins(env);
+  const body = JSON.stringify(await demoActivationReceipt(env, grant, started));
+  for (let attempt=0; attempt<2; attempt++) {
+    try {
+      const result = await fetch(issuer+'/api/demo/request', {
+        method:'POST', redirect:'error', signal:AbortSignal.timeout(6000),
+        headers:{'Content-Type':'application/json','X-CWS-Demo-Activation':'1'}, body
+      });
+      if (result.status===204) return;
+      if (result.status<500) break;
+    } catch { /* Retry only the same receipt. */ }
+  }
+  console.warn('Demo activation receipt unavailable.');
+}
 
 export async function onRequestPost(context) {
   try {
@@ -23,6 +41,9 @@ export async function onRequestPost(context) {
         throw demoError('Deze demolink is al gebruikt. Open je bestaande demosessie of vraag de demo opnieuw aan.', 409, 'DEMO_GRANT_USED');
       }
       throw demoError('De demo kan tijdelijk niet worden geopend. Probeer het opnieuw.', 503, 'DEMO_UNAVAILABLE');
+    }
+    if (typeof context.waitUntil==='function') {
+      context.waitUntil(reportActivation(context.env, grant, row.created_at).catch(()=>console.warn('Demo activation receipt unavailable.')));
     }
     return demoSessionResponse(row, {'Set-Cookie': demoSessionCookie(token)});
   } catch (error) { return demoErrorResponse(error); }

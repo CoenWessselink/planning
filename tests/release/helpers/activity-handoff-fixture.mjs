@@ -26,7 +26,9 @@ export function handoffPlanning(){
   const requirement={id:'R-'+id,type,label,critical:true,status:'pending'};
   if(type==='weld-inspection')requirement.url='https://app.weldinspectpro.com/projecten/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/lassen/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/inspectie';
   return {id,departmentId:id,projectId,title,date,startTime,endTime,status:'gepland',hours:1,requiredPeople:1,
-   dayPlanningVersion:1,employeeIds:['JAN'],resourceBookings:[],requirements:[requirement],releaseStatus:'concept',
+   dayPlanningVersion:1,employeeIds:['JAN'],
+   resourceBookings:id==='PR'?[{resourceId:'LB1',quantity:1}]:id==='CON'?[{resourceId:'AFWERK',quantity:1}]:id==='MON'?[{resourceId:'BOOR',quantity:1}]:[],
+   requirements:[requirement],releaseStatus:'concept',
    ganttTaskId:task,source:'manual',hoursSource:'gantt-override',sourceAssignmentId:'gantt_'+date+'_'+id+'_'+projectId+'_'+task,
    sourceDate:date,sourceDepartmentId:id,sourceProjectId:projectId,sourceTaskId:task,sourceHours:1,
    details:{dependencyIds:index?[departments[index-1][0]]:[],workflow:{notifyReady:true,notifyShortage:true,nextDepartmentId:departments[index+1]?.[0]||''}}};

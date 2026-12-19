@@ -1,3 +1,4 @@
+import {homePlanning} from './home-planning.mjs';
 import {renderWorkweek} from './workweek.mjs';
 import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -70,7 +71,7 @@ for (const page of pages) {
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
-  const productImageVersion = '?v=20261219-r10';
+  const productImageVersion = '?v=20261219-r11';
   const screenshot = capture + '.png' + productImageVersion;
   content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp' + productImageVersion)
     .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');
@@ -187,6 +188,7 @@ for (const page of pages) {
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
     content = translateAuthoredHTML(content,language,translate);
+    if(page.path==='/')content=homePlanning(content, language, productImageVersion);
     content = renderWorkweek(content, {page, language, branches, translate});
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
     if (publicOrigin === 'https://www.cws-planning.com' && appOrigin === 'https://planning-cop.pages.dev') {

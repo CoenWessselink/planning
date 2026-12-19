@@ -75,7 +75,7 @@ const CWS_Responsive = (() => {
       if(header)header.after(nav);
       else document.body.appendChild(nav);
     }
-    const releasedItems=customerNavigation()?navItems.filter(item=>['projecten','gantt','capaciteit'].includes(item.id)).concat({id:'instellingen',label:CWSL.t('Instellingen'),icon:icon.settings}):navItems;
+    const releasedItems=customerNavigation()?navItems.filter(item=>['projecten','gantt','capaciteit'].includes(item.id)).concat({id:'instellingen',label:CWSL.t('Instellingen'),icon:icon.settings},{id:'capaciteit-dagplanning',label:CWSL.t('Planbord'),icon:icon.board}):navItems;
     const visibleItems=releasedItems.filter(item=>item.id==='more'?moreItems.some(entry=>moduleAllowed(entry.id)):moduleAllowed(item.id));
     nav.style.setProperty("grid-template-columns",`repeat(${Math.max(1,visibleItems.length)},minmax(0,1fr))`,"important");
     nav.innerHTML = visibleItems.map(item => CWSL.html`<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
@@ -95,10 +95,8 @@ const CWS_Responsive = (() => {
 
   function markActive(){
     const current=activeApp();
-    const canonical=current.startsWith("afdelingsplanning")?"capaciteit-dagplanning":current;
-    // Customer phones keep four primary buttons. Planbord belongs under the
-    // Capacity shortcut there; internal workspaces expose it through More.
-    const app=customerNavigation()&&canonical==="capaciteit-dagplanning"?"capaciteit":canonical;
+    // The mobile selection mirrors the loaded module, including legacy links.
+    const app=current.startsWith("afdelingsplanning")?"capaciteit-dagplanning":current;
     const moreActive = moreItems.some(item => item.id === app);
     document.querySelectorAll("[data-mobile-app]").forEach(btn=>{
       const id = btn.dataset.mobileApp;

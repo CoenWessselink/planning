@@ -151,7 +151,7 @@ export function sanitizeStateObject(state) {
 }
 
 const dayObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const dayFields = ['dayPlanningVersion', 'requiredPeople', 'resourceBookings', 'requirements', 'actualHours', 'remainingHours', 'releaseStatus'];
+const dayFields = ['dayPlanningVersion', 'nightShift', 'requiredPeople', 'resourceBookings', 'requirements', 'actualHours', 'remainingHours', 'releaseStatus'];
 export const isDayPlanningRecord = row => dayFields.some(field => Object.hasOwn(row || {}, field));
 const dayInvalid = message => { throw httpError(message, 400, 'DAY_PLANNING_INVALID'); };
 const dayText = (value, maximum = 10000) => typeof value === 'string' && value.length <= maximum;
@@ -278,10 +278,15 @@ function reconciledDaySource(current, incoming, assignment, sourcesByProject) {
   return { ...assignment, sourceDate, sourceDepartmentId, sourceAssignmentId: `gantt_${sourceDate}_${sourceDepartmentId}_${projectId}_${taskId}`, sourceHours: Number(source?.hours || 0) };
 }
 export function assertDayPlanningChanges(current, incoming, {trustedOverbooking=false}={}) {
+  try{globalThis.CWSPlanboardWorkModel.assertTargetChanges(current,incoming);}catch{
+    throw httpError('Dit veld hoort niet bij een gekoppelde resource of boeking van dit project.',400,'WORK_TARGET_MISSING');
+  }
   try{globalThis.CWSPlanboardTeams.validateChanges(current,incoming);}catch{throw httpError('De ploegbezetting of vastgelegde teamsnapshot is ongeldig.',409,'TEAM_SNAPSHOT_INVALID');}
   const before = new Map((current.planningAssignments || []).map(row => [String(row.id), row]));
   const after = new Map((incoming.planningAssignments || []).map(row => [String(row.id), row]));
   const model = globalThis.CWS_DayPlanningModel;
+  const invalidNight=model.nightProblem(current.planningAssignments,incoming.planningAssignments);
+  if(invalidNight)throw httpError('Controleer beide dagen van de nachtdienst. Wijzig de periode via de hele nachtdienst.',409,'NIGHT_SHIFT_INVALID');
   const sourcesByProject = new Map();
   const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning,current.settings?.planningCalendars]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning,incoming.settings?.planningCalendars]);
   for (const [id, old] of before) {

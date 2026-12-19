@@ -1715,7 +1715,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/ui.js?v=20261218-r04-final"></script>
@@ -2918,7 +2918,10 @@ var CWS = window.CWS;</script>
       const anchor=toIso(firstProjectStart(st,pid))||toIso(new Date());
       const dates=rows.filter(item=>item.row?.type!=="summary"&&item.row?.type!=="phase").flatMap(item=>[item.sc?.start,item.sc?.end]).map(toIso).filter(Boolean).sort();
       const first=dates[0]||anchor,last=dates.at(-1)||anchor;
-      const start=addDays(first,-14),end=addDays(last,14);
+      // The reference can lie entirely outside the current schedule.
+      // Keep navigation and the first/last task anchored on actual work.
+      const references=UI.showBaseline?rows.flatMap(({row})=>row?.baselineStart&&row?.baselineEnd?[row.baselineStart,row.baselineEnd]:[]).map(toIso).filter(Boolean).sort():[];
+      const start=addDays(references[0]<first?references[0]:first,-14),end=addDays(references.at(-1)>last?references.at(-1):last,14);
       return {start,end,days:dayDiff(start,end)+1,firstTask:first,lastTask:last};
     }
     function addCalendarMonths(iso,months){
@@ -5422,7 +5425,7 @@ var CWS = window.CWS;</script>
   })();
   </script>
 <script src="../js/core/capacity-r02-model.js?v=20261218-r04-final"></script>
-<script src="../js/core/dayplanning_model.js?v=20261218-r04-final"></script>
+<script src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
 <script src="../js/core/hour-r04.js?v=20261215-hour4"></script>
 </body>
 </html>

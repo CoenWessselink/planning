@@ -97,7 +97,11 @@
       const employeeIds = explicitPeople ?? (hint?.active && hint.type === "employee" ? [hint.id] : []);
       const resourceBookings = source.resourceBookings ?? task.resourceBookings ??
         (hint?.active && hint.type !== "employee" ? [{ resourceId: hint.id, quantity: 1 }] : []);
-      return { employeeIds, resourceBookings };
+      // Imported teams stay on the original dated Gantt demand. Manual
+      // bookings still override it by source identity in list().
+      const teams = source.teamSnapshots ? source : task;
+      return { employeeIds, resourceBookings, ...(teams.teamSnapshots?.length ?
+        {teamIds: teams.teamIds, teamSnapshots: teams.teamSnapshots} : {}) };
     }
     for (const [date, byDept] of Object.entries(st.gantt?.sourcesByDay || {})) for (const [dept, sources] of Object.entries(byDept || {})) arr(sources).forEach((source, i) => {
       const taskId = str(source.taskId || source.rowId), projectId = str(source.projectId), id = `gantt_${date}_${dept}_${projectId || "project"}_${taskId || i}`, key = JSON.stringify([date, department(st, dept), projectId, taskId || i]); if (seen.has(key)) return; seen.add(key);
@@ -307,7 +311,7 @@
       rosterAggregates.set(rosterKey,{roster,rosterKnown,rosterTimesKnown});
     }
     for (const item of items) for (const booking of (Array.isArray(item.resourceBookings) ? item.resourceBookings : normalize(item).resourceBookings)) { const resource = ctx.byId.get(booking.resourceId), span = interval(item); if (!resource || ["consumable", "requirement"].includes(resource.planningMode)) continue; if(!span){unknownResourceCount++;if(resource.type === "machine")unknownMachineCount++;continue;} const hours = duration([span]); resourceHours += hours; if (resource.type === "machine") machineHours += hours; byResource[resource.id] ||= { hours: 0, quantityHours: 0 }; byResource[resource.id].hours = round(byResource[resource.id].hours + hours); byResource[resource.id].quantityHours = round(byResource[resource.id].quantityHours + hours * booking.quantity); }
-    return { requiredHours, knownRequiredHours, requiredKnownCount: knownItems.length, unknownHoursCount, assignedHours: unknownAssignedCount ? null : planned, knownAssignedHours: planned, unknownAssignedCount, unassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(unassigned), overassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(overassigned), unmappedAssignedHours: round(unmappedAssignedHours), rosterHours: rosterKnown ? round(roster) : null, knownRosterHours: round(roster), rosterKnown, rosterTimesKnown, freeRosterHours: rosterKnown && !unknownAssignedCount ? round(roster - planned) : null, machineHours: unknownMachineCount ? null : round(machineHours), knownMachineHours: round(machineHours), resourceHours: unknownResourceCount ? null : round(resourceHours), knownResourceHours: round(resourceHours), unknownResourceCount, actualHours: round(items.reduce((sum, row) => sum + (number(row.actualHours) || 0), 0)), remainingHours: round(items.reduce((sum, row) => sum + (number(row.remainingHours) || 0), 0)), actualKnownCount: items.filter(row => number(row.actualHours) !== null).length, remainingKnownCount: items.filter(row => number(row.remainingHours) !== null).length, byResource, count: items.length };
+    return { requiredHours, knownRequiredHours, requiredKnownCount: knownItems.length, unknownHoursCount, assignedHours: unknownAssignedCount ? null : planned, knownAssignedHours: planned, unknownAssignedCount, unassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(unassigned), overassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(overassigned), unmappedAssignedHours: round(unmappedAssignedHours), rosterHours: rosterKnown ? round(roster) : null, knownRosterHours: round(roster), rosterKnown, rosterTimesKnown, freeRosterHours: rosterKnown && !unknownAssignedCount ? round(roster - planned) : null, machineHours: unknownMachineCount ? null : round(machineHours), knownMachineHours: round(machineHours), resourceHours: unknownResourceCount ? null : round(resourceHours), knownResourceHours: round(resourceHours), unknownResourceCount, actualHours: round(items.reduce((sum, row) => sum + (number(row.actualHours) || 0), 0)), remainingHours: round(items.reduce((sum, row) => sum + (number(row.remainingHours) || 0), 0)), actualKnownCount: items.filter(row => number(row.actualHours) !== null).length, remainingKnownCount: items.filter(row => number(row.remainingHours) !== null).length, byResource, count: new Set(items.map(item=>item.nightShift?.id||item)).size };
   }
   function materialize(st, sourceIdOrItem, overrides = {}, context) {
     const passed = typeof sourceIdOrItem === "string" ? (context?.all || list(st)).find(row => row.id === sourceIdOrItem) : sourceIdOrItem, source = passed || {}, stored = context?.stored ? context.stored.get(source.id) : arr(st.planningAssignments).find(row => row.id === source.id);
@@ -437,24 +441,51 @@
     }
     after.teamIds.push(reliefTeamId);
   }
-  function splitNightShift(st, item, reliefIds=null, { reliefTeamId } = {}) {
-    const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
-    if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
-      throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
-    if (item.actualHours > 0) throw new Error(tr("Verdeel een dienst vóór het registreren van gewerkte uren."));
-    if (arr(st.planningAssignments).some(existing=>existing.id === item.id + "_nacht"))
-      throw new Error(tr("Voor dit werk bestaat al een boeking na middernacht. Open die dagboeking om deze aan te passen."));
-    const before = normalize({ ...item, endTime: "24:00" });
-    if (end === 0) return [before];
-    const resourcesById = new Map(resources(st).map(row => [row.id, row]));
-    const after = normalize({ ...item, id: item.id + "_nacht", date: addDays(item.date, 1), startTime: "00:00",
-      carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment",
-      employeeIds: reliefIds ?? item.employeeIds,
-      resourceBookings: item.resourceBookings.filter(b => resourcesById.get(b.resourceId)?.planningMode !== "consumable"),
-      equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
-    });
-    for (const key of ORIGIN_FIELDS) delete after[key];
-    if (reliefTeamId || arr(after.teamIds).length) bindNightTeams(st, after, reliefTeamId);
+  // One logical shift with two existing day assignments. The shared interval
+  // is explicit so legacy split rows never get joined by a guessed suffix.
+  const shiftFields = ["id","startDate","endDate","startTime","endTime"];
+  const invalidNight = "Controleer beide dagen van de nachtdienst. Wijzig de periode via de hele nachtdienst.";
+  function nightProblem(previous, proposed) {
+    const rows = new Map(arr(proposed).map(row=>[row.id,row]));
+    for(const old of arr(previous)){
+      if(!old?.nightShift)continue;
+      const row=rows.get(old.id);
+      if(!row){
+        if(rows.has(old.nightShift.id)||rows.has(old.nightShift.id+"_nacht")||old.actualHours>0||old.locked||["bezig","gereed"].includes(old.status))return old.id;
+        continue;
+      }
+      if(row.nightShift?.id!==old.nightShift.id)return old.id;
+      if((old.actualHours>0||old.locked||["bezig","gereed"].includes(old.status))&&
+          shiftFields.some(key=>old.nightShift[key]!==row.nightShift[key]))return old.id;
+    }
+    for(const row of rows.values()){
+      const shift=row.nightShift;
+      if(shift===undefined)continue;
+      if(!obj(shift)||Object.keys(shift).length!==shiftFields.length||shiftFields.some(k=>typeof shift[k]!=="string"))return row.id;
+      const start=timeMinutes(shift.startTime),end=timeMinutes(shift.endTime);
+      if(!shift.id||!validDate(shift.startDate)||!validDate(shift.endDate)||addDays(shift.startDate,1)!==shift.endDate||
+         start===null||end===null||start>=1440||end>=start)return row.id;
+      const first=rows.get(shift.id),second=rows.get(shift.id+"_nacht");
+      if(!first||!first.nightShift||first.date!==shift.startDate||first.startTime!==shift.startTime||first.endTime!=="24:00"||
+         row!==first&&row!==second||shiftFields.some(k=>shift[k]!==first.nightShift[k]))return row.id;
+      if(!end){ if(row!==first||second?.nightShift?.id===shift.id)return row.id;continue; }
+      if(!second?.nightShift||shiftFields.some(k=>shift[k]!==second.nightShift[k])||
+          second.carriedFromId!==first.id||second.date!==shift.endDate||second.startTime!=="00:00"||
+          second.endTime!==shift.endTime||second.projectId!==first.projectId||second.departmentId!==first.departmentId||
+          second.ganttTaskId!==first.ganttTaskId||second.sourceAssignmentId||
+          (first.status==="geannuleerd")!==(second.status==="geannuleerd"))return row.id;
+    }
+    return "";
+  }
+  function nightParts(st,id){
+    const row=arr(st.planningAssignments).find(row=>row.id===id);
+    if(!row?.nightShift)return [];
+    const key=row.nightShift.id,parts=arr(st.planningAssignments).filter(r=>r.nightShift?.id===key);
+    if(nightProblem([],parts))return [];
+    return parts.sort((a,b)=>a.date.localeCompare(b.date)).map(row=>normalizeStored(st,clone(row)));
+  }
+  function allocateNight(st,item,before,after){
+    const start = timeMinutes(before.startTime), end = timeMinutes(after.endTime);
     // Allocate demand exactly once. Weight by crew working time so roster breaks count on the right day.
     const ctx = calculationContext(st), first = assignedHours(st, before, ctx), second = assignedHours(st, after, ctx);
     const share = first + second > 0 ? first / (first + second) : (1440 - start) / (1440 - start + end);
@@ -464,13 +495,55 @@
       after[field] = round(item[field] - before[field]);
     }
     if(item.staffPlan){
-      before.staffPlan={...item.staffPlan};after.staffPlan={...item.staffPlan};
+      before.staffPlan={...before.staffPlan};after.staffPlan={...after.staffPlan};
       for(const key of ['travelHours','setupHours','overtimeHours'])if(Number.isFinite(item.staffPlan[key])){
         before.staffPlan[key]=round(item.staffPlan[key]*share);
         after.staffPlan[key]=round(item.staffPlan[key]-before.staffPlan[key]);
       }
     }
     return [before, after];
+  }
+  function changeNightShift(st,id,changes){
+    const parts=nightParts(st,id);
+    if(!parts.length||parts.some(row=>row.locked||row.actualHours>0||["bezig","gereed","geannuleerd"].includes(row.status)))throw Error(tr(invalidNight));
+    const [first,second]=parts,original=first.nightShift,shift={...original,...changes,id:first.id};
+    first.date=shift.startDate;first.startTime=shift.startTime;first.nightShift=shift;
+    if(second){second.date=shift.endDate;second.endTime=shift.endTime;second.nightShift={...shift};}
+    if(nightProblem([],parts))throw Error(tr(invalidNight));
+    if(!second||shiftFields.every(key=>shift[key]===original[key]))return parts;
+    const total={staffPlan:{}};
+    for(const field of ["hours","remainingHours"]){
+      if((first[field]===null)!==(second[field]===null))throw Error(tr(invalidNight));
+      total[field]=first[field]===null?null:round(first[field]+second[field]);
+    }
+    for(const key of ["travelHours","setupHours","overtimeHours"]){
+      if(first.staffPlan?.[key]!=null||second.staffPlan?.[key]!=null)
+        total.staffPlan[key]=round((first.staffPlan?.[key]||0)+(second.staffPlan?.[key]||0));
+    }
+    if(!Object.keys(total.staffPlan).length)delete total.staffPlan;
+    return allocateNight(st,total,first,second);
+  }
+  function splitNightShift(st, item, reliefIds=null, { reliefTeamId, endDate = addDays(item.date,1) } = {}) {
+    const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
+    if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
+      throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
+    if (item.actualHours > 0) throw new Error(tr("Verdeel een dienst vóór het registreren van gewerkte uren."));
+    if (arr(st.planningAssignments).some(existing=>existing.id === item.id + "_nacht"))
+      throw new Error(tr("Voor dit werk bestaat al een boeking na middernacht. Open die dagboeking om deze aan te passen."));
+    if (item.nightShift||!validDate(endDate)||endDate!==addDays(item.date,1)||item.seriesId)throw Error(tr(invalidNight));
+    const nightShift={id:item.id,startDate:item.date,endDate,startTime:item.startTime,endTime:item.endTime};
+    const before = normalize({ ...item, nightShift, endTime: "24:00" });
+    if (end === 0) return [before];
+    const resourcesById = new Map(resources(st).map(row => [row.id, row]));
+    const after = normalize({ ...item, id: item.id + "_nacht", nightShift:{...nightShift}, date: endDate, actualHours:null, startTime: "00:00",
+      carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment",
+      employeeIds: reliefIds ?? item.employeeIds,
+      resourceBookings: item.resourceBookings.filter(b => resourcesById.get(b.resourceId)?.planningMode !== "consumable"),
+      equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
+    });
+    for (const key of ORIGIN_FIELDS) delete after[key];
+    if (reliefTeamId || arr(after.teamIds).length) bindNightTeams(st, after, reliefTeamId);
+    return allocateNight(st,item,before,after);
   }
   function splitWork(st, source, options) {
     const parent = materialize(st, source), hours = number(options.hours);
@@ -501,17 +574,28 @@
     return [kept, part];
   }
   function splitRemaining(st, source, options = {}) {
-    const item = materialize(st, typeof source === "string" ? source : source), remaining = number(item.remainingHours);
+    const item = materialize(st,source), remaining = number(item.remainingHours);
     if (item.locked) throw new Error(tr("Ontgrendel het werkpakket voordat je het restwerk verdeelt."));
-    if (remaining === null || remaining <= 0 || remaining > item.hours) throw new Error(tr("Leg resterende mensuren vast tussen nul en de oorspronkelijke werkbehoefte."));
-    if (!validDate(options.date) || !interval(options)) throw new Error(tr("Kies een geldige datum en begin- en eindtijd voor het restwerk."));
-    const completed = normalize({ ...item, hours: round(item.hours - remaining), remainingHours: 0 });
+    if (remaining === null || remaining <= 0) throw new Error(tr("Vul meer dan nul resterende mensuren in."));
+    if (!validDate(options.date)||!interval(options)||options.date<item.date||options.date===item.date&&item.endTime&&options.startTime<item.endTime) throw new Error(tr("Kies een geldige datum en begin- en eindtijd voor het restwerk."));
+    // Keep actuals solely on the original. Unrecorded actuals remain unknown.
+    // Remaining execution hours are an estimate, not capped by the budget.
+    const retained = item.hours===null ? item.actualHours : round(Math.max(item.actualHours??0,item.hours-remaining));
+    const completed = normalize({ ...item, hours: retained, remainingHours: 0 });
+    const revisedHours = retained===null?null:round(retained+remaining);
+    const overrunHours = item.hours===null?null:round(Math.max(0,revisedHours-item.hours));
     const id = options.id || `${item.id}_rest_${options.date}_${str(options.startTime).replace(":", "")}`;
     if (list(st).some(row => row.id === id)) throw new Error(tr("Dit restwerk bestaat al op de gekozen datum en tijd."));
     const catalogue = new Map(resources(st).map(row => [row.id, row])), remainingBookings = options.resourceBookings ?? item.resourceBookings.filter(booking => catalogue.get(booking.resourceId)?.planningMode !== "consumable");
     const newItem = { ...clone(item), ...clone(options), resourceBookings: clone(remainingBookings), id, hours: remaining, actualHours: null, remainingHours: remaining, releaseStatus: "concept", locked: false, carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment", status: "gepland" };
-    for (const field of ORIGIN_FIELDS) delete newItem[field];
-    return { completed, newItem: materialize(st, newItem), originalHours: item.hours, remainingHours: remaining };
+    for (const field of [...ORIGIN_FIELDS,...SERIES_FIELDS,"seriesException","seriesRevision","overbooking","nightShift","rangeRootId","transferOperationId","transferFromAssignmentId","transferFromProjectId","transferFromTaskId"]) delete newItem[field];
+    // Do not book the original trip, setup and overtime twice.
+    if(newItem.staffPlan)for(const key of ["travelHours","setupHours","overtimeHours"])delete newItem.staffPlan[key];
+    // Approval, inspections and reservations are scoped to the original work.
+    for(const requirement of newItem.requirements){
+      if(requirement.materialReservation||requirement.weldRevision){delete requirement.materialReservation;delete requirement.weldRevision;requirement.status="pending";}
+    }
+    return { completed, newItem: materialize(st, newItem), originalHours: item.hours, revisedHours, overrunHours, remainingHours: remaining };
   }
   function missingCertificate(item, title, employees) {
     return item.employeeIds.filter(id=>!arr(employees.get(id)?.planningCertificates).some(certificate=>
@@ -547,6 +631,8 @@
       if(severity==="error" && SOFT_OVERBOOKING_CODES.includes(code) && resourceId){const signature=overbookingSignature(st,item,code,resourceId,next);acknowledgement=next.find(row=>row.overbooking?.version===1&&arr(row.overbooking.checks).some(check=>check.code===code&&check.resourceId===resourceId&&check.signature===signature))?.overbooking||null;if(acknowledgement)severity="warning";}
       const target = severity === "error" ? errors : warnings, key = [severity, code, item?.id, resourceId, JSON.stringify(message)].join("|"); if (fingerprints.has(key)) return; fingerprints.add(key); target.push({ code, message: obj(message) ? tr(message.key, message.values) : tr(message), itemId: item?.id || "", resourceId,...(acknowledgement?{overridden:true,acknowledgedBy:acknowledgement.actor,acknowledgedAt:acknowledgement.at,reason:acknowledgement.reason}:{}) });
     };
+    const invalidShift=nightProblem(all,next);
+    if(invalidShift)issue("error","NIGHT_SHIFT_INVALID",invalidNight,{id:invalidShift});
     const warn = (code, message, item, resourceId) => issue(item.releaseStatus === "released" ? "error" : "warning", code, message, item, resourceId);
     const seen = new Set(), origins = new Map(), originIdentity = row => `origin:${originKey({ ...row, sourceDepartmentId: department(st, row.sourceDepartmentId) })}`;
     for (const row of next) if (row.sourceAssignmentId && row.status !== "geannuleerd") for (const key of [row.sourceAssignmentId, originIdentity(row)]) { if (!origins.has(key)) origins.set(key, []); origins.get(key).push(row); }
@@ -644,6 +730,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, reservation, transfer, SOFT_OVERBOOKING_CODES, overbookingSignature, createSeries, editSeries, SERIES_FIELDS, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, renderContext, effortKnown, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, reservation, transfer, SOFT_OVERBOOKING_CODES, overbookingSignature, createSeries, editSeries, SERIES_FIELDS, shift, splitNightShift, nightParts, nightProblem, changeNightShift, splitRemaining, splitWork, availability, calculationContext, renderContext, effortKnown, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

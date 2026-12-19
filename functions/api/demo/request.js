@@ -1,6 +1,7 @@
 import {assertSameOrigin, errorResponse, httpError, json, optionsResponse} from '../_shared.js';
 import {cleanString, normalizeEmail, readJsonBody} from '../_validation.js';
 import {inboxNotificationStatement, scheduleInboxNotification} from '../_inbox.js';
+import {recordActivation} from '../_demo_activation.js';
 import {assertDemoConfigured, demoDigest, demoRequestDigest, DEMO_GRANT_SECONDS, DEMO_SESSION_SECONDS, isDemoRequestId, signDemoGrant} from '../../../demo/functions/_demo_core.js';
 
 const PRIVACY_VERSION = 'cws-privacy-2026-12-03-v1';
@@ -28,6 +29,7 @@ async function responseFor(row, payloadHash, db, env, now, status = 200, context
 }
 export async function onRequestPost(context) {
   try {
+    if (context.request.headers.get('X-CWS-Demo-Activation')==='1') return await recordActivation(context);
     assertSameOrigin(context.request, context.env || {});
     const body = await readJsonBody(context.request, 12000);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError('Ongeldige aanvraag.', 400, 'DEMO_REQUEST_INVALID');
@@ -62,6 +64,7 @@ export async function onRequestPost(context) {
         inboxNotificationStatement(db,context.env||{},'demo',id),
         db.prepare('INSERT INTO cws_demo_requests(request_key,enquiry_id,payload_hash,grant_jti,grant_issued_at,grant_expires_at,privacy_version,created_at) VALUES(?,?,?,?,?,?,?,?)')
           .bind(requestKey, id, payloadHash, jti, now, now + DEMO_GRANT_SECONDS, PRIVACY_VERSION, now),
+        db.prepare('INSERT INTO cws_demo_activations(enquiry_id) VALUES(?)').bind(id),
         db.prepare('DELETE FROM cws_enquiry_rate WHERE expires_at<?').bind(now),
       ]);
     } catch {

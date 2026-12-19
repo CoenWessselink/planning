@@ -7,3 +7,45 @@ test('trial workspace shows exact end and remaining days; expiry gives a subscri
  const update=await request.patch('/api/platform',{headers:{'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin},data:{companyId:company.id,trial:{enabled:true,startsAt:'2026-01-01T10:00:00Z',endsAt:'2026-01-15T10:00:00Z'}}});expect(update.ok(),await update.text()).toBe(true);
  await page.reload();await expect(page.locator('#customerTrialStatus')).toHaveAttribute('data-trial-state','expired');await expect(page.locator('.company-blocked')).toContainText('proefperiode');const subscribe=page.locator('.company-blocked a').filter({hasText:'Abonnement afsluiten'});await expect(subscribe).toHaveAttribute('href',new RegExp('tab=abonnement.*expectedCompany='+company.id));
 });
+
+test('P19 request, platform approval and reopening the same trial workspace are separate actions',async({page,context,request,baseURL})=>{
+  const email='extension-'+crypto.randomUUID()+'@example.test',origin=new URL(baseURL).origin;
+  const created=await request.post('/api/companies',{headers:{'X-CWS-Local-User-Email':email,Origin:origin},
+    data:{action:'create',requestId:crypto.randomUUID(),name:'Original workshop',startTrial:true,starterDemo:true}});
+  expect(created.status(),await created.text()).toBe(201);
+  const company=(await created.json()).company;
+  await context.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
+  expect((await context.request.post('/api/companies',{headers:{Origin:origin},data:{action:'select',companyId:company.id}})).ok()).toBe(true);
+  const scoped={Origin:origin,'X-CWS-Company':company.id};
+  const getState=async()=>context.request.get('/api/state',{headers:scoped});
+  const before=JSON.parse((await (await getState()).json()).stateJson);
+  expect(before.projects.order).toHaveLength(1);
+  const changeTrial=trial=>request.patch('/api/platform',{headers:{'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin},data:{companyId:company.id,trial}});
+  const expiry={enabled:true,startsAt:'2026-01-01T10:00:00Z',endsAt:'2026-01-15T10:00:00Z'};
+  expect((await changeTrial(expiry)).ok()).toBe(true);
+  const billed=[];
+  page.on('request',req=>{if(req.method()==='POST'&&req.url().includes('/api/billing/'))billed.push(req.url());});
+  await page.goto('/index.html?app=projecten&lang=nl');
+  await expect(page.locator('.company-blocked')).toContainText('CWS-platformbeheerder beslist');
+  await page.locator('.company-blocked').getByRole('link',{name:'Abonnement afsluiten'}).click();
+  const options=page.locator('[data-trial-options]');
+  await expect(options).toContainText('Proefperiode afgelopen');
+  await expect(options).toContainText('Original workshop');
+  await expect(options).toContainText('maand- of jaarpakket');
+  await options.getByRole('button',{name:'Proefverlenging aanvragen'}).click();
+  await page.locator('#trial-extension-reason').fill('Extra tijd voor het inrichten van onze werkplaats.');
+  await page.getByRole('button',{name:'Aanvraag versturen'}).click();
+  await expect(page.locator('#supportTable')).toContainText('Proefverlenging aanvragen');
+  const customer=await (await context.request.get('/api/support',{headers:scoped})).json();
+  expect(customer.tickets).toHaveLength(1);
+  expect(customer.tickets[0]).toMatchObject({companyId:company.id,createdBy:email,status:'open'});
+  expect((await getState()).status()).toBe(403);
+  const end=new Date(Date.now()+4*86400000).toISOString();
+  expect((await changeTrial({...expiry,endsAt:end})).status()).toBe(400);
+  const approved=await changeTrial({...expiry,endsAt:end,reason:'Verzoek beoordeeld door platformbeheer'});
+  expect(approved.ok(),await approved.text()).toBe(true);
+  await page.goto('/index.html?app=projecten&lang=nl');
+  await expect(page.locator('#customerTrialStatus time')).toHaveAttribute('datetime',end);
+  expect(JSON.parse((await (await getState()).json()).stateJson).projects).toEqual(before.projects);
+  expect(billed).toEqual([]);
+});

@@ -288,6 +288,7 @@ export async function sendBoardInvitationEmail(env, invite, company, url) {
   return deliverMessage(config,recipient,`cws-board-invitation-${invite.id}`,{
     from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?(config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
     to:[recipient],...planningMessage('Planboard invitation · '+invite.boardName,[
+      invite.inviter ? 'Invited by: '+String(invite.inviter) : '',
       String(invite.personalMessage||''),
       'You are invited to this specific board. This grants no additional company or project access.',
       String(invite.boardName||'')+' · '+String(company.name||''),

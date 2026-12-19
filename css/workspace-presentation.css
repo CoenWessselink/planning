@@ -64,3 +64,47 @@
     max-height:max(44px,calc(var(--cws-visible-height) - 128px))!important;
   }
 }
+
+/* The common modal also hosts free planning lines. Keep expansion in the
+   title row, with the original close action on its own side of that row. */
+@media screen {
+  #npBackdrop .modal-head:has(.cws-dialog-expand),
+  .cws-modal .cws-modal-hdr:has(.cws-dialog-expand) {
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap
+  }
+  #npBackdrop .modal-head #npClose,
+  .cws-modal .cws-modal-hdr:has(.cws-dialog-expand)>.btn {
+    position:static!important;inset:auto!important;transform:none!important;order:2;
+    margin:0!important;flex:0 0 auto
+  }
+  .cws-modal-hdr .cws-dialog-expand,#npBackdrop .modal-head .cws-dialog-expand {
+    order:1;margin-inline-start:auto;flex:0 0 auto
+  }
+  .cws-modal .cws-modal-hdr>div{flex:1 1 11rem;min-width:0;overflow-wrap:anywhere}
+  .cws-expanded-dialog>.cws-modal-hdr {position:sticky;top:0;z-index:20}
+  .cws-expanded-dialog>.cws-modal-ftr {position:sticky;bottom:0;z-index:20}
+}
+@media screen {
+  body.cws-r02-shell .headerbar #storagePill[data-state=saved] {color:#b0f4d0;background:#164734}
+}
+/* Let the customer's five Planbord navigation buttons share a row with
+   account controls when there is room. A long menu can still wrap. */
+@media screen and (min-width:1260px) and (max-width:1840px) {
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar {
+    margin-bottom:0;flex-basis:auto;height:auto;min-height:48px
+  }
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .left {
+    flex:1 1 auto;flex-wrap:wrap;row-gap:1px
+  }
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .right {flex:none}
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .r02-topnav {
+    position:static;flex-wrap:wrap;padding-inline:0
+  }
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .r02-topnav button {padding-inline:7px}
+}
+@media screen and (min-width:1551px) and (max-width:1840px) {
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .r02-search {width:108px}
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .r02-search kbd {display:none}
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar :is(.left,.right) {column-gap:6px}
+  body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .company-switch {max-width:136px}
+}

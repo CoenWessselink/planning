@@ -1,3 +1,5 @@
+import {Worker} from 'node:worker_threads';
+import {once} from 'node:events';
 import {test,expect} from '@playwright/test';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
@@ -78,4 +80,42 @@ test('A19 concurrent frozen-publication PDF read and canonical state write retai
  const afterResponse=await readPdf();expect(afterResponse.ok()).toBe(true);expect(Buffer.compare(await afterResponse.body(),baseline)).toBe(0);const afterJson=await request.get(url,{headers:readerHeaders});expect(afterJson.ok()).toBe(true);expect((await afterJson.json()).revision.document).toEqual(originalDocument);expect(cwsPdfText(concurrent)).not.toContain('AFTER_CONCURRENT_WRITE');
  const digest=bytes=>createHash('sha256').update(bytes).digest('hex'),evidence={method:'Actual Promise.all HTTP GET frozen PDF and PUT canonical state; no CPU handler overlap assertion',bookings:100,pdfPages:pages,sourceVersion:source.version,committedVersion:actual.version,pdfStatus:pdfResponse.status(),stateWriteStatus:writeResponse.status(),canonicalTitleAfter:actual.state.planningAssignments[0].title,baselineSha256:digest(baseline),concurrentSha256:digest(concurrent),unchangedDocument:true};
  await writeFile(info.outputPath('A19-frozen-publication-baseline.pdf'),baseline);await writeFile(info.outputPath('A19-concurrent-http-proof.json'),JSON.stringify(evidence,null,2));await info.attach('A19-concurrent-http-proof.json',{body:JSON.stringify(evidence,null,2),contentType:'application/json'});
+});
+
+test('A19 the source changes halfway through the first PDF build and every page still belongs to the saved revision',async({request,baseURL},info)=>{
+ const state=fixture(),created=await request.post('/api/platform',{headers:auth(baseURL),data:{name:'A19 concurrent local fixture '+crypto.randomUUID(),ownerEmail:ADMIN,status:'active'}});expect(created.status(),await created.text()).toBe(201);const company=(await created.json()).company;
+ const readState=async()=>{const response=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)});expect(response.ok(),await response.text()).toBe(true);return {state:await response.json(),version:Number(response.headers()['x-cws-version'])};};
+ const previous=await readState(),saved=await request.put('/api/state',{headers:auth(baseURL,company.id),data:{state,baseVersion:previous.version}});expect(saved.ok(),await saved.text()).toBe(true);const source=await readState();
+ const post=body=>request.post('/api/planboard-revisions',{headers:auth(baseURL,company.id),data:body});
+ const preparedResponse=await post({action:'prepare-workboard',requestId:'a19-prepare-'+crypto.randomUUID(),source:{kind:'dayplanning',stateVersion:source.version,lang:'nl',view:{projectId:'P',periodStart:MONDAY,periodEnd:addDays(6),columns:['activity','date','time','hours','people','resources','notes']},ids:state.planningAssignments.map(row=>row.id)}});expect(preparedResponse.status(),await preparedResponse.text()).toBe(201);const prepared=await preparedResponse.json(),recipient='a19-reader@example.test';
+ const signal=new Int32Array(new SharedArrayBuffer(4)),createdAt=new Date().toISOString();
+ const worker=new Worker(new URL('../helpers/a19-pdf-worker.mjs',import.meta.url),{workerData:{...prepared,signal,createdAt}});
+ try{
+   const [midpoint]=await once(worker,'message');
+   expect(midpoint).toEqual({processed:50,total:100});
+   const candidate=structuredClone(source.state);
+   for(const row of candidate.planningAssignments) row.title='CHANGED_DURING_PDF_'+row.id;
+   const written=await request.put('/api/state',{headers:auth(baseURL,company.id),data:{state:candidate,baseVersion:source.version}});
+   expect(written.ok(),await written.text()).toBe(true);
+   const changed=await readState();
+   expect(changed.version).toBeGreaterThan(source.version);
+   expect(changed.state.planningAssignments.filter(row=>row.title.startsWith('CHANGED_DURING_PDF_'))).toHaveLength(100);
+   const done=once(worker,'message');Atomics.store(signal,0,1);Atomics.notify(signal,0);
+   const [{bytes}]=await done;
+   const original=Buffer.from(bytes),text=cwsPdfText(original);
+   expect(text.split('\f').length).toBeGreaterThan(1);
+   expect(text).not.toContain('CHANGED_DURING_PDF');
+   for(let id=1;id<=100;id++)expect(text).toContain('A18BOOK'+String(id).padStart(3,'0'));
+   // Publish the exact same saved version over HTTP after the source write.
+   const published=await post({action:'publish-selection',requestId:'a19-publish-'+crypto.randomUUID(),boardId:prepared.board.boardId,version:prepared.board.version,presentation:prepared.presentation,originalRecipients:[recipient]});
+   expect(published.status(),await published.text()).toBe(201);
+   const publication=await published.json(),url='/api/planboard-revisions?id='+encodeURIComponent(publication.deliveries[0].id)+'&format=pdf';
+   const received=await request.get(url,{headers:{Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':recipient}});
+   expect(received.ok()).toBe(true);
+   // The system-generated publication date can change around midnight.
+   const deliveryText=cwsPdfText(await received.body());
+   const withoutDate=value=>value.replace(/\d{4}-\d{2}-\d{2}(?=\s+Kol)/gi,'');
+   expect(withoutDate(deliveryText)).toBe(withoutDate(text));
+   await info.attach('A19-first-generation-proof',{body:JSON.stringify({midpoint,originalVersion:source.version,changedVersion:changed.version,pages:text.split('\f').length}),contentType:'application/json'});
+ }finally{Atomics.store(signal,0,1);Atomics.notify(signal,0);await worker.terminate();}
 });

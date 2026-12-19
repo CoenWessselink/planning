@@ -1,4 +1,4 @@
-name: CWS Planning R07 release verification
+name: CWS Planning R08 release verification
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - codex/maak-compleet-r05-excel-20261219
       - codex/maak-compleet-r06-login-20261219
       - codex/maak-compleet-r07-20261219
+      - codex/maak-compleet-r08-20261219
     paths-ignore:
       - docs/**
       - "**.md"

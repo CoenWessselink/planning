@@ -26,7 +26,7 @@
   const candidate=scroll?.querySelector('.dp-axis-row'),header=candidate?.closest('.dp-timeline')?.dataset.timeAxis===axis?candidate:null,headerSize=header?(axis==='left'?header.getBoundingClientRect().width:header.getBoundingClientRect().height)/previousScale:axis==='left'?144:92;
   const viewport=Math.max(100,((axis==='left'?scroll?.clientWidth:scroll?.clientHeight)|| (axis==='left'?W.innerWidth:W.innerHeight)||700)/scale-headerSize);
   const position=Math.max(0,(axis==='left'?scroll?.scrollLeft:scroll?.scrollTop)||0)/scale,window=bounds(prefix,position,viewport);
-  const state={id,axis,prefix,info,viewport,window,scale,headerSize};states.delete(id);states.set(id,state);while(states.size>8)states.delete(states.keys().next().value);
+  const state={id,axis,prefix,info,viewport,window,scale,headerSize,rows};states.delete(id);states.set(id,state);while(states.size>8)states.delete(states.keys().next().value);
   info.forEach((row,index)=>row.records.forEach(record=>{record.virtualKey=id;record.virtualIndex=index;}));
   const spacer=(size,side)=>`<div class="dp-virtual-spacer" data-virtual-${side}="" aria-hidden="true" style="${axis==='left'?`width:${size}px;flex:0 0 ${size}px`:`height:${size}px`}"></div>`;
   return `<template data-virtual-window="${id}" data-window-start="${window.start}" data-window-to="${window.to}"></template>`+spacer(prefix[window.start],'before')+rows.slice(window.start,window.to).join('')+spacer(prefix.at(-1)-prefix[window.to],'after');
@@ -43,6 +43,35 @@
    scroller.addEventListener('scroll',onScroll,{passive:true});bindings.set(scroller,onScroll);
   }
  }
+ // During a drag, replacing the whole board would detach the source and
+ // cancel a native gesture. Extend only the exposed edge of the current
+ // window. The regular render restores bounded windowing after the gesture.
+ function extendForDrag(scroller){
+  const marker=scroller.querySelector('template[data-virtual-window]'),state=states.get(marker?.dataset.virtualWindow);
+  if(!state)return;
+  const {prefix,axis,rows,scale}=state,horizontal=axis==='left';
+  const position=(horizontal?scroller.scrollLeft:scroller.scrollTop)/scale;
+  const viewport=(horizontal?scroller.clientWidth:scroller.clientHeight)/scale;
+  const start=Number(marker.dataset.windowStart),to=Number(marker.dataset.windowTo);
+  if(position>prefix[start]+viewport*.25 && position+viewport*1.25<prefix[to])return;
+  const next=bounds(prefix,position,viewport);
+  const size=(spacer,value)=>{
+   if(horizontal){spacer.style.width=value+'px';spacer.style.flexBasis=value+'px';}
+   else spacer.style.height=value+'px';
+  };
+  if(next.start<start){
+   const before=scroller.querySelector('[data-virtual-before]');
+   size(before,prefix[next.start]);
+   before.insertAdjacentHTML('afterend',rows.slice(next.start,start).join(''));
+   marker.dataset.windowStart=next.start;
+  }
+  if(next.to>to){
+   const after=scroller.querySelector('[data-virtual-after]');
+   after.insertAdjacentHTML('beforebegin',rows.slice(to,next.to).join(''));
+   size(after,prefix.at(-1)-prefix[next.to]);
+   marker.dataset.windowTo=next.to;
+  }
+ }
  function logicalRows(root){
   const markers=[...root.querySelectorAll('template[data-virtual-window]')];if(!markers.length)return null;
   return [...root.querySelectorAll('.dp-timeline')].flatMap(timeline=>{const marker=timeline.querySelector(':scope > template[data-virtual-window]');return marker?states.get(marker.dataset.virtualWindow)?.info.flatMap(row=>row.records)||[]:[...timeline.querySelectorAll('[data-assignment-ids]')].filter(node=>node.getClientRects().length);});
@@ -53,5 +82,5 @@
  }
  W.addEventListener?.('beforeprint',()=>{printing=true;W.CWS_DayPlanningBoard?.refresh?.();});
  W.addEventListener?.('afterprint',()=>{printing=false;W.CWS_DayPlanningBoard?.refresh?.();});
- W.CWSPlanboardViewport=Object.freeze({render,bind,logicalRows,reveal});
+ W.CWSPlanboardViewport=Object.freeze({render,bind,logicalRows,reveal,extendForDrag});
 })(globalThis);

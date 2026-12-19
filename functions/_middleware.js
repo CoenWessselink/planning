@@ -14,7 +14,18 @@ export async function onRequest(context) {
       if(['nl','en','de'].includes(lang))reader.searchParams.set('lang',lang);
       return applySecurityHeaders(new Response(null,{status:302,headers:{Location:reader.href,'Cache-Control':'no-store',Vary:'Accept'}}));
     }
-    return applySecurityHeaders(await context.next());
+    const response=applySecurityHeaders(await context.next());
+    // Permit only a credentialed, bodyless status check on the login document.
+    // Keep every other public page and the application on the self-only CSP.
+    if (context.request.method==='GET' && response.ok &&
+        ['https://www.cws-planning.com','https://www.cws-planning.nl'].includes(url.origin) &&
+        /^\/(?:en\/|de\/)?inloggen(?:\/index\.html)?\/?$/.test(url.pathname) &&
+        response.headers.get('Content-Type')?.includes('text/html')) {
+      const csp=response.headers.get('Content-Security-Policy');
+      response.headers.set('Content-Security-Policy', csp.replace("connect-src 'self';",
+        "connect-src 'self' https://planning-cop.pages.dev/api/signin-status;"));
+    }
+    return response;
   } catch (error) {
     const response = new Response(JSON.stringify({ ok: false, error: "Onverwachte serverfout." }), {
       status: 500,

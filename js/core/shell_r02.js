@@ -1,6 +1,12 @@
 var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* User-facing shell; storage implementation is deliberately not UI vocabulary. */
 const CWS_Shell = (() => {
+  window.addEventListener("beforeunload",event=>{
+    const app=window.CWS;
+    if(!app?.isStateReady?.()||app.storageStatus?.localTestMode||!app.hasPendingChanges?.())return;
+    event.preventDefault();
+    event.returnValue="";
+  });
   const subtitles = {
     projecten:CWSL.t("Projectgegevens en uren per afdeling"), gantt:CWSL.t("Taken, fasen, afhankelijkheden en voortgang"),
     capaciteit:CWSL.t("Projectbudget, benodigde uren en verschil"), "capaciteit-dagplanning":CWSL.t("Werk, mensen en middelen"), afdelingsplanning:CWSL.t("Maand, week en dag per afdeling en resource"),

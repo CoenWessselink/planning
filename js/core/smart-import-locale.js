@@ -2,6 +2,34 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+"Ploeg / team": {
+    "en": "Crew / team",
+    "de": "Kolonne / Team"
+  },
+  "Medewerkers": {
+    "en": "Employees",
+    "de": "Mitarbeiter"
+  },
+  "Koppel de ploeg aan één bestaande ploeg uit dit bedrijf.": {
+    "en": "Match the crew to an existing team in this company.",
+    "de": "Ordnen Sie die Kolonne einem vorhandenen Team dieser Firma zu."
+  },
+  "Meerdere ploegen hebben deze naam. Vul de unieke ploeg-ID in.": {
+    "en": "More than one team has this name. Enter the unique team ID.",
+    "de": "Mehrere Teams haben diesen Namen. Geben Sie die eindeutige Team-ID ein."
+  },
+  "Controleer de ploeg. De ploeg, een medewerker of een middel is niet beschikbaar.": {
+    "en": "Check the crew. The team, an employee or an item of equipment is unavailable.",
+    "de": "Prüfen Sie die Kolonne. Das Team, ein Mitarbeiter oder ein Betriebsmittel ist nicht verfügbar."
+  },
+  "De aantallen voor hetzelfde middel verschillen. Controleer de gekozen ploegen en middelen.": {
+    "en": "Quantities for the same equipment differ. Check the selected teams and equipment.",
+    "de": "Die Mengen für dasselbe Betriebsmittel weichen ab. Prüfen Sie die gewählten Teams und Betriebsmittel."
+  },
+  "Koppel elke naam aan één actieve medewerker of één actief middel.": {
+    "en": "Match each name to one active employee or item of equipment.",
+    "de": "Ordnen Sie jeden Namen einem aktiven Mitarbeiter oder Betriebsmittel zu."
+  },
 "Controleer of Werk het projectnummer is.":{"en": "Confirm whether Werk contains the project number.", "de": "Bestätigen Sie, ob Werk die Projektnummer enthält."},
 "Kies de dag die de week van gereedmelding bedoelt.":{"en": "Choose the day represented by the completion week.", "de": "Wählen Sie den Tag der angegebenen Fertigstellungswoche."},
 "Controleer de afdelingsnaam, uren en bestaande verdeling of zet splitsen uit.":{"en": "Check the department name, hours and existing allocation or turn off splitting.", "de": "Prüfen Sie Abteilung, Stunden und bestehende Verteilung oder deaktivieren Sie die Aufteilung."},

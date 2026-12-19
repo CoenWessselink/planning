@@ -10,9 +10,10 @@ function activeNavigation(companyId,route,ids){
   vm.runInContext(source+'\nCWS_Responsive.markActive();',context);
   return nodes.filter(node=>node.attributes['aria-current']==='page').map(node=>node.dataset.mobileApp);
 }
-test('customer phone planning routes retain Capacity as the active primary shortcut',()=>{
-  const ids=['projecten','gantt','capaciteit','instellingen'];
-  for(const route of ['capaciteit-dagplanning','afdelingsplanning','afdelingsplanning-week','afdelingsplanning-maand','afdelingsplanning-dag'])assert.deepEqual(activeNavigation('customer',route,ids),['capaciteit']);
+test('customer phone planning routes highlight Planbord as the active primary shortcut',()=>{
+  const ids=['projecten','gantt','capaciteit','instellingen','capaciteit-dagplanning'];
+  for(const route of ['capaciteit-dagplanning','afdelingsplanning','afdelingsplanning-week','afdelingsplanning-maand','afdelingsplanning-dag'])assert.deepEqual(activeNavigation('customer',route,ids),['capaciteit-dagplanning']);
+  assert.deepEqual(activeNavigation('customer','capaciteit',ids),['capaciteit']);
   assert.deepEqual(activeNavigation('customer','gantt',ids),['gantt']);assert.deepEqual(activeNavigation('customer','instellingen',ids),['instellingen']);
 });
 test('internal planning routes retain More without adding a separate primary shortcut',()=>{

@@ -7,7 +7,12 @@
   let zoom=100,fallback=false,originalStyle=null;
   const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='dps-button';b.textContent=label;b.setAttribute('aria-label',label);b.onclick=fn;controls.append(b);return b;};
   const set=value=>{zoom=Math.max(25,Math.min(200,Math.round(value)));table.style.zoom=zoom/100;output.textContent=zoom+'%';};
-  button('−',()=>set(zoom-25)).setAttribute('aria-label',labels[1]);controls.append(output);button('+',()=>set(zoom+25)).setAttribute('aria-label',labels[2]);button(labels[3],()=>set(100));button(labels[4],()=>set(100*host.clientWidth/Math.max(1,table.getBoundingClientRect().width/(zoom/100))));
+  button('−',()=>set(zoom-25)).setAttribute('aria-label',labels[1]);controls.append(output);button('+',()=>set(zoom+25)).setAttribute('aria-label',labels[2]);button(labels[3],()=>set(100));button(labels[4],()=>{
+    const style=getComputedStyle(host);
+    const available=host.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    // Rounding up a fractional percentage leaves the last column offscreen.
+    set(Math.floor(100*available/Math.max(1,table.getBoundingClientRect().width/(zoom/100))));
+  });
   const fullscreen=button(labels[5],async()=>{if(fallback||document.fullscreenElement===host){await exit();return;}try{if(typeof host.requestFullscreen!=='function')throw Error();await host.requestFullscreen();}catch{originalStyle=host.getAttribute('style');host.style.cssText+=';position:fixed;inset:8px;z-index:99999;background:#fff;padding:12px;overflow:auto;max-height:calc(100vh - 16px)';fallback=true;}sync();});
   function sync(){const expanded=fallback||document.fullscreenElement===host;fullscreen.textContent=expanded?labels[6]:labels[5];fullscreen.setAttribute('aria-label',fullscreen.textContent);fullscreen.setAttribute('aria-pressed',String(expanded));}
   async function exit(){if(document.fullscreenElement===host)await document.exitFullscreen().catch(()=>{});if(fallback){if(originalStyle===null)host.removeAttribute('style');else host.setAttribute('style',originalStyle);fallback=false;}sync();}

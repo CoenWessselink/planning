@@ -52,3 +52,40 @@ test('typed project fields persist once, reject invalid values atomically and re
  const invalid=structuredClone(stored);invalid.projects.byId.P.planWork.projectValues.fDate='2026-02-30';const rejected=await save(db,invalid,3);assert.equal(rejected.status,400);assert.equal((await read(db)).projects.byId.P.planWork.projectValues.fDate,'2026-12-17');
  const archived=M.defineField(stored,{...field,archived:true});const saved=await save(db,archived,3);assert.equal(saved.status,200,await saved.clone().text());assert.equal((await read(db)).projects.byId.P.planWork.projectValues.fDate,'2026-12-17');
 });
+
+test('A44 typed values can only target a linked booking or resource and never change budget, owners or booking hours',async t=>{
+ const {db,state}=await setup(t),D=globalThis.CWS_DayPlanningModel,person={id:'JAN',name:'Jan',type:'employee',active:true,ma:8,di:8,workIntervals:[{start:'08:00',end:'16:00'}]};
+ const booking={id:'fBooking',label:'Aantal',kind:'free',scope:'booking',valueType:'number',binding:'work.action'};
+ const resource={id:'fResource',label:'Vak',kind:'free',scope:'resource',valueType:'text',binding:'work.action'};
+ const hours={id:'fHours',label:'Bronuren',kind:'data',binding:'booking.hours'};
+ let next=M.add(state,{id:'W:ONE',projectId:'P',title:'Tekening',hours:40});
+ next.settings.tables.employees=[person];next.resources={order:['JAN'],byId:{JAN:person}};
+ next=M.update(next,{id:'W:ONE',projectId:'P',patch:{ownerIds:[],resourceIds:['JAN']}});
+ for(const field of [booking,resource,hours])next=M.defineField(next,field);
+ for(const [i,date]of ['2026-12-14','2026-12-15'].entries()){
+   const seed=M.planningSeed(next,'W:ONE',date);assert.deepEqual(seed.employeeIds,['JAN']);
+   const item=D.materialize(next,{...seed,id:'BOOK-'+i,dayPlanningVersion:1,startTime:'08:00',endTime:'12:00',hours:4,requiredPeople:1});
+   assert.equal(D.applyToDraft(next,[item]).ok,true);
+ }
+ const row=M.list(next).find(item=>item.id==='W:ONE'),before=structuredClone(next.planningAssignments);
+ next=M.writeField(next,row,booking,'5,25','BOOK-0');
+ next=M.writeField(next,row,resource,'Lasser','JAN');
+ assert.throws(()=>M.writeField(next,row,hours,32,'BOOK-0'),/WORK_FIELD_READONLY/);
+ assert.throws(()=>M.writeField(next,row,booking,12,'BOOK-missing'),/WORK_TARGET_MISSING/);
+ assert.throws(()=>M.defineField(next,{...booking,scope:'project'}),/WORK_TARGET_CONFLICT/);
+ const saved=await save(db,next);assert.equal(saved.status,200,await saved.clone().text());
+ const stored=await read(db);
+ assert.equal(M.fieldValue(stored,row,booking,{bookingId:'BOOK-0'}),5.25);
+ assert.equal(M.fieldValue(stored,row,booking,{bookingId:'BOOK-1'}),'');
+ assert.equal(M.fieldValue(stored,row,hours,{bookingId:'BOOK-0'}),4);
+ assert.equal(M.fieldValue(stored,row,resource,{resourceId:'JAN'}),'Lasser');
+ assert.equal(M.fieldValue(stored,row,resource,{resourceId:'UNKNOWN'}),'');
+ assert.deepEqual(stored.planningAssignments,before);
+ assert.equal(stored.projects.byId.P.needHours,100);
+ for(const scope of ['booking','resource']){
+   const forged=structuredClone(stored);
+   forged.projects.byId.P.planWork[scope+'Values'].unlinked=scope==='booking'?{fBooking:222}:{fResource:'Tekenen'};
+   const invalid=await save(db,forged,3);assert.equal(invalid.status,400,await invalid.clone().text());
+   assert.deepEqual((await read(db)).projects.byId.P.planWork,stored.projects.byId.P.planWork);
+ }
+});

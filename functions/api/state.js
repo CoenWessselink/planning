@@ -148,6 +148,15 @@ export async function onRequestGet(context) {
           "X-CWS-Chunked-Manifest": "1"
         });
       }
+      // Project and department filtering has already run. Compress only the
+      // exact body the requesting client may read. Keep old clients on JSON.
+      if(context.request.headers.get("X-CWS-State-Stream")==="gzip"&&resolved.raw?.length>=131072&&typeof CompressionStream==="function"){
+        const stream=new Response(resolved.raw).body.pipeThrough(new CompressionStream("gzip"));
+        return rawStateResponse(stream,200,{
+          ...headers,"X-CWS-Chunked-Manifest":"0","X-CWS-State-Stream":"gzip",
+          "Content-Type":"application/gzip","Cache-Control":"private, no-store, no-transform"
+        });
+      }
       return rawStateResponse(resolved.raw || "", 200, {
         ...headers,
         "X-CWS-Chunked-Manifest": "0"

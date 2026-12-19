@@ -3,6 +3,88 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+  "Hele nachtdienst": {
+    "en": "Entire night shift",
+    "de": "Gesamte Nachtschicht"
+  },
+  "Dagdeel": {
+    "en": "Daily segment",
+    "de": "Tagesabschnitt"
+  },
+  "Lokale klokuren per kalenderdag": {
+    "en": "Local clock hours per calendar day",
+    "de": "Lokale Uhrzeiten je Kalendertag"
+  },
+  "Einddatum": {
+    "en": "End date",
+    "de": "Enddatum"
+  },
+  "Totaal": {
+    "en": "Total",
+    "de": "Gesamt"
+  },
+  "Controleer beide dagen van de nachtdienst. Wijzig de periode via de hele nachtdienst.": {
+    "en": "Check both days of the night shift. Edit the period for the entire shift.",
+    "de": "Prüfen Sie beide Tage der Nachtschicht. Bearbeiten Sie den Zeitraum für die gesamte Schicht."
+  },
+  "De totale werkbehoefte blijft behouden. Controleer de uren per dag voor het opslaan.": {
+    "en": "The total work requirement is preserved. Check the daily hours before saving.",
+    "de": "Der Gesamtbedarf bleibt erhalten. Prüfen Sie die täglichen Stunden vor dem Speichern."
+  },
+  "Sla de wijzigingen aan dit werkpakket eerst op.": {
+    "en": "Save your changes to this work package first.",
+    "de": "Speichern Sie zuerst die Änderungen an diesem Arbeitspaket."
+  },
+  "Vul meer dan nul resterende mensuren in.": {
+    "en": "Enter more than zero remaining person-hours.",
+    "de": "Geben Sie mehr als null verbleibende Personenstunden ein."
+  },
+  "Oorspronkelijke werkbehoefte": {
+    "en": "Original work requirement",
+    "de": "Ursprünglicher Arbeitsbedarf"
+  },
+  "Ingeplande mensuren": {
+    "en": "Scheduled person-hours",
+    "de": "Geplante Personenstunden"
+  },
+  "Alleen de opgegeven resterende uitvoering gaat naar het nieuwe werkpakket. Gewerkte uren blijven bij het origineel.": {
+    "en": "Only the remaining work you entered moves to the new work package. Hours worked stay on the original.",
+    "de": "Nur die angegebene Restarbeit wird ins neue Arbeitspaket übernommen. Die geleisteten Stunden bleiben im ursprünglichen Paket."
+  },
+  "Boven de oorspronkelijke werkbehoefte": {
+    "en": "Above the original work requirement",
+    "de": "Über dem ursprünglichen Arbeitsbedarf"
+  },
+  "Behoud op origineel + restwerk": {
+    "en": "Retained on original + remaining work",
+    "de": "Im Original verbleibend + Restarbeit"
+  },
+  "Daggrenzen en tijdstap": {
+    "en": "Day range and time step",
+    "de": "Tagesgrenzen und Zeitschritt"
+  },
+  "Begin van de dag": {
+    "en": "Start of day",
+    "de": "Tagesbeginn"
+  },
+  "Einde van de dag": {
+    "en": "End of day",
+    "de": "Tagesende"
+  },
+  "Tijdstap in minuten": {
+    "en": "Time step in minutes",
+    "de": "Zeitschritt in Minuten"
+  },
+  "Deze persoonlijke weergave wijzigt geen roosters. Boekingen buiten de daggrenzen blijven zichtbaar.": {
+    "en": "This personal view leaves working schedules unchanged. Bookings outside the day range remain visible.",
+    "de": "Diese persönliche Ansicht ändert keine Dienstpläne. Buchungen außerhalb der Tagesgrenzen bleiben sichtbar."
+  },
+  "Kies een einde na het begin van de dag.": {
+    "en": "Choose an end later than the start of the day.",
+    "de": "Wählen Sie ein Ende nach dem Tagesbeginn."
+  }
+});
+  window.CWSLocale?.register({
     "Dagconflict": {en:"Daily conflict", de:"Tageskonflikt"},
     "Onvolledig": {en:"Incomplete", de:"Unvollständig"},
     "bekend": {en:"known", de:"bekannt"},

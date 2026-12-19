@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { createServer } from "node:http";
 import { readFile, readdir, rm, stat } from "node:fs/promises";
 import { mkdirSync, existsSync, appendFileSync } from "node:fs";
@@ -223,7 +224,7 @@ async function handleApi(nodeRequest, nodeResponse, url, relative) {
     nodeResponse.statusMessage = result.statusText || nodeResponse.statusMessage;
     setNodeHeaders(nodeResponse, result);
     if (method === "HEAD" || result.status === 204 || result.status === 304) nodeResponse.end();
-    else {const bytes=Buffer.from(await result.arrayBuffer());recordWire(nodeRequest,{type:"response-body",status:result.status,contentEncoding:result.headers.get("content-encoding")||"identity",encodedBodyBytes:bytes.length,socketAlreadyDestroyed:nodeResponse.destroyed});nodeResponse.end(bytes);}
+    else {const bytes=Buffer.from(await result.arrayBuffer());recordWire(nodeRequest,{type:"response-body",status:result.status,contentEncoding:result.headers.get("content-encoding")||result.headers.get("X-CWS-State-Stream")||"identity",encodedBodyBytes:bytes.length,socketAlreadyDestroyed:nodeResponse.destroyed});nodeResponse.end(bytes);}
   } catch (error) {
     nodeResponse.writeHead(Number(error?.status || 500), { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...SECURITY_HEADERS });
     nodeResponse.end(JSON.stringify({ ok:false, error:error?.message || String(error), code:error?.code || "LOCAL_SERVER_ERROR" }));
@@ -262,16 +263,20 @@ async function handleStatic(nodeRequest, nodeResponse, url) {
       }
       partial = true;
     }
+    const compress=args.has("gzip-static")&&!partial&&data.length>=1024&&nodeRequest.method==="GET"&&
+      [".js",".css",".html",".json",".svg"].includes(extension)&&/\bgzip\b/.test(nodeRequest.headers["accept-encoding"]||"");
+    const payload=compress?gzipSync(data):data;
     nodeResponse.writeHead(partial ? 206 : 200, {
+      ...(compress?{"Content-Encoding":"gzip","Vary":"Accept-Encoding"}:{}),
       "Content-Type":contentTypes.get(extension) || "application/octet-stream",
-      "Content-Length":String(partial ? end - start + 1 : data.length),
+      "Content-Length":String(partial ? end - start + 1 : payload.length),
       "Accept-Ranges":"bytes",
       ...(partial ? {"Content-Range":`bytes ${start}-${end}/${data.length}`} : {}),
       "Cache-Control":extension === ".html" ? "no-store" : "public, max-age=300",
       ...SECURITY_HEADERS,
       ...(pathname==="/assets/website/cws-logo-mail.png" ? {"Cross-Origin-Resource-Policy":"cross-origin"} : {})
     });
-    nodeResponse.end(nodeRequest.method === "HEAD" ? undefined : partial ? data.subarray(start, end + 1) : data);
+    nodeResponse.end(nodeRequest.method === "HEAD" ? undefined : partial ? data.subarray(start, end + 1) : payload);
   } catch (_) {
     nodeResponse.writeHead(404, { "Content-Type":"text/plain; charset=utf-8", ...SECURITY_HEADERS });
     nodeResponse.end("Not found");

@@ -280,3 +280,82 @@ test('typed resource staffing needs persist and invalid type or unit cannot chan
  const {db,state,version}=await setup(t);state.resources.byId.LB1.unit='stuk';state.planningAssignments[0].resourceRequirements=[{id:'crane-needed',type:'machine',resourceId:'LB1',quantity:1,unit:'stuk',startTime:'09:00',endTime:'12:00'}];let response=await save(db,state,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db);assert.deepEqual(loaded.planningAssignments[0].resourceRequirements,state.planningAssignments[0].resourceRequirements);
  for(const patch of [{type:'tool'},{unit:'kg'},{resourceId:'UNKNOWN'}]){const bad=copy(loaded);Object.assign(bad.planningAssignments[0].resourceRequirements[0],patch);response=await save(db,bad,version+1);assert.equal(response.status,409,await response.clone().text());assert.equal((await read(db)).planningAssignments[0].resourceRequirements[0].type,'machine');}
 });
+
+test('A20 rejects orphan days, forged intervals and partial moves, and preserves both records after a failed night edit',async t=>{
+  const {db,state,version}=await setup(t);
+  const item=M.normalize({id:'NIGHT8',projectId:'P1',departmentId:'D1',title:'Night shift',dayPlanningVersion:1,
+    date:'2026-12-07',startTime:'22:00',endTime:'04:00',hours:6,employeeIds:[],resourceBookings:[]});
+  state.planningAssignments.push(...M.splitNightShift(state,item));
+  const created=await save(db,state,version);assert.equal(created.status,200,await created.text());
+  const stored=await read(db);
+  for(const change of [
+    rows=>rows.pop(),
+    rows=>delete rows.at(-1).nightShift,
+    rows=>rows.at(-1).date='2026-12-09',
+    rows=>rows.at(-2).endTime='23:30',
+    rows=>rows.at(-1).nightShift.startDate='2026-12-06',
+    rows=>rows.at(-1).status='geannuleerd',
+    rows=>rows.at(-1).nightShift.extra=true,
+    rows=>rows.at(-1).departmentId='D2',
+    rows=>rows.at(-1).projectId='P2'
+  ]){
+    const draft=copy(stored);change(draft.planningAssignments);
+    const rejected=await save(db,draft,version+1);
+    assert.equal(rejected.status,409,await rejected.clone().text());
+    assert.equal((await jsonBody(rejected)).code,'NIGHT_SHIFT_INVALID');
+    assert.deepEqual(await read(db),stored);
+  }
+  const changed=M.changeNightShift(stored,'NIGHT8_nacht',{startDate:'2026-12-08',endDate:'2026-12-09',startTime:'21:00',endTime:'03:00'});
+  assert.equal(M.applyToDraft(stored,changed).ok,true);
+  const saved=await save(db,stored,version+1);assert.equal(saved.status,200,await saved.text());
+  const actual=await read(db);
+  assert.deepEqual(M.nightParts(actual,'NIGHT8').map(row=>[row.date,row.hours]),[['2026-12-08',3],['2026-12-09',3]]);
+});
+
+test('A22 team changes, resource rename and archive retain the original deployment and exact access and invitation records',async t=>{
+  const {db,state,version}=await setup(t);
+  const viewer=await putUser(request(db,'/api/users',{method:'PUT',body:{email:EMPLOYEE,role:'viewer',displayName:'Jan',active:true}}));
+  assert.equal(viewer.status,200,await viewer.text());
+  await db.prepare(`INSERT INTO cws_invitations(id,company_id,email,display_name,role,token_hash,expires_at,created_by)
+     VALUES('test-invite-a22','internal','unregistered@example.test','Piet','viewer','fixture-a22','2099-12-30','admin@example.test')`).run();
+  const access=async()=>{
+    const result={};
+    for(const table of ['app_users','app_user_departments','cws_memberships','cws_project_members','cws_board_participants',
+      'cws_invitations','cws_board_invitations','cws_planning_shares','cws_planboard_deliveries','cws_service_mail']){
+      const rows=(await db.prepare('SELECT * FROM '+table).all()).results;
+      result[table]=rows.map(({last_seen_at,...authorization})=>authorization);
+    }
+    return result;
+  };
+  state.resources.byId.Jan.email=EMPLOYEE;
+  state.resources.byId.Piet.email='unregistered@example.test';
+  state.settings.datasets.teams={order:['INSTALL'],byId:{INSTALL:{name:'Montage A',employeeIds:['Jan'],resourceBookings:[{resourceId:'LB1',quantity:1}]}}};
+  state.planningAssignments[0]=globalThis.CWSPlanboardTeams.attach(state,state.planningAssignments[0],'INSTALL');
+  const before=await access();
+  assert.ok(before.cws_invitations.some(row=>row.id==='test-invite-a22'&&row.status==='pending'));
+  assert.ok(before.cws_memberships.some(row=>row.email===EMPLOYEE&&row.role==='viewer'));
+  let v=version;
+  const persist=async next=>{
+    const response=await save(db,next,v++);assert.equal(response.status,200,await response.text());
+    assert.deepEqual(await access(),before);
+    return read(db);
+  };
+  const initial=await persist(state),bookings=copy(initial.planningAssignments),totals=M.metrics(initial);
+  const replacement=copy(initial),crew=replacement.settings.datasets.teams.byId.INSTALL;
+  Object.assign(crew,{name:'Montage B',employeeIds:['Piet'],resourceBookings:[{resourceId:'LB2',quantity:1}]});
+  replacement.resources.byId.LB1.name='Lasbank vernieuwd';
+  const afterChange=await persist(replacement);
+  assert.deepEqual(afterChange.planningAssignments,bookings);
+  afterChange.settings.datasets.teams.byId.INSTALL.active=false;
+  afterChange.resources.byId.LB1.active=false;
+  const archived=await persist(afterChange);
+  assert.deepEqual(archived.planningAssignments,bookings);
+  assert.equal(archived.planningAssignments[0].teamSnapshots[0].name,'Montage A');
+  assert.deepEqual(archived.planningAssignments[0].employeeIds,['Jan']);
+  assert.deepEqual(archived.planningAssignments[0].resourceBookings,[{resourceId:'LB1',quantity:1}]);
+  assert.equal(M.metrics(archived).assignedHours,totals.assignedHours);
+  assert.equal(M.metrics(archived).machineHours,totals.machineHours);
+  assert.deepEqual(M.crews(archived),[]);
+  assert.equal((await getState(request(db,'/api/state?payload=raw-state',{email:'unregistered@example.test'}))).status,403);
+  assert.deepEqual(await access(),before);
+});

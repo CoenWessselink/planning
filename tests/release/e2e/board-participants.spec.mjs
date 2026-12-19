@@ -142,6 +142,20 @@ test('A45 A47 a named reader can rotate and scroll a wide board, zoom, fit and l
     expect(await host.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     await control('Normaal').tap();
     await checkDefault();
+    // Repeat on a physical tablet-sized viewport. The same invitation,
+    // revision, rights and zoom remain active across a second rotation.
+    await reader.setViewportSize({width:768,height:1024});
+    await checkDefault();
+    await control('Inzoomen').tap();
+    await reader.setViewportSize({width:1024,height:768});
+    await expect(zoom).toHaveText('125%');
+    await control('Uitzoomen').tap();
+    await checkDefault();
+    await control('Passend').tap();
+    expect(await host.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await reader.setViewportSize({width:768,height:1024});
+    await control('Normaal').tap();
+    await checkDefault();
     await info.attach('A45-A47-reader-geometry',{body:JSON.stringify(geometry),contentType:'application/json'});
     expect(mutations).toEqual([]);
     expect(await readBoard()).toEqual(before);

@@ -303,7 +303,7 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await page.evaluate(()=>document.fonts.ready);
     await noHorizontalOverflow(page);
     const open=page.locator('[data-screen-link]');
-    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261219-r10';
+    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261219-r11';
     await expect(open).toHaveAttribute('href',fullImage);
     await open.focus();
     await page.keyboard.press('Enter');
@@ -316,4 +316,36 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await expect(dialog).toBeHidden();
     await expect(open).toBeFocused();
   }
+});
+
+for(const [lang,prefix,width,title] of [
+  ['nl','',1440,'Twee projecten op één planbord'],
+  ['en','/en',320,'Two projects on one planning board'],
+  ['de','/de',390,'Zwei Projekte auf einer Plantafel']
+])test('P30 multi-project board and mobile Gantt open their actual images with focus return · '+lang,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.goto(prefix ? prefix+'/' : '/website/');
+  const section=page.locator('.release-planboard-section');
+  await expect(section.getByRole('heading',{name:title})).toBeVisible();
+  for(const path of ['/demo/','/functies/modules/planbord/','/functies/modules/gantt/'])
+    await expect(section.locator('a[href="'+prefix+path+'"]')).toBeVisible();
+  for(const [kind,asset,w,h] of [['board','planbord',1440,1360],['mobile','gantt-mobile',390,844]]){
+    const link=section.locator('[data-product-view="'+kind+'"]');
+    const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261219-r11';
+    await expect(link).toHaveAttribute('href',src);
+    await link.scrollIntoViewIfNeeded();
+    expect((await link.boundingBox()).width).toBeGreaterThan(width===1440&&kind==='board'?650:200);
+    await link.click();
+    const dialog=page.locator('.screen-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('img')).toHaveAttribute('src',src);
+    await expect.poll(()=>dialog.locator('img').evaluate(i=>[i.naturalWidth,i.naturalHeight])).toEqual([w,h]);
+    await expect(dialog.getByRole('button')).toBeInViewport({ratio:.95});
+    await noHorizontalOverflow(page);
+    if(kind==='board')await page.keyboard.press('Escape');
+    else await dialog.getByRole('button').click();
+    await expect(dialog).toBeHidden();
+    await expect(link).toBeFocused();
+  }
+  await noHorizontalOverflow(page);
 });

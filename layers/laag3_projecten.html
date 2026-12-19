@@ -4,13 +4,16 @@
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
-<link rel="stylesheet" href="../css/planboard-grid.css?v=20261214-planbord-r1"/>
+<link rel="stylesheet" href="../css/planboard-grid.css?v=20261219-r08-final"/>
 <script defer src="../js/core/free-board-print.js?v=20261214-planbord-r1"></script>
 <script defer src="../js/core/planboard-sharing.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-fields.js?v=20261213-upgrade-r02"></script>
 <script defer src="../js/core/planboard-excel.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261218-r04-final"></script>
+<script defer src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
+<script defer src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
+<script defer src="../js/core/dayplanning_dialogs.js?v=20261219-r08-final"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261219-r08-final"></script>
 <link rel="stylesheet" href="../css/personal-work.css?v=20261213-upgrade-r02"/>
 <script defer src="../js/core/personal-work.js?v=20261213-upgrade-r02"></script>
 <style>
@@ -168,7 +171,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>

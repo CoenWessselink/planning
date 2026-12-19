@@ -285,17 +285,17 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261218-r04-final"></script>
 <link rel="stylesheet" href="../css/dayplanning-dialogs.css?v=20261213-upgrade-r02">
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script src="../js/core/dayplanning_locale.js?v=20261219-r10"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261219-r08-final"></script>
 <script src="../js/core/activity-details-model.js?v=20261219-r10"></script>
-<script src="../js/core/dayplanning_model.js?v=20261218-r04-final"></script>
-<script src="../js/core/dayplanning_dialogs.js?v=20261219-r10"></script>
+<script src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261219-r08-final"></script>
 <script src="../js/core/sector-templates.js?v=20261216-revision-login-templates"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
@@ -1164,6 +1164,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       statePath: "settings.tables.addresses",
       columns: [
         { key:"label", label:CWSL.t("Label") },
+        { key:"client", label:CWSL.t("Opdrachtgever") },
         { key:"street", label:CWSL.t("Straat") },
         { key:"zip", label:CWSL.t("Postcode") },
         { key:"city", label:CWSL.t("Plaats") },
@@ -1704,6 +1705,11 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const update=()=>{const dark=controls.theme.value==="dark",grid=controls.grid.value==="true";preview.style.background=dark?"#142e34":"#fff";preview.style.color=dark?"#eff7f5":"#173c3d";preview.querySelectorAll("th,td").forEach(cell=>{cell.style.padding=controls.density.value==="comfortable"?"12px":"6px";cell.style.borderBottom=grid?"1px solid #9aafac":"0";});};Object.values(controls).forEach(input=>input.addEventListener("input",update));update();root.append(preview);
     }
     UI.openModal({title:isDisplay?CWSL.t("Weergave"):CWSL.t("Algemeen"),subtitle:isDisplay?CWSL.t("Thema, dichtheid en raster voor het programma"):CWSL.t("Taal- en datumvoorkeuren; de planning houdt haar bestaande datums"),contentEl:root,actions:[
+      ...(!isDisplay&&CWS.hasPermission("admin_settings")?[
+        {label:settingsText("Standaard bedrijfsweergave"),onClick:({close})=>{close();openPreferencePanel("weergave");}},
+        {label:settingsText("Bestaande profielregistraties"),onClick:({close})=>{close();openModule("profiel");}},
+        ...(!portalInUse()?[{label:CWSL.t("Klantportaal"),onClick:({close})=>{close();openModule("portaal");}}]:[])
+      ]:[]),
       {label:CWSL.t("Alle records"),onClick:({close})=>{close();openDsModal(isDisplay?"weergave":"locale");}},
       {label:CWSL.t("Sluiten")},{label:CWSL.t("Opslaan"),primary:true,onClick:async({close})=>{
         if(!CWS.hasPermission("admin_settings"))return;
@@ -1722,8 +1728,12 @@ let editCtx = { mode:"new", sec:"", id:"" };
     ]});
   }
 
-  const groupedSettingsCopy={"Onderdelen": {"en": "Sections", "de": "Bereiche"}, "Kalenders": {"en": "Calendars", "de": "Kalender"}, "Middelen en machines": {"en": "Equipment and machines", "de": "Betriebsmittel und Maschinen"}, "Deelnemers & rechten": {"en": "Participants & permissions", "de": "Teilnehmer & Rechte"}, "Projectinstellingen": {"en": "Project settings", "de": "Projekteinstellungen"}, "Delen & toegang": {"en": "Sharing & access", "de": "Freigaben & Zugriff"}, "Geavanceerd": {"en": "Advanced", "de": "Erweitert"}, "Bedrijfsgegevens": {"en": "Company details", "de": "Unternehmensdaten"}, "Individuele werkweken": {"en": "Individual work weeks", "de": "Individuelle Arbeitswochen"}, "Aanvullende datumregels": {"en": "Additional date rules", "de": "Zusätzliche Datumsregeln"}, "Deelnemers beheren": {"en": "Manage participants", "de": "Teilnehmer verwalten"}, "Rechtenmatrix": {"en": "Permission matrix", "de": "Rechtematrix"}, "Rollenafspraken": {"en": "Role descriptions", "de": "Rollenbeschreibungen"}, "Algemene bedrijfsinstellingen": {"en": "General company settings", "de": "Allgemeine Unternehmenseinstellungen"}, "Bestaande profielregistraties": {"en": "Existing profile records", "de": "Vorhandene Profildatensätze"}, "Bedrijfsbeveiligingsafspraken": {"en": "Company security policies", "de": "Sicherheitsregeln des Unternehmens"}, "Standaard bedrijfsweergave": {"en": "Default company appearance", "de": "Standardansicht des Unternehmens"}, "Bewaarde eigen instellingen": {"en": "Saved custom settings", "de": "Gespeicherte eigene Einstellungen"}, "Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.": {"en": "Company settings are available to administrators. Your own preferences are in your account.", "de": "Unternehmenseinstellungen sind für Administratoren verfügbar. Eigene Einstellungen finden Sie in Ihrem Konto."}};
+  const groupedSettingsCopy={"Zonder opdrachtgever":{"en":"Without a client","de":"Ohne Auftraggeber"},"Onderdelen": {"en": "Sections", "de": "Bereiche"}, "Kalenders": {"en": "Calendars", "de": "Kalender"}, "Middelen en machines": {"en": "Equipment and machines", "de": "Betriebsmittel und Maschinen"}, "Deelnemers & rechten": {"en": "Participants & permissions", "de": "Teilnehmer & Rechte"}, "Projectinstellingen": {"en": "Project settings", "de": "Projekteinstellungen"}, "Delen & toegang": {"en": "Sharing & access", "de": "Freigaben & Zugriff"}, "Geavanceerd": {"en": "Advanced", "de": "Erweitert"}, "Bedrijfsgegevens": {"en": "Company details", "de": "Unternehmensdaten"}, "Individuele werkweken": {"en": "Individual work weeks", "de": "Individuelle Arbeitswochen"}, "Aanvullende datumregels": {"en": "Additional date rules", "de": "Zusätzliche Datumsregeln"}, "Deelnemers beheren": {"en": "Manage participants", "de": "Teilnehmer verwalten"}, "Rechtenmatrix": {"en": "Permission matrix", "de": "Rechtematrix"}, "Rollenafspraken": {"en": "Role descriptions", "de": "Rollenbeschreibungen"}, "Algemene bedrijfsinstellingen": {"en": "General company settings", "de": "Allgemeine Unternehmenseinstellungen"}, "Bestaande profielregistraties": {"en": "Existing profile records", "de": "Vorhandene Profildatensätze"}, "Bedrijfsbeveiligingsafspraken": {"en": "Company security policies", "de": "Sicherheitsregeln des Unternehmens"}, "Standaard bedrijfsweergave": {"en": "Default company appearance", "de": "Standardansicht des Unternehmens"}, "Bewaarde eigen instellingen": {"en": "Saved custom settings", "de": "Gespeicherte eigene Einstellungen"}, "Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.": {"en": "Company settings are available to administrators. Your own preferences are in your account.", "de": "Unternehmenseinstellungen sind für Administratoren verfügbar. Eigene Einstellungen finden Sie in Ihrem Konto."}};
   const settingsText=text=>groupedSettingsCopy[text]?.[CWSL.get?.()]|| (groupedSettingsCopy[text]?text:CWSL.t(text));
+  function portalInUse(){
+    const state=CWS.getState(),data=state.settings?.datasets?.portalInvites;
+    return !!(state.company?.portalEnabled||state.portalInvites?.length||data?.order?.length||Object.keys(data?.byId||{}).length);
+  }
   function renderSettingsCatalog(){
     const root=document.getElementById("settingsCatalog");if(!root)return;
     const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
@@ -1735,18 +1745,18 @@ let editCtx = { mode:"new", sec:"", id:"" };
       ["Middelen en machines",["middelen","machines"]],
       ["Kalenders",["bedrijfskalender","werkweek","kalender"]],
       ["Deelnemers & rechten",["gebruikers","rechten","rollen"]],
-      ["Opdrachtgevers",["opdrachtgevers","contactpersonen","adressen"]],
+      ["Opdrachtgevers",["opdrachtgevers"]],
       ["Projectinstellingen",["projecteig","categorieen","labels","statussen"]],
       ["Planning",["fasen","kolommen"]],
       ["Capaciteit",["capaciteit"]],
-      ["Delen & toegang",["portaal"]],
-      ["Geavanceerd",["algemeen","io","integraties","audit","databeheer","profiel","beveiliging","weergave","eigeninstellingen"]]
+      ["Delen & toegang",portalInUse()?["portaal"]:[]],
+      ["Geavanceerd",["algemeen","io","integraties","audit","databeheer","beveiliging","eigeninstellingen"]]
     ];
     const titles={eigeninstellingen:"Bewaarde eigen instellingen",bedrijf:"Bedrijfsgegevens",logo:"Bedrijfslogo",werknemers:"Medewerkers",bedrijfskalender:"Bedrijfskalender",werkweek:"Individuele werkweken",kalender:"Aanvullende datumregels",gebruikers:"Deelnemers beheren",rechten:"Rechtenmatrix",rollen:"Rollenafspraken",projecteig:"Projecteigenschappen",categorieen:"Projectcategorieën",labels:"Labels",fasen:"Templates – Taken & Fasen",portaal:"Klantportaal",audit:"Wijzigingshistorie",databeheer:"Data beheer",algemeen:"Algemene bedrijfsinstellingen",profiel:"Bestaande profielregistraties",beveiliging:"Bedrijfsbeveiligingsafspraken",weergave:"Standaard bedrijfsweergave"};
     root.replaceChildren();
     if(!admin){const notice=document.createElement("p");notice.textContent=settingsText("Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.");root.append(notice);return;}
     for(const [title,ids] of groups){
-      const matching=ids.map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([,name])=>(name+' '+settingsText(title)).toLocaleLowerCase("nl-NL").includes(query));
+      const matching=ids.map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([id,name])=>(name+' '+settingsText(title)+(id==="opdrachtgevers"?" "+TABLES.contactpersonen.title+" "+TABLES.adressen.title:"")).toLocaleLowerCase("nl-NL").includes(query));
       if(!matching.length)continue;
       const section=document.createElement(title==="Geavanceerd"?"details":"section");section.dataset.settingsGroup=title;
       const heading=document.createElement(title==="Geavanceerd"?"summary":"h2");heading.textContent=settingsText(title);if(query&&title==="Geavanceerd")section.open=true;
@@ -1879,7 +1889,23 @@ let editCtx = { mode:"new", sec:"", id:"" };
     side.hidden=tiles.hidden=false;content.append(side,tiles);
     return UI.openModal({title:settingsText("Bewaarde eigen instellingen"),contentEl:content,onClose:()=>{side.hidden=tiles.hidden=true;host.append(side,tiles);},actions:[{label:CWSL.t("Sluiten")}]});
   }
-  function openModule(moduleId){
+  function clientTabs(table,initialClient){
+    const name=row=>String(row?.client||row?.company||'').trim();
+    const key=value=>value?'client:'+value:'none';
+    return {
+      filters:{
+        label:CWSL.t("Opdrachtgevers"),initialId:initialClient?key(initialClient):'all',
+        match:(row,id)=>id==='all'||key(name(row))===id,
+        getItems:(rows,state)=>[
+          {id:"all",label:CWSL.t("Alle")},
+          ...[...new Set([...(state.settings?.tables?.clients||[]).map(r=>String(r.name||"").trim()),...rows.map(name)])].filter(Boolean).map(value=>({id:key(value),label:value})),
+          {id:'none',label:settingsText("Zonder opdrachtgever")}
+        ]
+      },
+      onCreate:({filterValue,addRow})=>addRow({...table.defaultRow(),client:filterValue.startsWith("client:")?filterValue.slice(7):""})
+    };
+  }
+  function openModule(moduleId,initialClient=""){
     if(moduleId==="eigeninstellingen")return openLegacySettings();
     if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
@@ -1896,6 +1922,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       ensureDatasets();
       const t = TABLES[moduleId];
       const extraButtons = [];
+      if(moduleId==="opdrachtgevers")for(const id of ["contactpersonen","adressen"])extraButtons.push({label:TABLES[id].title,act:id});
       if(moduleId==="kalender") extraButtons.push({ label:CWSL.t("Open kalender"), act:"openNonWork", primary:true });
       if(moduleId==="werknemers") extraButtons.push({ label:CWSL.t("Werkweek & kalender"), act:"openWorkweek" });
       if(moduleId==="bedrijf") extraButtons.push({ label:CWSL.t("Logo uploaden"), act:"openLogo", primary:true });
@@ -1903,6 +1930,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return UI.openTableManager({
         title: t.title,
         subtitle: moduleId==="afdelingen" ? CWSL.t("Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren.") : moduleId==="rollen" ? CWSL.t("Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten.") : moduleId==="beveiliging" ? CWSL.t("Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider.") : moduleId==="integraties" ? CWSL.t("Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding.") : moduleId==="kalender" ? CWSL.t("Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel.") : CWSL.t("Instellingen – Standaard tabellen"),
+        ...(["contactpersonen","adressen"].includes(moduleId)?clientTabs(t,initialClient):{}),
+        ...(moduleId==="opdrachtgevers"?{onOpenRow:({row})=>{
+          const name=String(row.name||"").trim();if(!name)return;
+          UI.openModal({title:CWSL.t("Opdrachtgever"),subtitle:name,contentEl:document.createElement("div"),actions:[
+            ...["contactpersonen","adressen"].map(id=>({label:TABLES[id].title,onClick:({close})=>{close();openModule(id,name);}})),
+            {label:CWSL.t("Sluiten")}
+          ]});
+        }}:{}),
         ...(moduleId==='afdelingen'?{onOpenRow:({row})=>window.parent.CWSPlanningCalendars?.openProperties({kind:'department',id:String(row.id)})}:{}),
         tableKey: t.tableKey,
         statePath: t.statePath,
@@ -1911,6 +1946,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         ...(moduleId==='werknemers'?{createLabel:CWSL.t('+ Werknemer'),onCreate:openEmployeeCreate,filters:employeeFilters(),canEdit:()=>CWS.hasPermission('admin_settings')}:{}),
         extraButtons,
         onAction: (act,dialog) => {
+          if(moduleId==="opdrachtgevers"&&["contactpersonen","adressen"].includes(act)){dialog.close();return openModule(act);}
           if(act==="openNonWork"){ try{ openNonWorkCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openWorkweek"){ try{ openWorkweekCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openLogo"){ try{ openLogoModal(); }catch(e){ console.error(e); } }

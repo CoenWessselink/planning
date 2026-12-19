@@ -1,7 +1,7 @@
 // Bounded, identity-aware differences used by history and recovery previews.
 // Derived demand and browser navigation are excluded from the human change log.
 const OMIT=new Set(['ui','meta','auditLog','gantt','user']);
-const FIELD_LABELS={name:'Naam',start:'Start',end:'Einde',needHours:'Benodigde uren',hours:'Uren',manualHours:'Uren',department:'Afdeling',status:'Status',progress:'Voortgang',note:'Opmerking',notes:'Opmerking',colorKey:'Kleur',barShape:'Balkvorm',predecessor:'Afhankelijkheid','$order':'Volgorde'};
+const FIELD_LABELS={employeeIds:'Medewerkers',resourceIds:'Middelen',ownerIds:'Verantwoordelijken',name:'Naam',start:'Start',end:'Einde',needHours:'Benodigde uren',hours:'Uren',manualHours:'Uren',department:'Afdeling',status:'Status',progress:'Voortgang',note:'Opmerking',notes:'Opmerking',colorKey:'Kleur',barShape:'Balkvorm',predecessor:'Afhankelijkheid','$order':'Volgorde'};
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const own=(x,k)=>x!=null&&Object.hasOwn(x,k);
 function display(value,max=1000){
@@ -10,21 +10,33 @@ function display(value,max=1000){
   if(raw?.length>max)return{value:raw.slice(0,max)+'…',truncated:true};
   return{value:value??null};
 }
-function identity(path){
+function assignmentIndex(state){
+  return new Map((Array.isArray(state?.planningAssignments)?state.planningAssignments:[]).filter(row=>typeof row?.id==='string'&&row.id).map(row=>[row.id,row]));
+}
+function identity(path,oldRows,newRows){
   let projectId='',taskId='';
   if(path[0]==='projects'&&path[1]==='byId')projectId=path[2]||'';
   if(path[0]==='ganttV2'&&path[1]==='byProject'){
     projectId=path[2]||'';
     if(['rows','sched'].includes(path[3])&&path[4]!=='$order')taskId=path[4]||'';
   }
+  if(path[0]==='planningAssignments'&&path[1]&&path[1]!=='$order'){
+    const a=oldRows.get(path[1]),b=newRows.get(path[1]),row=b||a;
+    // Keep cross-project transfers in the company audit only.
+    if(!(a&&b&&a.projectId!==b.projectId)&&typeof row?.projectId==='string'&&row.projectId){
+      projectId=row.projectId;
+      if(typeof row.ganttTaskId==='string')taskId=row.ganttTaskId;
+    }
+  }
   return{projectId,taskId};
 }
 export function stateDifferences(before={},after={}, {limit=100,maxValueLength=1000,maxBytes=11000}={}){
+  const oldRows=assignmentIndex(before),newRows=assignmentIndex(after);
   const changes=[];let totalChanges=0,bytes=0;
   function record(path,a,b){
     totalChanges++;
     if(changes.length>=limit)return;
-    const old=display(a,maxValueLength),next=display(b,maxValueLength),ids=identity(path);
+    const old=display(a,maxValueLength),next=display(b,maxValueLength),ids=identity(path,oldRows,newRows);
     const item={path:path.join('.'),field:FIELD_LABELS[path.at(-1)]||path.at(-1)||'Gegevens',...ids,
       oldValue:old.value,newValue:next.value,...(old.missing?{oldMissing:true}:{}),...(next.missing?{newMissing:true}:{}),...(old.truncated||next.truncated?{valueTruncated:true}:{})};
     const size=new TextEncoder().encode(JSON.stringify(item)).byteLength;
@@ -32,6 +44,10 @@ export function stateDifferences(before={},after={}, {limit=100,maxValueLength=1
   }
   function walk(a,b,path){
     if(a===b)return;
+    if(path.length===1&&path[0]==='planningAssignments'){
+      if(a===undefined&&Array.isArray(b))a=[];
+      if(b===undefined&&Array.isArray(a))b=[];
+    }
     if(Array.isArray(a)&&Array.isArray(b)){
       const keyed=a.length+b.length>0&&[...a,...b].every(v=>object(v)&&typeof v.id==='string'&&v.id);
       if(keyed&&new Set(a.map(v=>v.id)).size===a.length&&new Set(b.map(v=>v.id)).size===b.length){

@@ -19,6 +19,31 @@ test('A05 Jan has ten booked hours against eight across filtered boards; a proje
  const normal=await request.put('/api/state',{headers:headers(baseURL,ADMIN,company.id),data:{state:candidate,baseVersion:seeded.version}});expect(normal.status(),await normal.text()).toBe(409);expect((await read(request,baseURL,company.id)).state.planningAssignments).toHaveLength(1);
  const command={type:'acknowledge-overbooking',operationId:crypto.randomUUID(),baseVersion:seeded.version,items:[second],reason:'Planner beoordeelt de tijdelijke overlap van twee uur bewust.'};
  const ack=await request.post('/api/dayplanning-command',{headers:headers(baseURL,ADMIN,company.id),data:command});expect(ack.ok(),await ack.text()).toBe(true);const saved=await read(request,baseURL,company.id);expect(saved.state.planningAssignments).toHaveLength(2);expect(saved.state.planningAssignments.find(row=>row.id==='B-SIX').overbooking.actor).toBe(ADMIN);
+ // Save the two views as different, independently retrievable board records.
+ // Re-reading either snapshot must never double-book the source assignment.
+ const storedBoards={};
+ for (const [projectId,departmentId,id,hours] of [['A','PR','A-FOUR',4],['B','OTHER','B-SIX',6]]) {
+   const prepare=await request.post('/api/planboard-revisions',{headers:headers(baseURL,ADMIN,company.id),data:{
+     action:'prepare-workboard',requestId:'a05-'+crypto.randomUUID(),source:{
+       kind:'dayplanning',stateVersion:saved.version,lang:'nl',ids:[id],view:{
+         projectId,departmentId,resourceId:'JAN',lens:'people',periodStart:DAY,periodEnd:DAY,
+         columns:['project','activity','date','time','hours','people']
+       }
+     }
+   }});
+   expect(prepare.status(),await prepare.text()).toBe(201);
+   const {board}=await prepare.json();
+   storedBoards[projectId]=board.boardId;
+   const response=await request.get('/api/planboards?id='+board.boardId,{headers:headers(baseURL,ADMIN,company.id)});
+   expect(response.status(),await response.text()).toBe(200);
+   const persisted=(await response.json()).board;
+   expect(persisted.document).toEqual(board.document);
+   expect(persisted.document.rows).toHaveLength(1);
+   const cells=Object.values(persisted.document.rows[0].cells).map(cell=>cell.text);
+   expect(cells).toEqual(expect.arrayContaining(['Jan',String(hours),projectId==='A'?'A-FOUR':'SECRET-B-BOOKING']));
+   if (projectId==='A') expect(JSON.stringify(persisted.document)).not.toContain('SECRET-B');
+ }
+ expect(storedBoards.A).not.toBe(storedBoards.B);
  const member=await request.put('/api/users',{headers:headers(baseURL,ADMIN,company.id),data:{email:plannerEmail,displayName:'Afdelingsplanner PR',role:'afdelingsplanner',departmentIds:['PR'],active:true}});expect(member.ok(),await member.text()).toBe(true);
  const planner=await browser.newContext({baseURL,viewport:{width:1680,height:1100},extraHTTPHeaders:{'X-CWS-Local-User-Email':plannerEmail}});
  try{
@@ -41,6 +66,9 @@ test('A05 Jan has ten booked hours against eight across filtered boards; a proje
  try{
   const token=new URL(invited.inviteUrl).searchParams.get('token'),accepted=await guest.request.post('/api/invitations',{headers:headers(baseURL,guestEmail),data:{action:'accept',token}});expect(accepted.ok(),await accepted.text()).toBe(true);await select(guest,baseURL,company.id,guestEmail);
   const limited=await read(guest.request,baseURL,company.id,guestEmail),raw=JSON.stringify(limited.state);expect(Object.keys(limited.state.projects.byId)).toEqual(['A']);expect(limited.state.planningAssignments.map(row=>row.id)).toEqual(['A-FOUR']);for(const secret of ['SECRET-B-NAME','SECRET-B-CONTACT','SECRET-B-PROJECT-NOTES','SECRET-B-BOOKING','SECRET-B-ASSIGNMENT-NOTES','B-PRIVATE'])expect(raw).not.toContain(secret);
+  const directBoard=await guest.request.get('/api/planboards?id='+storedBoards.B,{headers:headers(baseURL,guestEmail,company.id)});
+  expect([403,404]).toContain(directBoard.status());
+  expect(await directBoard.text()).not.toContain('SECRET-B');
   const busy=limited.state.resourceAvailability.filter(row=>row.resourceId==='JAN');expect(busy).toEqual([{resourceId:'JAN',date:DAY,startTime:'10:00',endTime:'16:00',available:false,label:'Bezet'}]);
   const page=await guest.newPage();await page.goto('/index.html?app=capaciteit-dagplanning');await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');const identity=await guest.request.get('/api/identity',{headers:headers(baseURL,guestEmail,company.id)});expect((await identity.json()).moduleIds).toEqual(['gantt']);await expect(page.locator('[data-top-app=capaciteit-dagplanning]')).toBeHidden();
   const deniedCommand=await guest.request.post('/api/dayplanning-command',{headers:headers(baseURL,guestEmail,company.id),data:{...command,operationId:crypto.randomUUID(),baseVersion:limited.version}});expect(deniedCommand.status()).toBe(403);expect((await deniedCommand.json()).code).toBe('MODULE_NOT_AVAILABLE');

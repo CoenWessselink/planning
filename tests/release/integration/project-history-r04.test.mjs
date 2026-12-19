@@ -27,3 +27,16 @@ test('history uses current company and role authorization; ordinary viewer canno
  const denied=await history(ctx(db,'/api/project-history?projectId=P-26041',{email:'reader@example.test'}));assert.equal(denied.status,403);assert.equal((await method()).status,405);
  const missingCompany=await history(ctx(db,'/api/project-history?projectId=P-26041',{headers:{'X-CWS-Company':'foreign-company'}}));assert.ok([403,404,409].includes(missingCompany.status),String(missingCompany.status)+' '+await missingCompany.text());
 });
+
+test('P18 a reassignment on the planboard appears in project and Gantt task history',async t=>{
+  const {db,state}=await setup(t);
+  const booking=state.planningAssignments.find(a=>a.id==='N02');
+  booking.employeeIds=['PIET'];
+  const saved=await save(db,state,2);assert.equal(saved.status,200,await saved.text());
+  for(const scope of ['','&taskId=T-N02']){
+    const result=await jsonBody(await history(ctx(db,'/api/project-history?projectId=P-26041'+scope)));
+    const change=result.events.flatMap(e=>e.changes).find(c=>c.path==='planningAssignments.N02.employeeIds');
+    assert.equal(change?.taskId,'T-N02');assert.equal(change.projectId,'P-26041');
+    assert.deepEqual(change.oldValue,['JAN']);assert.deepEqual(change.newValue,['PIET']);
+  }
+});

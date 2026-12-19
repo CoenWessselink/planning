@@ -94,17 +94,186 @@
   #cpRoot .dp-board .dp-r10 .dp-toolbar {margin-block:0!important}
   #cpRoot .dp-board .dp-groupbar {min-height:37px;flex-shrink:0}
 }
-@media screen and (min-width:900px){
-  #cpRoot .dp-board .dp-selection-slot {flex:0 0 36px;min-height:36px;margin-bottom:3px}
-  #cpRoot .dp-board .dp-selection-slot .dp-selection-hint {display:flex;align-items:center;height:36px}
-}
-@media screen and (max-width:767px){
+
+/* Keep the timeline as the main working area. The controls above it share
+   borders, and a selection row only takes space while something is selected. */
+@media screen {
+  #cpRoot .dp-board {padding:5px 8px;background:var(--dp-panel,#fff);--dp-muted:#49637e}
+  #cpRoot .dp-board[data-dp-theme=dark]{--dp-muted:#c0d3e6}
+  #cpRoot .dp-header.dp-r10 {padding:0;border-bottom:0;border-radius:7px 7px 0 0;margin:0}
+  #cpRoot .dp-header.dp-r10 .dp-toolbar {margin:0;padding:4px 8px;gap:6px}
+  #cpRoot .dp-header.dp-r10 .dp-subnav {background:var(--dp-raised,#f6f9fe);border-bottom:1px solid var(--dp-border)}
+  #cpRoot .dp-header.dp-r10 .dp-toolbar.dp-presentation-controls {margin-left:auto;padding:0}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) {gap:0!important;padding:0;background:transparent}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn {display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1.2;border:1px solid var(--dp-border);border-radius:0;background:var(--dp-panel,#fff);color:var(--dp-ink)}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn:first-child {border-radius:5px 0 0 5px}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn:last-child {border-radius:0 5px 5px 0}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn+.dp-btn {border-left:0}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn[aria-pressed=true] {background:var(--dp-active,#ddecff);color:var(--dp-blue,#0752bd);font-weight:700;box-shadow:none}
+  #cpRoot [data-dp-theme=light] .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn[aria-pressed=true] {color:#074fb7}
+  #cpRoot .dp-header.dp-r10 :is(.dp-lenses,.dp-periods,.dp-mode) .dp-btn:hover {background:var(--dp-active,#ecf5ff)}
+  #cpRoot .dp-header.dp-r10 .dp-btn:focus-visible {outline-offset:-2px;outline:2px solid var(--dp-blue)}
   #cpRoot .dp-board .dp-selection-slot:not(:has(.dp-selectionbar)) {display:none}
-  #cpRoot .dp-board .dp-selection-slot:has(.dp-selectionbar) {min-height:0}
+  #cpRoot .dp-board .dp-metrics.dp-load {padding:5px 10px;margin:0;border-radius:0 0 6px 6px;gap:3px 14px}
+  #cpRoot .dp-board .dp-groupbar {border:0;gap:5px;padding:3px 0;margin:0;min-height:0}
+  #cpRoot .dp-board .dp-groupbar .dp-group-chip {padding:3px 5px}
+  #cpRoot .dp-board .dp-groupbar :is(.dp-btn,.dp-select) {min-height:27px}
+  #cpRoot .dp-board .dp-axis-cell>span:first-child::first-letter {text-transform:uppercase}
+  #cpRoot .dp-board .dp-axis-cell {font-size:12px!important;font-weight:650}
+  #cpRoot .dp-board .dp-axis-cell small {font-size:10px;font-weight:400}
+  #cpRoot .dp-board .dp-axis-band {font-size:11px;font-weight:600}
+  #cpRoot .dp-board .dp-row-label strong {font-size:13px;font-weight:650}
+  #cpRoot .dp-board .dp-row-label small {font-size:11px}
+  #cpRoot .dp-board .dp-group-row>button {font-size:12px}
+  #cpRoot [data-dp-theme=light] :is(.dp-axis-title,.dp-axis-band,.dp-axis-cell,.dp-group-row,.dp-group-row>button) {background:#f3f7fc;color:#163651}
+  #cpRoot [data-dp-theme=light] .dp-axis-cell[data-rest-day=true] {background:#ecf0f5;color:#516581}
+  #cpRoot [data-dp-theme=light] .dp-nonworking {background:repeating-linear-gradient(135deg,#f7f9fc,#f7f9fc 6px,#eef3f8 6px,#eef3f8 7px)}
+  #cpRoot [data-dp-theme=light] .dp-axis-cell:hover {background:#e2eeff}
+  #cpRoot [data-dp-theme=light] .dp-block:not(.has-attention):not(.is-unscheduled) {
+    --accent:var(--dp-card-accent,#1465e4);
+    background:color-mix(in srgb,var(--accent) 10%,white);border-color:color-mix(in srgb,var(--accent) 72%,white);border-left-color:var(--accent)
+  }
+  #cpRoot [data-dp-theme=light] .dp-block.has-attention {background:#fff4db;color:#633f00;border-color:#c78418}
+  #cpRoot [data-dp-theme=light] .dp-block.has-attention .dp-block-sub {color:#654607}
+  #cpRoot .dp-block-label {font-size:12px;font-weight:700}
+  #cpRoot .dp-block-sub {font-size:11px}
+  #cpRoot .dp-board[data-period-view=week][data-time-axis=top] .dp-axis-cell {align-items:flex-start;padding-inline:9px!important;overflow:hidden}
+  #cpRoot .dp-board[data-period-view=week][data-time-axis=top] .dp-block {border-radius:5px}
+  #cpRoot .dp-board[data-period-view=week][data-time-axis=top][data-card-size=normal] .dp-block {height:45px;padding-top:6px}
+  #cpRoot .dp-block .dp-block-actions {background:transparent}
+  #cpRoot .dp-board .dp-block:hover {border-color:var(--dp-blue)}
+  #cpRoot .dp-board .dp-footer {padding:3px 0 0}
 }
-@media screen and (max-width:760px) {
-  #cpRoot .dp-board[data-time-axis=left] .dp-header.dp-r10:not(.more-open) .dp-toolbar.dp-primary-dates{display:none!important}
+@media screen and (min-width:768px) {
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar {padding-block:3px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools {padding-top:0}
+  #cpRoot .dp-header.dp-r10 .dp-toolbar.dp-presentation-controls {padding:0}
+  #cpRoot .dp-board .dp-header.dp-r10 :is(.dp-btn,.dp-select,.dp-input) {padding:3px 7px;min-height:29px;font-size:12px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-primary-dates h2 {font-size:13px;font-weight:700}
+  #cpRoot .dp-board .dp-header.dp-r10 :is(.dp-department-quick,[data-dp=layout]) {max-width:145px}
+  #cpRoot .dp-board .dp-load-values>div>span:last-child strong::before {display:none}
+  #cpRoot .dp-board .dp-load-values strong {font-weight:700;line-height:1.45;display:inline;font-size:19px}
+  #cpRoot .dp-load-values>div {font-size:12px}
+  #cpRoot .dp-load .dp-load-scope {flex:1 1 152px;font-size:11px}
+  #cpRoot .dp-load .dp-load-demand {font-size:11px}
+  #cpRoot .dp-board .dp-selection-slot {flex:0 0 37px;min-height:37px;margin-bottom:3px}
+  #cpRoot .dp-board .dp-selectionbar {flex-wrap:nowrap;min-width:max-content;height:36px;padding:2px 6px}
+  #cpRoot .dp-board .dp-selection-slot {overflow-x:auto;overflow-y:hidden}
+  #cpRoot .dp-board .dp-selectionbar .dp-btn {min-height:27px;white-space:nowrap}
 }
-@media screen and (max-width:767px){
-  #cpRoot .dp-header.dp-r10 .dp-toolbar .dp-lenses .dp-btn {flex:1 0 max-content;min-width:min-content}
+@media screen and (min-width:900px) and (max-height:790px) {
+  #cpRoot .dp-board {padding-block:2px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar {padding-block:2px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar.dp-presentation-controls {padding:0}
+  #cpRoot .dp-board .dp-header.dp-r10 :is(.dp-btn,.dp-select,.dp-input) {padding-block:3px;min-height:27px}
+  #cpRoot .dp-board .dp-metrics.dp-load {padding:3px 7px;gap:4px 8px}
+  #cpRoot .dp-board .dp-groupbar {flex-shrink:0}
+  #cpRoot .dp-board .dp-axis-row {min-height:55px}
+  #cpRoot .dp-timeline[data-time-axis=top] .dp-axis-title {min-height:55px;height:55px;padding:5px 12px}
+  #cpRoot .dp-timeline[data-time-axis=top] :is(.dp-axis-upper,.dp-axis-band) {height:18px}
+  #cpRoot .dp-board .dp-footer {display:none}
+}
+@media screen and (max-width:767px) {
+  #cpRoot .dp-board {padding:2px 4px 8px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar {padding:3px;gap:4px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar .dp-btn {font-size:12px;min-height:37px;padding:5px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-lenses .dp-btn {flex:1 1 auto;padding:5px 3px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-lenses {width:100%;flex-wrap:nowrap}
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-subnav>button:not([data-action=more-r05]):not([data-action=add-assignment]),
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-primary-dates :is([data-dp=date],[data-dp=departmentId],[data-action=today],[data-dp=query],[data-action=columns]),
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools :is(.dp-day-window,.dp-default-duration),
+  #cpRoot .dp-header.dp-r10:not(.more-open)~.dp-groupbar {display:none!important}
+  #cpRoot .dp-r10 .dp-primary-dates h2 {min-width:0;order:4;flex:0 1 100%;font-size:12px;line-height:1.35;margin:1px 3px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools {flex-wrap:wrap}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-presentation-controls {display:contents}
+  #cpRoot .dp-header.dp-r10 .dp-view-tools [data-dp=layout] {flex:1 1 93px;min-width:86px;width:92px;max-width:150px;padding-inline:3px}
+  #cpRoot .dp-header.dp-r10 .dp-view-tools [data-action=view-fullscreen] {min-width:44px}
+  #cpRoot .dp-header.dp-r10 .dp-view-tools [data-action=mobile-presentation] {margin-left:auto}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-zoom-controls {display:flex;align-items:center;gap:5px;flex:1 1 100%;max-width:100%}
+  #cpRoot .dp-header.dp-r10 .dp-zoom-controls .dp-btn {flex:1 1 44px;min-width:44px}
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-primary-dates .dp-periods {margin-inline-end:auto}
+  #cpRoot .dp-board .dp-header.dp-r10.more-open {max-height:64dvh;overflow:auto;scrollbar-width:thin}
+  #cpRoot .dp-board .dp-header.dp-r10.more-open .dp-subnav {position:sticky;top:0;z-index:5}
+  #cpRoot .dp-board .dp-metrics.dp-load {gap:2px 5px;padding:4px 6px}
+  #cpRoot .dp-board .dp-load-scope {flex-basis:68%}
+  #cpRoot .dp-board .dp-load-meta {font-size:11px}
+  #cpRoot .dp-board .dp-load-scope>div {display:inline}
+  #cpRoot .dp-board .dp-load-scope>div::before {content:" · "}
+  #cpRoot .dp-board .dp-load-values strong {font-size:16px}
+  #cpRoot .dp-board .dp-load-toggle {font-size:12px;padding:4px 6px;min-height:38px}
+  #cpRoot .dp-board .dp-selection-slot {min-height:0;margin:3px 0;overflow:auto}
+  #cpRoot .dp-board .dp-selectionbar {flex-wrap:nowrap;min-width:max-content;padding:3px 5px}
+  #cpRoot .dp-board .dp-selectionbar>* {white-space:nowrap}
+  #cpRoot .dp-board .dp-selectionbar strong {width:auto}
+  #cpRoot .dp-board .dp-mobile-card {border-radius:6px}
+  #cpRoot [data-dp-theme=light] .dp-mobile-card:not(.has-attention) {background:#f2f7ff}
+  #cpRoot .dp-board .dp-footer {display:none}
+}
+@media screen and (max-width:430px) {
+  #cpRoot .dp-header.dp-r10 .dp-lenses svg {display:none}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-toolbar .dp-lenses .dp-btn {font-size:11px;padding-inline:2px;min-width:0}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-subnav [data-action=add-assignment] {font-size:0;min-width:39px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-subnav [data-action=add-assignment] svg {margin:0}
+}
+/* Selecting on the first click must not shift a booking under the pointer. */
+@media screen and (max-width:899px), screen and (max-height:579px) {
+  #cpRoot .dp-board .dp-selection-slot {position:sticky;bottom:0;z-index:6;background:var(--dp-panel,#fff)}
+}
+/* A project week keeps its row identity, colour and totals in the frozen
+   column. Individual bookings use separate day cells with a small gutter. */
+@media screen {
+  #cpRoot .dp-project-week .dp-project-label {padding:2px 6px 6px 16px;position:relative}
+  #cpRoot .dp-project-week .dp-project-label::before {content:"";position:absolute;left:0;top:7px;width:9px;height:9px;border-radius:2px;background:var(--dp-card-accent,#1965db)}
+  #cpRoot .dp-project-week .dp-row-label strong {font-size:14px;line-height:1.45}
+  #cpRoot .dp-project-week .dp-row-label small {margin-top:5px;font-size:12px}
+  #cpRoot .dp-project-week .dp-row-label small[title]:not(.dp-project-hours) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cpRoot .dp-project-week .dp-row-label .dp-project-hours {font-weight:600}
+  #cpRoot .dp-project-week .dp-block-label {font-size:13px;font-weight:650}
+  #cpRoot .dp-project-week .dp-block-sub {font-size:11px;margin-top:3px}
+  #cpRoot .dp-project-week .dp-block-actions {right:7px;gap:0;top:2px;height:20px}
+  #cpRoot .dp-project-week .dp-block .dp-block-label {margin-right:40px}
+  #cpRoot .dp-project-week .dp-block .dp-block-sub {margin-right:8px}
+  #cpRoot .dp-project-week .dp-block:not(:hover):not(:focus-within):not(.is-selected) .dp-block-actions {opacity:.55}
+  #cpRoot .dp-project-week .dp-axis-upper {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #cpRoot .dp-board .dp-project-week :is(.dp-axis-title,.dp-axis-cell,.dp-axis-row,.dp-axis-lower) {min-height:48px;height:48px}
+  #cpRoot .dp-board .dp-project-week .dp-axis-cell small {font-size:11px}
+  #cpRoot .dp-board [data-dp=layout] {text-overflow:ellipsis}
+}
+@media screen and (min-width:1220px) {
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) {
+    display:flex;flex-wrap:wrap;column-gap:5px;align-items:center;padding:0 12px 4px
+  }
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-subnav {
+    flex:1 0 calc(100% + 24px);margin-inline:-12px!important;padding:8px 12px
+  }
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-primary-dates {flex:1 1 0;padding-inline:0;gap:4px}
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-view-tools {padding:5px 0;gap:5px}
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-primary-dates h2 {margin-inline:2px;font-size:13px}
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-primary-dates .dp-search {flex:1 1 96px!important;min-width:96px!important;max-width:230px}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates :is([data-dp=departmentId],[data-dp=date]) {max-width:108px}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-view-tools [data-action=view-fullscreen] span {display:none}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-view-tools [data-action=view-fullscreen] svg {margin:0}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-view-tools [data-action=swap-axis] {gap:3px}
+  #cpRoot .dp-board .dp-week-tools~.dp-groupbar {padding:4px 10px 6px;gap:6px}
+  #cpRoot .dp-board .dp-week-tools~.dp-groupbar .dp-group-chip {background:transparent;color:var(--dp-ink)}
+  #cpRoot .dp-board .dp-week-tools~.dp-groupbar .dp-group-chip button:disabled {display:none}
+  #cpRoot .dp-board .dp-week-tools~.dp-groupbar .dp-btn {background:transparent;border-color:transparent}
+  #cpRoot .dp-board .dp-week-tools~.dp-groupbar .dp-btn:is(:focus-visible,:hover,[aria-pressed=true]) {border-color:var(--dp-border);color:var(--dp-blue)}
+  #cpRoot .dp-board .dp-week-tools~.dp-metrics {padding:9px 14px}
+}
+@media screen and (min-width:1220px) and (max-width:1499px) {
+  #cpRoot .dp-board .dp-header.dp-r10.dp-week-tools:not(.more-open) .dp-primary-dates [data-dp=date]:not(:focus) {width:29px;min-width:29px;padding-inline:4px}
+  #cpRoot .dp-week-tools:not(.more-open) .dp-primary-dates [data-dp=date]:not(:focus)::-webkit-datetime-edit {display:none}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates [data-dp=departmentId] {max-width:91px}
+  #cpRoot .dp-board .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates .dp-btn {padding-inline:5px}
+}
+@media screen and (min-width:1220px) {
+  #cpRoot .dp-header.dp-week-tools .dp-subnav [data-dp=layout] {max-width:107px}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates>.dp-grow {display:none}
+  #cpRoot .dp-board .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates :is([data-action=filters],[data-action=columns]):is(:has(svg),[data-cws-icon]) {font-size:0!important;gap:0;min-width:30px}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates :is([data-action=filters],[data-action=columns]) svg {margin:0}
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-primary-dates [data-dp=departmentId] {margin-left:auto}
+}
+@media screen and (min-width:1220px) and (max-width:1499px) {
+  #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-axis-direction {display:none}
 }

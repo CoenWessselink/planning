@@ -1,3 +1,4 @@
+import {visualArea,hitVisible} from '../helpers/visual-viewport.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -28,3 +29,28 @@ test('department, employee, machine and equipment properties expose real calenda
 for(const language of ['en','de'])test('calendar controls remain readable and usable on a phone in '+language,async({page,context,request,baseURL})=>{
  const frame=await setup({page,context,request,baseURL});await page.locator('#appLanguage select').selectOption(language);await page.setViewportSize({width:390,height:844});await frame.locator('[data-settings-view=tables]').click();await frame.locator('[data-setting-id=afdelingen]').click();await frame.locator('.cws-modal tbody tr').filter({hasText:'Productie'}).dblclick();const properties=page.getByTestId('planning-calendar-properties');await expect(properties).toContainText('Productie');await properties.locator('[data-calendar-open]').click();const calendar=page.getByTestId('planning-calendar-dialog');await expect(calendar.locator('h2')).toContainText(language==='en'?'Own calendar':'Eigener Kalender');await exception(page,{mode:'closed',label:'Ongewijzigde bronnaam'});const rect=await calendar.boundingBox();expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(391);expect(rect.y+rect.height).toBeLessThanOrEqual(845);expect((await calendar.locator('[data-calendar-save]').boundingBox()).height).toBeGreaterThanOrEqual(44);await save(page);await properties.locator('[data-calendar-close]').click();
 });
+
+for(const shape of [{width:844,height:390,visible:195},{width:820,height:1180,visible:480},{width:1180,height:820,visible:346}]){
+  test('shifted and partially obscured calendar '+shape.width+'x'+shape.height,async({page,context,request,baseURL})=>{
+    const f=await setup({page,context,request,baseURL});
+    const {width,height,visible}=shape;
+    await page.setViewportSize({width,height});
+    await f.locator('[data-settings-view=tables]').click();
+    await f.locator('[data-setting-id=afdelingen]').click();
+    await f.getByRole('cell',{name:'Productie',exact:true}).dblclick();
+    const props=page.getByTestId('planning-calendar-properties');await props.locator('[data-calendar-open]').click({timeout:4000});
+    const d=page.getByTestId('planning-calendar-dialog');
+    const before=await protectedState(page);
+    const rule=await exception(page,{mode:'closed',label:'Fictieve roosterdag'});
+    const label=rule.locator('[data-rule-field=label]');await label.focus();
+    await visualArea(page,visible,17);
+    await hitVisible(label,17,visible);
+    await hitVisible(d.locator('[data-calendar-close]'),17,visible,44);
+    await hitVisible(d.locator('[data-calendar-save]'),17,visible,44);
+    await save(page);await visualArea(page,null);
+    await props.locator('[data-calendar-open]').click({timeout:4000});
+    await expect(d.locator('[data-rule-field=label]').last()).toHaveValue('Fictieve roosterdag');
+    await d.locator('[data-calendar-close]').click();
+    expect(await protectedState(page)).toBe(before);
+  });
+}

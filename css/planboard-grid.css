@@ -95,3 +95,7 @@
 .cws-board-editor th[data-drop-edge=bottom]{box-shadow:inset 0 -3px #176be8}
 .cws-board-editor th[data-drop-edge=left]{box-shadow:inset 3px 0 #176be8}
 .cws-board-editor th[data-drop-edge=right]{box-shadow:inset -3px 0 #176be8}
+.pb-booking-copy{flex:1 1 100%;min-width:0;border:1px solid #879eb480;border-radius:8px;padding:.65rem}
+.pb-booking-copy ol{max-height:18vh;overflow:auto;padding-inline-start:1.75rem}
+.pb-booking-copy output{font-weight:600;overflow-wrap:anywhere}
+.cws-board-editor .pb-new:has(.pb-booking-copy){max-height:60dvh;overflow:auto}

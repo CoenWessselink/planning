@@ -15,7 +15,8 @@
   const signature=JSON.stringify([trial,window.CWSLocale?.get?.()]);if(bar.dataset.signature===signature)return;bar.dataset.signature=signature;bar.dataset.trialState=trial.state;bar.replaceChildren();const info=document.createElement('span'),end=document.createElement('time');end.dateTime=trial.endsAt;end.textContent=new Date(trial.endsAt).toLocaleString(window.CWSLocale?.locale?.()||'nl-NL',{dateStyle:'medium',timeStyle:'short'});
   info.textContent=trial.state==='expired'?word('Proefperiode afgelopen op ','Trial expired on ','Testzeitraum abgelaufen am '):trial.state==='scheduled'?word('Proefperiode gepland · einde ','Trial scheduled · ends ','Testzeitraum geplant · Ende '):word('Gratis proefperiode · nog '+trial.days+' dagen · einde ','Free trial · '+trial.days+' days remaining · ends ','Kostenloser Testzeitraum · noch '+trial.days+' Tage · Ende ');info.append(end);
   const link=document.createElement('a');link.textContent=word('Abonnement afsluiten','Choose subscription','Abonnement wählen');link.href=window.CWSLocale?.url?.('/beheer/?tab=abonnement&expectedCompany='+encodeURIComponent(context.companyId))||'/beheer/?tab=abonnement';link.style.cssText='color:#145ac4;font-weight:600;white-space:nowrap';
-  bar.append(info,link);
+  if(context.company.role==='admin')bar.append(info,link);
+  else bar.append(info,word('Vraag je bedrijfsbeheerder om verder te gaan.','Contact your company administrator to continue.','Wenden Sie sich an Ihre Unternehmensverwaltung, um fortzufahren.'));
  }
  window.CWSTrialStatus=Object.freeze({model,render});
 })();

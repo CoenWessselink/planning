@@ -686,6 +686,21 @@
         url=requestedUrl;
         if(!opened && !url.searchParams.has("lang"))url.searchParams.set("lang",L.get());
       }
+      if(productWebsite && result.sessionCheck===true && (invited || opened) && !opened?.has('method')){
+        // Only a positive reply from the protected origin may skip the chooser.
+        // Never follow a redirect to an identity provider from a background
+        // request. Cookie restrictions and timeouts leave normal sign-in intact.
+        try {
+          const status=await fetch(productionApp+'/api/signin-status',{
+            credentials:'include',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',
+            cache:'no-store',signal:AbortSignal.timeout(2500)
+          });
+          if(status.status===204 && !status.redirected){
+            location.replace(url.href);
+            return;
+          }
+        }catch(_){ /* Access or browser policy requires interactive sign-in. */ }
+      }
       if(!productWebsite)primary.href=invited?url.href:CWSUI.url(url.href);
       // Do not forward return targets, checkout data or invitations to the
       // standalone identity page. The broker must sign their original flow.
@@ -955,6 +970,12 @@
     });
   }
   const demoRequest = $("#demo-request-form");
+  if (demoRequest && demoQuery.get('resume')==='1' && configuredDemoOrigin()) {
+    // The link contains no bearer token. Only a current HttpOnly gateway
+    // session can resume the demo, otherwise /start/ offers a new request.
+    location.replace(new URL('/start/',configuredDemoOrigin()).href);
+    return;
+  }
   if (demoRequest) {
     const submit = $('button[type="submit"]', demoRequest);
     const continuation = $("[data-demo-continue]", demoRequest);

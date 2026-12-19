@@ -113,3 +113,24 @@ export function isDemoSector(value) {
 export function isDemoRequestId(value) {
   return typeof value === 'string' && UUID.test(value);
 }
+
+// An activation receipt reports a committed session. It authenticates neither
+// a browser nor a user. No identity, cookie, grant or return URL crosses back.
+function receiptData(env, id, jti, started) {
+  const {issuer, audience} = assertDemoConfigured(env);
+  if (!UUID.test(id) || !UUID.test(jti) || !Number.isSafeInteger(started)) throw demoError('Invalid receipt.', 403);
+  return encoder.encode(JSON.stringify(['cws-demo-activation-v1', audience, issuer, id, jti, started]));
+}
+export async function demoActivationReceipt(env, grant, started) {
+  const data = receiptData(env, grant.id, grant.jti, started);
+  const proof = base64url(await crypto.subtle.sign('HMAC', await key(env), data));
+  return {id:grant.id, jti:grant.jti, started, proof};
+}
+export async function verifyDemoActivation(env, body, now) {
+  try {
+    const {id,jti,started,proof} = body;
+    if (Object.keys(body).sort().join(',') !== 'id,jti,proof,started' || typeof proof !== 'string' ||
+        proof.length !== 43 || started < now-300 || started > now+30) return false;
+    return await crypto.subtle.verify('HMAC', await key(env), decode(proof), receiptData(env,id,jti,started));
+  } catch { return false; }
+}

@@ -151,3 +151,23 @@ body:has(.screen-dialog[open]) { overflow: hidden; }
 @media (pointer:coarse) {
   .home-page .footer-provider-links a { min-height:44px; }
 }
+
+/* The two screenshots have different aspect ratios. Keep the whole app
+   visible, with independent full-resolution links on small screens. */
+.release-planboard-section .lead { max-width: 66ch; }
+.product-views {
+  display: grid;
+  grid-template-columns: minmax(0, 2.29fr) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 42px);
+  align-items: start;
+  margin: 28px 0;
+}
+.product-views .screen-link { min-width: 0; background: white; }
+.product-views .screen-label { min-height: 48px; }
+.screen-dialog[data-view="mobile"] { width: min(96vw, 460px); }
+.screen-dialog[data-view="mobile"] .screen-scroll img { min-width: 390px; }
+.screen-dialog[data-view="board"] .screen-scroll img { min-width: 1260px; }
+@media (max-width: 680px) {
+  .product-views { grid-template-columns: minmax(0, 1fr); }
+  .product-views [data-product-view="mobile"] { width: min(100%, 260px); justify-self: center; }
+}

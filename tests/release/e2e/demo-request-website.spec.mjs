@@ -135,3 +135,17 @@ for(const width of [390,1440])test('Demo request and sector information fit '+wi
     }
   }
 });
+
+test('P01 the demo confirmation resumes the isolated browser session without a token or a second form submission',async({page,baseURL})=>{
+  const writes=[];
+  page.on('request',req=>{if(req.method()!=='GET')writes.push(req.url());});
+  await page.route('**/demo/aanvragen/?resume=1',async route=>{
+    const response=await route.fetch();
+    const html=(await response.text()).replace(/(<script type="application\/json" id="cws-public-config">)([^<]*)(<\/script>)/,(_,open,config,close)=>open+JSON.stringify({...JSON.parse(config),demoOrigin:baseURL})+close);
+    await route.fulfill({response,body:html});
+  });
+  await page.route('**/start/',route=>route.fulfill({contentType:'text/html',body:'<h1>Existing session</h1>'}));
+  await page.goto('/demo/aanvragen/?resume=1',{waitUntil:'commit'});
+  await expect(page).toHaveURL(baseURL+'/start/');
+  expect(writes).toEqual([]);
+});

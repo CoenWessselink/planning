@@ -54,7 +54,7 @@
         .sources>.settings summary{position:absolute;right:0;top:0;padding:0 6px;max-width:11.5rem;line-height:var(--bar);height:var(--bar);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
         .sources>.settings summary svg{display:none}.sources>.settings .choices{margin:0;padding:4px 6px}
         .empty{color:inherit;margin:5px;font-size:.95em}
-        .sources .deck{height:9.5rem;min-height:6.5rem;max-height:45vh}
+        .sources .deck{height:7.6rem;min-height:5.8rem;max-height:45vh}
         .sources section{border-radius:5px}
         .sources .deck[data-focused]{min-height:4.3rem;max-height:32vh}
         .sources .deck[data-focused]:not([style*="height"]){height:4.5rem}
@@ -71,8 +71,8 @@
         .deck[data-focused] [role=option][aria-selected=true]{background:#dfedff}
         :host([data-dp-dark]) .tabs button[aria-selected=true],:host([data-dp-dark]) .deck[data-focused] [role=option][aria-selected=true]{background:var(--dp-active);color:var(--dp-ink)}
         :host([data-dp-dark]) .deck[data-focused] [role=option]{background:var(--dp-panel);color:var(--dp-ink)}
-        @media(max-height:740px){.sources .deck{height:7rem}.sources{--bar:30px}}
-        @media(max-height:540px){.sources .deck{height:6.5rem}.sources .deck[data-focused]{min-height:4.25rem}}
+        @media(max-height:740px){.sources .deck{height:6rem}.sources{--bar:30px}}
+        @media(max-height:540px){.sources .deck{height:5.9rem}.sources .deck[data-focused]{min-height:4.25rem}}
         @media(max-width:1050px){.tabs{right:3.2rem}.sources>.settings summary{width:3rem;display:grid;place-items:center;box-sizing:border-box}.sources>.settings summary svg+span{display:none}.sources>.settings summary svg{display:inline-block}.tabs button{padding:0 6px}}
         @media(max-width:899px){
           .sources .deck{height:9rem}

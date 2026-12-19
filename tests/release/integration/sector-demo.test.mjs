@@ -325,3 +325,88 @@ test('two visitors receive independent sector state and gateway database contain
   assert.equal((await demo.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('app_state','cws_companies','cws_enquiries','cws_billing_orders')").first()).n, 0);
   assert.equal((await demo.prepare('SELECT token_hash FROM demo_sessions WHERE id=?').bind(first.session.id).first()).token_hash, await demoDigest(cookie.split('=')[1]));
 });
+
+test('P01 P02 committed gateway activation links the exact session dates and sends one credential-free confirmation, even after a lost response', async t=>{
+  const {leads,demo}=fixture(t), notifications=[], work=[], calls=[];
+  const site='https://www.cws-planning.com';
+  const env={...ENV,CWS_PUBLIC_URL:site,CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{
+    async fetch(request) {
+      const relay=(await import('../../../workers/mail-relay/index.mjs')).default;
+      return relay.fetch(request,{EMAIL:{async send(message){notifications.push(message);return {messageId:'demo-fixture'};}}});
+    }
+  }};
+  const call=async(body,headers={})=>requests.onRequestPost({
+    request:new Request(site+'/api/demo/request',{method:'POST',headers:{'Content-Type':'application/json','X-CWS-Demo-Activation':'1',...headers},body}),
+    env:{...env,DB:leads},waitUntil:promise=>work.push(promise)
+  });
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    calls.push({url,options});
+    const result=await call(options.body);
+    if(calls.length===1)throw new Error('Simulate lost acknowledgement');
+    return result;
+  });
+  async function activate({historic=false}={}){
+    const first=requestContext(leads,input(),{...env,CWS_MAIL_PROVIDER:'none'});
+    first.request=new Request(site+'/api/demo/request',{method:'POST',headers:{Origin:site,'Content-Type':'application/json'},body:await first.request.text()});
+    const saved=await requests.onRequestPost(first);
+    assert.equal(saved.status,201);
+    const request=await saved.json(),grant=tokenFrom(request);
+    if(historic)leads.sqlite.prepare('DELETE FROM cws_demo_activations WHERE enquiry_id=?').run(request.id);
+    assert.equal(leads.sqlite.prepare('SELECT activated_at FROM cws_demo_activations WHERE enquiry_id=?').get(request.id)?.activated_at??null,null);
+    const gateway=gatewayContext(demo,'/api/demo/exchange',{method:'POST',env:{CWS_PUBLIC_URL:site},body:{grant}});
+    const background=[];
+    gateway.waitUntil=p=>background.push(p);
+    const opened=await exchange.onRequestPost(gateway);
+    assert.equal(opened.status,200);
+    await Promise.all(background);await Promise.all(work);
+    return {request,grant,session:(await opened.json()).session};
+  }
+  const {request,grant,session}=await activate();
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url,site+'/api/demo/request');
+  assert.equal(calls[0].options.redirect,'error');
+  const body=calls[0].options.body;
+  assert.equal(body,calls[1].options.body);
+  assert.deepEqual(Object.keys(JSON.parse(body)).sort(),['id','jti','proof','started']);
+  for(const secret of [grant,session.id,INPUT.email,INPUT.name,INPUT.company])assert.ok(!body.includes(secret));
+  assert.equal(notifications.length,1);
+  const mail=notifications[0];
+  assert.equal(mail.to,INPUT.email);assert.ok(mail.text.includes(session.expiresAt.slice(0,19).replace('T',' ')+' UTC'));
+  assert.ok(mail.html.includes('href="'+site+'/demo/aanvragen/?resume=1"'));
+  assert.match(mail.html,/>Open demo<\/a>/);assert.doesNotMatch(mail.html,/<img/i);
+  for(const secret of [grant,session.id,request.id,JSON.parse(body).proof])assert.ok(!(mail.text+mail.html).includes(secret));
+  const leadList=await enquiries.onRequestGet(makeContext(leads,makeRequest('http://127.0.0.1/api/enquiries'),{CWS_PLATFORM_ADMIN_EMAILS:'admin@example.test'}));
+  const linked=(await leadList.json()).enquiries.find(row=>row.id===request.id);
+  assert.equal(linked.demoAccess.status,'active');assert.equal(linked.demoAccess.mailStatus,'sent');
+  assert.equal(linked.demoAccess.endsAt,session.expiresAt);
+  assert.equal(Date.parse(linked.demoAccess.endsAt)-Date.parse(linked.demoAccess.startsAt),DEMO_SESSION_SECONDS*1000);
+  assert.equal((await call(body,{Origin:site})).status,403);
+  for(const invalid of [{id:crypto.randomUUID()},{proof:grant},{started:1},{email:'other@example.test'}])
+    assert.equal((await call(JSON.stringify({...JSON.parse(body),...invalid}))).status,403);
+  await Promise.all([call(body),call(body)]);
+  await activate({historic:true});
+  const repeated=await activate();
+  assert.equal(leads.sqlite.prepare('SELECT mail_status FROM cws_demo_activations WHERE enquiry_id=?').get(repeated.request.id).mail_status,'suppressed');
+  assert.equal(notifications.length,1);
+  assert.equal(leads.sqlite.prepare('SELECT count(*) n FROM cws_demo_activations').get().n,2);
+  assert.deepEqual(leads.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
+});
+
+test('P02 the registry keeps every request accessible even across a thousand identical registration timestamps',async t=>{
+  const {leads}=fixture(t);
+  const seed=leads.sqlite.prepare("INSERT INTO cws_enquiries(id,name,company,email,interest,message,created_at) VALUES(?, 'Contact','Werkplaats','contact@example.test','demo','Demo','2026-12-01 09:00:00')");
+  for(let i=0;i<1005;i++)seed.run('request-'+i);
+  const get=cursor=>enquiries.onRequestGet(makeContext(leads,makeRequest('http://127.0.0.1/api/enquiries'+cursor),{CWS_PLATFORM_ADMIN_EMAILS:'admin@example.test'}));
+  let cursor='';const ids=[];
+  do{
+    const response=await get(cursor);assert.equal(response.status,200);
+    const result=await response.json();
+    ids.push(...result.enquiries.map(row=>row.id));
+    assert.ok(result.enquiries.length<=100);
+    cursor=result.next.after?'?after='+result.next.after:'';
+    assert.ok(ids.length<=1005);
+  }while(cursor);
+  assert.equal(new Set(ids).size,1005);
+  assert.equal((await get('?after=bad%2Fcursor')).status,400);
+  assert.equal((await get('?trialAfter=trial&trialAfter=again')).status,400);
+});

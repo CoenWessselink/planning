@@ -29,7 +29,10 @@
     ['hours','Benodigde uren',['uren','uur','uren totaal','benodigde uren','begroot','hours','estimated hours','total hours','stunden','aufwand','80u']],
     ['status','Status',['status','voortgang','progress','fortschritt']],
     ['predecessor','Voorgangers',['voorganger','voorgangers','predecessor','predecessors','afhankelijkheid','dependencies','vorganger','vorganger id']],
-    ['person','Medewerker / middel',['medewerker','werknemer','employee','resource','medewerkersnaam','mittel','mitarbeiter','personeel']],
+    ['team','Ploeg / team',['ploeg','ploegen','team','teams','ploegnaam','teamnaam','team id','team name','crew','crews','crew name','mannschaft','kolonne','kolonnen']],
+    ['machine','Machine',['machine','machines','maschine','maschinen']],
+    ['equipment','Middelen',['middel','middelen','materieel','gereedschap','equipment','tools','betriebsmittel','werkzeug','werkzeuge']],
+    ['person','Medewerker / middel',['medewerkers','employees','people','personen','medewerker','werknemer','employee','resource','medewerkersnaam','mittel','mitarbeiter','personeel']],
     ['email','E-mail',['email','e mail','email address','e mailadres']],
     ['kind','Soort resource',['soort','type resource','resource type','art']],
     ['notes','Notitie',['notitie','notities','opmerking','opmerkingen','note','notes','remark','remarks','bemerkung']],
@@ -430,6 +433,85 @@
     const entry=previous?{...previous,hours}:{projectId:id,deptId:dept,dept,hours};
     return {dept,hours,changed:!previous||stable(previous)!==stable(entry),rows:previous?all.map(r=>r===previous?entry:r):[...all,entry]};
   }
+  // Match a source identifier within this company's roster only. A shared
+  // name never silently selects the first team or resource.
+  const linkLabel=value=>text(value).normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+  const linkList=value=>[...new Set(text(value).split(/[;|]/).map(text).filter(Boolean))];
+  function matchingTeamSnapshots(state,input){
+    const teams=state.settings?.datasets?.teams?.byId||{},matches=new Map();
+    if(nonempty(input)&&!linkList(input).length)throw Error('TEAM_MATCH_REQUIRED');
+    for(const entry of linkList(input)){
+      const ids=Object.keys(teams).filter(id=>id===entry||linkLabel(teams[id]?.name)===linkLabel(entry));
+      if(ids.length!==1)throw Error(ids.length?'TEAM_AMBIGUOUS':'TEAM_MATCH_REQUIRED');
+      const id=ids[0];
+      try{matches.set(id,root.CWSPlanboardTeams.capture(state,id));}
+      catch{throw Error('TEAM_INACTIVE');}
+    }
+    const result=[...matches.values()];
+    if(result.length&&root.CWSPlanboardTeams.shape({teamSnapshots:result}))throw Error('TEAM_INACTIVE');
+    return result;
+  }
+  function taskResources(state,task,values,incoming,item){
+    const fields=['person','machine','equipment'];
+    if(!incoming('team')&&!fields.some(incoming))return;
+    const source=root.CWS_DayPlanningModel?.resources(state)||[
+      ...Object.values(state.resources?.byId||{}),
+      ...(state.settings?.tables?.employees||[]).map(row=>({...row,type:'employee'}))
+    ];
+    const catalog=new Map(source.filter(row=>row.id).map(row=>[row.id,row]));
+    const identify=(value,field)=>{
+      const matches=[...catalog.values()].filter(r=>(r.id===value||linkLabel(r.name)===linkLabel(value)||linkLabel(r.email)===linkLabel(value))&&
+        (field==='machine'?r.type==='machine':field!=='equipment'||r.type!=='employee'));
+      if(matches.length>1)throw Error('PERSON_AMBIGUOUS');
+      const r=matches[0];
+      if(!r||r.active===false||r.deleted||r.archived||r.deletedAt)throw Error('PERSON_MATCH_REQUIRED');
+      return r.id;
+    };
+    // Keep independently linked people and equipment when changing a team.
+    // Store their column of origin, including when a person is also in a team.
+    const columns=clone(task.importResourceColumns||{});
+    if(!task.importResourceColumns){
+      columns.person=[...new Set([...(task.resourceIds||[]),...(task.employeeIds||[]),
+        ...(task.resourceBookings||[]).map(b=>b.resourceId),task.resourceId].filter(Boolean))];
+    }
+    for(const field of fields){
+      if(incoming(field)){
+        const labels=linkList(values[field]);
+        if(nonempty(values[field])&&!labels.length)throw Error('PERSON_MATCH_REQUIRED');
+        columns[field]=[...new Set(labels.map(value=>identify(value,field)))];
+      }else if(columns[field]?.length)columns[field]=columns[field].map(id=>catalog.has(id)?id:identify(id,field));
+    }
+    if(incoming('team')){
+      task.teamSnapshots=matchingTeamSnapshots(state,values.team);
+      task.teamIds=task.teamSnapshots.map(team=>team.teamId);
+      item.teamCheck={input:values.team,snapshots:clone(task.teamSnapshots)};
+    }
+    const employees=new Set(),bookings=new Map(),saved=new Map((task.resourceBookings||[]).map(b=>[b.resourceId,b]));
+    for(const id of fields.flatMap(field=>columns[field]||[])){
+      if(catalog.get(id)?.type==='employee')employees.add(id);
+      else bookings.set(id,saved.get(id)||{resourceId:id,quantity:1});
+    }
+    for(const team of task.teamSnapshots||[]){
+      if(!task.teamIds?.includes(team.teamId))continue;
+      for(const id of team.employeeIds)employees.add(id);
+      for(const b of team.resourceBookings){
+        const previous=bookings.get(b.resourceId);
+        if(previous&&previous.quantity!==b.quantity)throw Error('TEAM_QUANTITY_CONFLICT');
+        bookings.set(b.resourceId,clone(b));
+      }
+    }
+    task.importResourceColumns=columns;
+    task.employeeIds=[...employees];
+    task.resourceBookings=[...bookings.values()];
+    task.resourceIds=[...employees,...bookings.keys()];
+    task.resourceId=task.resourceIds[0]||'';
+    item.allocation={
+      teams:(task.teamSnapshots||[]).map(s=>s.name),
+      members:task.employeeIds.map(id=>catalog.get(id)?.name||id),
+      equipment:task.resourceBookings.map(b=>(catalog.get(b.resourceId)?.name||b.resourceId)+' × '+b.quantity)
+    };
+  }
+
   function buildPlan(state,rows,options={}){
     if(options.target==='hierarchy')rows=hierarchyRows(state,rows,options);
     const vanished=missingSourceRows(state,rows);
@@ -447,7 +529,7 @@
       }return next;
     };
     const contextFields=['projectId','nr','name','hierarchyType','hierarchyCode','hierarchyIndent','parentProject','parentProjectId'];
-    const targetFields={projects:[...contextFields,'client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields','status'],tasks:[...contextFields,'taskId','task','phase','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone','person','status','start','end','predecessor','peopleCount','hoursPerPersonDay','effortFormula','deriveFrom'],resources:['name','person','email','kind','department','notes','customFields','hours',...weekdayHours.map(([id])=>id)],calendar:['person','email','start','end','isWorking','nonWorking','duration']};
+    const targetFields={projects:[...contextFields,'client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields','status'],tasks:[...contextFields,'taskId','task','phase','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone','person','team','machine','equipment','status','start','end','predecessor','peopleCount','hoursPerPersonDay','effortFormula','deriveFrom'],resources:['name','person','email','kind','department','notes','customFields','hours',...weekdayHours.map(([id])=>id)],calendar:['person','email','start','end','isWorking','nonWorking','duration']};
     const done=value=>/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(norm(value));
     const projectStatus=value=>done(value)?'Gereed':/^(ingepland|planned|geplant|in uitvoering|in progress|in bearbeitung)$/.test(norm(value))?'Ingepland':/^(in te plannen|te plannen|not planned|not started|niet gestart|nicht geplant|nee|no)$/.test(norm(value))?'In te plannen':null;
 
@@ -503,7 +585,7 @@
           if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
           const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone'],{task:'name',hours:'manualHours'});
           if(!next.department)next.department='(Geen)';
-          if(nonempty(v.person)&&(!options.updateFields||options.updateFields.includes('person'))){const resources=[...(draft.settings?.tables?.employees||[]),...Object.values(draft.resources?.byId||{})],matched=[];for(const name of String(v.person).split(/[;|]+/).map(text).filter(Boolean)){const matches=[...new Map(resources.filter(resource=>resource.id===name||norm(resource.name)===norm(name)||norm(resource.email)===norm(name)).map(resource=>[resource.id,resource])).values()];if(matches.length!==1)throw Error(matches.length?'PERSON_AMBIGUOUS':'PERSON_MATCH_REQUIRED');matched.push(matches[0].id);}next.resourceIds=[...new Set(matched)];next.resourceId=next.resourceIds[0]||'';}
+          taskResources(draft,next,v,incoming,item);
           if(nonempty(v.status)&&(!options.updateFields||options.updateFields.includes('status'))){const status=norm(v.status);if(/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status))next.status='Gereed';else if(/^(in uitvoering|in progress|started|bezig|in bearbeitung)$/.test(status))next.status='In uitvoering';else if(/^(niet gestart|not started|gepland|planned|geplant|nee|no)$/.test(status))next.status='Niet gestart';else throw Error('STATUS_UNKNOWN');}
           if(typeof v.progress==='number'&&(!options.updateFields||options.updateFields.includes('progress'))){if(nonempty(v.status)&&((v.progress<100&&next.status==='Gereed')||(v.progress===100&&next.status!=='Gereed')))throw Error('PROGRESS_STATUS_CONFLICT');if(!nonempty(v.status))next.status=v.progress>=100?'Gereed':v.progress>0?'In uitvoering':'Niet gestart';}
           if(incoming('hours')){next.hours=v.hours===null||v.hours===''?null:Number(v.hours);next.manualHours=next.hours;next.hoursMode='manual';next.hoursSource='manual';}
@@ -612,7 +694,14 @@
   function apply(state,plan,{undo=false}={}){
     if(!plan?.ok||plan.version!==1)throw Error('PLAN_INVALID');
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
-    const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
+    const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);
+    if(!undo)for(const item of plan.items||[]){
+      if(!item.teamCheck)continue;
+      let current;
+      try{current=matchingTeamSnapshots(draft,item.teamCheck.input);}catch{throw Error('IMPORT_CONFLICT');}
+      if(stable(current)!==stable(item.teamCheck.snapshots))throw Error('IMPORT_CONFLICT');
+    }
+    return draft;
   }
   root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,departmentSplit,records,gridProposal,gridRecords,hierarchyProposal,buildPlan,apply});
 })(typeof window==='undefined'?globalThis:window);

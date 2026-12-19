@@ -35,7 +35,7 @@ test('91003 four independent choices in the product sign-in panel',async({page,b
     await page.setViewportSize({width,height:900});
     await page.goto((language==='nl'?'':'/'+language)+'/inloggen/?lang='+language);
     const panel=page.locator('[data-login-panel]');
-    await expect(panel.locator('h1')).toHaveText('Log in to CWS-Planning.nl');
+    await expect(panel.locator('h1')).toHaveText('Log in to CWS Planning');
     const choices=panel.locator('[data-login-method]');
     await expect(choices).toHaveText(labels);
     await expect(choices.locator('.login-method-icon svg')).toHaveCount(4);

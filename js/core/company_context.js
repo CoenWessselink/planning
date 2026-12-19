@@ -55,7 +55,15 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(code==='TRIAL_NOT_ACTIVE'){
       const trial=context?.company?.trial,end=trial?.endsAt;
       if(end&&Number.isFinite(Date.parse(end))){const detail=document.createElement('p');detail.textContent=({en:'Trial end: ',de:'Ende des Testzeitraums: '})[CWSL.get?.()]||'Einde proefperiode: ';detail.append(document.createTextNode(new Date(end).toLocaleString(CWSL.locale())));overlay.querySelector('section').append(detail);}
-      const subscribe=document.createElement('a');subscribe.textContent=({en:'Choose subscription',de:'Abonnement wählen'})[CWSL.get?.()]||'Abonnement afsluiten';subscribe.href=CWSL.url('/beheer/?tab=abonnement&expectedCompany='+encodeURIComponent(context?.companyId||''));overlay.querySelector('.company-blocked-actions').prepend(subscribe);
+      const isAdmin=context?.company?.role==='admin'&&!context.supportSession;
+      const more=document.createElement('p');
+      more.textContent=isAdmin
+        ?({en:'Choose a monthly or annual plan, or request a trial extension through Support. The CWS platform administrator decides.',de:'Wählen Sie ein Monats- oder Jahresabo oder beantragen Sie eine Testverlängerung beim Support. Die CWS-Plattformverwaltung entscheidet.'})[CWSL.get?.()]||'Kies een maand- of jaarabonnement of vraag via Support proefverlenging aan. De CWS-platformbeheerder beslist.'
+        :({en:'Please contact your company administrator to continue.',de:'Wenden Sie sich an Ihre Unternehmensverwaltung, um fortzufahren.'})[CWSL.get?.()]||'Vraag je bedrijfsbeheerder om de planning voort te zetten.';
+      overlay.querySelector('section').append(more);
+      if(isAdmin) {
+        const subscribe=document.createElement('a');subscribe.textContent=({en:'Choose subscription',de:'Abonnement wählen'})[CWSL.get?.()]||'Abonnement afsluiten';subscribe.href=CWSL.url('/beheer/?tab=abonnement&expectedCompany='+encodeURIComponent(context?.companyId||''));overlay.querySelector('.company-blocked-actions').prepend(subscribe);
+      }
     }
     overlay
       .querySelector('[data-action="download"]')

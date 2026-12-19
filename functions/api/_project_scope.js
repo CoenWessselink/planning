@@ -261,14 +261,30 @@ export function projectStateView(state, user) {
       const row=pick(item,['loose','title','hours','departmentId','workStatus','action','priority']);
       for(const field of ['ownerIds','resourceIds'])row[field]=list(item[field]).filter(resource=>p.resources.has(String(resource)));
       row.rankByResource=Object.fromEntries(Object.entries(item.rankByResource||{}).filter(([resource,value])=>(resource==='all'||row.resourceIds.includes(resource))&&Number.isFinite(value)));
-      const fields=new Set(workFields.filter(field=>field.kind==='free'&&field.scope!=='project').map(field=>field.id));
+      const fields=new Set(workFields.filter(field=>field.kind==='free'&&(!field.scope||field.scope==='work')).map(field=>field.id));
       row.customFields=Object.fromEntries(Object.entries(item.customFields||{}).filter(([field,value])=>fields.has(field)&&scalar(value)));
       work[key]=row;
       for(const resource of [...row.ownerIds,...row.resourceIds])usedResources.add(String(resource));
       const dept=p.departments.canonical(row.departmentId);if(dept)usedDepartments.add(dept);
     }
     const projectValues=p.full(id)?Object.fromEntries(Object.entries(state.projects.byId[id].planWork?.projectValues||{}).filter(([key,value])=>scalar(value)&&workFields.some(field=>field.id===key&&field.kind==='free'&&field.scope==='project'))):{};
-    if(Object.keys(work).length||Object.keys(projectValues).length)view.projects.byId[id].planWork={version:1,byId:work,...(Object.keys(projectValues).length?{projectValues}:{})};
+    const scoped={};
+    if(p.full(id)){
+      const permittedBookings=eligibleWorkAssignments.filter(row=>row.projectId===id);
+      const permittedResources=new Set([...Object.values(work).flatMap(row=>[...row.ownerIds,...row.resourceIds]),...permittedBookings.flatMap(row=>[...RESOURCE_LINKS.flatMap(key=>list(row[key])),...list(row.resourceBookings).map(r=>r.resourceId)])].filter(r=>p.resources.has(String(r))));
+      const allowed={booking:new Set(permittedBookings.map(a=>String(a.id))),resource:permittedResources};
+      for(const scope of ['booking','resource']){
+        const key=scope+'Values',values=state.projects.byId[id].planWork?.[key],records={};
+        const fields=new Set(workFields.filter(field=>field.kind==='free'&&!field.archived&&field.scope===scope).map(field=>field.id));
+        for(const [target,record]of Object.entries(values||{})){
+          if(!allowed[scope].has(target))continue;
+          const cells=Object.fromEntries(Object.entries(record).filter(([field,value])=>fields.has(field)&&scalar(value)));
+          if(Object.keys(cells).length)records[target]=cells;
+        }
+        if(Object.keys(records).length)scoped[key]=records;
+      }
+    }
+    if(Object.keys(work).length||Object.keys(projectValues).length||Object.keys(scoped).length)view.projects.byId[id].planWork={version:1,byId:work,...(Object.keys(projectValues).length?{projectValues}:{}),...scoped};
     const pack = state.tasks?.byProject?.[id];
     if (object(pack)) {
       const phases = list(pack.phases).map(phase => {

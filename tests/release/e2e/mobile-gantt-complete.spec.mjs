@@ -1,15 +1,19 @@
+import {visualArea,hitVisible} from '../helpers/visual-viewport.mjs';
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
 test.use({storageState:internalCompanyStorage,viewport:{width:390,height:844},hasTouch:true});
 const pid='mobile-complete';
-async function seed(request,baseURL){
+async function seed(request,baseURL,grouped=false){
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin};
   const response=await request.get('/api/state?payload=raw-state',{headers});
   const baseVersion=Number(response.headers()['x-cws-version']),state=JSON.parse(DEFAULT_STATE_JSON);
   state.projects={order:[pid],byId:{[pid]:{id:pid,nr:'MOB-01',name:'Montagehal',status:'Ingepland',start:'2026-12-14'}},deptHours:[]};
   const rows=Array.from({length:18},(_,i)=>({id:'T'+i,name:'Werkpakket '+(i+1),type:'task',level:0,department:'Engineering',hoursMode:'manual',manualHours:8,hours:8}));
+  if(grouped){
+  Object.assign(rows[0],{type:"summary",name:"Werkvoorbereiding"}); for(let i=1;i<=3;i++)Object.assign(rows[i],{level:1,parent:"T0",parentId:"T0"});Object.assign(rows[2],{progress:20,resourceId:"Fictief",status:"In uitvoering",predecessor:"T1"});
+  }
   const sched=Object.fromEntries(rows.map(row=>[row.id,{start:'2026-12-14',end:'2026-12-18',workdays:5,explicitRange:true}]));
   state.ganttV2.byProject={[pid]:{rows,sched,revisions:[]}};state.ui.selectedProjectId=pid;
   const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(baseVersion)},data:{baseVersion,state}});
@@ -145,32 +149,6 @@ test('translated view labels, zoom controls and import symbol fit narrow phones'
   }
 });
 
-// The overlay is simulated at the browser API, not by resizing the layout viewport.
-// Real iOS and Android keyboards remain a separate device acceptance check.
-async function visualArea(page,height,top=0,scale=1){
-  await page.evaluate(({height,top,scale})=>{
-    if(height===null){
-      for(const key of ['height','offsetTop','scale'])delete visualViewport[key];
-    }else{
-      for(const [key,value] of Object.entries({height,offsetTop:top,scale}))
-        Object.defineProperty(visualViewport,key,{configurable:true,value});
-    }
-    visualViewport.dispatchEvent(new Event('resize'));
-    visualViewport.dispatchEvent(new Event('scroll'));
-  },{height,top,scale});
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-}
-async function hitVisible(locator,top,height,min=0){
-  await expect.poll(async()=>{
-    const r=await locator.boundingBox();
-    if(!r)return false;
-    const hit=await locator.evaluate(node=>{
-      const b=node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
-    });
-    return {hit,visible:r.y>=top-1&&r.y+r.height<=top+height+1,size:Math.min(r.height,r.width)>=min};
-  },{message:'Focused control and actions must fit above the simulated keyboard',timeout:3000}).toEqual({hit:true,visible:true,size:true});
-}
 test('phone keyboard in a task dialog keeps the note and actions reachable and cancel discards the draft',async({page})=>{
   const frame=await open(page),before=await business(page);
   await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
@@ -239,4 +217,31 @@ test('touch plus and minus use whole days, keep the same anchor and never change
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   await frame.locator('#mobileGanttToday').tap();
   expect(await business(page)).toBe(before);
+});
+
+test('tap details, collapse a phase, choose custom zoom and reload preserves the visible group and dates',async({page,request,baseURL})=>{
+  await seed(request,baseURL,true);
+  let f=await open(page);
+  const original=await business(page);
+  const row=f.locator('#tableRows tr[data-id=T2] .mobile-gantt-timeline-name');
+  await row.tap();
+  await expect(f.locator('#modalBack')).toBeVisible();
+  for(const [field,value] of Object.entries({mName:'Werkpakket 3',mStart:'2026-12-14',mEnd:'2026-12-18',mHours:'8',mResource:'Fictief',mProg:'20',mStatus:'In uitvoering'}))await expect(f.locator('#'+field)).toHaveValue(value,{timeout:2000});
+  await expect(f.locator('#mPredSel option:checked')).toHaveAttribute('value','T1',{timeout:2000});
+  await f.locator('#modalClose').tap();
+  const collapse=f.locator('[data-collapse=T0]');
+  await collapse.tap();
+  await expect(collapse).toHaveAttribute('aria-expanded','false');
+  await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(15);
+  await f.locator('[data-mobile-step="1"]').tap();
+  await expect.poll(async()=>Math.abs((await geometry(f)).days-4)).toBeLessThan(.4);
+  const anchor=(await geometry(f)).left;
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  f=await(await page.locator('#appFrame').elementHandle()).contentFrame();
+  await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(15);
+  await expect.poll(async()=>Math.abs((await geometry(f)).days-4)).toBeLessThan(.4);
+  await f.locator('[data-collapse=T0]').tap();
+  await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(18);
+  expect(Math.abs((await geometry(f)).left-anchor)/86400000).toBeLessThan(1.1);
+  expect(await business(page)).toBe(original);
 });

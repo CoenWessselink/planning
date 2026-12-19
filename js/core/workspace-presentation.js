@@ -37,7 +37,7 @@
     if(focused){event.preventDefault();event.stopImmediatePropagation();void leave();}
   };
   document.addEventListener('keydown',escape,true);
-  const dialogHeads='.modal-head,.dp-dialog-head,.dialog-header,dialog>header,.cws-modal-header';
+  const dialogHeads='.modal-head,.dp-dialog-head,.dialog-header,dialog>header,.cws-modal-header,.cws-modal-hdr';
   function watchDialogs(doc){
     const observer=new MutationObserver(records=>{
       // A replacement may remove the expand button from an existing head.

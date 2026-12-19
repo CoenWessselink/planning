@@ -3,8 +3,8 @@ import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
 const OWNER='local-admin@cws.test';
-const MOBILE_PRIMARY=['projecten','gantt','capaciteit','instellingen'];
-const DESKTOP_PRIMARY=[...MOBILE_PRIMARY,'capaciteit-dagplanning'];
+const MOBILE_PRIMARY=['projecten','gantt','capaciteit','instellingen','capaciteit-dagplanning'];
+const DESKTOP_PRIMARY=[...MOBILE_PRIMARY];
 const APP_CHOICES=['projecten','gantt','capaciteit','capaciteit-dagplanning','instellingen'];
 async function customer(context,baseURL){
   const headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':OWNER};
@@ -46,7 +46,7 @@ test('customer desktop exposes Planbord in its approved main position and Apps s
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
 });
 
-test('customer mobile navigation opens daily planning under Capacity and keeps four released main modules',async({page,context,baseURL},info)=>{
+test('customer mobile navigation highlights Planbord via Capacity and via its own permitted entry',async({page,context,baseURL},info)=>{
   await page.setViewportSize({width:390,height:844});
   await customer(context,baseURL);await page.goto('/index.html');await ready(page);
   expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(MOBILE_PRIMARY);
@@ -59,9 +59,15 @@ test('customer mobile navigation opens daily planning under Capacity and keeps f
   await frame.getByTestId('open-dayplanning').click();
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
-  await expect(page.locator('[data-mobile-app="capaciteit"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('[data-mobile-app="capaciteit"]')).not.toHaveAttribute('aria-current','page');
+  await expect(page.locator('[data-mobile-app="capaciteit-dagplanning"]')).toHaveAttribute('aria-current','page');
   expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(MOBILE_PRIMARY);
   await capture(page,info,'customer-daily-planning-mobile');
+  await page.locator('[data-mobile-app="capaciteit"]').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');
+  await page.locator('[data-mobile-app="capaciteit-dagplanning"]').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+  await expect(page.locator('#mobileBottomNav [aria-current=page]')).toHaveCount(1);
   await page.locator('[data-mobile-app="instellingen"]').click();
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
 });

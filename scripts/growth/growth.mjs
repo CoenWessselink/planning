@@ -31,7 +31,7 @@ const useCases=[
 'Zelf ingericht lasregister|Custom weld register|Eigene Nahtliste']
 for(let [i,l] of langs.entries()){
  const t=s=>s.split('|')[i],home=root(l),demo=home+['demo/','demos/','demo'][p],price=home+['tarieven/',t('tarieven/|pricing/|preise/'),t('prijzen|pricing|pricing')][p],suffix=l==='nl'?'':'-'+l
- const image=['/assets/website/planning-gantt-'+l+'.webp?v=20261219-r10','/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4','/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
+ const image=['/assets/website/planning-gantt-'+l+'.webp?v=20261219-r11','/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4','/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
  const guideRoot = v=>root(v)+'functies/'+['praktijkgids','field-guide','praxiswissen'][langs.indexOf(v)]+'/'
  const newTools = p===0?addPlanningTools({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),guideURL:(v,slug)=>guideRoot(v)+slug+'/'}):null
  const collaboration=p===0?addCollaboration({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),comparisonURL:urls(l,1)}):null

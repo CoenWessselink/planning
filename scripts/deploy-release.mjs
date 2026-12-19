@@ -35,14 +35,14 @@ export async function deployRelease(options, root = ROOT) {
   try {
     const manifest = await validateRelease(options, root), results = [];
     console.log(`Deploy gecontroleerde ${options.environment}-release ${manifest.commit} op branch ${manifest.branch}.\nD1: ${ENVIRONMENTS[options.environment].databaseName}. Dit script voert geen databasemigraties uit.`);
-    // Make the gateway available before exposing its website entry point.
+    // Install the receipt handler before the demo starts reporting new activations.
     // Never publish artifacts changed since the verified manifest.
-    for (const target of ['demo', 'app', 'website']) {
+    for (const target of ['app', 'website', 'demo']) {
       await validateRelease(options, root);
       const directory = path.join(root, '.release', target);
       await runWrangler(['pages', 'deploy', 'dist', `--project-name=${TARGETS[target].project}`,
         `--branch=${manifest.branch}`, `--commit-hash=${manifest.commit}`, '--commit-dirty=false',
-        `--commit-message=CWS Planning R04 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
+        `--commit-message=CWS Planning R08 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
         cwd: directory, logPath: path.join(root, '.release', `deploy-${target}.log`),
       });
       if (target === 'website') await validatePublicRoutes(directory);

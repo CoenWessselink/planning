@@ -171,3 +171,34 @@ test('ongeldige trust-origin en externe .local-hosts krijgen geen lokale bypass'
   await assert.rejects(()=>signedRequest().then(request=>authenticateRequest(request,{...env,ACCESS_TEAM_DOMAIN:trustedIssuer+'/unexpected'})),error=>error?.code==='ACCESS_CONFIG_INVALID');
   await assert.rejects(()=>authenticateRequest(new Request('https://attacker.local/api/identity'),{CWS_LOCAL_AUTH_BYPASS:'true'}),error=>error?.code==='ACCESS_JWT_MISSING');
 });
+
+test('P10 session check returns only a bodyless answer for an authenticated Access user and the exact product origin', async t=>{
+  const {onRequestGet}=await import('../../../functions/api/signin-status.js');
+  const {onRequest}=await import('../../../functions/_middleware.js');
+  t.mock.method(globalThis,'fetch',async()=>Response.json({keys:[publicKey]}));
+  const app='https://planning-cop.pages.dev',site='https://www.cws-planning.com';
+  const config={...env,CWS_APP_URL:app,CWS_PUBLIC_URL:site};
+  const get=async(origin,base=app,extra={},custom='')=>{
+    const token=await signedRequest(extra);
+    const request=new Request(base+'/api/signin-status',{headers:{Origin:origin,
+      'Cf-Access-Jwt-Assertion':custom||token.headers.get('Cf-Access-Jwt-Assertion')}});
+    return onRequestGet({request,env:config});
+  };
+  for(const allowed of [site,'https://www.cws-planning.nl']){
+    const ok=await get(allowed);
+    assert.equal(ok.status,204);assert.equal(await ok.text(),'');
+    assert.equal(ok.headers.get('Access-Control-Allow-Origin'),allowed);
+    assert.equal(ok.headers.get('Access-Control-Allow-Credentials'),'true');
+    assert.equal(ok.headers.get('Cache-Control'),'no-store');assert.equal(ok.headers.get('Set-Cookie'),null);
+  }
+  for(const response of [await get(site+'.example.test'),await get(site,site),await get(site,app,{exp:1}),await get(site,app,{},'invalid')]){
+    assert.equal(response.status,403);assert.equal(response.headers.get('Access-Control-Allow-Origin'),null);
+    assert.equal(await response.text(),'');
+  }
+  for(const href of [site+'/inloggen/',site+'/de/inloggen/',site+'/contact/',app+'/inloggen/',site+'/api/auth-methods']){
+    const result=await onRequest({request:new Request(href),env:config,next:()=>new Response('page',{headers:{'Content-Type':'text/html'}})});
+    const policy=result.headers.get('Content-Security-Policy');
+    const login=href.startsWith(site)&&href.endsWith('/inloggen/');
+    assert.ok(policy.includes(login?"connect-src 'self' "+app+"/api/signin-status;":"connect-src 'self';"));
+  }
+});

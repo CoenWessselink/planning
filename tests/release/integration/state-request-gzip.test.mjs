@@ -27,3 +27,17 @@ test('gzip does not widen parsers, origin, viewer, module or payload authorizati
  const denied=await send(db,Buffer.from('broken'),{email:'gzip-viewer@example.test'});assert.equal(denied.status,403,await denied.clone().text());assert.equal((await jsonBody(denied)).code,'STATE_WRITE_FORBIDDEN');assert.deepEqual(await read(db),before);
  await db.prepare("UPDATE cws_companies SET module_ids_json='[\"gantt\"]' WHERE id='internal'").run();const forbidden=structuredClone(before);forbidden.settings.calendar={workweek:{1:false}};const limited=await send(db,gzipSync(JSON.stringify(forbidden)));assert.equal(limited.status,403,await limited.clone().text());assert.equal((await jsonBody(limited)).code,'MODULE_WRITE_FORBIDDEN');
 });
+test('A24 large reads negotiate a smaller private stream with the exact legacy body, version and checksum',async t=>{
+ const db=await fixture(t),state=JSON.parse(DEFAULT_STATE_JSON);
+ state.company={name:'Hal Å · Italië',testPadding:'werk met uren '.repeat(45000)};
+ assert.equal((await send(db,gzipSync(JSON.stringify(state)))).status,200);
+ const query=headers=>getState(makeContext(db,makeRequest(origin+'/api/state?payload=raw-state',{headers})));
+ const legacy=await query({}),packed=await query({'X-CWS-State-Stream':'gzip'});
+ assert.equal(packed.status,200);assert.equal(packed.headers.get('X-CWS-State-Stream'),'gzip');
+ assert.equal(legacy.headers.get('X-CWS-State-Stream'),null);
+ for(const key of ['X-CWS-Version','X-CWS-Checksum','X-CWS-Access-Scope'])assert.equal(packed.headers.get(key),legacy.headers.get(key));
+ assert.match(packed.headers.get('Cache-Control'),/no-store/);
+ const plain=await legacy.text(),data=await packed.arrayBuffer();
+ assert.ok(data.byteLength<plain.length);
+ assert.equal(await new Response(new Response(data).body.pipeThrough(new DecompressionStream('gzip'))).text(),plain);
+});

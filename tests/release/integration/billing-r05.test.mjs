@@ -111,9 +111,9 @@ function fakeMollie(t){
   };
   t.after(()=>{globalThis.fetch=original;});return state;
 }
-async function fixture(t,{mode='live',configure=true}={}){
+async function fixture(t,{mode='live',configure=true,trialWorkspace=false}={}){
   const db=createMigratedDb();t.after(()=>db.close());const provider=fakeMollie(t);
-  await provisionCompany(db,{id:'company_a',name:'Bedrijf A',ownerEmail:'a@example.test'});
+  await provisionCompany(db,{id:'company_a',name:'Bedrijf A',ownerEmail:'a@example.test',...(trialWorkspace?{status:'active',startTrial:true,starterDemo:true}:{})});
   await provisionCompany(db,{id:'company_b',name:'Bedrijf B',ownerEmail:'b@example.test'});
   if(configure)await saveSettings(db,{email:'admin@example.test'},approvedConfig);
   const env=runtime(mode);
@@ -1302,4 +1302,29 @@ test('production account checkout returns through CWS sign-in without exposing o
   const replay=await f.begin({language:'de'});
   assert.equal(replay.data.orderId,first.data.orderId);
   assert.equal(f.provider.payments.size,1);
+});
+
+test('P19 a simulated paid upgrade keeps the trial company, project, settings and members exactly once',async t=>{
+  const f=await fixture(t,{trialWorkspace:true});
+  const sql=f.db.sqlite;
+  const id='company_a';
+  const endsAt=sql.prepare('SELECT trial_ends_at FROM cws_companies WHERE id=?').get(id).trial_ends_at;
+  sql.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?, 'teammate@example.test','Tester','planner',1)").run(id);
+  const snapshot=()=>({
+    companies:sql.prepare('SELECT id FROM cws_companies ORDER BY id').all(),
+    settings:sql.prepare('SELECT id,name,settings_json FROM cws_companies WHERE id=?').get(id),
+    members:sql.prepare('SELECT email,role,active FROM cws_memberships WHERE company_id=? ORDER BY email').all(id),
+    projects:JSON.parse(sql.prepare("SELECT json_extract(state_json,'$.projects') AS projects FROM app_state WHERE tenant_id=?").get(id).projects)
+  });
+  const before=snapshot();assert.equal(before.projects.order.length,1);assert.equal(before.members.length,2);
+  const started=await f.begin();
+  assert.equal(started.response.status,200);
+  const payment=await f.markPaid(started.data.orderId,new Date().toISOString());
+  for(let i=0;i<2;i++)assert.equal((await f.notify(payment.id)).status,200);
+  assert.deepEqual(snapshot(),before);
+  const overviewResult=await overview(f.ctx('/api/billing/overview'));
+  const paid=await jsonBody(overviewResult);
+  assert.ok(Date.parse(paid.accessUntil)>Date.parse(endsAt));
+  assert.equal(paid.invoices.length,1);
+  assert.equal((await requireCompanyContext(f.ctx('/api/state'))).tenantId,id);
 });

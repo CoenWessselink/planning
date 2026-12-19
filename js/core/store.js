@@ -1448,6 +1448,7 @@ window.CWS = window.CWS || {};
       const stateUrl = `${API_STATE}?payload=raw-state${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
       const response = await fetchWithTimeout(stateUrl, {
         headers:{
+          ...(typeof DecompressionStream==="function"?{"X-CWS-State-Stream":"gzip"}:{}),
           "Accept":"application/json",
           "X-CWS-State-Response":"raw-state"
         }
@@ -1472,7 +1473,9 @@ window.CWS = window.CWS || {};
       const version = Number(response.headers.get("X-CWS-Version") || 0);
       const loadedVersion = Number.isFinite(version) ? version : 0;
 
-      let raw = exists ? await response.text() : "";
+      const body=response.headers.get("X-CWS-State-Stream")==="gzip"
+        ? new Response(response.body.pipeThrough(new DecompressionStream("gzip"))) : response;
+      let raw = exists ? await body.text() : "";
       const chunkedManifest = response.headers.get("X-CWS-Chunked-Manifest") === "1";
       if(exists && chunkedManifest && raw){
         let manifest = null;

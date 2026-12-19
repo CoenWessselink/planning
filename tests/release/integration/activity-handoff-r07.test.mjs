@@ -22,10 +22,10 @@ test('explicit engineering → production → coating → assembly releases pers
  const email='checker@example.test',url='planning/activity-notifications';
  const messages=async()=> (await jsonBody(await inbox(ctx(url,{email})))).messages;
  const attempt=async(state,mutate,code)=>{
-   const next=structuredClone(state),before=await messages();mutate(next.planningAssignments,next);
+   const next=structuredClone(state),before=await messages(),persisted=await read();mutate(next.planningAssignments,next);
    const response=await save(next),error=await jsonBody(response);
    assert.equal(response.status,409,JSON.stringify(error));assert.ok(JSON.stringify(error).includes(code),JSON.stringify(error));
-   assert.deepEqual(await read(),state);assert.deepEqual(await messages(),before);
+   assert.deepEqual(await read(),persisted);assert.deepEqual(await messages(),before);
  };
  let state=await commit(handoffPlanning());
  const member=await putUser(ctx('users',{method:'PUT',body:{email,role:'viewer',displayName:'Checker'}}));
@@ -55,6 +55,13 @@ test('explicit engineering → production → coating → assembly releases pers
      state.resources.byId.JAN.planningCertificates=[{name:'Lasbevoegdheid',validUntil:row.date}];
    }else row.requirements[0].status='ready';
    assert.deepEqual(signals(row).map(s=>s.kind),['ready']);
+   if(id==='PR'||id==='MON'){
+     const machine=row.resourceBookings[0].resourceId;
+     await attempt(state,(rows,draft)=>{
+       rows[i].releaseStatus='released';
+       draft.resources.byId[machine].maintenance=[{date:row.date,startTime:row.startTime,endTime:row.endTime}];
+     },'RESOURCE_BLOCKED');
+   }
    row.releaseStatus='released';row.status='bezig';state=await commit(state);
    assert.equal((await messages()).length,2*i+1);
    if(i)await attempt(state,rows=>rows[i-1].status='bezig','ACTIVITY_DEPENDENCY_PENDING');
@@ -65,5 +72,7 @@ test('explicit engineering → production → coating → assembly releases pers
    assert.deepEqual(signals(done).map(s=>[s.kind,s.departmentId]),i===3?[]:[['handoff',ids[i+1]]]);
    assert.equal((await messages()).filter(m=>m.assignmentId===id&&m.field==='status'&&m.channel==='in_app').length,2);
  }
+ const totals=globalThis.CWS_DayPlanningModel.metrics(state,state.planningAssignments);
+ assert.equal(totals.assignedHours,4);assert.equal(totals.machineHours,2);assert.equal(totals.resourceHours,3);
  assert.equal(state.planningAssignments.length,4);assert.equal((await messages()).length,8);
 });

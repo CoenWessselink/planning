@@ -66,3 +66,11 @@ test('R02 shell and settings remain reachable at 390px and 200 percent-equivalen
   expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(391);
   await page.setViewportSize({width:640,height:360});await expect(frame.locator('[data-settings-view="tables"]')).toBeVisible();await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog')).toBeVisible();await expect(frame.locator('#side')).toBeHidden();
 });
+test('P14 browser only asks to stay while company data awaits a save',async({page})=>{
+ await open(page);
+ const warns=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+ await expect.poll(warns).toBe(false);
+ expect(await page.evaluate(()=>{CWS.mutate('project_updated',s=>{s.projects.byId.S1.name='Te bewaren';});return !window.dispatchEvent(new Event('beforeunload',{cancelable:true}));})).toBe(true);
+ expect(await page.evaluate(()=>CWS.persistNow('r08-unload'))).toBe(true);
+ await expect.poll(warns).toBe(false);
+});

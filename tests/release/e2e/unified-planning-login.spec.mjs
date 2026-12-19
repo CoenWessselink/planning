@@ -6,7 +6,10 @@ import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {makeContext,makeRequest} from '../helpers/context.mjs';
 import {onRequestPost as createCompany} from '../../../functions/api/companies.js';
 import * as invitations from '../../../functions/api/invitations.js';
-import {scopedDatabase} from '../../../functions/api/_tenancy.js';
+import {onRequest as withHeaders} from '../../../functions/_middleware.js';
+import * as boardApi from '../../../functions/api/planboards.js';
+import * as participants from '../../../functions/api/board-participants.js';
+import {provisionCompany,scopedDatabase} from '../../../functions/api/_tenancy.js';
 import {readActiveState} from '../../../functions/api/_state_storage.js';
 import relay from '../../../workers/mail-relay/index.mjs';
 
@@ -19,7 +22,7 @@ const methods=['passkey','mail','google','code'];
 
 // All hosts in this suite are fixtures. The test only loads files from the
 // local Pages build, and exercises the real document Worker and login script.
-async function install(context,baseURL,{missingMetadata=false,appOrigin=protectedOrigin}={}){
+async function install(context,baseURL,{missingMetadata=false,appOrigin=protectedOrigin,sessionCheck=false}={}){
   expect(new URL(baseURL).hostname).toBe('127.0.0.1');
   const login=await context.request.get(baseURL+'/inloggen/');
   expect(login.ok()).toBe(true);
@@ -44,11 +47,17 @@ async function install(context,baseURL,{missingMetadata=false,appOrigin=protecte
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     }
     if([website,protectedOrigin].includes(url.origin) && /^\/(?:de\/|en\/)?inloggen\/$/.test(url.pathname))
+    {
+      if(sessionCheck){
+        const result=await withHeaders({request:new Request(url),env:{CWS_PUBLIC_URL:website},next:()=>new Response(html,{headers:{'Content-Type':'text/html;charset=UTF-8'}})});
+        return route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),body:await result.text()});
+      }
       return route.fulfill({contentType:'text/html',body:html});
+    }
     if(url.origin===website && url.pathname==='/api/auth-methods'){
       if(missingMetadata)return route.fulfill({status:503,json:{ok:false}});
       const response=await onRequestGet({request:new Request(url),env:{
-        CWS_APP_URL:protectedOrigin,CWS_SIGN_IN_CODE_ENABLED:'true',
+        CWS_APP_URL:protectedOrigin,CWS_SIGN_IN_CODE_ENABLED:'true',...(sessionCheck?{CWS_PUBLIC_URL:website}:{}),
         CWS_ACCESS_LOGIN_METHODS:[{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}]
       }});
       return route.fulfill({status:response.status,json:await response.json()});
@@ -269,4 +278,106 @@ test('captured trial and project emails survive blocked images and resume at the
     const reopened=await invitations.onRequestGet(ctx('invitations?token='+token,guest));
     expect((await reopened.json()).sharedProject).toMatchObject({companyId:company.id,projectId});
   }finally{db.close();}
+});
+
+test('P10 P12 P13 A15 a captured board mail opens the German reader after sign-in and reopens it directly with an active session',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL,{sessionCheck:true});
+  const db=createMigratedDb(),messages=[],checks=[];
+  const id='workspace',owner='sender@example.test',guest='recipient@example.test';
+  const env={CWS_APP_URL:protectedOrigin,CWS_PUBLIC_URL:website,CWS_MAIL_PROVIDER:'cloudflare-worker',
+    CWS_MAILER:{fetch:req=>relay.fetch(req,{EMAIL:{async send(message){messages.push(message);return {messageId:'board-local'};}}})}};
+  const ctx=(path,email,body)=>makeContext(db,makeRequest('http://127.0.0.1/api/'+path,{
+    email,method:body?'POST':'GET',body,
+    headers:email===owner?{Cookie:'cws_company='+id,'X-CWS-Company':id}:{}
+  }),env);
+  let signedIn=false;
+  await context.route(protectedOrigin+'/api/signin-status',async route=>{
+    const req=route.request();
+    checks.push({method:req.method(),origin:req.headers().origin,referer:req.headers().referer});
+    if(!signedIn)return route.fulfill({status:403,body:''});
+    return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':website,'Access-Control-Allow-Credentials':'true','Cache-Control':'no-store'}});
+  });
+  await context.route(protectedOrigin+'/revisie/**',async route=>{
+    if(!signedIn)return route.abort();
+    return route.fulfill({response:await context.request.get(baseURL+'/revisie/')});
+  });
+  await context.route(protectedOrigin+'/api/board-participants**',async route=>{
+    if(!signedIn)return route.abort();
+    const req=route.request(),post=req.method()==='POST';
+    const response=await (post?participants.onRequestPost:participants.onRequestGet)(
+      ctx('board-participants'+new URL(req.url()).search,guest,post?req.postDataJSON():undefined));
+    return route.fulfill({status:response.status,json:await response.json()});
+  });
+  try {
+    await provisionCompany(db,{id,name:'Sample workshop',ownerEmail:owner,status:'active'});
+    const document={view:'list',columns:[{id:'one',name:'Montage'},{id:'two',name:'Nicht geteilt'}],
+      rows:[{id:'row',cells:{one:'Beispiel',two:'PRIVATE-CELL'}}]};
+    const made=await boardApi.onRequestPost(ctx('planboards',owner,{action:'create',boardId:'work',version:0,requestId:'create-work',name:'Montageplan',document}));
+    expect(made.status).toBe(200);
+    const data={action:'invite',requestId:'invite-work',boardId:'work',role:'viewer',email:guest,
+      inviter:'forged@example.test',language:'de',sendEmail:true,columns:['one'],accessExpiresAt:new Date(Date.now()+7*86400000).toISOString()};
+    const sent=await participants.onRequestPost(ctx('board-participants',owner,data));
+    expect(sent.status).toBe(201);
+    expect((await sent.json()).invitation.deliveryStatus).toBe('sent');
+    await participants.onRequestPost(ctx('board-participants',owner,data));
+    expect(messages).toHaveLength(1);
+    const message=messages[0];
+    expect(message.to).toBe(guest);expect(message.subject).toContain('Montageplan');
+    for(const text of [message.text,message.html]){
+      expect(text).toContain('Invited by: '+owner);expect(text).toContain('Sample workshop');
+      expect(text).not.toContain('forged@example.test');
+    }
+    await page.setViewportSize({width:320,height:680});await page.setContent(message.html);
+    await expect(page.locator('img')).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    const action=page.getByRole('link',{name:'Open invitation',exact:true});
+    const url=await action.getAttribute('href');
+    const next=new URLSearchParams(new URL(url).hash.slice('#cws-open?'.length)).get('next');
+    const token=new URL(next,protectedOrigin).searchParams.get('token');
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    await action.click();
+    await expect(page.locator('[data-login-method]')).toHaveCount(4);
+    expect(checks).toEqual([{method:'GET',origin:website,referer:undefined}]);
+    signedIn=true;
+    await page.locator('[data-login-method]').nth(1).click();
+    await expect(page).toHaveURL(protectedOrigin+next);
+    await expect(page.locator('html')).toHaveAttribute('lang','de');
+    await page.getByRole('button',{name:'Einladung annehmen'}).click();
+    await expect(page.locator('#schedule')).toContainText('Beispiel');
+    await expect(page.locator('body')).not.toContainText('PRIVATE-CELL');
+    await page.goto(url,{waitUntil:'commit'});
+    await expect(page).toHaveURL(protectedOrigin+next);
+    await expect(page.locator('#schedule h2')).toHaveText('Aktuell geteilte Plantafel');
+    await expect(page.locator('#schedule')).toContainText('Beispiel');
+    await expect(page.locator('body')).not.toContainText('PRIVATE-CELL');
+    expect(checks).toHaveLength(2);expect(visits.filter(v=>v.url.origin===account)).toHaveLength(1);
+    for(const {url,referer} of visits.filter(v=>[website,account].includes(v.url.origin)))expect(url.href+(referer||'')).not.toContain(token);
+    expect(db.sqlite.prepare('SELECT count(*) n FROM cws_memberships WHERE email=?').get(guest).n).toBe(0);
+  } finally {db.close();}
+});
+
+test('P10 no session data or destination enters the status request, and invalid or blocked checks keep the chooser',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL,{sessionCheck:true});
+  const checks=[];let answer='html';
+  await context.route(protectedOrigin+'/api/signin-status',async route=>{
+    const req=route.request();
+    checks.push({url:req.url(),referer:req.headers().referer,body:req.postData()});
+    const headers={'Access-Control-Allow-Origin':website,'Access-Control-Allow-Credentials':'true'};
+    if(answer==='html')return route.fulfill({contentType:'text/html',body:'Sign in',headers});
+    if(answer==='blocked')return route.abort('blockedbyclient');
+    return route.fulfill({status:204,headers});
+  });
+  const next='/app/?app=gantt&projectId=project-private&lang=en#focus-private';
+  const address=chooser+'#cws-open?'+new URLSearchParams({next});
+  for(answer of ['html','blocked']){
+    await page.goto('about:blank');await page.goto(address,{waitUntil:'commit'});
+    await expect(page.locator('[data-login-method]')).toHaveCount(4);
+    await expect(page).toHaveURL(address);
+    expect(visits.filter(v=>[account,protectedOrigin].includes(v.url.origin))).toHaveLength(0);
+  }
+  answer='active';
+  await page.goto('about:blank');await page.goto(address,{waitUntil:'commit'});
+  await expect(page).toHaveURL(protectedOrigin+next);
+  expect(checks).toEqual(Array(3).fill({url:protectedOrigin+'/api/signin-status',referer:undefined,body:null}));
+  expect(visits.filter(v=>v.url.origin===account)).toHaveLength(0);
 });

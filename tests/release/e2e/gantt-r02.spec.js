@@ -75,11 +75,11 @@ function fixture(){
   state.ganttV2.byProject={[PROJECT]:{rows,sched,revisions:[revision]}};
   return state;
 }
-async function seed(request,baseURL){
+async function seed(request,baseURL,state=fixture()){
   const headers={"X-CWS-Local-User-Email":"local-admin@cws.test",Origin:new URL(baseURL).origin};
   const existing=await request.get("/api/state?payload=raw-state",{headers});expect(existing.ok(),await existing.text()).toBe(true);
   const baseVersion=Number(existing.headers()["x-cws-version"]||0);
-  const saved=await request.put("/api/state",{headers:{...headers,"X-CWS-Destructive-Intent":"import","X-CWS-Destructive-Confirm":String(baseVersion)},data:{baseVersion,state:fixture()}});expect(saved.ok()).toBe(true);
+  const saved=await request.put("/api/state",{headers:{...headers,"X-CWS-Destructive-Intent":"import","X-CWS-Destructive-Confirm":String(baseVersion)},data:{baseVersion,state}});expect(saved.ok()).toBe(true);
 }
 async function open(page){
   await page.goto("/index.html?app=gantt",{waitUntil:"domcontentloaded"});
@@ -304,4 +304,12 @@ test('clearing both dates returns work to backlog and replacing a baseline remov
   expect(await page.evaluate(()=>CWS.persistNow('baseline-backlog-proof'))).toBe(true);await page.reload();
   const restored=await readyGantt(page);
   expect(await model(restored)).toEqual(replaced);await expect(restored.locator('.lane[data-id="C"] .gantt-unplanned-label')).toHaveText('Nog in te plannen');
+});
+test('P07 the old November baseline has positive geometry before the December schedule',async({page,request,baseURL})=>{
+ const state=fixture();Object.assign(state.ganttV2.byProject[PROJECT].rows.find(r=>r.id==='A'),{baselineStart:'2026-11-02',baselineEnd:'2026-11-04'});
+ await seed(request,baseURL,state);const f=await open(page);
+ await menu(f,'Planning');await f.locator('#baselineBtn').click();
+ const geometry=await f.locator('.lane[data-id="A"] .baseline').evaluate(el=>({left:el.offsetLeft,width:el.offsetWidth,right:el.parentElement.scrollWidth}));
+ expect(geometry.left).toBeGreaterThan(0);expect(geometry.width).toBeGreaterThan(0);expect(geometry.left+geometry.width).toBeLessThan(geometry.right);
+ expect((await model(f)).sched.A.start).toBe('2026-12-01');
 });

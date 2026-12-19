@@ -68,6 +68,7 @@ const planningActions={
   '/betalen/status/':'Open payment and invoice',
 };
 function planningAction(target,label){
+  if(target?.href==='https://www.cws-planning.com/demo/aanvragen/?resume=1')return 'Open demo';
   if(target?.pathname==='/revisie/' && target.searchParams.get('kind')==='board-invitation'){
     // A board invitation and a revision share a reader but have different actions.
     const params=target.searchParams;

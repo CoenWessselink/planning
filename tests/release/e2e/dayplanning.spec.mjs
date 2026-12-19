@@ -262,6 +262,8 @@ test('splitting a stock package conserves demand and preserves its first crew an
   const part = parts.find(a => a.id !== 'N02');
   expect(part).toMatchObject({hours: 0.8, projectId: 'P-26041', departmentId: 'PR', employeeIds: []});
   await frame.locator('button[data-lens="people"]').click();
+  // This scenario keeps assigning resources after the package is fully staffed.
+  await frame.locator('[data-action="include-staffed"]').check();
   const partCard = stockCard(frame, part.id);
   for (const [employeeId, expected] of [['JAN', ['JAN']], ['PIET', ['JAN','PIET']]]) {
     const target = frame.locator('.dp-resource-row[data-resource-id="' + employeeId + '"] .dp-track');
@@ -280,6 +282,8 @@ test('repeated stock drops add employees to one work package and keep its time, 
   const frame = await openBoard(page, context, baseURL, company);
   await frame.locator('button[data-lens="people"]').click();
   await frame.locator('[data-action="backlog"]').first().click();
+  // This scenario keeps assigning resources after the package is fully staffed.
+  await frame.locator('[data-action="include-staffed"]').check();
   const card = stockCard(frame, 'N02');
   const getSaved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.filter(a => a.ganttTaskId === 'T-N02');
   const preview = frame.locator('.dp-drag-preview');
@@ -358,6 +362,8 @@ test('dropping stock onto a team checks its machine first, then binds the actual
   await expect(frame.locator('[data-dp="resourceId"] option[value="BUS_CREW"]')).toHaveText('Montage Noord');
   await frame.locator('[data-action="filters"]').click();
   await frame.locator('.dp-groupbar [data-action="backlog"]').click();
+  // This scenario keeps assigning resources after the package is fully staffed.
+  await frame.locator('[data-action="include-staffed"]').check();
   const card = stockCard(frame,'N02');
   const track = id => frame.locator('.dp-resource-row[data-resource-kind="teams"][data-resource-id="'+id+'"] .dp-track');
   const preview = frame.locator('.dp-drag-preview');
@@ -433,6 +439,8 @@ test('an explicitly timed package keeps its time for first crew and equipment, a
   const company = await fixture(request, baseURL, seed);
   const frame = await openBoard(page, context, baseURL, company);
   await frame.locator('.dp-groupbar [data-action="backlog"]').click();
+  // This scenario keeps assigning resources after the package is fully staffed.
+  await frame.locator('[data-action="include-staffed"]').check();
   const card = stockCard(frame, 'N02');
   const track = id => frame.locator(`.dp-resource-row[data-resource-id="${id}"] .dp-track`);
   const saved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.find(a => a.id === 'N02');

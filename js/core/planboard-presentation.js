@@ -13,7 +13,8 @@
 
     const work=['work-stock','work-sequence'].includes(view.layout);
     const duration=!work&&view.scale==='detail'?'<label class="dp-default-duration">'+esc(t('Standaardduur'))+' <select class="dp-select" data-dp="defaultDuration" aria-label="'+esc(t('Standaardduur in minuten'))+'">'+[15,30,60,90,120,240,480].map(value=>'<option value="'+value+'" '+(value===(Number(view.defaultDuration)||60)?'selected':'')+'>'+value+' '+esc(t('minuten'))+'</option>').join('')+'</select></label>':'';
-    return '<div class="dp-toolbar dp-presentation-controls" role="toolbar" aria-label="'+esc(t('Planningweergave en zoom'))+'">'+fullscreenButton()+duration+(!work&&view.layout!=='monitor'?button(view.mobilePresentation==='planning'?'Lijst tonen':'Planning tonen','mobile-presentation'):'')+'<span class="dp-zoom-controls">'+button('−','content-zoom-out','aria-label="'+esc(t('Uitzoomen'))+'"')+'<output aria-label="'+esc(t('Zoom'))+'">'+zoom(view)+'%</output>'+button('+','content-zoom-in','aria-label="'+esc(t('Inzoomen'))+'"')+button('Normaal','content-normal')+button('Passend','content-fit')+'</span></div>';
+    const dayWindow=duration?'<button type="button" class="dp-btn dp-day-window" data-action="day-window">'+esc(t('Daggrenzen en tijdstap'))+' · '+view.timeStep+' '+esc(t('minuten'))+'</button>':'';
+    return '<div class="dp-toolbar dp-presentation-controls" role="toolbar" aria-label="'+esc(t('Planningweergave en zoom'))+'">'+fullscreenButton()+duration+dayWindow+(!work&&view.layout!=='monitor'?button(view.mobilePresentation==='planning'?'Lijst tonen':'Planning tonen','mobile-presentation'):'')+'<span class="dp-zoom-controls">'+button('−','content-zoom-out','aria-label="'+esc(t('Uitzoomen'))+'"')+'<output aria-label="'+esc(t('Zoom'))+'">'+zoom(view)+'%</output>'+button('+','content-zoom-in','aria-label="'+esc(t('Inzoomen'))+'"')+button('Normaal','content-normal')+button('Passend','content-fit')+'</span></div>';
   }
   function areas(root){
     const result=[...root.querySelectorAll('[data-dp-scroll]')];
@@ -35,6 +36,7 @@
   }
   function action(name){
     const view=B().getState();
+    if(name==='day-window'){W.CWS_DayPlanningDialogs.openDayWindow();return true;}
     if(name==='view-fullscreen'){let workspace;try{workspace=W.parent.document.getElementById('workspaceFullscreen');}catch{}if(workspace)workspace.click();else document.getElementById('cpRoot')?.classList.toggle('dp-workspace-expanded');syncFullscreen();return true;}
     if(name==='mobile-presentation'){B().setState({mobilePresentation:view.mobilePresentation==='planning'?'list':'planning'});return true;}
     if(name==='content-zoom-in'||name==='content-zoom-out'){setZoom(zoom(view)+(name==='content-zoom-in'?25:-25));return true;}

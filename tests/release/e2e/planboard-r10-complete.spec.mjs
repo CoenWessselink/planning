@@ -47,6 +47,8 @@ test('A36 personal starting layouts and named relative or fixed views can be ren
   for(const [key,layout,lens] of [['engineering','work-stock','work'],['workshop','work-sequence','people'],['installation','board','work']]){
     await openPlanboardMore(f);
     await f.locator('[data-dp=start-view]').selectOption(key);expect(await view(f)).toMatchObject({layout,lens});
+    if(key==='engineering')expect((await view(f)).workColumnOrder).toEqual(expect.arrayContaining(['client','order']));
+    if(key==='installation')expect((await view(f)).columns).toEqual(expect.arrayContaining(['location','teams','people']));
   }
   await set(f,{date:DAYPLANNING_DATE,timeAxis:'left',projectId:'P-26041',query:'Samenstellen',contentZoom:125});
   await saveView(f,'Montage deze week','week');await saveView(f,'Vaste controledatum','fixed');
@@ -153,18 +155,20 @@ test('A45 phone fullscreen and both exit paths preserve booking and filters in a
   expect(await persisted()).toEqual(initial);
   expect(writes).toEqual([]);
 });
-test('A47 phone and tablet zoom, fit and rotation retain the selected booking and source hours on dated and undated boards',async({page,context,request,baseURL})=>{
-  await page.setViewportSize({width:390,height:844});const {f}=await open({page,context,request,baseURL}),before=await business(page);
+for(const portrait of [{width:390,height:844},{width:768,height:1024}])test('A47 '+portrait.width+'px zoom, fit and rotation retain the selected booking and source hours on dated and undated boards',async({page,context,request,baseURL})=>{
+  await page.setViewportSize(portrait);const {f}=await open({page,context,request,baseURL}),before=await business(page);
   await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.setSelectedIds(['N03']));
   for(const layout of ['board','calendar','table','work-stock','work-sequence']){
     await set(f,{layout,mobilePresentation:'planning',contentZoom:100});
     for(const action of ['content-zoom-in','content-fit','content-normal']){
-      await f.locator('[data-action='+action+']').click();expect((await view(f)).date).toBe(DAYPLANNING_DATE);
+      await f.locator('[data-action='+action+']').click();
+      if(action!=='content-fit')expect((await view(f)).contentZoom).toBe(action==='content-normal'?100:125);
+      expect((await view(f)).date).toBe(DAYPLANNING_DATE);
       expect(await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual(['N03']);
     }
-    await page.setViewportSize({width:844,height:390});await expect(f.locator('[data-action=content-normal]')).toBeVisible();
+    await page.setViewportSize({width:portrait.height,height:portrait.width});await expect(f.locator('[data-action=content-normal]')).toBeVisible();
     expect(await f.locator('meta[name=viewport]').getAttribute('content')).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1/);
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize(portrait);
   }
   expect(await business(page)).toBe(before);
 });
@@ -209,7 +213,14 @@ test('A02 a project drop across the roster lunch keeps its visible one-hour cloc
   await set(f,{date:'2026-12-08',lens:'people',groups:['people'],scale:'detail',layout:'board',timeAxis:'top',defaultDuration:60,departmentId:'PR'});await expect(f.locator('[data-dp=defaultDuration]')).toHaveValue('60');
   const track=f.locator('.dp-track[data-resource-id=JAN]').first();await track.scrollIntoViewIfNeeded();const width=(await track.boundingBox()).width;
   // This detail view spans06:00–18:00.11:30–12:30 crosses the fixed12:00–12:30 lunch.
-  await f.locator('cws-resource-lists [data-id="P-26041"]').dragTo(track,{targetPosition:{x:width*330/720,y:20}});
+  const project=f.locator('cws-resource-lists [data-id="P-26041"]'),preview=f.locator('.dp-drag-preview');
+  await project.hover();
+  const box=await track.boundingBox(),x=box.x+width*330/720,y=box.y+20;
+  await page.mouse.down();await page.mouse.move(x,y,{steps:16});await page.mouse.move(x+1,y);
+  await expect(preview).toBeVisible();
+  for(const label of ['Hal Noord','Jan','11:30–12:30','Ingepland 0,5 mensuren','Pauze 0,5 mensuren'])await expect(preview).toContainText(label);
+  expect(await page.evaluate(()=>CWS.getState().planningAssignments)).toEqual(before.rows);
+  await page.mouse.up();await expect(preview).toBeHidden();
   await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.length)).toBe(6);await expect(f.getByTestId('dp-assignment-dialog')).toHaveCount(0);
   const booking=await page.evaluate(()=>CWS.getState().planningAssignments.find(row=>!['N01','N02','N03','Z01','Z02'].includes(row.id)));expect(booking).toMatchObject({projectId:'P-26041',date:'2026-12-08',startTime:'11:30',endTime:'12:30',hours:0.5,employeeIds:['JAN'],demandMode:'reservation'});
   for(const original of before.rows)expect(await page.evaluate(id=>CWS.getState().planningAssignments.find(row=>row.id===id),original.id)).toEqual(original);
@@ -235,6 +246,7 @@ test('A08 one unauthorized department booking prevents a selected three-booking 
     await set(f,{layout:'board',scale:'detail',groups:['project','activity'],timeAxis:'top'});expect(await p.evaluate(()=>CWS.persistNow('copy-scope-preflight'))).toBe(true);
     const read=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)}),before=await read.json(),version=Number(read.headers()['x-cws-version']);let puts=0;p.on('request',r=>{if(r.method()==='PUT'&&new URL(r.url()).pathname==='/api/state')puts++;});
     const block=f.locator('.dp-block[data-assignment-id=N03]').first();await block.scrollIntoViewIfNeeded();const box=await block.boundingBox(),step=await block.evaluate(node=>node.closest('.dp-track').getBoundingClientRect().width/12);await p.keyboard.down('Control');try{await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.mouse.move(box.x+box.width/2+step,box.y+box.height/2,{steps:12});await p.mouse.up();}finally{await p.keyboard.up('Control');}
+    await expect(f.locator('.dp-notice.is-error')).toContainText('Geen bewerkrechten voor alle geselecteerde inzetten. Pas de selectie aan.');
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));expect(puts).toBe(0);expect(await p.evaluate(()=>CWS.getState().planningAssignments)).toEqual(before.planningAssignments);
     const copies=await f.locator('#cpRoot').evaluate(()=>['N03','Z01','Z02'].map(id=>CWS_DayPlanningDialogs.copyWork(parent.CWS.getState().planningAssignments.find(row=>row.id===id),'2026-12-08','A08-COPY-'+id)));const next=structuredClone(before);next.planningAssignments.push(...copies);
     const denied=await planner.request.put('/api/state',{headers:scoped,data:{state:next,baseVersion:version}});expect(denied.status(),await denied.text()).toBe(403);expect((await denied.json()).code).toBe('DEPARTMENT_SCOPE_FORBIDDEN');const after=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)});expect(Number(after.headers()['x-cws-version'])).toBe(version);expect((await after.json()).planningAssignments).toEqual(before.planningAssignments);
@@ -414,4 +426,125 @@ test('A03 mobile resource totals and advanced unassigned views retain unknown ef
   await page.setViewportSize({width:1440,height:960});await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningDialogs.openAssignment({assignmentId:'N03'}));const d=f.getByTestId('dp-assignment-dialog');await d.locator('[name=startTime]').fill('13:00');await d.locator('[name=endTime]').fill('14:00');await expect(d.locator('[name=hours]')).toHaveValue('');await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
   for(const layout of ['board','kanban','map','monitor']){await set(f,{layout,lens:'work',groups:['project','activity'],resourceId:'',resourceType:'',status:'unassigned',query:'Maatcontrole',mobilePresentation:'planning'});const nodes=layout==='monitor'?'[data-r02-item=N03]':'[data-assignment-id=N03]';await expect(f.locator(nodes).first()).toBeVisible();if(layout==='monitor'){await f.locator('[data-r02-action=monitor-refresh]').click();await expect(f.locator('.r02-monitor-status')).toContainText('Opgeslagen bedrijfsplanning');await expect(f.locator(nodes).first()).toBeVisible();}}
   expect(await page.evaluate(()=>CWS.getState().planningAssignments.find(row=>row.id==='N03').hours)).toBeNull();
+});
+test('A21 preview a linked assignment and save a separate unshared copy with no source cells',async({page,context,request,baseURL})=>{
+ const {f,company}=await open({page,context,request,baseURL});
+ const headers=auth(baseURL,company.id),source='source-copy';
+ const created=await request.post('/api/planboards',{headers,data:{action:'create',boardId:source,version:0,requestId:crypto.randomUUID(),name:'Dagplan',document:{view:'list',columns:[{id:'p',name:'Project'}],rows:[{id:'R',assignmentId:'N02',cells:{p:'Alleen origineel'}}],merges:[]}}});
+ expect(created.ok(),await created.text()).toBe(true);
+ await f.locator('body').evaluate((_,boardId)=>CWSBoardGrid.open({boardId}),source);
+ const board=f.getByRole('dialog',{name:'Bedrijfsplanborden'}),act=id=>board.locator('[data-act="'+id+'"]');
+ await act('duplicate-board').click();const form=board.locator('.pb-new');
+ const choose=form.locator('[name=withBookings]');await expect(choose).not.toBeChecked();
+ await choose.check();await form.locator('[name=targetStart]').fill('2026-12-21');
+ await expect(form.locator('ol')).toContainText('2026-12-07 → 2026-12-21');
+ const all=()=>page.evaluate(()=>CWS.getState().planningAssignments);const before=await all();
+ await form.getByRole('button',{name:'Indeling en boekingen kopiëren'}).click();
+ await expect.poll(async()=> (await all()).length).toBe(before.length+1);
+ const copy=(await all()).find(row=>!before.some(old=>old.id===row.id));expect(copy.date).toBe('2026-12-21');expect(copy.releaseStatus).toBe('concept');
+ await expect(board.locator('[data-board] option:checked')).toHaveText('Dagplan · 2');
+ const id=await board.locator('[data-board]').inputValue();expect(id).not.toBe(source);
+ const read=async id=>(await (await request.get('/api/planboards?id='+id,{headers})).json()).board.document;
+ await expect.poll(async()=> (await read(id)).rows[0]?.assignmentId).toBe(copy.id);
+ expect((await read(id)).rows[0].cells).toEqual({});expect((await read(source)).rows[0].assignmentId).toBe('N02');
+});
+
+test('A33 a fresh board opens the named calendar week with readable bookings above the source drawer',async({page,context,request,baseURL},info)=>{
+  await page.setViewportSize({width:1366,height:768});
+  const {f}=await open({page,context,request,baseURL},s=>{
+    delete s.ui.dayPlanningBoard;
+    delete s.ui.departmentPlanningTab;
+    return s;
+  });
+  await expect(f.locator('[data-period=week]')).toHaveAttribute('aria-pressed','true');
+  await expect(f.locator('.dp-axis-cell[data-date]')).toHaveCount(7);
+  await expect(f.locator('.dp-axis-cell[data-date]').first()).toContainText(/maandag 7/i);
+  const card=f.locator('.dp-block[data-assignment-id=N01]').first();
+  await expect(card.locator('.dp-block-label')).toContainText('Jan, Piet');
+  const projects=f.locator('.dp-project-week .dp-resource-row');
+  await expect(projects).toHaveCount(2);
+  await expect(projects.locator('.dp-project-hours')).toHaveText(['Ingepland 8 / 11 u','Ingepland 4 / 4 u']);
+  await expect(projects.first().locator('.dp-block-sub')).toHaveText(['4 u · Samenstellen','3 u · Lassen liggers','1 u · Maatcontrole']);
+  const colours=await projects.locator('.dp-project-label').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el,'::before').backgroundColor));
+  expect(colours[0]).not.toBe(colours[1]);
+  const cards=await projects.first().locator('.dp-block').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect()));
+  expect(cards[0].bottom).toBeLessThan(cards[1].top);
+  expect(cards[1].bottom).toBeLessThan(cards[2].top);
+  const drawer=f.locator('cws-resource-lists');
+  const first=await card.boundingBox(),edge=await drawer.boundingBox();
+  expect(first.height).toBeGreaterThanOrEqual(40);
+  expect(first.y+first.height).toBeLessThanOrEqual(edge.y);
+  await expect(card).toBeInViewport({ratio:.98});
+  await info.attach('week-1366',{body:await page.screenshot(),contentType:'image/png'});
+  await page.setViewportSize({width:360,height:800});
+  await expect(f.locator('.dp-mobile-card').first()).toBeInViewport({ratio:.5});
+  await expect(f.locator('[data-dp=layout]')).toBeVisible();
+  await info.attach('week-360',{body:await page.screenshot(),contentType:'image/png'});
+});
+
+test('A45 free line and project edit have separate working expand and close buttons and retain unsaved input',async({page,context,request,baseURL},info)=>{
+  await page.setViewportSize({width:1600,height:1100});
+  const {f}=await open({page,context,request,baseURL}),before=await business(page);
+  async function dialogCheck(key,modal,close,field){
+    const expand=modal.locator('[data-cws-dialog-expand]');
+    const check=async()=>{
+      await expect(expand).toBeVisible();await expect(close).toBeVisible();
+      const a=await expand.boundingBox(),b=await close.boundingBox();
+      expect(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y).toBe(true);
+      for(const button of [expand,close])expect(await button.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return el.contains(el.ownerDocument.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      })).toBe(true);
+    };
+    await check();
+    const initial=await field.inputValue();
+    await field.fill('Concept zonder opslag');
+    await info.attach(key,{body:await page.screenshot(),contentType:'image/png'});
+    await expand.click();await expect(expand).toHaveAttribute('aria-pressed','true');await check();
+    await page.keyboard.press('Escape');
+    await expect(expand).toHaveAttribute('aria-pressed','false');
+    await expect(field).toHaveValue('Concept zonder opslag');
+    await field.fill(initial);await close.click();await expect(modal).toBeHidden();
+  }
+  await f.locator('[data-dp=layout]').selectOption('classic');
+  const first=f.locator('[data-board-day]').first();
+  await first.locator('header [data-action=classic-line]').click();
+  await first.locator('[data-classic-line]').last().locator('[data-action=classic-line]').click();
+  await dialogCheck('free-line',f.locator('.cws-modal'),f.locator('.cws-modal-hdr .btn'),f.locator('[data-line-column=project]'));
+  await page.locator('[data-top-app=projecten]').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
+  await f.locator('#rows tr[data-cws-row-key="P-26041"] td[data-key=nr]').dblclick({position:{x:3,y:5}});
+  await dialogCheck('project',f.locator('#npBackdrop .modal'),f.locator('#npClose'),f.locator('#npName'));
+  expect(await business(page)).toBe(before);
+});
+
+test('Project week keeps separate dates, unknown effort and the user’s own grouping',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1366,height:768});
+  const {f}=await open({page,context,request,baseURL},state=>{
+    delete state.ui.dayPlanningBoard;
+    delete state.ui.departmentPlanningTab;
+    const job=state.planningAssignments.find(row=>row.id==='N03');
+    const notes={...job,hoursSource:'manual-assignment',ganttTaskId:'',sourceAssignmentId:'',id:'D1',date:'2026-12-08'};
+    state.planningAssignments.push(notes,{...notes,id:'D2',date:'2026-12-09',startTime:'',endTime:'',hours:null,demandMode:'reservation'});
+    return state;
+  });
+  const before=await business(page);
+  await expect(f.locator('.dp-project-week .dp-block')).toHaveCount(7);
+  const known=f.locator('.dp-block[data-assignment-id=D1]'),unknown=f.locator('.dp-block[data-assignment-id=D2]');
+  await expect(known.locator('.dp-block-sub')).toContainText('1 u');
+  await expect(unknown.locator('.dp-block-sub')).toContainText('Onbekend');
+  await expect(f.locator('.dp-project-hours').first()).toContainText('Onbekend');
+  const prior=await known.boundingBox(),next=await unknown.boundingBox();
+  expect(next.x).toBeGreaterThan(prior.x+prior.width);
+  expect(next.y).toBe(prior.y);
+  await known.dblclick({position:{x:30,y:20}});
+  const dialog=f.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[name=date]')).toHaveValue('2026-12-08');
+  await dialog.getByRole('button',{name:'Venster sluiten',exact:true}).click();
+  await f.locator('[data-dp=addGroup]').selectOption('phase');
+  await expect(f.locator('.dp-groupbar [data-group]')).toHaveCount(2);
+  await f.locator('[data-period=day]').click();await f.locator('[data-period=week]').click();
+  await expect(f.locator('.dp-groupbar [data-group]')).toHaveCount(2);
+  expect((await view(f)).groups).toEqual(['project','phase']);
+  expect(await business(page)).toBe(before);
 });

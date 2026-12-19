@@ -275,6 +275,49 @@
     }
     load.onclick=()=>check(false);use.onclick=()=>check(true);
   }
+  function openNightShift(id){
+    const model=M(),parts=model.nightParts(state(),id);
+    if(!parts.length||parts.some(row=>!canEdit(row.departmentId)||row.locked))throw Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
+    const shift=parts[0].nightShift;
+    const d=dialog('Hele nachtdienst',`<form>
+      <p><strong>${esc(parts[0].title)}</strong> · ${esc(t('Lokale klokuren per kalenderdag'))}</p>
+      <div class="dp-form-grid">
+        ${field('Begindatum',input('startDate',shift.startDate,'date','required'))}
+        ${field('Van',input('startTime',shift.startTime,'time','required step="60"'))}
+        ${field('Einddatum',input('endDate',shift.endDate,'date','required'))}
+        ${field('Tot',input('endTime',shift.endTime,'time','required step="60"'))}
+      </div>
+      <p>${esc(t('De totale werkbehoefte blijft behouden. Controleer de uren per dag voor het opslaan.'))}</p>
+      <div data-night-preview aria-live="polite"></div></form>`,{testid:'dp-night-shift'});
+    const form=$('form',d.el),box=$('[data-night-preview]',form);
+    const proposal=()=>{
+      if(JSON.stringify(parts)!==JSON.stringify(model.nightParts(state(),id)))throw Error(t('Het werkpakket is intussen gewijzigd. Probeer opnieuw.'));
+      return model.changeNightShift(state(),id,Object.fromEntries(new FormData(form)));
+    };
+    const preview=()=>{
+      try{
+        const rows=proposal(),check=model.validate(state(),rows),names=new Map(model.resources(state()).map(resource=>[resource.id,resource.name]));
+        const totals=model.metrics(state(),rows);
+        const lines=rows.map(row=>[row.date,row.startTime+'–'+row.endTime,row.employeeIds.map(id=>names.get(id)||id).join(', '),
+          fmt(row.hours)+' '+t('benodigde mensuren'),fmt(model.assignedHours(state(),row))+' '+t('ingeplande mensuren')].filter(Boolean).join(' · '));
+        box.innerHTML=lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'<strong>'+esc(t('Totaal'))+' · '+fmt(totals.requiredHours)+' '+esc(t('benodigde mensuren'))+'</strong>'+
+          [...check.errors,...check.warnings].map(issue=>'<p class="dp-warning-text">'+esc(t(issue.message))+'</p>').join('');
+      }catch(error){box.textContent=error.message;}
+    };
+    form.onsubmit=e=>e.preventDefault();
+    form.oninput=event=>{
+      if(event.target.name==='startDate')form.elements.endDate.value=model.addDays(event.target.value,1);
+      preview();
+    };
+    preview();d.action('Annuleren',()=>d.close());
+    d.action('Opslaan',async()=>{
+      if(!form.reportValidity())return;
+      const rows=proposal();
+      await saveItems(rows,{reason:'dayplanning_night_shift_updated'});
+      d.close();B().setState({date:rows.find(row=>row.id===id).date});toast(t('Werkpakket opgeslagen.'));
+    },{primary:true,testid:'dp-save'});
+    return d;
+  }
   function openAssignment(value={}){
     const snapshot=value.forceReadonly===true&&value.snapshot?clone(value.snapshot):null;
     const state=()=>snapshot||C().getState();
@@ -301,7 +344,8 @@
       ${field('Afdeling',select('departmentId',deptRows,departmentChoice(original.departmentId),readonly?'disabled':departmentScoped?'required':''))}
       ${field('Datum',input('date',original.date,'date',`required ${readonly?'readonly':''}`))}
       <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="60" ${readonly?'readonly':''}`))}${field('Tot',input('endTime',displayEnd(original.endTime),'time',`step="60" ${readonly?'readonly':''}`))}</div>
-      ${!readonly ? field('Nachtdienst tot de volgende dag', '<input type="checkbox" name="overnight">') : ''}
+      ${!readonly&&!original.seriesId&&!original.nightShift ? field('Nachtdienst tot de volgende dag', '<input type="checkbox" name="overnight">')+
+        '<div data-night-end hidden>'+field('Einddatum',input('endDate',M().addDays(original.date,1),'date','disabled'))+'</div>' : ''}
       ${field('Benodigde mensen',input('requiredPeople',original.requiredPeople,'number',`min="0" max="1000" step="1" ${readonly?'readonly':''}`))}
       ${field('Benodigde mensuren',hourInput('hours',Object.hasOwn(original,'hours')?(original.hours??''):Math.max(0,(M().timeMinutes(original.endTime)-M().timeMinutes(original.startTime))/60*original.requiredPeople),(readonly?'readonly ':'')+'placeholder="'+esc(t('Uren niet ingesteld'))+'"'))}
     </div><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))} ${esc(t('Planning rekent met lokale klokuren. Werkelijk gewerkte uren vult u apart in.'))}</span></div>
@@ -312,6 +356,27 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
+    if(form.elements.overnight){
+      const updateEnd=()=>{
+        const on=form.elements.overnight.checked,end=form.elements.endDate;
+        $('[data-night-end]',form).hidden=!on;end.disabled=!on;end.required=on;
+        end.value=M().addDays(form.elements.date.value,1);
+      };
+      form.elements.overnight.addEventListener('input',updateEnd);
+      form.elements.date.addEventListener('input',updateEnd);
+    }
+    if(original.nightShift){
+      const parts=M().nightParts(st,original.id),shift=original.nightShift;
+      for(const field of ['date','startTime','endTime'])form.elements[field].readOnly=true;
+      const summary=document.createElement('p');summary.dataset.nightShift=shift.id;
+      summary.textContent=[t('Hele nachtdienst'),shift.startDate+' '+shift.startTime+' – '+shift.endDate+' '+shift.endTime,
+        parts.length?fmt(M().metrics(st,parts).requiredHours)+' '+t('benodigde mensuren'):'',
+        t('Dagdeel')+' '+original.date].filter(Boolean).join(' · ');
+      form.prepend(summary);
+      if(!readonly&&parts.length&&parts.every(row=>canEdit(row.departmentId)&&!row.locked&&!(row.actualHours>0)&&!['bezig','gereed','geannuleerd'].includes(row.status))){
+        d.action('Hele nachtdienst',()=>{checkSavedInput();d.close();openNightShift(original.id);},{testid:'dp-edit-night'});
+      }
+    }
     const overload=document.createElement('section');overload.className='dp-form-section';overload.dataset.overbookingConfirmation='';overload.hidden=true;
     overload.innerHTML='<h3>'+esc(t('Bewuste overboeking'))+'</h3><p>'+esc(t('Controleer de conflicten en leg vast waarom deze inzet toch wordt gepland. Roosterblokkades en ontbrekende rechten blijven blokkeren.'))+'</p>'+field('Reden voor overboeking','<textarea name="overbookingReason" maxlength="500" rows="2"></textarea>');
     if(!readonly)form.append(overload);
@@ -431,7 +496,7 @@
       const id=!unassigned&&afterMidnight&&form.elements.reliefCrew?.value;
       const team=id&&M().crews(state()).find(team=>team.id===id);
       if(id&&!team)throw new Error(t('Kies de ploeg na middernacht opnieuw.'));
-      return M().splitNightShift(state(),item,team?.employeeIds,{reliefTeamId:team?.id});
+      return M().splitNightShift(state(),item,team?.employeeIds,{reliefTeamId:team?.id,endDate:form.elements.endDate.value});
     }
     function seriesChange(item){
       if(!original.seriesId)return null;
@@ -850,7 +915,9 @@
     else if(!canManage()) $('[data-action="new-resource"]',form)?.remove();
     form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
     if(value.forceReadonly!==true&&original.id&&canShare([original]))d.action('Delen / uitnodigen',()=>openShare([original.id]));
-    if(!readonly&&canManage()&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
+    if(!readonly&&canManage()&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{
+      checkSavedInput();d.close();openRemaining(original.id);
+    });
     if(value.forceReadonly!==true&&original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
     if(!readonly){
       const localCreations=new Set();
@@ -928,6 +995,13 @@
 
     }
     detailEditor=window.CWS_ActivityDetails?.attach({dialog:d,form,getOriginal:()=>original,state,readonly,departments,onChange:preview,onSeries:id=>openSeries([id])})||null;
+    // These actions reopen the saved work package. Preserve pending edits,
+    // including unparsed values and selections outside the visible pickers.
+    const inputState=()=>JSON.stringify([[...new FormData(form)],[...employeeSet],[...bookingMap]]);
+    const initialInput=!readonly&&(original.nightShift||Number(original.remainingHours)>0)?inputState():null;
+    function checkSavedInput(){
+      if(form.inert||initialInput!==inputState())throw Error(t('Sla de wijzigingen aan dit werkpakket eerst op.'));
+    }
     return d;
   }
 
@@ -1388,12 +1462,56 @@
     }, {primary:true, testid:'dp-save'});
     return d;
   }
+  function openDayWindow(){
+    const view=B().getState();
+    const hours=Array.from({length:25},(_,hour)=>[hour,M().timeString(60*hour)]);
+    const d=dialog('Daggrenzen en tijdstap',`<form><div class="dp-form-grid">
+      ${field('Begin van de dag',select('dayStart',hours.slice(0,-1),view.dayStart))}
+      ${field('Einde van de dag',select('dayEnd',hours.slice(1),view.dayEnd))}
+      ${field('Tijdstap in minuten',select('timeStep',[5,10,15,30,60],view.timeStep))}
+      </div><p>${esc(t('Deze persoonlijke weergave wijzigt geen roosters. Boekingen buiten de daggrenzen blijven zichtbaar.'))}</p></form>`,{testid:'dp-day-window',wide:false});
+    const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    d.action('Annuleren',()=>d.close());
+    d.action('Opslaan',()=>{
+      const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));
+      if(values.dayStart>=values.dayEnd)throw Error(t('Kies een einde na het begin van de dag.'));
+      d.close();B().setState(values);
+    },{primary:true,testid:'dp-save'});
+    return d;
+  }
   function openRemaining(id){
     const item=getAssignment(id);if(!item||!canManage())return;
     let nextDate=M().addDays(item.date,1);for(let n=0;n<14&&M().globalNonWorking(state(),nextDate);n++)nextDate=M().addDays(nextDate,1);
-    const d=dialog('Restwerk opnieuw plannen',`<form><p><strong>${esc(item.title)}</strong></p><p>${esc(t('De resterende mensuren worden naar een nieuw werkpakket overgezet. Het totaal van de oorspronkelijke werkbehoefte blijft behouden.'))}</p><div class="dp-form-grid">${field('Resterende mensuren',input('remainingHours',item.remainingHours,'number','readonly'))}${field('Datum',input('date',nextDate,'date','required'))}${field('Van',input('startTime',item.startTime||'08:00','time','required step="900"'))}${field('Tot',input('endTime',item.endTime||'09:00','time','required step="900"'))}</div><p class="dp-muted">${esc(t('Mensen en tijdgebonden middelen gaan mee. Verbruiksmiddelen controleer je opnieuw in het nieuwe werkpakket.'))}</p><div data-remaining-preview aria-live="polite"></div></form>`,{testid:'dp-remaining-dialog'}),form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
-    const proposal=()=>M().splitRemaining(state(),item,{date:form.elements.date.value,startTime:form.elements.startTime.value,endTime:form.elements.endTime.value});
-    const preview=()=>{try{const result=proposal(),check=M().validate(state(),[result.completed,result.newItem],{replacingIds:[item.id]});$('[data-remaining-preview]',form).innerHTML=`<p><strong>${fmt(result.completed.hours)} + ${fmt(result.newItem.hours)} = ${fmt(result.originalHours)}</strong> ${esc(t('benodigde mensuren'))}</p>${[...check.errors,...check.warnings].map(e=>`<p class="${check.errors.includes(e)?'dp-error-text':'dp-warning-text'}">${esc(t(e.message))}</p>`).join('')}`;}catch(e){$('[data-remaining-preview]',form).textContent=t(e.message);}};form.oninput=preview;preview();d.action('Annuleren',()=>d.close());d.action('Restwerk overzetten',async()=>{if(!form.reportValidity())return;const result=proposal();await saveItems([result.completed,result.newItem],{reason:'dayplanning_remaining_replanned'});d.close();openAssignment({assignmentId:result.newItem.id});},{primary:true,testid:'dp-save'});return d;
+    const planned=M().effortKnown(state(),item)?M().assignedHours(state(),item):null;
+    const d=dialog('Restwerk opnieuw plannen',`<form><p><strong>${esc(item.title)}</strong></p>
+      <p data-remaining-original>${esc(t('Oorspronkelijke werkbehoefte'))} · ${fmt(item.hours)} / ${esc(t('Ingeplande mensuren'))} · ${fmt(planned)} / ${esc(t('Gewerkte mensuren'))} · ${fmt(item.actualHours)}</p>
+      <p>${esc(t('Alleen de opgegeven resterende uitvoering gaat naar het nieuwe werkpakket. Gewerkte uren blijven bij het origineel.'))}</p>
+      <div class="dp-form-grid">${field('Resterende mensuren',input('remainingHours',item.remainingHours,'number','readonly'))}
+      ${field('Datum',input('date',nextDate,'date','required'))}${field('Van',input('startTime',item.startTime||'08:00','time','required step="60"'))}
+      ${field('Tot',input('endTime',displayEnd(item.endTime)||'09:00','time','required step="60"'))}</div>
+      <p class="dp-muted">${esc(t('Mensen en tijdgebonden middelen gaan mee. Verbruiksmiddelen controleer je opnieuw in het nieuwe werkpakket.'))}</p>
+      <div data-remaining-preview aria-live="polite"></div></form>`,{testid:'dp-remaining-dialog'}),form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    const proposal=()=>{
+      if(JSON.stringify(getAssignment(id))!==JSON.stringify(item))throw Error(t('Het werkpakket is intussen gewijzigd. Probeer opnieuw.'));
+      const startTime=form.elements.startTime.value;
+      return M().splitRemaining(state(),item,{date:form.elements.date.value,startTime,endTime:dayEnd(startTime,form.elements.endTime.value)});
+    };
+    const preview=()=>{
+      const box=$('[data-remaining-preview]',form);
+      try{
+        const result=proposal(),check=M().validate(state(),[result.completed,result.newItem],{replacingIds:[item.id]});
+        const warning=result.overrunHours>0?`<p class="dp-warning-text" data-remaining-overrun>${esc(t('Boven de oorspronkelijke werkbehoefte'))} · +${fmt(result.overrunHours)} ${esc(t('mensuren'))}</p>`:'';
+        box.innerHTML=`<p>${esc(t('Behoud op origineel + restwerk'))} · <strong>${fmt(result.completed.hours)} + ${fmt(result.newItem.hours)} = ${fmt(result.revisedHours)}</strong> ${esc(t('benodigde mensuren'))}</p>
+          ${warning}${[...check.errors,...check.warnings].map(e=>`<p class="${check.errors.includes(e)?'dp-error-text':'dp-warning-text'}">${esc(t(e.message))}</p>`).join('')}`;
+      }catch(e){box.textContent=t(e.message);}
+    };
+    form.oninput=preview;preview();
+    d.action('Annuleren',()=>d.close());
+    d.action('Restwerk overzetten',async()=>{
+      if(!form.reportValidity())return;
+      const result=proposal();await saveItems([result.completed,result.newItem],{reason:'dayplanning_remaining_replanned'});
+      d.close();openAssignment({assignmentId:result.newItem.id});
+    },{primary:true,testid:'dp-save'});return d;
   }
 
   function print(ids=null){
@@ -1717,5 +1835,5 @@
     }
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canRequestStaff,openTransfer,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openTeam,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,copyWork,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={openDayWindow,canRequestStaff,openTransfer,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openTeam,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,copyWork,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
 })();

@@ -1,15 +1,15 @@
 {
-  "sourceCommit": "explicit-source-package",
+  "sourceCommit": "81c1c5b2059613efa6aed53393ba9ebccbe8bea1",
   "sourceWorkingTreeDirty": null,
   "servedSource": {
-    "index.html": "83632b9a75f625425f84c6dd515b2ad9520fa7488b8f5b2f85b4c57cd11c8199",
-    "js/core/dayplanning_board.js": "823ef4176d4e3cf3d80d6f2d8acd5872ea53224d21e87f596ce212f5a7dbf4fb",
-    "layers/laag4_gantt.html": "5e4e5cbf18be95bcc611d4a4adf15fb5610096dee70bdb56bf84d070c330a708",
+    "index.html": "af67a24761308c0c4756059fcb0a5b88df938a00b1938c72a6bd9b68b9fc4fc7",
+    "js/core/dayplanning_board.js": "e3a9bd8fcee39ba5301f392ffa0448cfc74687ae6f03acfd588c19342b10d135",
+    "layers/laag4_gantt.html": "cfaf877cb66123debd3e2e6e953cf894ac1cb6edbe9cf3234cdcb4e6cb79ad34",
     "js/core/planning-progress-summary.js": "8f85f0fa206118cb786f023c98d74a4330ef5c98492882d33c720b5292503a10",
-    "js/core/planboard-viewport.js": "81e25a0e635ede13b7988f0c93ee59be0498232927af770995755ec7f4eec868",
-    "layers/laag14_afdelingsplanning.html": "d7e2a6728a4f5140fdb0d1c421743463f5cdf7342baa910732a32f29d81b960f"
+    "js/core/planboard-viewport.js": "66989da9833d0b4b611e32d5d6082614724608f12ac119a22c23ec25c7d6efef",
+    "layers/laag14_afdelingsplanning.html": "22d5518bdd1179dcff112d00ebb59862488d9c172e50122d62db2978859daa84"
   },
-  "captureScriptSha256": "c9d9c411baa4edcab111be119c7e0c0b2f66818f08346583c85467eac7eba19a",
+  "captureScriptSha256": "ebb35044c13f360da76975a2494743475e50d38d7379daef725d39081d00c74c",
   "fictionalFixtures": [
     "dayPlanningB0",
     "built-in starter demo"
@@ -21,7 +21,7 @@
     "smallResize": "Lanczos, 840×400",
     "smallQuality": 85
   },
-  "capturedAt": "2026-12-19T11:55:09.682Z",
+  "capturedAt": "2026-12-19T13:36:06.672Z",
   "origin": "isolated localhost only",
   "rows": [
     {
@@ -33,7 +33,7 @@
       "heroSmall": "planning-gantt-nl-840.webp",
       "boardViewport": {
         "width": 1440,
-        "height": 1200
+        "height": 1360
       },
       "mobileViewport": {
         "width": 390,
@@ -45,7 +45,26 @@
       },
       "heroView": {
         "toolbar": "focus",
-        "scale": "day"
+        "scale": "day",
+        "people": [
+          "Nora",
+          "Daan",
+          "Lina"
+        ]
+      },
+      "boardView": {
+        "projects": [
+          "Hal Noord",
+          "Hal Zuid"
+        ],
+        "phase": "Productie",
+        "jobs": [
+          "Samenstellen",
+          "Lassen liggers",
+          "Maatcontrole",
+          "Platen boren",
+          "Nabewerken"
+        ]
       },
       "heroSmallDimensions": {
         "width": 840,
@@ -62,7 +81,7 @@
       "heroSmall": "planning-gantt-en-840.webp",
       "boardViewport": {
         "width": 1440,
-        "height": 1200
+        "height": 1360
       },
       "mobileViewport": {
         "width": 390,
@@ -74,7 +93,26 @@
       },
       "heroView": {
         "toolbar": "focus",
-        "scale": "day"
+        "scale": "day",
+        "people": [
+          "Nora",
+          "Daan",
+          "Lina"
+        ]
+      },
+      "boardView": {
+        "projects": [
+          "North Hall",
+          "South Hall"
+        ],
+        "phase": "Production",
+        "jobs": [
+          "Fit steelwork",
+          "Weld beams",
+          "Check dimensions",
+          "Drill plates",
+          "Finish plates"
+        ]
       },
       "heroSmallDimensions": {
         "width": 840,
@@ -91,7 +129,7 @@
       "heroSmall": "planning-gantt-de-840.webp",
       "boardViewport": {
         "width": 1440,
-        "height": 1200
+        "height": 1360
       },
       "mobileViewport": {
         "width": 390,
@@ -103,7 +141,26 @@
       },
       "heroView": {
         "toolbar": "focus",
-        "scale": "day"
+        "scale": "day",
+        "people": [
+          "Nora",
+          "Daan",
+          "Lina"
+        ]
+      },
+      "boardView": {
+        "projects": [
+          "Halle Nord",
+          "Halle Süd"
+        ],
+        "phase": "Produktion",
+        "jobs": [
+          "Teile fügen",
+          "Träger schweißen",
+          "Maßkontrolle",
+          "Platten bohren",
+          "Nacharbeiten"
+        ]
       },
       "heroSmallDimensions": {
         "width": 840,
@@ -114,64 +171,64 @@
   ],
   "assets": {
     "planning-planbord-nl.png": {
-      "bytes": 143874,
-      "sha256": "b1c1de405595dc255e564b39ee7346f436abcedb8ff375fcbfa1f89cace4f49a"
+      "bytes": 140939,
+      "sha256": "1bbf7eaf7e1a8be45d183ee36efc85c928df4d193ac978472dcf936c0324ab8b"
     },
     "planning-gantt-mobile-nl.png": {
-      "bytes": 50444,
-      "sha256": "4cc73ab7022ecb55cb00ae73aa4588fac749305025ac23536fb03258f3882454"
+      "bytes": 51034,
+      "sha256": "31046ed30c57ae0cf1fd18313640fbe1163fc29244f193cef6158eea35bbf541"
     },
     "planning-gantt-nl.png": {
-      "bytes": 130780,
-      "sha256": "12232b17268f786d681425021bad00077db6bcb339239cdb3cdbe179a48c6873"
+      "bytes": 133754,
+      "sha256": "563c003b880ef1ea933c646f14768d80974092761ce2966fb48157d1566489b1"
     },
     "planning-gantt-nl.webp": {
-      "bytes": 58038,
-      "sha256": "7ceff6a1a8c9fd6280e318a98bb4073720d139f7442223d812736e815b93e6e6"
+      "bytes": 58762,
+      "sha256": "2755b56cf858b6f0d28266598337e7a8266483881586e2bb7a90f33e0b51b071"
     },
     "planning-gantt-nl-840.webp": {
-      "bytes": 29540,
-      "sha256": "f13fb95aa054f5b3881ea44dc7d0faadf45211cd7261466c5e14b403e26e6f56"
+      "bytes": 30452,
+      "sha256": "c4c203d5ac9ebb3f303445748dd7a1ceb6e6160501eb927b162ecb426fc5fc83"
     },
     "planning-planbord-en.png": {
-      "bytes": 143502,
-      "sha256": "5a3b2e354d18dc6772eaf1a98a9303fc293dd5ec9168d0b61cd445d15ec803dc"
+      "bytes": 143711,
+      "sha256": "769689e09cf43c7cbc58768e08b05db07a4de09cb94c85ba7ad17677bd81b178"
     },
     "planning-gantt-mobile-en.png": {
-      "bytes": 50407,
-      "sha256": "cab01cc2920c287550da1a2b4ada8c3a85c76e6ee471a377cf30be26b784850e"
+      "bytes": 51976,
+      "sha256": "51609dc0b988dbecdb92d6937068d42a2374e3fd91a601d8940c6160de858d37"
     },
     "planning-gantt-en.png": {
-      "bytes": 129305,
-      "sha256": "a92ecc9c16f0e821be216b5ecefc9242746a4549a8fe6dd602273c3506563b36"
+      "bytes": 132380,
+      "sha256": "9dfb95018d0d4fa02ed9c6a4f3518f3e4cd0de5a4ffbef0cacc7f6c449b9aaf4"
     },
     "planning-gantt-en.webp": {
-      "bytes": 56434,
-      "sha256": "709dc20d8172d356503ea96f42c6c74212f40316d61070d421e727ce099c6f26"
+      "bytes": 56910,
+      "sha256": "0b460a67b5fa5314ce253c67da6c51abdf52890714996754da50de67059c3c9e"
     },
     "planning-gantt-en-840.webp": {
-      "bytes": 29010,
-      "sha256": "2ac19a0dfcc96d2670c4f2d835637991a05e9a02857aa4319b142b3fa30c20cf"
+      "bytes": 29738,
+      "sha256": "e4d3d8293b9bd18cdca0c2bcc511f14f4b5c21d47a549ca1db97ca1b2eb9e3a4"
     },
     "planning-planbord-de.png": {
-      "bytes": 146614,
-      "sha256": "3543acf001c3ca4448309fb588c36063f7ab3594d734ecd971fb4c2c3570de18"
+      "bytes": 145620,
+      "sha256": "f90b033655b57331a944b8c218f55b922b1a0754ca263d45f8706529014a37ac"
     },
     "planning-gantt-mobile-de.png": {
-      "bytes": 52883,
-      "sha256": "ee05f76e21681f2784ed2cdd70ee07f479e063c97eca5c2fcee9f26f3dd682bc"
+      "bytes": 54209,
+      "sha256": "745639d35dd4f555596fd004476b38357172632b0c52c0f4a7feb38708f06a6e"
     },
     "planning-gantt-de.png": {
-      "bytes": 137658,
-      "sha256": "beabee52d55d49f595f7bfa84e31b5aa50bf4fd3fb2e54049241041e31f9d41b"
+      "bytes": 140458,
+      "sha256": "b5949f4a6b5e70340c81854670f27ae78d446a3212c003e85f9499a628564410"
     },
     "planning-gantt-de.webp": {
-      "bytes": 61186,
-      "sha256": "4fcb6e95c4c96412fc07d313802731d2bd4062e383949811ec0176bbdd1bed45"
+      "bytes": 61748,
+      "sha256": "608ef1c9a942b0ab2e038e255bf5548223fe5c3fb7196520ed2dbc20bb2454ed"
     },
     "planning-gantt-de-840.webp": {
-      "bytes": 31268,
-      "sha256": "11ac0fab683e140743f66ef96a0234464adfaed986052bdc7f9382e7b1c2bcc1"
+      "bytes": 31884,
+      "sha256": "2533d7702c804b63e88154ea73bc53683c5048348bd34e06ac43fefbcaa30961"
     }
   }
 }

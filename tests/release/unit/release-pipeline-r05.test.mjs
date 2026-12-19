@@ -139,7 +139,7 @@ test('release source retains current acceptance documents, inbound gzip and ever
     'docs/operations/planning-progress-summary.md','docs/operations/planboard-performance.md','functions/api/_state_request.js',
     'migrations/0040_support_session_scope.sql','migrations/0041_platform_operations.sql','migrations/0042_activity_notifications.sql',
     'migrations/0043_workboard_publications.sql','migrations/0044_planning_command_idempotency.sql','migrations/0045_board_participants.sql',
-    'migrations/0046_provider_observations.sql','migrations/0047_mail_board_invitation_index.sql',
+    'migrations/0046_provider_observations.sql','migrations/0047_mail_board_invitation_index.sql','migrations/9110_demo_activations.sql',
   ];
   for(const name of names)assert.equal(snapshot.files[name],digest(await readFile(path.join(ROOT,name))),name);
   assert.doesNotMatch(await readFile(path.join(ROOT,'scripts/build-static.mjs'),'utf8'),/allowlist\s*=\s*\[[^\]]*['"]docs['"]/);

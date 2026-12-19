@@ -2,6 +2,7 @@
   "use strict";
   const L=window.CWSLocale, _t=(source,vars)=>L.t(source,vars);
   L.register({"Hoe wil je starten?": {"en": "How would you like to start?", "de": "Wie möchten Sie beginnen?"}, "Mijn Excel importeren": {"en": "Import my Excel", "de": "Meine Excel-Datei importieren"}, "Een branchevoorbeeld gebruiken": {"en": "Use an industry example", "de": "Ein Branchenbeispiel verwenden"}, "Leeg beginnen": {"en": "Start empty", "de": "Leer beginnen"}, "Later kiezen": {"en": "Choose later", "de": "Später wählen"}, "Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.": {"en": "You start without example data. You can open the import assistant later at any time.", "de": "Sie beginnen ohne Beispieldaten. Sie können den Importassistenten jederzeit später öffnen."}, "Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.": {"en": "Excel import starts with an empty workspace. After activation you review the import; importing later remains possible.", "de": "Der Excel-Import beginnt mit einem leeren Bereich. Nach der Aktivierung prüfen Sie den Import; ein späterer Import bleibt möglich."}, "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo contains one example project with phases, tasks, departments, employees and equipment. Examples are clearly marked and can be changed or removed.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Arbeitsmitteln. Beispiele sind erkennbar und können angepasst oder entfernt werden."}});
+  const word=(nl,en,de)=>({en,de})[L.get()]||nl;
   const displayPlanName=name=>["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(name)?_t(name):name;
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) =>
@@ -195,6 +196,42 @@
   const canOpenPlanning = item => hasPlanningAccess(item) || Boolean(session?.supportSession && item?.id === company?.id);
   const checkoutHref = (id, plan, draft) => CWSUI.url("/betalen/?" + new URLSearchParams({...(plan ? {plan} : {}), company:id, ...(draft ? {draft} : {})}));
   const paymentStatusHref = (id, companyId = company?.id) => CWSUI.url("/betalen/status/?" + new URLSearchParams({orderId:id, ...(companyId ? {company:companyId} : {})}));
+  function trialPanel(workspace) {
+    const trial=workspace?.trial;
+    if(!trial?.enabled || workspace.accessUntil || session.supportSession || !Number.isFinite(Date.parse(trial.endsAt)))return '';
+    const end=new Date(trial.endsAt), remaining=Math.ceil((end.getTime()-Date.now())/86400000);
+    const heading=remaining<=0?word('Proefperiode afgelopen','Trial expired','Testzeitraum abgelaufen'):
+      trial.status==='scheduled'?word('Proefperiode gepland','Trial scheduled','Testzeitraum geplant'):
+      word('Resterende proefdagen','Trial days remaining','Verbleibende Testtage')+' · '+remaining;
+    const plans=word(
+      'Kies voor betaald doorgaan een beschikbaar maand- of jaarpakket. Controleer de factuurgegevens en rond de betaling af. Projecten, instellingen en deelnemers blijven in dit bedrijf.',
+      'To continue with a paid plan, select an available monthly or annual plan, check the billing details and complete payment. This workspace keeps your projects, settings and members.',
+      'Wählen Sie für die kostenpflichtige Fortsetzung einen verfügbaren Monats- oder Jahrestarif. Prüfen Sie die Rechnungsdaten und schließen Sie die Zahlung ab. Projekte, Einstellungen und Teilnehmer bleiben in diesem Unternehmen erhalten.');
+    const explanation=word(
+      'Meer proeftijd nodig? Vraag dit aan via Support. De CWS-platformbeheerder beslist. Een aanvraag verlengt de proefperiode niet automatisch en start geen abonnement.',
+      'Need more trial time? Request it through Support. The CWS platform administrator decides. A request does not automatically extend the trial or start a subscription.',
+      'Benötigen Sie mehr Zeit zum Testen? Stellen Sie eine Anfrage beim Support. Die CWS-Plattformverwaltung entscheidet. Eine Anfrage verlängert den Testzeitraum nicht automatisch und startet kein Abonnement.');
+    return L.html`<section class="banner" data-trial-options><strong>${esc(heading)} · ${esc(workspace.name)}</strong>
+      <p>${word('Einddatum','End date','Enddatum')} · <time datetime="${esc(trial.endsAt)}">${end.toLocaleString(L.locale(),{dateStyle:'medium',timeStyle:'short'})}</time></p>
+      <p>${esc(plans)}</p><p>${esc(explanation)}</p>
+      ${button(word('Proefverlenging aanvragen','Request trial extension','Testverlängerung beantragen'),'request-trial-extension',true)}
+    </section>`;
+  }
+  function requestTrialExtension() {
+    const id=company?.id,trial=company?.trial;
+    if(!id || company.role!=='admin' || session.supportSession || !trial?.enabled || company.accessUntil)return;
+    const title=word('Proefverlenging aanvragen','Request trial extension','Testverlängerung beantragen');
+    const label=word('Waarom heb je meer tijd nodig?','Why do you need more time?','Warum benötigen Sie mehr Zeit?');
+    dialog(title,L.html`<p><strong>${esc(company.name)}</strong> · ${date(trial.endsAt)}</p>
+      <div class="field"><label for="trial-extension-reason">${esc(label)}</label>
+      <textarea id="trial-extension-reason" name="description" rows="4" required maxlength="2000"></textarea></div>`,
+      async values=>{
+        if(id!==company?.id || session.supportSession)throw new Error(_t('Open de bedrijfsomgeving opnieuw.'));
+        await api('/api/support',{method:'POST',body:{companyId:id,subject:title,description:values.description}});
+        navigate('support');
+        toast(word('Aanvraag geregistreerd. De einddatum blijft gelijk tot goedkeuring.','Request received. Your end date stays the same until approval.','Anfrage erfasst. Das Enddatum bleibt bis zur Genehmigung unverändert.'));
+      },word('Aanvraag versturen','Send request','Anfrage senden'));
+  }
   function clearPurchaseIntent() {
     try { sessionStorage.removeItem(purchaseStorageKey()); } catch {}
     if (purchaseDraft) {
@@ -538,6 +575,9 @@
     url.searchParams.set("tab", tab);
     url.searchParams.delete("start");
     if (!preserveQuery) for (const key of ["q","status","plan","role","active","invite","expectedCompany"]) url.searchParams.delete(key);
+    if (!preserveQuery && next !== "aanvragen") {
+      url.searchParams.delete('after');url.searchParams.delete('trialAfter');
+    }
     if (!preserveQuery && next !== "abonnement") url.searchParams.delete("orderId");
     if (!preserveQuery && next !== "betalingen") { url.searchParams.delete("companyId"); url.searchParams.delete("section"); }
     if (!preserveQuery) history.pushState({}, "", url);
@@ -1027,6 +1067,7 @@
             _t("Bekijk je pakket, betalingen en facturen."),
             button(_t("Vernieuwen"), "refresh-billing", true) + button(_t("Betaalgegevens controleren"), "reconcile-billing", true),
           ) +
+          trialPanel(company) +
           (paymentNotice ? L.html`<div class="banner" role="status">${esc(paymentNotice)}</div>` : "") +
           (order ? L.html`<div class="banner ${order.mode === "live" && order.fulfillmentStatus === "fulfilled" ? "success" : ""}"><strong>${order.mode === "test" ? _t("TEST · ") : ""}Betaalstatus: ${esc(labels[order.status] || order.status)}</strong><p>${esc(fulfillmentText(order))}</p>${paymentResult.refreshError ? L.html`<p class="form-error">De providercontrole kon niet worden afgerond: ${esc(paymentResult.refreshError.message || paymentResult.refreshError.code || _t("Controle tijdelijk niet beschikbaar"))}. Vernieuw de status later.</p>` : ""}<div class="actions"><a class="button secondary" href="${esc(paymentStatusHref(order.id))}">Betaalstatus bekijken</a>${order.mode === "live" && order.status === "paid" && ["fulfilled","subscription_pending"].includes(order.fulfillmentStatus) && hasPlanningAccess(company) ? L.html('<a class="button" href="/app/">Open mijn planning</a>') : ''}</div></div>` : "") +
           (!catalog.checkoutAvailable ? L.html('<div class="banner warning"><strong>Abonnement aanvragen</strong><p>Online afrekenen wordt beschikbaar zodra de tarieven en betaalinstellingen zijn vastgesteld. Je bedrijfsomgeving blijft bewaard.</p></div>') : "") +
@@ -1045,6 +1086,7 @@
           panel(_t("Facturen"), _t("Download de facturen van dit bedrijf. Aangeboden aan de maildienst bevestigt nog geen inboxontvangst."), invoiceTable(invoices)) +
           panel(_t("Betalingen"), _t("De status wordt bij de betaalprovider gecontroleerd."), orderTable(orders)),
         bind: () => {
+          bindAction('request-trial-extension',requestTrialExtension);
           $('#billingProfileForm').addEventListener('submit',async e=>{
             e.preventDefault();
             const form=e.currentTarget,b=form.querySelector('button'),saved=formValues(form);
@@ -1130,7 +1172,27 @@
         }};
     },
     async aanvragen() {
-      const result = await api("/api/enquiries");
+      const entry=new URL(location.href),query=new URLSearchParams();
+      for(const key of ['after','trialAfter'])if(entry.searchParams.has(key))query.set(key,entry.searchParams.get(key));
+      const result = await api("/api/enquiries"+(query.size?'?'+query:''));
+      const pages=key=>{
+        const link=(cursor,label)=>{
+          const url=new URL(entry);
+          if(cursor)url.searchParams.set(key,cursor);else url.searchParams.delete(key);
+          return L.html`<a class="button secondary" href="${esc(url.pathname+url.search)}">${esc(label)}</a>`;
+        };
+        return L.html`<div class="actions">${query.has(key)?link('',word('Eerste pagina','First page','Erste Seite')):''}${result.next?.[key]?link(result.next[key],word('Volgende pagina','Next page','Nächste Seite')):''}</div>`;
+      };
+      const mailLabels={
+        sent:word('Aangeboden aan maildienst','Accepted by mail service','Vom Maildienst angenommen'),
+        sending:word('Verzending niet bevestigd','Sending unconfirmed','Versand unbestätigt'),
+        failed:labels.failed,not_configured:word('Mail niet ingesteld','Mail not configured','Mail nicht eingerichtet'),
+        suppressed:word('Herhaalde mail overgeslagen','Repeat email skipped','Wiederholung übersprungen')
+      };
+      const moment=value=>value?new Date(value).toLocaleString(L.locale(),{dateStyle:'medium',timeStyle:'short'}):'—';
+      const demoSummary=access=>!access?'—':access.status==='grant_issued'
+        ?word('Activering niet bevestigd','Activation unconfirmed','Aktivierung unbestätigt')
+        :L.html`${status(access.status)}<small>${esc(mailLabels[access.mailStatus]||'—')}</small>`;
       const rows = result.enquiries || [],trialRegistrations=result.trialRegistrations||[];
       const trialWords=({en:['Registered trial workspaces','Contact / company','Registered','Start','End','Status','Workspace','Only the confirmed workspace trial dates are shown here. A short demo sign-in grant is not a trial activation.'],de:['Registrierte Testbereiche','Kontakt / Unternehmen','Registriert','Beginn','Ende','Status','Unternehmensbereich','Hier stehen die bestätigten Testdaten des Unternehmensbereichs. Ein kurzlebiger Demo-Anmeldelink ist keine Testaktivierung.']})[L.get()]||['Geregistreerde proefomgevingen','Contact / bedrijf','Aangemeld','Begin','Einde','Status','Bedrijfsomgeving','Hier staan de vastgelegde proefdatums van de bedrijfsomgeving. Een korte demo-inloglink is geen activering van een proefperiode.'];
       const trialPanel=panel(trialWords[0],trialWords[7],trialRegistrations.length?L.html`<div class="table-wrap"><table data-trial-registrations><thead><tr>${trialWords.slice(1,6).map(word=>L.html`<th>${esc(word)}</th>`).join('')}<th></th></tr></thead><tbody>${trialRegistrations.map(row=>L.html`<tr data-trial-company="${esc(row.companyId)}"><td><strong>${esc(row.company)}</strong><small>${esc(row.contactName)} · ${esc(row.contactEmail)}</small></td><td>${date(row.createdAt)}</td><td>${date(row.trial.startsAt)}</td><td>${date(row.trial.endsAt)}</td><td>${status(row.trial.status)}</td><td><a href="?tab=platform&amp;company=${encodeURIComponent(row.companyId)}&amp;section=modules">${esc(trialWords[6])}</a></td></tr>`).join('')}</tbody></table></div>`:empty(trialWords[0],_t('Nog geen aanvragen')));
@@ -1139,23 +1201,23 @@
           heading(
             _t("Aanvragen"),
             _t("Contact- en demonstratieaanvragen vanaf de website."),
-          ) +trialPanel+
+          ) +trialPanel+pages('trialAfter')+
           panel(
             _t("Binnengekomen aanvragen"),
             L.text`${rows.length} aanvragen`,
             rows.length
-              ? L.html`<div class="table-wrap"><table><thead><tr><th>Naam / bedrijf</th><th>Onderwerp</th><th>Ontvangen</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((r, i) => L.html`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.company)} · ${esc(r.email)}</small></td><td>${esc(r.interest || _t("Contact"))}</td><td>${date(r.createdAt)}</td><td>${status(r.status)}</td><td>${button(_t("Bekijken"), "view-enquiry", true, `data-index="${i}"`)}</td></tr>`).join("")}</tbody></table></div>`
+              ? L.html`<div class="table-wrap"><table data-enquiry-list><thead><tr><th>Naam / bedrijf</th><th>Onderwerp</th><th>Ontvangen</th><th>Status</th><th>Demo</th><th>${esc(trialWords[3])}</th><th>${esc(trialWords[4])}</th><th></th></tr></thead><tbody>${rows.map((r, i) => L.html`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.company)} · ${esc(r.email)}</small></td><td>${esc(r.interest || _t("Contact"))}</td><td>${date(r.createdAt)}</td><td>${status(r.status)}</td><td>${demoSummary(r.demoAccess)}</td><td>${moment(r.demoAccess?.startsAt)}</td><td>${moment(r.demoAccess?.endsAt)}</td><td>${button(_t("Bekijken"), "view-enquiry", true, `data-index="${i}"`)}</td></tr>`).join("")}</tbody></table></div>`
               : empty(
                   _t("Nog geen aanvragen"),
                   _t("Aanvragen via het contactformulier verschijnen hier."),
                 ),
-          ),
+          )+pages('after'),
         bind: () =>
           bindAction("view-enquiry", (_, node) => {
             const item = rows[Number(node.dataset.index)];
             dialog(
               _t("Aanvraag van ") + item.name,
-              L.html`<p>${esc(item.company)} · <a href="mailto:${esc(item.email)}">${esc(item.email)}</a></p><p class="preformatted">${esc(item.message)}</p>${select(
+              L.html`<p>${esc(item.company)} · <a href="mailto:${esc(item.email)}">${esc(item.email)}</a></p><p class="preformatted">${esc(item.message)}</p>${item.demoAccess?L.html`<p>Demo · ${demoSummary(item.demoAccess)}</p><p>${esc(trialWords[3])} · ${moment(item.demoAccess.startsAt)}<br>${esc(trialWords[4])} · ${moment(item.demoAccess.endsAt)}</p>`:''}${select(
                 "status",
                 _t("Afhandeling"),
                 item.status,

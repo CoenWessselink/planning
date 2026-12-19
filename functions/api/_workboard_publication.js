@@ -32,10 +32,11 @@ export const workboardAvailable=`NOT EXISTS (
 function checkedSource(body){
   const s=body.source;
   if(!obj(s)||Object.keys(s).some(k=>!['kind','stateVersion','view','ids','lang'].includes(k))||!['dayplanning','work-stock','work-sequence'].includes(s.kind)||!Number.isSafeInteger(s.stateVersion)||s.stateVersion<1||!obj(s.view))throw invalid();
-  const v=s.view,allowed=['date','periodStart','periodEnd','lens','resourceId','resourceType','projectId','departmentId','status','query','workOwner','workStatus','timeAxis','columns','myPlanning','workSort','weekend'];
+  const v=s.view,allowed=['date','periodStart','periodEnd','lens','resourceId','resourceType','projectId','departmentId','status','query','workOwner','workStatus','timeAxis','columns','myPlanning','workSort','workFilter','weekend'];
   if(Object.keys(v).some(k=>!allowed.includes(k)))throw invalid();
-  for(const [k,value]of Object.entries(v))if(!['columns','myPlanning','workSort','weekend'].includes(k)&&(typeof value!=='string'||value.length>1000))throw invalid();
+  for(const [k,value]of Object.entries(v))if(!['columns','myPlanning','workSort','workFilter','weekend'].includes(k)&&(typeof value!=='string'||value.length>1000))throw invalid();
   if(v.myPlanning!==undefined&&typeof v.myPlanning!=='boolean'||v.weekend!==undefined&&typeof v.weekend!=='boolean')throw invalid();
+  if(v.workFilter!==undefined&&(s.kind==='dayplanning'||!obj(v.workFilter)||Object.keys(v.workFilter).some(k=>!['key','text'].includes(k))||typeof v.workFilter.key!=='string'||typeof v.workFilter.text!=='string'||v.workFilter.text.length>240))throw invalid();
   if(v.workSort!==undefined&&(!obj(v.workSort)||Object.keys(v.workSort).some(k=>!['key','direction'].includes(k))||typeof v.workSort.key!=='string'||!['asc','desc'].includes(v.workSort.direction)))throw invalid();
   if(!Array.isArray(v.columns)||!v.columns.length||v.columns.length>100||new Set(v.columns).size!==v.columns.length||v.columns.some(k=>typeof k!=='string'||k.length>160))throw invalid();
   if(!Array.isArray(s.ids)||!s.ids.length||s.ids.length>5000||new Set(s.ids).size!==s.ids.length||s.ids.some(id=>typeof id!=='string'||!id||id.length>500))throw invalid();
@@ -56,15 +57,21 @@ function projection(state,source,actor){
   const view=source.view,lang=source.lang||'nl',l=words[lang],resources=M.resources(state),byResource=new Map(resources.map(r=>[String(r.id),r])),departments=departmentIndex(state);
   if(view.departmentId&&!departments.canonical(view.departmentId))throw invalid();
   const names=ids=>list(ids).map(id=>byResource.get(String(id))?.name||id).join(', '),mine=new Set(resources.filter(r=>r.active!==false&&['employee','person','medewerker'].includes(r.type)&&norm(r.email)===norm(actor)).map(r=>String(r.id)));
-  const enumValues={'Open':['Open','Offen'],'In behandeling':['In progress','In Bearbeitung'],'Wacht op informatie':['Waiting for information','Warten auf Informationen'],'Geblokkeerd':['Blocked','Blockiert'],'Gereed':['Done','Fertig'],'Uren niet ingesteld':['Hours not set','Stunden nicht festgelegt'],'Nog in te plannen':['Not scheduled yet','Noch einzuplanen'],'Gedeeltelijk ingepland':['Partially scheduled','Teilweise eingeplant'],'Volledig ingepland':['Fully scheduled','Vollständig eingeplant'],'concept':['Draft','Entwurf'],'gepland':['Scheduled','Geplant'],'bezig':['In progress','In Bearbeitung'],'gereed':['Done','Fertig']};
+  const enumValues={
+    'Geen werktekeningen ontvangen':['No working drawings received','Keine Werkzeichnungen erhalten'],
+    'Werktekeningen ontvangen':['Working drawings received','Werkzeichnungen erhalten'],
+    'Ter controle':['For review','Zur Prüfung'],'Gecontroleerd retour':['Reviewed and returned','Geprüft zurück'],
+    'Definitief':['Final','Endgültig'],'Voor uitvoering':['For execution','Zur Ausführung'],
+    'Open':['Open','Offen'],'In behandeling':['In progress','In Bearbeitung'],'Wacht op informatie':['Waiting for information','Warten auf Informationen'],'Geblokkeerd':['Blocked','Blockiert'],'Gereed':['Done','Fertig'],'Uren niet ingesteld':['Hours not set','Stunden nicht festgelegt'],'Nog in te plannen':['Not scheduled yet','Noch einzuplanen'],'Gedeeltelijk ingepland':['Partially scheduled','Teilweise eingeplant'],'Volledig ingepland':['Fully scheduled','Vollständig eingeplant'],'concept':['Draft','Entwurf'],'gepland':['Scheduled','Geplant'],'bezig':['In progress','In Bearbeitung'],'gereed':['Done','Fertig']};
   const enumText=value=>lang==='nl'?value:enumValues[value]?.[lang==='en'?0:1]||value;
   const resourceIds=row=>[...new Set([...list(row.employeeIds),...list(row.resourceIds),...list(row.resourceBookings).map(r=>r.resourceId),...list(row.equipmentIds),...list(row.toolIds),...list(row.vehicleIds),...list(row.workspaceIds)].map(String))];
   const category=id=>{const r=byResource.get(id);return r?.customType?'custom:'+r.customType:r?.type;};
   const definitions=list(state.projects?.planboardFields).filter(f=>!f.archived),fieldByKey=new Map(definitions.map(f=>[(source.kind==='dayplanning'?'work:':'field:')+f.id,f]));
   const standard=source.kind==='dayplanning'?[['activity',12],['project',11],['date',13],['time',14],['hours',16],['people',17],['resources',18],['department',19],['status',20],['workItemId',21]]:[['title',3],['owners',4],['workStatus',5],['action',6],['hours',7],['assignedHours',8],['remainingHours',9],['planningStatus',10]];
   const labels=new Map(standard.map(([key,i])=>[key,l[i]]));
-  if(source.kind==='dayplanning')for(const [key,translations]of Object.entries({teams:['Ploegen','Teams','Teams'],phase:['Fase','Phase','Phase'],time:['Tijd','Time','Zeit'],notes:['Locatie / opmerking','Location / note','Ort / Notiz'],vehicles:['Voertuigen','Vehicles','Fahrzeuge'],supplies:['Benodigdheden','Requirements','Bedarf']}))labels.set(key,translations[lang==='en'?1:lang==='de'?2:0]);for(const [key,f]of fieldByKey)labels.set(key,f.label);
-  if(view.columns.some(k=>!labels.has(k)))throw invalid();
+  if(source.kind!=='dayplanning')for(const [key,translations]of Object.entries({client:['Opdrachtgever','Client','Auftraggeber'],projectNumber:['Nummer','Number','Nummer'],order:['Volgorde','Sequence','Reihenfolge']}))labels.set(key,translations[lang==='en'?1:lang==='de'?2:0]);
+  if(source.kind==='dayplanning')for(const [key,translations]of Object.entries({location:['Locatie','Location','Ort'],teams:['Ploegen','Teams','Teams'],phase:['Fase','Phase','Phase'],time:['Tijd','Time','Zeit'],notes:['Locatie / opmerking','Location / note','Ort / Notiz'],vehicles:['Voertuigen','Vehicles','Fahrzeuge'],supplies:['Benodigdheden','Requirements','Bedarf']}))labels.set(key,translations[lang==='en'?1:lang==='de'?2:0]);for(const [key,f]of fieldByKey)labels.set(key,f.label);
+  if(view.columns.some(k=>!labels.has(k))||view.workFilter&&!labels.has(view.workFilter.key))throw invalid();
   const sequenceResources=source.kind==='work-sequence'?resources.filter(resource=>resource.active!==false&&(!view.myPlanning||mine.has(String(resource.id)))&&(!view.resourceId||view.resourceId===resource.id)&&(!view.resourceType||view.resourceType===resource.type)):[],sequenceResourceIds=new Set(sequenceResources.map(resource=>String(resource.id)));
   const sourceRows=source.kind==='dayplanning'?M.list(state):W.list(state),all=new Map(sourceRows.map(r=>[String(r.id),r]));
   const validation=view.status==='attention'?M.validate(state,sourceRows,{replacingIds:sourceRows.map(row=>row.id)}):null,issueIds=new Set([...(validation?.errors||[]),...(validation?.warnings||[])].map(issue=>String(issue.itemId).replace(/^dp_/,'')));
@@ -95,15 +102,29 @@ function projection(state,source,actor){
       // a reference to an inactive or filtered-out catalogue resource.
       if(ids.length&&!ids.some(id=>sequenceResourceIds.has(id)))return false;
     }else if(view.resourceId&&!ids.includes(view.resourceId)||view.resourceType&&!ids.some(id=>category(id)===view.resourceType))return false;
-    if(view.query&&!text([row.title,row.notes,project.nr,project.name,row.action,row.workStatus,...list(row.teamSnapshots).filter(team=>teams.includes(team.teamId)).map(team=>team.name),...list(row.employeeIds).map(id=>byResource.get(id)?.name),...ids.map(id=>byResource.get(id)?.name),...definitions.map(f=>source.kind==='dayplanning'?'':W.fieldValue(state,row,f))].join(' ')).toLocaleLowerCase().includes(view.query.toLocaleLowerCase()))return false;
+    if(view.query&&!text([row.title,row.notes,project.nr,project.name,source.kind==='dayplanning'?'':row.client,row.action,row.workStatus,...list(row.teamSnapshots).filter(team=>teams.includes(team.teamId)).map(team=>team.name),...list(row.employeeIds).map(id=>byResource.get(id)?.name),...ids.map(id=>byResource.get(id)?.name),...definitions.map(f=>source.kind==='dayplanning'?'':W.fieldValue(state,row,f))].join(' ')).toLocaleLowerCase().includes(view.query.toLocaleLowerCase()))return false;
     return true;
   };
+  if(source.kind!=='dayplanning'){
+    const stock=W.orderStock(sourceRows.filter(match));
+    stock.forEach((row,index)=>row.order=index+1);
+    if(view.workFilter){
+      const {key,text}=view.workFilter;
+      if(chosen.some(row=>!String(W.filterValue(row,key,fieldByKey.get(key),state)).toLowerCase().includes(text.trim().toLowerCase())))throw httpError('De selectie valt buiten het kolomfilter.',403,'WORKBOARD_SCOPE_MISMATCH');
+    }
+  }
   if(chosen.some(row=>!match(row)))throw httpError('De selectie valt buiten de opgegeven filters of actuele gegevens.',403,'WORKBOARD_SCOPE_MISMATCH');
   const work=W.list(state),workFor=row=>work.find(item=>row.workItemId?item.id===row.workItemId:item.projectId===row.projectId&&(item.ganttTaskId?item.ganttTaskId===String(row.ganttTaskId||row.sourceTaskId):!row.ganttTaskId));
   const scalar=value=>value===null?'':typeof value==='number'?Number.isFinite(value)?String(value):'':['string','boolean'].includes(typeof value)?String(value):'';
-  const value=(row,key)=>{
+  const value=(row,key,resourceId)=>{
     const project=state.projects.byId[row.projectId],field=fieldByKey.get(key);
-    if(field){const item=source.kind==='dayplanning'?workFor(row):row;return item?scalar(W.fieldValue(state,item,field)):'';}
+    if(field){
+      const dated=source.kind==='dayplanning',item=dated?workFor(row):row;
+      if(!item||item.projectId!==row.projectId)return '';
+      const context=dated?{bookingId:row.id}:source.kind==='work-sequence'?{resourceId}:{};
+      return scalar(W.fieldValue(state,item,field,context));
+    }
+    if(key==='location')return scalar(row.location);
     if(key==='project')return [project.nr,project.name].filter(Boolean).join(' · ');
     if(key==='title')return [row.title,[project.nr,project.name].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     if(key==='activity')return row.title||'';
@@ -144,7 +165,7 @@ function projection(state,source,actor){
     const canonicalOrder=new Map(sourceRows.map((row,i)=>[row.id,i])),ordered=[...chosen].sort((a,b)=>(a.rankByResource.all??1e8)-(b.rankByResource.all??1e8)||b.priority-a.priority||a.projectNumber.localeCompare(b.projectNumber)||canonicalOrder.get(a.id)-canonicalOrder.get(b.id));
     if(view.workSort){
       if(!labels.has(view.workSort.key))throw invalid();
-      const field=fieldByKey.get(view.workSort.key),sortValue=row=>field?W.fieldValue(state,row,field):row[view.workSort.key];
+      const field=fieldByKey.get(view.workSort.key),sortValue=row=>W.filterValue(row,view.workSort.key,field,state);
       ordered.sort((a,b)=>{const left=sortValue(a),right=sortValue(b),comparison=typeof left==='number'&&typeof right==='number'?left-right:String(left??'').localeCompare(String(right??''),{nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang],{numeric:true});return comparison*(view.workSort.direction==='desc'?-1:1);});
     }
     const queues=new Map([['',[]],...sequenceResources.map(resource=>[String(resource.id),[]])]);
@@ -155,12 +176,12 @@ function projection(state,source,actor){
       queue.sort((a,b)=>(a.rankByResource[resource.id]??1e8)-(b.rankByResource[resource.id]??1e8));
       for(const [position,row]of queue.entries()){
         if(display.length>=5000)throw httpError('Kies minder regels, kolommen of kortere tekst voor deze gedeelde selectie.',413,'WORKBOARD_SELECTION_LIMIT');
-        display.push({row,resource:resource.name,position:position+1});
+        display.push({row,resource:resource.name,resourceId:resource.id,position:position+1});
       }
     }
   }
-  const document={view:'list',columns,rows:display.map(({row,resource,position},i)=>({id:'r'+i,cells:{...(sequence?{c0:{text:resource},c1:{text:String(position)}}:{}),...Object.fromEntries(view.columns.map((key,j)=>['c'+(j+offset),{text:value(row,key)}]))}}))};
-  const contract={...source,projectIds:[...new Set(chosen.map(row=>row.projectId))].sort(),requiresCompanyAccess:view.columns.some(key=>fieldByKey.get(key)?.binding==='project.client')};
+  const document={view:'list',columns,rows:display.map(({row,resource,resourceId,position},i)=>({id:'r'+i,cells:{...(sequence?{c0:{text:resource},c1:{text:String(position)}}:{}),...Object.fromEntries(view.columns.map((key,j)=>['c'+(j+offset),{text:value(row,key,resourceId)}]))}}))};
+  const contract={...source,projectIds:[...new Set(chosen.map(row=>row.projectId))].sort(),requiresCompanyAccess:view.columns.some(key=>key==='client'||fieldByKey.get(key)?.binding==='project.client')};
   const name=(source.kind==='dayplanning'&&view.lens&&view.lens!=='work'?({nl:'Inzetplanning',en:'Resource planning',de:'Einsatzplanung'})[lang]:l[source.kind==='dayplanning'?0:source.kind==='work-stock'?1:2])+' · v'+source.stateVersion+(view.periodStart?' · '+view.periodStart+' – '+view.periodEnd:'');
   return {document,contract,name};
 }

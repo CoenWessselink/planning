@@ -32,7 +32,15 @@ async function seed(request){
 }
 async function open(page,app='instellingen'){await page.goto(`/index.html?app=${app}`,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
 async function catalog(page){const frame=await open(page);await frame.locator('[data-settings-view="tables"]').click();await frame.locator('[data-settings-group="Geavanceerd"] > summary').click();return frame;}
-async function table(page,id){const frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();return{frame,dialog:frame.locator('.cws-modal').last()};}
+async function chooseSetting(frame,id){
+  const direct=frame.locator(`#settingsCatalog [data-setting-id="${id}"]`);
+  if(await direct.count())return direct.click();
+  const names={contactpersonen:'Contactpersonen',adressen:'Adressen',profiel:'Bestaande profielregistraties',weergave:'Standaard bedrijfsweergave',portaal:'Klantportaal'};
+  const parent=['contactpersonen','adressen'].includes(id)?'opdrachtgevers':'algemeen';
+  await frame.locator(`#settingsCatalog [data-setting-id="${parent}"]`).click();
+  await frame.locator('.cws-modal').last().getByRole('button',{name:names[id],exact:true}).click();
+}
+async function table(page,id){const frame=await catalog(page);await chooseSetting(frame,id);return{frame,dialog:frame.locator('.cws-modal').last()};}
 async function persist(page){expect(await page.evaluate(()=>CWS.persistNow('settings-complete-r02'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
 async function screenshot(page,name){if(artifacts){await fs.mkdir(artifacts,{recursive:true});await page.screenshot({path:path.join(artifacts,name+'.png'),fullPage:true});}}
 test.beforeEach(async({request})=>seed(request));
@@ -48,10 +56,11 @@ test.beforeEach(async({page})=>{
 
 test('grouped settings destinations and the preserved legacy item dialog open without changing records or saving',async({page,request})=>{
   await page.setViewportSize({width:1600,height:1000});const before=await state(request);
-  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog [data-setting-id]')).toHaveCount(33);await screenshot(page,'p69-settings-catalog');
+  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog [data-setting-id]')).toHaveCount(28);
+  for(const id of ['contactpersonen','adressen','weergave','profiel','portaal'])await expect(frame.locator(`#settingsCatalog [data-setting-id="${id}"]`)).toHaveCount(0);await screenshot(page,'p69-settings-catalog');
   const routes=[...tables.map(([id,,,p])=>[id,p]),['algemeen',62],['weergave',62],['portaal',72],['gebruikers',72],['teams',72],['categorieen',72],['labels',72],['fasen',64],['logo',61],['bedrijfskalender',67],['werkweek',66],['rechten',74],['audit',58],['databeheer',58]];
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  for(const [id,p]of routes){frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();await page.waitForTimeout(80);await screenshot(page,`p${p}-${id}`);}
+  for(const [id,p]of routes){frame=await catalog(page);await chooseSetting(frame,id);await page.waitForTimeout(80);await screenshot(page,`p${p}-${id}`);}
   frame=await catalog(page);await expect(frame.locator('#tilegrid')).toBeHidden();await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#addBtn').click();await expect(frame.locator('#crudBackdrop')).toBeVisible();await screenshot(page,'p69-new-item-dialog');await frame.locator('#cancelBtn').click();
   expect(errors).toEqual([]);const after=await state(request);expect(after.version).toBe(before.version);expect(after.state).toEqual(before.state);
 });
@@ -126,7 +135,7 @@ test('explicit project status metadata update preserves task rows and the histor
 });
 
 for(const [id,key,field]of [['algemeen','locale','language'],['weergave','display','notes'],['portaal','portalInvites','name'],['teams','teams','name'],['categorieen','categories','code'],['labels','labels','name']])test(`additional settings ${id}: complete record CRUD roundtrip`,async({page,request})=>{
-  let frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();
+  let frame=await catalog(page);await chooseSetting(frame,id);
   if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
   await expect(frame.locator('#dsBackdrop')).toBeVisible();await frame.locator('#dsAdd').click();
   const keyIndex=await frame.locator('#dsRows tr').first().evaluate((el,field)=>{const columns=window.DS?.[window.dsCtx?.moduleId]?.cols;return columns?.findIndex(c=>c[0]===field)??-1;},field).catch(()=>-1);
@@ -134,13 +143,13 @@ for(const [id,key,field]of [['algemeen','locale','language'],['weergave','displa
   await cell.fill(`QA ${id}`);await cell.press('Tab');await persist(page);
   let data=(await state(request)).state.settings.datasets[key];const addedId=data.order[0];expect(data.byId[addedId][field]).toBe(`QA ${id}`);
   const download=page.waitForEvent('download');await frame.locator('#dsExport').click();expect((await download).suggestedFilename()).toContain('.csv');
-  frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
+  frame=await catalog(page);await chooseSetting(frame,id);if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
   await expect(frame.locator('#dsRows tr').first()).toContainText(`QA ${id}`);await frame.locator('#dsRows tr').first().getByRole('button',{name:'Verwijder',exact:true}).click();await persist(page);
   data=(await state(request)).state.settings.datasets[key];expect(data.order).not.toContain(addedId);expect(data.byId[addedId]).toBeUndefined();
 });
 
 test('preference forms update canonical display preferences and the calendar week start, preserving legacy fields',async({page,request})=>{
-  let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="weergave"]').click();let dialog=frame.locator('.cws-modal').last();
+  let frame=await catalog(page);await chooseSetting(frame,'weergave');let dialog=frame.locator('.cws-modal').last();
   await dialog.getByLabel('Thema',{exact:true}).selectOption('dark');await dialog.getByLabel('Dichtheid',{exact:true}).selectOption('comfortable');await dialog.getByLabel('Raster',{exact:true}).selectOption('false');await screenshot(page,'p62-weergave-preview');await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
   let prefs=(await state(request)).state.settings.preferences;expect(prefs).toMatchObject({theme:'dark',tableDensity:'comfortable',showGrid:false});
   frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="algemeen"]').click();dialog=frame.locator('.cws-modal').last();await dialog.getByLabel('Week start',{exact:true}).selectOption('0');await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);

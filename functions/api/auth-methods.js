@@ -71,6 +71,8 @@ export async function onRequestGet(context) {
     return json({
       ok: true,
       provider: 'cloudflare-access',
+      ...(context.env?.CWS_PUBLIC_URL==='https://www.cws-planning.com' &&
+          context.env?.CWS_APP_URL==='https://planning-cop.pages.dev' ? {sessionCheck:true} : {}),
       selection: 'cloudflare-access',
       loginUrl,
       ...(signInCodeUrl ? {signInCodeUrl} : {}),
