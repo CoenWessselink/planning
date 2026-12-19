@@ -4,7 +4,7 @@ import {customerMailUrl} from '../../../functions/api/_mail_layout.js';
 import {loginDestination} from '../../../functions/api/auth-methods.js';
 import {productTextMail} from '../../../functions/api/_product_mail.js';
 
-const production=['https://planning-cop.pages.dev','https://app.cws-planning.com'];
+const production=['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'];
 const paths=[
   '/revisie/?id=delivery&lang=de',
   '/revisie/?kind=planboard&id=board',

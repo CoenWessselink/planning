@@ -5,7 +5,7 @@ export const plainPlanningMail=(title,text)=>productTextMail('planning',title,te
 
 export function customerMailUrl(raw) {
   const url = new URL(raw);
-  const production = ['https://planning-cop.pages.dev','https://app.cws-planning.com'].includes(url.origin);
+  const production = ['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(url.origin);
   // Preview/test links stay in their own environment. The fragment keeps the
   // recipient's invitation/revision identifiers out of public HTTP requests.
   const path = url.pathname + url.search + url.hash;

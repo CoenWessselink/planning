@@ -145,7 +145,8 @@ test('blocked storage keeps standalone provider selection and protects invitatio
   await page.route(origin+invitation,route=>route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'}));
   await page.goto('/inloggen/?next='+encodeURIComponent(invitation));
   await page.locator('[data-login-method]').nth(3).click();
-  await expect(page).toHaveURL(origin+invitation);
+  await expect(page).toHaveURL(/\/inloggen\//);
+  await expect(page.locator('[data-login-copy]')).toContainText('Allow temporary browser storage');
 });
 
 test('a signed-in user without a company gets invitation help in each language',async({page,baseURL})=>{

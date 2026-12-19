@@ -10,7 +10,18 @@
   };
   const appOrigin = safeOrigin(config.appOrigin) || location.origin;
   const publicOrigin = safeOrigin(config.publicOrigin);
-  const appLink = route => CWSUI.url(appOrigin + route);
+  const productWebsite = ["https://www.cws-planning.com","https://www.cws-planning.nl"].includes(location.origin);
+  const productionApp = "https://planning-cop.pages.dev";
+  function chooserLink(target,method="") {
+    const route = target.pathname+target.search+target.hash;
+    const link = new URL("/inloggen/",location.origin);
+    link.hash = "cws-open?"+new URLSearchParams({next:route,...(method?{method}:{})});
+    return CWSUI.url(link.href);
+  }
+  function appLink(route){
+    const href=CWSUI.url(appOrigin+route);
+    return productWebsite ? chooserLink(new URL(href)) : href;
+  }
   const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
   const documentPath = config.pagePath || location.pathname.replace(/^\/(?:de|en)(?=\/)/, "");
   const requestedPlan = new URLSearchParams(location.search).get("plan");
@@ -24,7 +35,8 @@
   $$('[data-order-link]').forEach(link => { link.href = publicOrderLink(requestedPlan); });
   if (/^\/betalen(?:\/status)?\/?$/.test(documentPath)) {
     const login = $('.checkout-nav-actions .login-link');
-    if (login) login.href = CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:documentPath + location.search}));
+    if (login) login.href = productWebsite ? appLink(documentPath+location.search)
+      : CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:documentPath + location.search}));
   }
   if (/^\/aanmelden\/?$/.test(documentPath)) {
     // Carry only the validated package selection into the owned app route.
@@ -32,7 +44,7 @@
     $$("a[href]").forEach(link => {
       try {
         const target = new URL(link.getAttribute("href"), location.href);
-        if (target.origin === appOrigin && target.pathname === "/beheer/" && target.searchParams.get("start") === "1") link.href = appLink(signupPath);
+        if (link.hasAttribute("data-signup-start") || (target.origin === appOrigin && target.pathname === "/beheer/" && target.searchParams.get("start") === "1")) link.href = appLink(signupPath);
         else if (target.origin === location.origin && target.pathname.replace(/^\/(?:de|en)(?=\/)/, "") === "/inloggen/" && !target.searchParams.has("next")) {
           target.searchParams.set("next", signupPath); link.href = CWSUI.url(target.href);
         }
@@ -40,15 +52,19 @@
     });
   }
   // Public navigation must enter the product chooser before the protected host.
-  if(appOrigin!==location.origin && !$(".login-entry [data-login-panel]")){
+  if(appOrigin!==location.origin){
     const throughChooser=link=>{
-      if(!link || link.hasAttribute("data-login-method"))return;
+      if(!link || link.hasAttribute("data-login-method") || link.hasAttribute("data-login-primary"))return;
       const target=new URL(link.href,location.href);
+      if(productWebsite && [productionApp,"https://app.cws-planning.com","https://app.cws-planning.nl"].includes(target.origin)
+          && !target.username && !target.password && /^\/(app|beheer|uitnodiging|revisie|planning-delen|materiaalplanning|betalen)(?:\/|$)/.test(target.pathname)){
+        link.href=chooserLink(target);return;
+      }
       if(target.origin!==appOrigin || !/^\/(app|beheer)\//.test(target.pathname) || target.hash ||
         [...target.searchParams.keys()].some(k=>!["lang","tab","start","plan","app"].includes(k)))return;
       link.href=CWSUI.url(location.origin+"/inloggen/?"+new URLSearchParams({next:target.pathname+target.search}));
     };
-    if(appOrigin==="https://planning-cop.pages.dev"){
+    if(productWebsite || appOrigin===productionApp){
       document.querySelectorAll("a[href]").forEach(throughChooser);
       for(const type of ["click","auxclick","contextmenu"])document.addEventListener(type,event=>throughChooser(event.target.closest?.("a[href]")),true);
     }
@@ -486,6 +502,24 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
+    const unavailable=()=>{
+      primary.hidden=true;
+      primary.removeAttribute("href");
+      methods.replaceChildren();
+      const copy=$("[data-login-copy]",panel);
+      copy.setAttribute("role","alert");
+      copy.lang="en";copy.translate=false;
+      copy.textContent="The sign-in options are unavailable. Reload this page to try again.";
+      const retry=document.createElement("button");
+      retry.type="button";retry.className="button";retry.textContent="Try again";
+      retry.addEventListener("click",()=>location.reload());
+      methods.append(retry);
+    };
+    if(productWebsite){
+      primary.hidden=true;primary.removeAttribute("href");
+      // A stale alias would return to this page after the account handoff.
+      if(appOrigin!==productionApp){unavailable();return;}
+    }
     const decorateMethod=(control,key)=>{
       const paths={
         passkey:'<path d="M8 16v-4a4 4 0 0 1 8 0v3M5 15v-3a7 7 0 0 1 14 0v3M11 12v5a9 9 0 0 1-1 4M14 18a12 12 0 0 1-1 4M5 18l1 3M19 18l-1 3"/>',
@@ -592,6 +626,8 @@
       }catch(_){ /* Missing, blocked or invalid storage returns to the chooser. */ }
     }
     const requestedUrl=typeof requested==="string"&&requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
+    // A redirect without a fragment inherits a bookmark's original hash.
+    if(requestedUrl && location.hash && !invite && !opened && !resume)requestedUrl.hash=location.hash;
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     const invitationTarget=()=>{
       const target=new URL("/uitnodiging/",appOrigin);
@@ -605,15 +641,18 @@
       $("[data-login-copy]",panel).textContent="This link is incomplete. Reopen the link in your email.";
       return;
     }
-    primary.href=invited?invitationTarget().href:appLink(safeNext);
+    if(!productWebsite)primary.href=invited?invitationTarget().href:appLink(safeNext);
     try{
-      const metadataNext=opened?requestedUrl.pathname:safeNext;
+      const metadataNext=opened || productWebsite ? requestedUrl?.pathname||"/app/" : safeNext;
       const result=await api("/api/auth-methods?next="+encodeURIComponent(metadataNext)+(appOrigin!==location.origin||L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
       let url=validDestination(result.loginUrl);
       if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
       if(invited)url=invitationTarget();
-      if(opened)url=requestedUrl;
-      primary.href=invited?url.href:CWSUI.url(url.href);
+      if(opened || (productWebsite && requestedUrl && !invited)){
+        url=requestedUrl;
+        if(!opened && !url.searchParams.has("lang"))url.searchParams.set("lang",L.get());
+      }
+      if(!productWebsite)primary.href=invited?url.href:CWSUI.url(url.href);
       // Do not forward return targets, checkout data or invitations to the
       // standalone identity page. The broker must sign their original flow.
       const codeUrl="https://account.cws-planning.com/account/code?lang=en&product=planning";
@@ -642,6 +681,9 @@
         seen.add(key);
         return true;
       });
+      if(productWebsite && (!result.cwsCodeEnabled || !["cws-password","passkeys","google"].every(key=>seen.has(key)))){
+        unavailable();return;
+      }
       if(site && result.cwsCodeEnabled===true && seen.has("cws-password") &&
           [...seen].every(key=>Object.hasOwn(signInLabels,key))){
         const intro=$("[data-login-copy]",panel);
@@ -673,27 +715,43 @@
         for(const key of order){
           if(key!=="onetimepin" && !seen.has(key))continue;
           const start=root+"start?"+new URLSearchParams({method:providers[key],site});
-          // A new tab may not inherit sessionStorage. Keep a safe destination
-          // when following the link without a same-tab click.
-          const fallback=standalone || resume ? start : url.href;
+          // A new tab resolves its own nonce. Never send a deep link to
+          // Access directly when a modifier, long press or middle click is used.
+          const fallback=standalone || resume ? start : chooserLink(url,providers[key]);
           const control=accountLink(fallback,signInLabels[key]);
           control.className="login-method";control.dataset.loginMethod=key;decorateMethod(control,key);
-          control.addEventListener("click",event=>{
-            control.href=fallback;
-            if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented)return;
+          const begin=()=>{
+            let destination=start;
             try{
               const bytes=crypto.getRandomValues(new Uint8Array(16));
               const state=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
               sessionStorage.setItem(storagePrefix+state,JSON.stringify({url:url.href,expires:Date.now()+lifetime}));
-              control.href=start+"&state="+state;
-            }catch(_){ /* Keep the original protected URL for deep links. */ }
+              destination+="&state="+state;
+            }catch(_){
+              if(!standalone && !resume){
+                intro.setAttribute("role","alert");
+                intro.textContent="Allow temporary browser storage and reopen this link to continue.";
+                return;
+              }
+            }
+            accountLink(destination,signInLabels[key]).click();
+          };
+          control.addEventListener("click",event=>{
+            if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented)return;
+            event.preventDefault();
+            begin();
           });
+          if(opened?.getAll("method").length===1 && opened.get("method")===providers[key]){
+            history.replaceState(null,"",chooserLink(url));
+            begin();
+          }
           methods.append(control);
         }
         primary.hidden=true;
         panel.classList.add("product-signin");
         return;
       }
+      if(productWebsite){unavailable();return;}
       // The broker chooses the provider. Give each distinct destination one action,
       // especially for signed invitation and checkout continuations.
       const shared=enabled.filter(m=>result.signInCodeUrl!==codeUrl || m.type!=="onetimepin");
@@ -762,7 +820,7 @@
         emailHelp.hidden=!directCode && !shared.some(m=>m.type==="onetimepin");
         if(directCode)text("p",()=>_t("Kies ‘Sign in with code’ en vul uw e-mailadres in. Voer de acht cijfers uit de CWS-mail binnen tien minuten in dezelfde browser in. Een apart CWS-wachtwoord is niet nodig."),emailHelp);
       }
-    }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}
+    }catch(_){if(productWebsite){unavailable();return;}text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}
   }
   setupLogin();
 

@@ -4,12 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { handleRequest } from '../../../recovery/access-origin-20261204/worker.mjs';
 
 const sourceOrigin = 'https://app.cws-planning.com';
-const targetOrigin = 'https://planning-cop.pages.dev';
+const chooser = 'https://www.cws-planning.com/inloggen/';
 const unexpectedFetch = () => { throw new Error('A redirect must not fetch an origin.'); };
 
-test('all supported document entry points preserve the exact path and query for GET and HEAD', async () => {
+test('all supported documents use the chooser with private queries confined to the fragment', async () => {
   const paths = ['/', '/index.html', '/index.html/'];
-  for (const group of ['app', 'beheer', 'inloggen', 'uitnodiging', 'betalen', 'betalen/status']) {
+  for (const group of ['app', 'beheer', 'inloggen', 'uitnodiging', 'betalen', 'betalen/status', 'revisie', 'planning-delen', 'materiaalplanning']) {
     paths.push('/' + group, '/' + group + '/', '/' + group + '/index.html', '/' + group + '/index.html/');
   }
   const query = '?start=1&plan=cws-jaar&purchasePlan=cws-jaar&company=tenant-a&orderId=order-a&lang=de&token=a%2Bb%2F%3D&tag=one&tag=two';
@@ -17,7 +17,12 @@ test('all supported document entry points preserve the exact path and query for 
     for (const method of ['GET', 'HEAD']) {
       const response = await handleRequest(new Request(sourceOrigin + path + query, { method }), unexpectedFetch);
       assert.equal(response.status, 302, method + ' ' + path);
-      assert.equal(response.headers.get('Location'), targetOrigin + path + query);
+      const target = new URL(response.headers.get('Location'));
+      assert.equal(target.origin + target.pathname + target.search, chooser);
+      assert.ok(target.hash.startsWith('#cws-open?'));
+      const normalized = path.replace(/\/index\.html\/?$/, '').replace(/\/$/, '') || '/app';
+      const next = new URLSearchParams(target.hash.slice('#cws-open?'.length)).get('next');
+      assert.equal(next, normalized === '/inloggen' ? '/app/' : normalized + '/' + query);
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
       assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
       assert.equal(response.headers.get('Set-Cookie'), null);
@@ -30,7 +35,35 @@ test('HTTP documents always target HTTPS and query data cannot select another ho
   const query = '?next=https%3A%2F%2Fforeign.example%2F&redirect=%2F%2Fforeign.example&url=javascript%3Aalert(1)&q=a+b%20c%2bd';
   const response = await handleRequest(new Request('http://app.cws-planning.com/beheer/' + query), unexpectedFetch);
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get('Location'), targetOrigin + '/beheer/' + query);
+  const target = new URL(response.headers.get('Location'));
+  assert.equal(target.origin + target.pathname + target.search, chooser);
+  assert.equal(new URLSearchParams(target.hash.slice('#cws-open?'.length)).get('next'), '/beheer/' + query);
+});
+
+test('plain bookmarks keep their client-side fragment and a fixed destination', async () => {
+  for (const [path, suffix] of [['/', ''], ['/inloggen/', ''], ['/app/', ''], ['/beheer/', '?next=%2Fbeheer%2F'], ['/revisie', '?next=%2Frevisie%2F']]) {
+    const response = await handleRequest(new Request(sourceOrigin + path), unexpectedFetch);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('Location'), chooser + suffix);
+  }
+});
+
+test('browser documents can combine private queries with fragments without reflecting any input', async () => {
+  const request = new Request(sourceOrigin + '/uitnodiging/?token=PRIVATE-VALUE', {headers:{Accept:'text/html'}});
+  const first = await handleRequest(request, unexpectedFetch);
+  const second = await handleRequest(request, unexpectedFetch);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('Cache-Control'), 'no-store');
+  assert.equal(first.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal(first.headers.get('Set-Cookie'), null);
+  const policy = first.headers.get('Content-Security-Policy');
+  assert.ok(policy.includes("default-src 'none'"));
+  const nonce = policy.match(/script-src 'nonce-([a-f0-9]{32})'/)[1];
+  assert.ok(!second.headers.get('Content-Security-Policy').includes(nonce));
+  const html = await first.text();
+  assert.ok(html.includes('<script nonce="'+nonce+'">'));
+  assert.ok(html.includes('href="'+chooser+'"'));
+  assert.doesNotMatch(html, /PRIVATE-VALUE/);
 });
 
 test('API, assets, Access callbacks and non-document lookalikes retain the original same-host request and response', async () => {

@@ -10,7 +10,7 @@ import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
-  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261218-r04-final"><script src="/assets/website/site.js?v=20261216-revision-login-templates" defer></script>';
+  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261218-r04-final"><script src="/assets/website/site.js?v=20261219-unified-login" defer></script>';
   assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261218-r04-final');
   const previous=current.replace('site.css?v=20261218-r04-final','site.css?v=20261216-revision-login-templates');
   assert.notEqual(previous,current);

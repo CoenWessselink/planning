@@ -16,9 +16,11 @@ async function probe(target,fetcher){
   let status='fail',detail='unexpected-http';
   if(target.format==='gateway'&&[301,302,303,307,308].includes(r.status)){
    const location=new URL(r.headers.get('Location')||'',target.url),origin=new URL(target.url);
-   status=location.protocol==='https:'&&(location.origin===origin.origin||location.hostname==='planning-cop.pages.dev'||location.hostname.endsWith('.cloudflareaccess.com'))?'pass':'fail';
+   status=target.id==='app-entry'
+     ? (location.href==='https://www.cws-planning.com/inloggen/'?'pass':'fail')
+     : location.protocol==='https:'&&(location.origin===origin.origin||location.hostname==='planning-cop.pages.dev'||location.hostname.endsWith('.cloudflareaccess.com'))?'pass':'fail';
    detail=status==='pass'?'gateway-redirect-only':'unexpected-redirect';
-  }else if(r.status===200){
+  }else if(r.status===200 && target.id!=='app-entry'){
    const declared=Number(r.headers.get('Content-Length')||0);if(declared>MAX_BYTES){await r.body?.cancel();return {id:target.id,status:'fail',httpStatus:r.status,detail:'response-too-large',durationMs:Date.now()-started};}
    const reader=r.body?.getReader(),decoder=new TextDecoder();let raw='',size=0;
    if(reader)try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw Error('response-too-large');}raw+=decoder.decode(part.value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}

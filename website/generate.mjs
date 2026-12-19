@@ -182,13 +182,26 @@ for (const page of pages) {
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
   content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261218-r04-final");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (file.endsWith("/site.js") ? "?v=20261219-unified-login" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
     content = translateAuthoredHTML(content,language,translate);
     content = renderWorkweek(content, {page, language, branches, translate});
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
+    if (publicOrigin === 'https://www.cws-planning.com' && appOrigin === 'https://planning-cop.pages.dev') {
+      // Safe even before deferred JavaScript runs, on long press and in the footer.
+      content=content.replace(/<a\b[^>]*\bhref="https:\/\/planning-cop\.pages\.dev(\/[^"]*)"[^>]*>/gi,(tag,encoded)=>{
+        const route=encoded.replaceAll('&amp;','&');
+        if(!/^\/(app|beheer|uitnodiging|revisie|planning-delen|materiaalplanning|betalen)(?:\/|$)/.test(route))return tag;
+        const login=publicOrigin+localizedPath('/inloggen/',language);
+        if(tag.includes('data-login-primary'))return tag.replace(/ href="[^"]*"/,' hidden');
+        const signup=route.startsWith('/beheer/?start=1') ? ' data-signup-start' : '';
+        const destination=new URL(route,appOrigin);
+        if(destination.hash || [...destination.searchParams.keys()].some(key=>!['lang','plan','tab','start','app'].includes(key)))throw new Error('Unexpected public destination in '+page.file);
+        return tag.replace(/ href="[^"]*"/,()=>signup+' href="'+html(login+'?next='+encodeURIComponent(route))+'"');
+      });
+    }
     if (['/', '/demo/', '/tarieven/'].includes(page.path)) {
       const [label, hint] = {
     nl: ['14 dagen gratis proberen', 'Log in en kies bij het aanmaken van uw bedrijf voor de gratis proefperiode. Deze stopt automatisch.'],

@@ -33,7 +33,12 @@ const origin=process.env.CWS_APP_ORIGIN||process.env.CWS_APP_URL;
 if(origin){
   const parsed=new URL(origin);
   if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/')throw new Error('Ongeldige app-origin.');
-  await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302'].join('\n')+'\n');
+  // Legacy public bookmarks need the same document-only handler as app links.
+  const production=parsed.origin==='https://planning-cop.pages.dev' && process.env.CWS_PUBLIC_ORIGIN==='https://www.cws-planning.com';
+  const destination=production?'https://app.cws-planning.com':parsed.origin;
+  const routes=['app','beheer','uitnodiging',...(production?['revisie','planning-delen','materiaalplanning']:[])];
+  const redirects=routes.flatMap(route=>['/'+route+' '+destination+'/'+route+'/ 302','/'+route+'/* '+destination+'/'+route+'/:splat 302']);
+  await writeFile(path.join(out,'_redirects'),redirects.join('\n')+'\n');
 }
 growth(out,0);
 import {addSiteShell} from './growth/site-shell.mjs';
