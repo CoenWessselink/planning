@@ -279,6 +279,14 @@ for (const axis of ['top','left']) {
     await expect(editor.locator('[name=date]')).toHaveValue('2026-12-08');
     await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
     await linked.press('ContextMenu');
+    // On Windows a native contextmenu can follow the key event on the same
+    // block before focus leaves it. It must not open another chooser.
+    const gap=await linked.evaluate((node,pos)=>{const box=node.getBoundingClientRect();return {clientX:box.left+pos.x,clientY:box.top+pos.y};},at(2));
+    await linked.dispatchEvent('contextmenu',{...gap,button:2});
+    await linked.dispatchEvent('contextmenu',{clientX:0,clientY:0,button:2});
+    await expect(choice).toHaveCount(1,{timeout:1500});
+    await expect(choice.locator('button')).toHaveCount(3);
+    await expect(f.locator('.dp-context-menu')).toHaveCount(0);
     await choice.locator('[data-day-choice="2026-12-10"]').click();
     await expect(f.locator('[data-context-action=details]')).toBeFocused();
     await page.keyboard.press('ArrowDown');

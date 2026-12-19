@@ -1675,6 +1675,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   // date. For a single-day action, resolve a unique calendar hit or ask
   // which booking was meant. Keyboard and menu buttons have no hit date.
   function withDayBooking(block, action, point) {
+    if (document.querySelector(".dp-day-choice")) return;
     const ids = getIds(block);
     if (!ids.length) return;
     if (ids.length === 1) return action(ids[0]);
@@ -1687,7 +1688,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     }
     const label = lang("Kies een dagboeking", "Choose a daily assignment", "Tageseinsatz auswählen");
     const list = document.createElement("div");
-    list.className = "dp-form-grid";
+    list.className = "dp-form-grid dp-day-choice";
     list.dataset.testid = "dp-day-choice";
     const modal = W.UI.openModal({title:label,contentEl:list,actions:[{label:t("Annuleren")}]});
     for (const item of items) {
@@ -1716,6 +1717,9 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     return withDayBooking(block, assignmentId => invoke("openAssignment", {assignmentId}), point);
   }
   function showContext(element, x, y, trigger = element, point = null, dayId = "") {
+    // A native contextmenu may follow the keyboard event on Windows.
+    // The chooser owns the interaction until it is dismissed.
+    if (document.querySelector(".dp-day-choice")) return;
     closeContext();
     const info=orderInfo(element);
     const blockIds = getIds(element);
