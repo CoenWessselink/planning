@@ -327,6 +327,18 @@ for(const [lang,prefix,width,title] of [
   await page.goto(prefix ? prefix+'/' : '/website/');
   const section=page.locator('.release-planboard-section');
   await expect(section.getByRole('heading',{name:title})).toBeVisible();
+  const example=section.locator('[data-example-schedule]'),zoom=example.locator('.case-zoom'),panel=example.locator('dialog');
+  await expect(zoom.locator('[data-example-project]')).toHaveCount(2);
+  await expect(zoom.locator('.case-track i')).toHaveCount(5);
+  await zoom.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.case-grid')).toHaveText(await zoom.locator('.case-grid').innerText(),{useInnerText:true});
+  await expect(panel.locator('a').first()).toHaveAttribute('href',prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+lang));
+  await noHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(zoom).toBeFocused();
   for(const path of ['/demo/','/functies/modules/planbord/','/functies/modules/gantt/'])
     await expect(section.locator('a[href="'+prefix+path+'"]')).toBeVisible();
   for(const [kind,asset,w,h] of [['board','planbord',1440,1360],['mobile','gantt-mobile',390,844]]){

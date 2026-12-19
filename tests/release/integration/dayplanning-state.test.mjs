@@ -359,3 +359,62 @@ test('A22 team changes, resource rename and archive retain the original deployme
   assert.equal((await getState(request(db,'/api/state?payload=raw-state',{email:'unregistered@example.test'}))).status,403);
   assert.deepEqual(await access(),before);
 });
+
+test('A20 state API atomically shortens and re-extends a shift at midnight and refuses an orphan or a lost budget',async t=>{
+  const {db,state,version}=await setup(t);
+  const item=M.normalize({id:'MID',projectId:'P1',departmentId:'D1',title:'Night shift',dayPlanningVersion:1,
+    date:'2026-12-31',startTime:'22:00',endTime:'04:00',hours:6,remainingHours:7.5,
+    staffPlan:{travelHours:0.25,setupHours:0.5,overtimeHours:3}});
+  state.planningAssignments.push(...M.splitNightShift(state,item));
+  const created=await save(db,state,version);assert.equal(created.status,200,await created.text());
+  const original=await read(db),next=copy(original);
+  const rows=M.changeNightShift(next,'MID_nacht',{endTime:'00:00'});
+  assert.equal(M.applyToDraft(next,rows,{removeIds:['MID_nacht']}).ok,true);
+  for(const patch of [{hours:2},{remainingHours:2.5},{staffPlan:{travelHours:0.5}},{nightShift:{...rows[0].nightShift,endTime:'04:00'}}]){
+    const bad=copy(next);Object.assign(bad.planningAssignments.at(-1),patch);
+    const rejected=await save(db,bad,version+1);
+    assert.equal(rejected.status,409,await rejected.clone().text());
+    assert.equal((await jsonBody(rejected)).code,'NIGHT_SHIFT_INVALID');
+    assert.deepEqual(await read(db),original);
+  }
+  const viewer=await putUser(request(db,'/api/users',{method:'PUT',body:{email:EMPLOYEE,role:'viewer',displayName:'Viewer',active:true}}));
+  assert.equal(viewer.status,200);
+  assert.equal((await save(db,next,version+1,EMPLOYEE)).status,403);
+  const saved=await save(db,next,version+1);
+  assert.equal(saved.status,200,await saved.clone().text());
+  const short=await read(db);
+  assert.deepEqual(short.planningAssignments.filter(row=>row.nightShift).map(row=>[row.id,row.hours,row.remainingHours,row.staffPlan]),[['MID',6,7.5,item.staffPlan]]);
+  const long=M.changeNightShift(short,'MID',{endTime:'04:00'});
+  assert.equal(M.applyToDraft(short,long).ok,true);
+  const reopened=await save(db,short,version+2);
+  assert.equal(reopened.status,200,await reopened.clone().text());
+  const after=await read(db);
+  assert.deepEqual(M.nightParts(after,'MID_nacht').map(row=>[row.id,row.date,row.hours,row.remainingHours]),[
+    ['MID','2026-12-31',2,2.5],['MID_nacht','2027-01-01',4,5]]);
+  assert.deepEqual(after.planningAssignments.slice(0,-2),original.planningAssignments.slice(0,-2));
+});
+
+test('H08 booking breaks persist only within a valid slot, honour project boundaries and protected work',async t=>{
+  const {db,state,version}=await setup(t);
+  const next=copy(state),first=next.planningAssignments[0];
+  Object.assign(first,{bookingMode:'fixed-times',breakOffsetMinutes:60,breakDurationMinutes:30});
+  for(const patch of [{breakOffsetMinutes:-1},{breakDurationMinutes:121},{breakDurationMinutes:'10'},
+    {breakDurationMinutes:0},{breakOffsetMinutes:0.5},{startTime:'',endTime:''}]){
+    const bad=copy(next);Object.assign(bad.planningAssignments[0],patch);
+    const refusal=await save(db,bad,version);
+    assert.equal(refusal.status,400,await refusal.clone().text());
+    assert.deepEqual(await read(db),state);
+  }
+  const saved=await save(db,next,version);assert.equal(saved.status,200,await saved.clone().text());
+  const loaded=await read(db),user={email:'guest@example.test',role:'viewer',accessScope:'projects',
+    projectGrants:[{projectId:'P1',role:'planner',scopeKind:'project',departmentIds:[],active:true}]};
+  const limited=projectStateView(loaded,user);
+  assert.equal(limited.planningAssignments.length,1);assert.equal(M.assignedHours(limited,limited.planningAssignments[0]),2.5);
+  limited.planningAssignments[0].breakDurationMinutes=15;
+  const changed=authorizeProjectState(loaded,limited,user);
+  assert.equal(M.assignedHours(changed,changed.planningAssignments[0]),2.75);
+  assert.deepEqual(changed.planningAssignments[1],loaded.planningAssignments[1]);
+  loaded.planningAssignments[0].locked=true;
+  const denied=copy(loaded);denied.planningAssignments[0].breakDurationMinutes=15;
+  assert.throws(()=>assertDayPlanningChanges(loaded,denied),error=>error.code==='DAY_PLANNING_LOCKED');
+});

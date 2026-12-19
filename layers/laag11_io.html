@@ -53,7 +53,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r09-01"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -112,6 +112,22 @@ var CWS = window.CWS;</script>
     UI.toast(error?CWSL.t("Import niet toegepast"):message);renderStats();
   }
   const numberValue=value=>Number(String(value??"").replace(",","."));
+  CWSL.register?.({
+    "Onduidelijk aantal uren. Gebruik 1250 voor duizendtallen of 1,25 voor decimale uren.": {
+      en:"Ambiguous hours. Use 1250 for thousands or 1.25 for decimal hours.",
+      de:"Mehrdeutige Stundenangabe. Verwenden Sie 1250 für Tausender oder 1,25 für Dezimalstunden."
+    },
+    "Meer waarden dan kolommen. Controleer het scheidingsteken.": {
+      en:"More values than columns. Check the delimiter.",
+      de:"Mehr Werte als Spalten. Prüfen Sie das Trennzeichen."
+    }
+  });
+  function hoursValue(value){
+    const raw=String(value??"").trim();
+    if(/^[1-9]\d{0,2}[.,]\d{3}$/.test(raw))
+      throw new Error(CWSL.t("Onduidelijk aantal uren. Gebruik 1250 voor duizendtallen of 1,25 voor decimale uren."));
+    return numberValue(raw);
+  }
   function upsertProject(rec){
     const draft=arguments[1]||null;
     const nr=(rec["Projectnummer"]||"").trim(),name=(rec["Projectnaam"]||"").trim(),client=(rec["Opdrachtgever"]||"").trim(),status=(rec["Status"]||"").trim(),start=(rec["Startdatum"]||"").trim();
@@ -129,7 +145,7 @@ var CWS = window.CWS;</script>
   }
   function upsertResource(rec){
     const draft=arguments[1]||null,st=draft||CWS.getState();
-    const name=(rec["Naam"]||"").trim(),dept=CWS.departments.resolve(rec["Afdeling"],st),daily=numberValue(rec["UrenPerDag"]);
+    const name=(rec["Naam"]||"").trim(),dept=CWS.departments.resolve(rec["Afdeling"],st),daily=hoursValue(rec["UrenPerDag"]);
     if(!name)return null;
     if(!dept)throw new Error(CWSL.text`Afdeling "${rec["Afdeling"]}" is niet ingesteld. Maak deze eerst aan bij Instellingen.`);
     if(String(rec["UrenPerDag"]??"").trim()===""||!Number.isFinite(daily)||daily<0||daily>24)throw new Error(CWSL.t("UrenPerDag moet een getal van 0 tot en met 24 zijn."));
@@ -148,7 +164,7 @@ var CWS = window.CWS;</script>
       if(new Set(headers).size!==headers.length)throw new Error(CWSL.t("Dubbele kolomnamen zijn niet toegestaan."));
       if(!rows.length)throw new Error(CWSL.t("Het bestand bevat geen gegevensregels."));
       const draft=structuredClone(CWS.getState()),errors=[];let count=0;
-      rows.forEach((row,index)=>{try{apply(draft,mapRow(headers,row));count++;}catch(error){errors.push(`Regel ${index+2}: ${error.message}`);}});
+      rows.forEach((row,index)=>{try{if(row.slice(headers.length).some(Boolean))throw new Error(CWSL.t("Meer waarden dan kolommen. Controleer het scheidingsteken."));apply(draft,mapRow(headers,row));count++;}catch(error){errors.push(`Regel ${index+2}: ${error.message}`);}});
       if(errors.length)throw new Error(errors.join("\n")+CWSL.t("\nEr zijn geen regels geïmporteerd."));
       const validation=CWS.validateState?.(draft);if(validation?.valid===false)throw new Error(validation.errors.join("\n"));
       CWS.setState(()=>draft,{userAction:true,reason:"csv-import-"+kind.toLowerCase()});
@@ -168,7 +184,7 @@ var CWS = window.CWS;</script>
   }
   function importAlloc(file){
     return importCSV(file,"Toewijzingen",["Week","Projectnummer","ResourceNaam","Dag","Uren"],(st,rec)=>{
-      const week=rec.Week,day=numberValue(rec.Dag),hours=numberValue(rec.Uren);
+      const week=rec.Week,day=numberValue(rec.Dag),hours=hoursValue(rec.Uren);
       if(!/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(week))throw new Error(CWSL.t("Week moet het formaat YYYY-Www hebben."));
       if(!Number.isInteger(day)||day<1||day>5)throw new Error(CWSL.t("Dag moet 1 tot en met 5 zijn."));
       if(String(rec.Uren??"").trim()===""||!Number.isFinite(hours)||hours<0||hours>24)throw new Error(CWSL.t("Uren moet een getal van 0 tot en met 24 zijn."));

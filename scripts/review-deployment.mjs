@@ -207,7 +207,8 @@ export function reviewAuthMethods(data, { production, appOrigin, expectedPath })
   assert.deepEqual(data.methods.map(method => method.type), expectedMethods, 'Controleer de CWS-coderoute en de vrijgegeven inlogmethoden.');
   assert.equal(data.methodsConfigured, production);
   assert.equal(data.cwsCodeEnabled, production ? true : undefined);
-  assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available', ...(production ? ['cwsCodeEnabled'] : []), ...(directCode ? ['signInCodeUrl'] : [])].sort(), 'Onverwachte velden in het openbare auth-contract.');
+  assert.equal(data.sessionCheck, production ? true : undefined, 'De sessiecontrole moet uitsluitend in productie aanstaan.');
+  assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available', ...(production ? ['cwsCodeEnabled', 'sessionCheck'] : []), ...(directCode ? ['signInCodeUrl'] : [])].sort(), 'Onverwachte velden in het openbare auth-contract.');
   for (const method of data.methods) {
     assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
     assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key', google: 'google', 'cws-password': 'lock' }[method.type], 'Inlogicoon past niet bij de methode.');

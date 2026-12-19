@@ -330,12 +330,49 @@
     [ids[from],ids[to]]=[ids[to],ids[from]];
     await reorder(group,ids);
   }
+  function editOwners(cell,row,feedback){
+    const target=cell.querySelector('.pw-lead-body')||cell;
+    if(target.querySelector('.pw-owners'))return;
+    const people=resources().filter(r=>r.type==='employee'&&r.active!==false);
+    const expected=clone(state().projects.byId[row.projectId].planWork?.byId?.[row.id]||{});
+    const old=target.innerHTML;
+    const label=esc(t('Behandelaar')+' · '+row.title);
+    target.innerHTML='<div class="pw-owners" role="group" aria-label="'+label+'"><div class="pw-choices">'+
+      people.map(p=>'<label><input type="checkbox" value="'+esc(p.id)+'" '+(row.ownerIds.includes(p.id)?'checked':'')+'> '+esc(p.name)+'</label>').join('')+
+      '</div><div class="pw-buttons"><button type="button" class="dp-btn" data-confirm-owners>'+esc(t('Opslaan'))+'</button>'+
+      '<button type="button" class="dp-btn" data-cancel-owners>'+esc(t('Annuleren'))+'</button></div></div>';
+    const picker=target.querySelector('.pw-owners'),inputs=[...picker.querySelectorAll('input')];
+    const restore=()=>{target.innerHTML=old;cell.focus();};
+    const confirm=picker.querySelector('[data-confirm-owners]');
+    const cancel=picker.querySelector('[data-cancel-owners]');
+    cancel.onclick=restore;
+    picker.onkeydown=e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();if(!confirm.disabled)restore();}
+      if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();confirm.click();}
+    };
+    confirm.onclick=async()=>{
+      const removed=new Set(inputs.filter(box=>!box.checked).map(box=>box.value));
+      const added=inputs.filter(box=>box.checked&&!row.ownerIds.includes(box.value)).map(box=>box.value);
+      // Preserve dormant owners and their order. Ownership never changes a resource allocation.
+      const ownerIds=[...row.ownerIds.filter(id=>!removed.has(id)),...added];
+      if(!added.length&&ownerIds.length===row.ownerIds.length){restore();return;}
+      const controls=[...inputs,confirm,cancel];
+      controls.forEach(n=>n.disabled=true);
+      try{
+        await save('planboard_work_updated',draft=>M.update(draft,{id:row.id,projectId:row.projectId,patch:{ownerIds},expected}));
+      }catch(e){controls.forEach(n=>n.disabled=false);feedback(e);confirm.focus();}
+    };
+    (inputs[0]||cancel).focus();
+  }
   function beginInline(cell,feedback){
     if(!canEdit()||cell.querySelector('select,input'))return;
     const id=cell.closest('tr').dataset.workRow,key=cell.dataset.workCell,row=M.list(state()).find(r=>r.id===id);
     const field=columns().find(c=>c.key===key)?.field;
-    if(key==='owners'||field&&['booking','resource'].includes(field.scope)){
-      const d=editor(id);d?.querySelector(key==='owners'?'[name=owner]':'[name^="target-'+field.id+'-"]')?.focus();return;
+    if(!row)return;
+    if(key==='owners')return editOwners(cell,row,feedback);
+    if(field&&['booking','resource'].includes(field.scope)){
+      const d=editor(id);d?.querySelector('[name^="target-'+field.id+'-"]')?.focus();return;
     }
     if(!row||field?.kind!=='free')return;
     cell=cell.querySelector('.pw-lead-body')||cell;

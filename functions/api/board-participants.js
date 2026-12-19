@@ -39,8 +39,29 @@ export async function onRequestGet(context){try{
  const query=new URL(context.request.url).searchParams;if(query.has('token')){const a=await tokenContext(context,query.get('token'));const member=await a.db.prepare("SELECT 1 FROM cws_memberships WHERE company_id=? AND email=? COLLATE NOCASE AND active=1 AND access_scope='company'").bind(a.invite.company_id,a.identity.email).first();return json({ok:true,canOpenCompanyBoard:Boolean(a.participant&&member),invitation:{...invitationView(a.invite),boardId:a.current.board_id,boardName:a.current.name},...(a.participant?{board:{boardId:a.current.board_id,name:a.current.name,version:a.current.version,frozen:a.current.frozen,document:publicDocument(a.current.document,JSON.parse(a.participant.scope_json)),readOnly:true},participant:participantView(a.participant)}:{})});}
  const scope=await manager(context),id=key(query.get('boardId')),current=await board(scope.db,scope.tenantId,id),q=String(query.get('q')||'').trim().toLowerCase().slice(0,200);
  const members=await scope.db.prepare("SELECT email,display_name,role,access_scope FROM cws_memberships WHERE company_id=? AND active=1 AND access_scope='company' AND (?='' OR instr(lower(email),?)>0 OR instr(lower(display_name),?)>0) ORDER BY display_name,email LIMIT 500").bind(scope.tenantId,q,q,q).all();
- const invitations=await scope.db.prepare('SELECT * FROM cws_board_invitations WHERE company_id=? AND board_id=? ORDER BY created_at DESC LIMIT 200').bind(scope.tenantId,id).all();const participants=await scope.db.prepare('SELECT * FROM cws_board_participants WHERE company_id=? AND board_id=? ORDER BY email').bind(scope.tenantId,id).all();
- return json({ok:true,companyId:scope.tenantId,board:{boardId:id,name:current.name,version:current.version,frozen:current.frozen,columns:current.document.columns.filter(c=>!c.hidden).map(c=>({id:c.id,name:c.name}))},inherited:members.results.map(m=>({email:m.email,displayName:m.display_name,role:m.role,source:'company'})),invitations:invitations.results.map(invitationView),participants:participants.results.map(participantView)});
+ // The management list is separate from the personal link response. The
+ // accepted invitation supplies the participant name even beyond the history
+ // limit. A participant record alone is not proof of current company rights.
+ const invitations=await scope.db.prepare(`SELECT i.*,v.name AS board_name FROM cws_board_invitations i
+   LEFT JOIN cws_planboard_versions v ON v.company_id=i.company_id AND v.board_id=i.board_id AND v.version=i.first_version
+   WHERE i.company_id=? AND i.board_id=? AND (?='' OR instr(lower(i.email),?)>0 OR instr(lower(i.display_name),?)>0)
+   ORDER BY i.created_at DESC LIMIT 200`).bind(scope.tenantId,id,q,q,q).all();
+ const participants=await scope.db.prepare(`SELECT p.*,i.display_name,m.role AS company_role,m.active AS membership_active,
+     m.access_scope,g.email AS authorizing_admin
+   FROM cws_board_participants p
+   LEFT JOIN cws_board_invitations i ON i.company_id=p.company_id AND i.board_id=p.board_id AND i.id=p.invitation_id AND i.email=p.email
+   LEFT JOIN cws_memberships m ON m.company_id=p.company_id AND m.email=p.email COLLATE NOCASE
+   LEFT JOIN cws_memberships g ON g.company_id=p.company_id AND g.email=p.granted_by COLLATE NOCASE AND g.active=1 AND g.role='admin' AND g.access_scope='company'
+   WHERE p.company_id=? AND p.board_id=? AND (?='' OR instr(lower(p.email),?)>0 OR instr(lower(i.display_name),?)>0)
+   ORDER BY p.email`).bind(scope.tenantId,id,q,q,q).all();
+ return json({ok:true,companyId:scope.tenantId,companyName:scope.company.name,board:{boardId:id,name:current.name,version:current.version,frozen:current.frozen,columns:current.document.columns.filter(c=>!c.hidden).map(c=>({id:c.id,name:c.name}))},
+   inherited:members.results.map(m=>({email:m.email,displayName:m.display_name,role:m.role,source:'company'})),
+   invitations:invitations.results.map(i=>({...invitationView(i),boardName:i.board_name||current.name})),
+   participants:participants.results.map(p=>{
+     const companyRole=p.membership_active&&p.access_scope==='company'?p.company_role:null;
+     const accountBlocked=p.membership_active===0||Boolean(p.membership_required&&!p.membership_active);
+     return {...participantView(p),displayName:p.display_name||p.email,companyRole,accountBlocked,grantorInactive:!p.authorizing_admin};
+   })});
  }catch(error){return errorResponse(error);}}
 function expiry(value){const time=Date.parse(value);if(!Number.isFinite(time)||time<=Date.now()||time>Date.now()+366*86400000)throw invalid();return new Date(time).toISOString();}
 async function auditStatement(db,company,actor,action,id,metadata){return db.prepare(`INSERT INTO audit_log(tenant_id,actor_email,action,entity_type,entity_id,metadata_json) SELECT ?,?,?,'planboard',?,? WHERE changes()>0`).bind(company,actor,action,id,JSON.stringify(metadata));}

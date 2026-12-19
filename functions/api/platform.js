@@ -1,3 +1,4 @@
+import {invitationTimestamp} from './_project_members.js';
 import {customerMailUrl} from './_mail_layout.js';
 import { language,requestLanguage } from './_navigation.js';
 import { COMPANY_MODULES } from './_module_scope.js';
@@ -46,9 +47,9 @@ export async function onRequestGet(context) {
       if(!raw)throw httpError('Bedrijf niet gevonden.',404,'COMPANY_NOT_FOUND');
       const administration=await db.prepare('SELECT * FROM cws_company_admin WHERE company_id=?').bind(companyId).first();
       const history=await db.prepare('SELECT id,actor_email,action,entity_type,entity_id,metadata_json,created_at FROM audit_log WHERE tenant_id=? ORDER BY id DESC LIMIT 100').bind(companyId).all();
-      const invitations=await db.prepare('SELECT id,email,display_name,role,status,expires_at,created_at,initial_owner FROM cws_invitations WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(companyId).all();
+      const invitations=await db.prepare('SELECT id,email,display_name,role,status,expires_at,created_at,initial_owner,created_by,project_id,project_role,delivery_status FROM cws_invitations WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(companyId).all();
       const state=await db.prepare('SELECT version,updated_at,updated_by FROM app_state WHERE tenant_id=? AND state_key=?').bind(companyId,'main').first();
-      detail={company:companyView(raw),users:await listCompanyUsers(scopedDatabase(db,companyId),companyId),usage:await companyUsage(db,companyId),administration:{contacts:parseJson(administration?.contacts_json,[]),notes:administration?.notes||'',updatedAt:administration?.updated_at||null,updatedBy:administration?.updated_by||null},history:(history.results||[]).map(r=>({...r,metadata:parseJson(r.metadata_json)})),invitations:invitations.results||[],state:state||null};
+      detail={company:companyView(raw),users:await listCompanyUsers(scopedDatabase(db,companyId),companyId),usage:await companyUsage(db,companyId),administration:{contacts:parseJson(administration?.contacts_json,[]),notes:administration?.notes||'',updatedAt:administration?.updated_at||null,updatedBy:administration?.updated_by||null},history:(history.results||[]).map(r=>({...r,metadata:parseJson(r.metadata_json)})),invitations:(invitations.results||[]).map(i=>({...i,created_at:invitationTimestamp(i.created_at)})),state:state||null};
     }
     return json({ok:true,companies,hasMore:(rows.results||[]).length>1000,summary:{total:Number(counts.total),active:Number(counts.active||0),pending:Number(counts.pending||0),paused:Number(counts.paused||0),openTickets:Number(tickets.n),usedBytes:Number(usage.bytes)},plans:(plans.results||[]).map(r=>r.plan_key),user:{email:identity.email},...detail});
   }catch(e){return errorResponse(e);}

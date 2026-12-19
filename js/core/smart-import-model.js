@@ -42,9 +42,16 @@
   definitions.push(...weekdayHours.map(([id,label,aliases])=>[id,label,aliases]),...(root.CWSSmartImportDerived?.definitions||[]));
   const fields=Object.freeze(definitions.map(([id,label,aliases])=>({id,label,aliases})));
   const ids=new Set(fields.map(f=>f.id));
+  const derivedHours=new Set(['hoursPerPersonDay','actualHours','remainingHours','plannedHours','machineHours']);
   function hours(value){
     if(!nonempty(value))return {value:null};
+    // A native numeric XLSX cell is unambiguous. Only text can use a
+    // single separator for either grouping or the decimal point.
+    if(typeof value==='number')return Number.isFinite(value)&&value>=0&&value<=1e9?{value}:{value:null,error:'HOURS_INVALID'};
     const raw=text(value).replace(/\s*(?:uur|uren|hours?|hrs?|stunden|std\.?|u|h)\s*$/i,'').replace(/\s/g,'');
+    if(/^[1-9]\d{0,2}[.,]\d{3}$/.test(raw)){
+      return {value:null,error:'HOURS_AMBIGUOUS',choices:{decimal:Number(raw.replace(',','.')),thousands:Number(raw.replace(/[.,]/,''))}};
+    }
     let v=raw;
     if(/^\d{1,3}(?:\.\d{3})+,\d+$/.test(v))v=v.replace(/\./g,'').replace(',','.');
     else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(v))v=v.replace(/,/g,'');
@@ -97,7 +104,7 @@
     }
     if(quoted)throw Error('PASTE_QUOTES');
     if(part||values.length){values.push(part);rows.push({rowNo:rows.length+1,values});}
-    return {name:'Geplakte cellen',rows,sourceType:'paste'};
+    return {name:'Geplakte cellen',rows,sourceType:'paste',delimiter};
   }
   function columnProposal(label,samples){
     const key=norm(label);if(!key)return {field:'',confidence:0,reason:'EMPTY_HEADER'};
@@ -170,6 +177,9 @@
       }
       const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(sheet.pastedAt?{pastedAt:sheet.pastedAt}:{}),...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
       for(const [column,field]of Object.entries(mapping))if(field.startsWith('custom:')){record.source.customCells||={};record.source.customCells[field.slice(7)]=clone(row.sourceCellRefs?.[column]||{file:record.source.file,sheet:sheet.originalName||sheet.name,row:row.rowNo,column:Number(column)});}
+      // A decimal comma without CSV quotes must never silently drop its fraction.
+      if(sheet.delimiter===','&&row.values.slice(recognition.proposals.length).some(nonempty))
+        record.issues.push({code:'CSV_EXTRA_CELLS'});
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
         const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
@@ -191,10 +201,25 @@
               if(projectList&&review.replaceDates!==true)record.keepExistingDate=field;
             }
           }
-        }else if(field==='hours'||weekdayHours.some(([id])=>id===field)){
-          const parsed=hours(v);record.values[field]=parsed.value;if(field!=='hours'&&parsed.value>24)record.issues.push({code:'RESOURCE_DAY_HOURS_INVALID',field});
-          if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
-          if(parsed.error)record.issues.push({code:parsed.error,field});
+        }else if(field==='hours'||weekdayHours.some(([id])=>id===field)||derivedHours.has(field)){
+          const parsed=hours(v);
+          let value=parsed.value;
+          if(parsed.choices&&options.target!=='board'){
+            // Never reuse an interpretation for another source cell, value or mapping.
+            const saved=options.hourReviews?.get(row)?.[column];
+            const selected=saved?.raw===v&&saved.field===field&&Object.hasOwn(parsed.choices,saved.choice)?saved.choice:'';
+            record.hourChoices||=[];
+            record.hourChoices.push({column,field,raw:v,choices:parsed.choices,selected});
+            if(selected)value=parsed.choices[selected];
+            else record.issues.push({code:parsed.error,field});
+          }else if(derivedHours.has(field)){
+            // Keep the cell type until the derived field rules validate units and limits.
+            record.values[field]=v;
+            continue;
+          }else if(parsed.error&&options.target!=='board')record.issues.push({code:parsed.error,field});
+          record.values[field]=value;
+          if(weekdayHours.some(([id])=>id===field)&&value>24)record.issues.push({code:'RESOURCE_DAY_HOURS_INVALID',field});
+          if(field==='hours'&&nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
         }else if(field==='customFields')record.values[field]=clone(v);
         else record.values[field]=text(v);
       }

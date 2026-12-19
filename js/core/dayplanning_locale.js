@@ -3,6 +3,25 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+  "Urenregeling": {"en":"Hour calculation","de":"Stundenregelung"},
+  "Vaste tijden": {"en":"Fixed times","de":"Feste Zeiten"},
+  "Uren per dag": {"en":"Hours per day","de":"Stunden pro Tag"},
+  "Totaaluren": {"en":"Total hours","de":"Gesamtstunden"},
+  "Pauze": {"en":"Break","de":"Pause"},
+  "Pauze van": {"en":"Break from","de":"Pause von"},
+  "Pauze tot": {"en":"Break until","de":"Pause bis"},
+  "Kies een begin en einde voor de pauze binnen de boeking.": {
+    "en":"Choose the start and end of the break within the booking.",
+    "de":"Wählen Sie Anfang und Ende der Pause innerhalb der Buchung."
+  },
+  "Pauzes uit het rooster tellen mee. Een overlappende pauze telt één keer. Middelen blijven gereserveerd.": {
+    "en":"Roster breaks apply. Overlapping breaks count once. Equipment remains reserved.",
+    "de":"Pausen aus dem Dienstplan gelten weiterhin. Überschneidungen zählen nur einmal. Betriebsmittel bleiben reserviert."
+  },
+  "Opslaan zonder tijdvak of pauze. De mensuren worden verdeeld over de gekoppelde medewerkers.": {
+    "en":"Save without a time slot or break. Labour hours are shared between the assigned employees.",
+    "de":"Ohne Zeitfenster oder Pause speichern. Die Personenstunden werden auf die zugewiesenen Mitarbeiter verteilt."
+  },
   "Hele nachtdienst": {
     "en": "Entire night shift",
     "de": "Gesamte Nachtschicht"
@@ -30,6 +49,10 @@
   "De totale werkbehoefte blijft behouden. Controleer de uren per dag voor het opslaan.": {
     "en": "The total work requirement is preserved. Check the daily hours before saving.",
     "de": "Der Gesamtbedarf bleibt erhalten. Prüfen Sie die täglichen Stunden vor dem Speichern."
+  },
+  "Deze boeking na middernacht vervalt bij opslaan.": {
+    "en": "Saving removes this booking after midnight.",
+    "de": "Beim Speichern entfällt diese Buchung nach Mitternacht."
   },
   "Sla de wijzigingen aan dit werkpakket eerst op.": {
     "en": "Save your changes to this work package first.",

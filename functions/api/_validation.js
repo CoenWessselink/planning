@@ -151,7 +151,7 @@ export function sanitizeStateObject(state) {
 }
 
 const dayObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const dayFields = ['dayPlanningVersion', 'nightShift', 'requiredPeople', 'resourceBookings', 'requirements', 'actualHours', 'remainingHours', 'releaseStatus'];
+const dayFields = ['dayPlanningVersion', 'nightShift', 'breakOffsetMinutes', 'breakDurationMinutes', 'requiredPeople', 'resourceBookings', 'requirements', 'actualHours', 'remainingHours', 'releaseStatus'];
 export const isDayPlanningRecord = row => dayFields.some(field => Object.hasOwn(row || {}, field));
 const dayInvalid = message => { throw httpError(message, 400, 'DAY_PLANNING_INVALID'); };
 const dayText = (value, maximum = 10000) => typeof value === 'string' && value.length <= maximum;
@@ -169,6 +169,7 @@ export function assertDayPlanningShape(row) {
   if(seriesFields.some(field=>Object.hasOwn(row,field))){
     if(seriesFields.some(field=>!Object.hasOwn(row,field)) || !daySafeId(row.seriesId) || !daySafeId(row.seriesOccurrenceId) || !daySafeId(row.seriesSourceId) || !Number.isInteger(row.seriesIndex) || row.seriesIndex<1 || row.seriesIndex>500 || !globalThis.CWS_DayPlanningModel.validDate(row.seriesOriginalDate) || !Number.isInteger(row.seriesRevision) || row.seriesRevision<0 || typeof row.seriesException!=='boolean') dayInvalid('Ongeldige reeksidentiteit.');
   }
+  if (!globalThis.CWS_DayPlanningModel.validBookingBreak(row)) dayInvalid('Kies een begin en einde voor de pauze binnen de boeking.');
   if (row.bookingMode !== undefined && !['fixed-times','daily-hours','total-hours'].includes(row.bookingMode)) dayInvalid('Ongeldige urenmodus.');
   if (row.demandMode !== undefined && !['reservation','demand'].includes(row.demandMode)) dayInvalid('Ongeldige bronsoort voor behoefte en inzet.');
   if (row.demandMode === 'reservation' && row.sourceAssignmentId) dayInvalid('Een zelfstandige inzet mag geen bronbehoefte vervangen.');

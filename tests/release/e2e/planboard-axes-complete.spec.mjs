@@ -204,3 +204,118 @@ test('vertical ancestor grip reorders its project group rather than the enclosin
   await boardState(f,{timeAxis:'left'});const north=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26041'}).first(),south=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26042'}).first();
   await north.dragTo(south);expect((await f.locator('.dp-axis-parents [data-row-drag]').first().textContent())).toContain('P-26042');expect(await sourceState(page)).toEqual(before);
 });
+
+// Exercise the actual Week/Maand buttons, independent of the legacy
+// 16-week/12-month scales covered by planboard-crud-matrix-r10.
+function adjacentBookings(state, linked=false) {
+  const template = state.planningAssignments.find(row=>row.id==='N02');
+  const booking = {
+    projectId:template.projectId, departmentId:'PR', title:'Losse liggers', dayPlanningVersion:1,
+    startTime:'14:00', endTime:'15:00', employeeIds:['JAN'], requiredPeople:1, hours:1,
+    source:'manual', hoursSource:'manual-assignment', releaseStatus:'concept', status:'gepland',
+    resourceBookings:[], requirements:[], ...(linked ? {rangeRootId:'MON'} : {})
+  };
+  for (const [id,date] of [['MON','2026-12-07'],['TUE','2026-12-08'],['THU','2026-12-10']]) {
+    state.planningAssignments.push({...booking, date, id, notes:id, ...(linked && id!=='MON' ? {carriedFromId:'MON'} : {})});
+  }
+  return state;
+}
+async function periodBoard(f,period,axis) {
+  await boardState(f,{layout:'board',lens:axis==='top'?'work':'people',groups:axis==='top'?['project','activity']:['people'],query:'Losse liggers',timeAxis:axis,weekend:true});
+  await f.locator('.dp-r10 [data-period='+period+']').click();
+  await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis',axis);
+}
+for (const period of ['week','month']) for (const axis of ['top','left']) {
+  test('A34 A42 adjacent bookings keep separate edit and menu targets in '+period+' with time '+axis,async({page,context,baseURL,request})=>{
+    await page.setViewportSize({width:1680,height:1200});
+    const {f,company} = await open({page,context,request,baseURL},state=>adjacentBookings(state));
+    await periodBoard(f,period,axis);
+    for(const id of ['MON','TUE','THU']) await expect(bar(f,id)).toHaveAttribute('data-assignment-ids',JSON.stringify([id]));
+    const editor=f.getByTestId('dp-assignment-dialog');
+    const before=(await persisted(request,baseURL,company.id)).planningAssignments;
+    await bar(f,'TUE').dblclick();
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-08');
+    await editor.locator('[name=notes]').fill('Aanpassing dinsdag');
+    await editor.getByTestId('dp-save').click();
+    await expect(editor).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>CWS.hasPendingChanges())).toBe(false);
+    const after=(await persisted(request,baseURL,company.id)).planningAssignments;
+    expect(after.filter(row=>row.id!=='TUE')).toEqual(before.filter(row=>row.id!=='TUE'));
+    expect(after.find(row=>row.id==='TUE')).toMatchObject({date:'2026-12-08',notes:'Aanpassing dinsdag'});
+    await bar(f,'THU').press('ContextMenu');
+    await f.locator('[data-context-action=edit]').click();
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-10');
+    await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    await periodBoard(f,period,axis);
+    await bar(f,'TUE').press('Enter');
+    await expect(editor.locator('[name=notes]')).toHaveValue('Aanpassing dinsdag');
+  });
+}
+for (const axis of ['top','left']) {
+  test('A42 linked range resolves the hit date and asks on gaps, keyboard and actions with time '+axis,async({page,context,baseURL,request})=>{
+    await page.setViewportSize({width:1680,height:1200});
+    const {f,company}=await open({page,context,request,baseURL},state=>adjacentBookings(state,true));
+    await periodBoard(f,'week',axis);
+    const linked=bar(f,'MON'), editor=f.getByTestId('dp-assignment-dialog'), choice=f.getByTestId('dp-day-choice');
+    await expect(linked).toHaveAttribute('data-assignment-ids','["MON","TUE","THU"]');
+    const before=(await persisted(request,baseURL,company.id)).planningAssignments;
+    const rect=await linked.boundingBox();
+    const at=i=>({x:rect.width*(axis==='top'?(i+.5)/4:.5),y:rect.height*(axis==='left'?(i+.5)/4:.5)});
+    await linked.dblclick({position:at(1)});
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-08');
+    await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+    await linked.dblclick({position:at(2)});
+    await expect(choice.locator('button')).toHaveCount(3);
+    await expect(editor).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await linked.press('F2');
+    await choice.locator('[data-day-choice="2026-12-10"]').click();
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-10');
+    await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+    await linked.click({button:'right',position:at(1)});
+    await f.locator('[data-context-action=edit]').click();
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-08');
+    await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+    await linked.press('ContextMenu');
+    await choice.locator('[data-day-choice="2026-12-10"]').click();
+    await expect(f.locator('[data-context-action=details]')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(f.locator('[data-context-action=edit]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(editor.locator('[name=date]')).toHaveValue('2026-12-10');
+    expect((await persisted(request,baseURL,company.id)).planningAssignments).toEqual(before);
+  });
+}
+test('H07 H21 filtered bookings stay identifiable and cannot be changed through the selection toolbar',async({page,context,baseURL,request})=>{
+  await page.setViewportSize({width:1680,height:1200});
+  const {f,company}=await open({page,context,request,baseURL},state=>adjacentBookings(state));
+  await periodBoard(f,'week','top');
+  const before=(await persisted(request,baseURL,company.id)).planningAssignments;
+  const selection=f.locator('.dp-selectionbar'), search=f.getByTestId('dp-search');
+  await bar(f,'MON').click();
+  await bar(f,'THU').click({modifiers:['Control']});
+  await expect(selection.locator('strong')).toHaveText('2 dagboekingen geselecteerd');
+  await expect(selection.locator('.dp-selection-range')).toHaveText(/7 dec.*2026.*10 dec.*2026/);
+  await search.fill('Platen boren');
+  await expect(selection.locator('.dp-selection-hidden')).toHaveText('2 verborgen · 0 zichtbaar');
+  await expect(selection.locator('[data-action]:not([data-action=clear-selection])')).toHaveCount(0);
+  await search.fill('');
+  await expect(selection.locator('[data-action=batch]')).toBeEnabled();
+  await bar(f,'Z01').click({modifiers:['Control']});
+  await search.fill('Platen boren');
+  await expect(selection.locator('.dp-selection-hidden')).toHaveText('2 verborgen · 1 zichtbaar');
+  await expect(selection.locator('[data-action=batch]')).toHaveCount(0);
+  await selection.locator('[data-action=keep-visible]').click();
+  expect(await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual(['Z01']);
+  await selection.locator('[data-action=batch]').click();
+  const dialog=f.getByTestId('dp-batch-dialog');
+  await expect(dialog).toContainText('Platen boren');
+  await expect(dialog).not.toContainText('Losse liggers');
+  await dialog.getByTestId('dp-save').click();
+  await expect(dialog).toHaveCount(0);
+  const after=(await persisted(request,baseURL,company.id)).planningAssignments;
+  expect(after.filter(row=>row.id!=='Z01')).toEqual(before.filter(row=>row.id!=='Z01'));
+  expect(after.find(row=>row.id==='Z01').startTime).toBe('08:00');
+});

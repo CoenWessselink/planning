@@ -171,3 +171,44 @@ body:has(.screen-dialog[open]) { overflow: hidden; }
   .product-views { grid-template-columns: minmax(0, 1fr); }
   .product-views [data-product-view="mobile"] { width: min(100%, 260px); justify-self: center; }
 }
+
+/* Fictitious steelwork example. Time bars use 16 half-hour slots. */
+.case-plan { margin: 32px 0; color: #122f49; }
+.case-heading,.case-plan dialog form,.case-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.case-heading,.case-plan dialog form { justify-content: space-between; margin-bottom: 14px; }
+.case-heading b { font-size: clamp(18px,2vw,24px); line-height: 1.3; }
+.case-heading > span,.case-scroll > span:first-child { color: #47627b; font-size: 15px; }
+.case-plan .case-zoom { display:block; padding: 0; overflow: hidden; width: 100%; color: inherit; background: white; font: inherit; text-align:left; border: 1px solid #b5cce1; border-radius: 12px; cursor: zoom-in; }
+.case-plan .case-zoom:hover { border-color: #166ad7; }
+.case-plan :focus-visible { outline: 3px solid #1368d1; outline-offset: 3px; }
+.case-grid,.case-hall { display:block; font-size: 15px; line-height:1.28; }
+.case-hall { --case-color:#1866c6; --case-bg:#e9f2ff; }
+.case-hall.hall-1 { --case-color:#006c61; --case-bg:#e2f6f1; }
+.case-hall > strong { display:block; background:var(--case-bg); color:var(--case-color); padding:8px 16px; }
+.case-line { display:grid; grid-template-columns: minmax(160px,21%) minmax(138px,16%) 1fr; align-items:center; padding:0 20px 0 16px; border-bottom:1px solid #deebf5; gap:0 12px; }
+.case-task,.case-who { padding:8px 0; }
+.case-plan .case-line small { display:block; font-size: .86em; color:#46637d; }
+.case-line.case-scale { color:white; background:#12334f; padding-block:12px; font-size:.92em; font-weight:650; }
+.case-scale > span:last-child { display:flex; justify-content: space-between; margin-inline:-.8em; }
+.case-track { display:grid; grid-template-columns:repeat(16,1fr); align-self:stretch; align-items:center; border-right:1px solid #d5e0eb; background:repeating-linear-gradient(90deg,#d5e0eb 0 1px,transparent 1px 12.5%); }
+.case-track i { height:1.35em; border-radius:4px; background:var(--case-color); }
+.case-expand { display:block; padding:10px 16px; font-weight:650; text-align:right; color:#115ab0; }
+.case-zoom:disabled .case-expand { display:none; }
+.case-actions { margin-top:16px; }
+.case-plan dialog { box-sizing:border-box; width:min(96vw,1680px); max-width:none; max-height:94dvh; border:0; border-radius:12px; padding:18px; color:inherit; }
+.case-plan dialog::backdrop { background:#0b223fba; }
+.case-plan dialog form button { padding:10px 15px; border:0; border-radius:6px; background:#e9f2ff; color:#134a85; font:inherit; cursor:pointer; }
+.case-scroll { overflow:auto; max-height:72dvh; }
+.case-scroll .case-grid { font-size:clamp(17px,1.35vw,22px); margin-top:10px; }
+@media(max-width:820px) {
+  .case-plan .case-line { grid-template-columns: 1.4fr 1fr; padding-inline:10px; gap:0 6px; }
+  .case-line.case-scale > span:last-child { display:none; }
+  .case-grid { font-size:14px; }
+  .case-track { grid-column:1/-1; height:15px; margin-bottom:10px; }
+  .case-track i { height:10px; }
+  .case-plan .case-actions a { width:100%; }
+  .case-hall > strong { padding-inline:10px; }
+  .case-plan dialog { padding:12px; }
+  .case-plan dialog form { flex-wrap:nowrap; }
+  .case-plan dialog form button { flex-shrink:0; }
+}

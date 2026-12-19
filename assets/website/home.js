@@ -26,3 +26,20 @@ if (screenDialog?.showModal) {
   });
   screenDialog.addEventListener('close', () => opener?.focus({preventScroll:true}));
 }
+
+// Enlarge the exact same schedule. Keep the two hall names, times and
+// onward links in sync without duplicating an entire chart in the HTML.
+for(const example of document.querySelectorAll('[data-example-schedule]')){
+  const opener=example.querySelector('.case-zoom'),panel=example.querySelector('dialog');
+  if(!panel?.showModal){opener.disabled=true;continue;}
+  const scroller=panel.querySelector('.case-scroll');
+  opener.addEventListener('click',()=>{
+    if(!scroller.childElementCount){
+      for(const selector of ['.case-heading span','.case-grid','.case-actions'])
+        scroller.append(example.querySelector(selector).cloneNode(true));
+    }
+    panel.showModal();
+    scroller.scrollTo(0,0);
+  });
+  panel.addEventListener('close',()=>opener.focus({preventScroll:true}));
+}

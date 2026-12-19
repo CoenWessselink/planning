@@ -309,6 +309,8 @@ window.CWS_ExcelImport = (() => {
           const v = byTag(c, NS_MAIN, "v")[0]?.textContent ?? "";
           if(type === "s") value = sharedStrings[Number(v)] ?? "";
           else if(type === "b") value = v === "1";
+          // Cached formula text and decimal commas are not native XLSX numbers.
+          else if(type === "str" || v.includes(",")) value = v;
           else {value = parseNumber(v);
             if(typeof value==="number"&&Number.isFinite(value)){
               const rawFormat=(cellStyle.format||"").split(";")[0],format=rawFormat.replace(/"[^"]*"|\[[^\]]*\]|\\./g,"");
@@ -445,6 +447,7 @@ window.CWS_ExcelImport = (() => {
         const end = endDateFrom(r, map);
         const amountRaw = value(r, map.amount);
         const hoursRaw = value(r, map.hours);
+        const parsedHours = window.CWSSmartImportModel?.hours(hoursRaw) ?? {value:null,error:clean(hoursRaw) ? "HOURS_INVALID" : null};
         return {
           sourceRow:r.rowNo,
           nr, name, client, statusOriginal, action, drafter, leader,
@@ -457,7 +460,8 @@ window.CWS_ExcelImport = (() => {
           gereed:clean(value(r, map.done)),
           volgorde:clean(value(r, map.order)),
           bedrag:clean(amountRaw),
-          hours:Number.isFinite(Number(String(hoursRaw).replace(",", "."))) ? Math.max(0, Number(String(hoursRaw).replace(",", "."))) : null,
+          hours:parsedHours.value,
+          ...(parsedHours.error ? {hoursError:parsedHours.error} : {}),
           importKey:`excel:${hash32(key)}`
         };
       })
@@ -497,7 +501,13 @@ window.CWS_ExcelImport = (() => {
     return sameNumber[0]||null;
   }
 
+  function hoursWarning(row){
+    return CWSL.t("Rij")+" "+row.sourceRow+" · "+CWSL.t("Controleer de uren op deze rij. Gebruik een getal in Excel of kies de juiste waarde in Slim importeren.");
+  }
+
   function importRows(importRows, options={}){
+    const invalid=importRows.find(row=>row.hoursError);
+    if(invalid)throw new Error(hoursWarning(invalid));
     if(!window.CWS?.setState) throw new Error(CWSL.t("CWS store is nog niet geladen."));
     const summary = { added:0, updated:0, skipped:0, ganttModels:0, deptHours:0 };
     const fileName = state.fileName || options.fileName || "Excel";
@@ -694,10 +704,12 @@ window.CWS_ExcelImport = (() => {
     hint.textContent = sheet.importable
       ? CWSL.text`Header op rij ${sheet.header.rowNo}. ${rows.length} importeerbare projectregels gevonden.`
       : CWSL.text`Geen projectlijst herkend. Kies een blad met Projectomschr./Nummer.`;
-    importBtn.disabled = !sheet.importable || rows.length === 0;
+    const invalid=rows.find(row=>row.hoursError);
+    importBtn.disabled = !sheet.importable || rows.length === 0 || !!invalid;
     resultEl.innerHTML = sheet.importable
       ? CWSL.html`<div class="excel-import-ok"><b>${rows.length}</b> projecten gevonden in <b>${esc(sheet.name)}</b>. Bestaande eerder geïmporteerde regels worden bijgewerkt.</div>`
       : CWSL.html`<div class="storage-warning" style="border-color:#f59e0b">Dit blad lijkt geen projectlijst. Verwachte kolommen: Nummer, Projectomschr., Opdrachtgever, Status.</div>`;
+    if(invalid)resultEl.textContent=hoursWarning(invalid);
     head.innerHTML = CWSL.html`<tr><th>Rij</th><th>Nr.</th><th>Project</th><th>Opdrachtgever</th><th>Status</th><th>Start</th><th>Actie</th></tr>`;
     const current=window.CWS?.getState?.()||{};
     body.innerHTML = rows.slice(0, 25).map(r => {

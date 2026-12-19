@@ -161,3 +161,78 @@ test('A45 A47 a named reader can rotate and scroll a wide board, zoom, fit and l
     expect(await readBoard()).toEqual(before);
   }finally{await guest.close();}
 });
+
+test('P13 H10 H23 board directory filters accepted names and labels the actual request separately from expiry',async({request,baseURL,page,context})=>{
+  expect(new URL(baseURL).hostname).toBe('127.0.0.1');
+  const owner=await request.post('/api/platform',{headers:headers(baseURL),data:{name:'Board '+crypto.randomUUID(),ownerEmail:ADMIN,status:'active'}});
+  expect(owner.status()).toBe(201);
+  const company=(await owner.json()).company,auth=headers(baseURL,company.id);
+  const boardId='directory',name='Weekplanning montage';
+  expect((await request.post('/api/planboards',{headers:auth,data:{action:'create',boardId,version:0,requestId:crypto.randomUUID(),name,
+    document:{view:'list',columns:[{id:'date',name:'Datum'}],rows:[{id:'r',cells:{date:'2026-12-19'}}]}}})).ok()).toBe(true);
+  const account=async role=>{
+    const account=await request.put('/api/users',{headers:auth,data:{email:'external-1@cws.test',displayName:'Jan',role,active:true}});
+    expect(account.ok(),await account.text()).toBe(true);
+  };
+  await account('admin');
+  for(const [displayName,email] of [['Jan','external-1@cws.test'],['Piet','external-2@cws.test']]){
+    const response=await request.post('/api/board-participants',{headers:auth,data:{
+      action:'invite',requestId:crypto.randomUUID(),boardId,email,displayName,role:displayName==='Jan'?'admin':'viewer',
+      accessExpiresAt:new Date(Date.now()+30*86400000).toISOString(),columns:['date'],language:'nl',sendEmail:false
+    }});
+    expect(response.status(),await response.text()).toBe(201);
+    const token=new URL((await response.json()).inviteUrl).searchParams.get('token');
+    const accepted=await request.post('/api/board-participants',{headers:{Origin:baseURL,'X-CWS-Local-User-Email':email},data:{action:'accept',token}});
+    expect(accepted.status(),await accepted.text()).toBe(200);
+  }
+  await account('planner');
+  expect((await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:company.id}})).ok()).toBe(true);
+  for(const [lang,who,when,until,noMail] of [
+    ['nl','Uitgenodigd door','Aangevraagd op','Link geldig tot','Geen e-mail aangevraagd'],
+    ['en','Invited by','Requested on','Link valid until','No email requested'],
+    ['de','Eingeladen von','Angefragt am','Link gültig bis','Keine E-Mail angefordert']
+  ]){
+    await page.goto('/index.html?app=capaciteit-dagplanning&lang='+lang);
+    const f=page.frameLocator('#appFrame');
+    await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    await openPlanboardMore(f);await f.locator('[data-action=company-boards]').click();
+    await f.locator('[data-act=participants]').click();
+    const dialog=f.locator('[data-board-participants]'),people=dialog.locator('section').first(),history=dialog.locator('section').last();
+    const search=people.getByRole('searchbox');
+    await expect(people.locator('article:visible')).toHaveCount(2);
+    await search.fill('jAn');
+    await expect(people.locator('article:visible')).toHaveCount(1);
+    await expect(people.locator('article:visible')).toContainText('external-1@cws.test');
+    const person=people.locator('article:visible');
+    if(lang==='nl'){
+      await expect(person).toContainText('De opgeslagen bordrol geldt niet meer');
+      await expect(person).toContainText('Bestaande bedrijfstoegang · Planner');
+      await person.getByRole('button',{name:'Rol / einddatum aanpassen'}).click();
+      const edit=person.locator('[data-edit-role]');
+      await expect(edit.locator('option[value=admin]')).toHaveJSProperty('disabled',true);
+      await expect(edit.locator('option[value=planner]')).toHaveJSProperty('disabled',false);
+      await expect(edit.getByRole('button',{name:'Opslaan'})).toBeDisabled();
+      await edit.getByRole('button',{name:'Sluiten'}).click();
+    }
+    const log=history.locator('article:visible');
+    await expect(log).toHaveCount(1);
+    for(const field of [name,company.name,who,ADMIN,when,until,noMail])await expect(log).toContainText(field);
+    const dates=await log.locator('time').evaluateAll(nodes=>nodes.map(el=>Date.parse(el.dateTime)));
+    expect(dates).toHaveLength(3);expect(dates[0]).toBeLessThan(dates[1]);expect(dates[1]).toBeLessThan(dates[2]);
+    await search.fill('EXTERNAL-2');
+    await expect(people.locator('article:visible')).toContainText('Piet');
+    await search.fill('');
+    await expect(people.locator('article:visible')).toHaveCount(2);
+    const form=dialog.locator('form');
+    await form.locator('[name=email]').fill('external-1@cws.test');
+    await expect(form.locator('button[type=submit]')).toBeDisabled();
+    await form.locator('[name=email]').fill('other@cws.test');
+    await expect(form.locator('option[value=admin]')).toHaveJSProperty("disabled",true);
+    await expect(form.locator('option[value=planner]')).toHaveJSProperty("disabled",true);
+    await expect(form.locator('button[type=submit]')).toBeEnabled();
+    await page.setViewportSize({width:390,height:844});
+    await expect(search).toBeVisible();
+    await expect.poll(()=>dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({width:1280,height:800});
+  }
+});

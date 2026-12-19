@@ -1926,7 +1926,10 @@ window.CWS = window.CWS || {};
   };
 
   const downloadConflictBackup = () => {
+    // Keep private, unconfirmed form input outside the shared state snapshot.
+    const formDrafts=window.CWSFormDrafts?.exportDrafts?.()||[];
     const raw = JSON.stringify({ label:"conflict-export", createdAt:new Date().toISOString(),
+      ...(formDrafts.length?{companyId:storageStatus.companyId,formDrafts}:{}),
       baseVersion:remoteVersion, serverVersion:storageStatus.conflictCurrentVersion, state:createRemoteSaveSnapshot(state) }, null, 2);
     const url = URL.createObjectURL(new Blob([raw], { type:"application/json" }));
     const link = document.createElement("a");

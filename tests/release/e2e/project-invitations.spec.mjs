@@ -578,3 +578,31 @@ test('Gantt invitation roster follows the current project and separates pending 
   await expect(roster).toContainText(ADMIN);
   await expect(roster).not.toContainText(email);
 });
+
+test('P13 authorized project and company invitation lists show who, which project, time, expiry and mail status',async({request,baseURL,page,context})=>{
+  const email=unique('directory')+'@example.test',company=await fixture(request,baseURL);
+  await select(context,baseURL,company.id);
+  const invited=await invite(request,baseURL,company,email,'P-A');
+  const log=(await (await request.get('/api/project-members?projectId=P-A',{headers:headers(baseURL,ADMIN,company.id)})).json()).invitations[0];
+  expect(log.createdBy).toBe(ADMIN);
+  expect(log.createdAt).toMatch(/Z$/);
+  expect(Date.parse(log.createdAt)).toBeLessThan(Date.parse(log.expiresAt));
+  const recipient=await request.get('/api/invitations?token='+new URL(invited.inviteUrl).searchParams.get('token'),{headers:headers(baseURL,email)});
+  expect(recipient.ok()).toBe(true);
+  expect((await recipient.json()).invitation.createdBy).toBeUndefined();
+  for(const [lang,who,when,until] of [['nl','Uitgenodigd door','Aangevraagd op','Link geldig tot'],['en','Invited by','Requested on','Link valid until'],['de','Eingeladen von','Angefragt am','Link gültig bis']]){
+    await app(page,'projecten','&lang='+lang);
+    await page.evaluate(()=>window.CWS_ProjectAccess.open('P-A','people'));
+    const row=page.locator('.pa-invite-list article');
+    for(const field of [company.name,'Project Alfa',email,who,ADMIN,when,until])await expect(row).toContainText(field);
+    await expect(row.locator('time').first()).toHaveAttribute('datetime',log.createdAt);
+    await expect(row.locator('time').nth(1)).toHaveAttribute('datetime',log.expiresAt);
+    await page.goto('/beheer/?tab=gebruikers&lang='+lang);
+    const list=page.locator('#companyInvitationsTable');
+    for(const field of ['Project Alfa',email,who,ADMIN,when,until])await expect(list).toContainText(field);
+    await expect(list.locator('time').first()).toHaveAttribute('datetime',log.createdAt);
+    await page.goto('/beheer/?tab=dossier&section=gebruikers&companyId='+company.id+'&lang='+lang);
+    const dossier=page.locator('#portalMain');
+    for(const field of ['P-A',email,who,ADMIN,when,until])await expect(dossier).toContainText(field);
+  }
+});

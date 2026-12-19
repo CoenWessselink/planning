@@ -292,15 +292,20 @@
     const form=$('form',d.el),box=$('[data-night-preview]',form);
     const proposal=()=>{
       if(JSON.stringify(parts)!==JSON.stringify(model.nightParts(state(),id)))throw Error(t('Het werkpakket is intussen gewijzigd. Probeer opnieuw.'));
-      return model.changeNightShift(state(),id,Object.fromEntries(new FormData(form)));
+      const rows=model.changeNightShift(state(),id,Object.fromEntries(new FormData(form)));
+      const removeIds=parts.filter(old=>!rows.some(row=>row.id===old.id)).map(old=>old.id);
+      return {rows,removeIds};
     };
     const preview=()=>{
       try{
-        const rows=proposal(),check=model.validate(state(),rows),names=new Map(model.resources(state()).map(resource=>[resource.id,resource.name]));
+        const {rows,removeIds}=proposal(),check=model.validate(state(),rows,{removeIds}),names=new Map(model.resources(state()).map(resource=>[resource.id,resource.name]));
         const totals=model.metrics(state(),rows);
-        const lines=rows.map(row=>[row.date,row.startTime+'–'+row.endTime,row.employeeIds.map(id=>names.get(id)||id).join(', '),
-          fmt(row.hours)+' '+t('benodigde mensuren'),fmt(model.assignedHours(state(),row))+' '+t('ingeplande mensuren')].filter(Boolean).join(' · '));
-        box.innerHTML=lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'<strong>'+esc(t('Totaal'))+' · '+fmt(totals.requiredHours)+' '+esc(t('benodigde mensuren'))+'</strong>'+
+        const describe=row=>[row.date,row.startTime+'–'+row.endTime,row.employeeIds.map(id=>names.get(id)||id).join(', '),
+          row.resourceBookings.map(booking=>names.get(booking.resourceId)||booking.resourceId).join(', '),
+          fmt(row.hours)+' '+t('benodigde mensuren'),fmt(model.assignedHours(state(),row))+' '+t('ingeplande mensuren')].filter(Boolean).join(' · ');
+        const notice=removeIds.length ? '<p class="dp-warning-text" data-night-removed>'+esc(t('Deze boeking na middernacht vervalt bij opslaan.'))+' '+
+          esc([parts[1].title,describe(parts[1]),parts[1].notes!==parts[0].notes&&parts[1].notes].filter(Boolean).join(' · '))+'</p>' : '';
+        box.innerHTML=notice+rows.map(row=>'<p>'+esc(describe(row))+'</p>').join('')+'<strong>'+esc(t('Totaal'))+' · '+fmt(totals.requiredHours)+' '+esc(t('benodigde mensuren'))+'</strong>'+
           [...check.errors,...check.warnings].map(issue=>'<p class="dp-warning-text">'+esc(t(issue.message))+'</p>').join('');
       }catch(error){box.textContent=error.message;}
     };
@@ -312,9 +317,9 @@
     preview();d.action('Annuleren',()=>d.close());
     d.action('Opslaan',async()=>{
       if(!form.reportValidity())return;
-      const rows=proposal();
-      await saveItems(rows,{reason:'dayplanning_night_shift_updated'});
-      d.close();B().setState({date:rows.find(row=>row.id===id).date});toast(t('Werkpakket opgeslagen.'));
+      const {rows,removeIds}=proposal();
+      await saveItems(rows,{reason:'dayplanning_night_shift_updated',removeIds});
+      d.close();B().setState({date:(rows.find(row=>row.id===id)||rows[0]).date});toast(t('Werkpakket opgeslagen.'));
     },{primary:true,testid:'dp-save'});
     return d;
   }
@@ -336,6 +341,10 @@
     const departmentChoice=value=>C().departments?.resolve?.(value,st)||value||'';
     const deptRows=[['',t(departmentScoped&&!readonly?'Kies een afdeling':'Zonder afdeling')],...departments()
       .filter(d=>readonly||!departmentScoped||canEdit(d.id)).map(d=>[d.id,d.name||d.id])];
+    const initialBreak=M().bookingBreak(original);
+    const initialMode=original.startTime||original.endTime?'fixed-times':original.bookingMode||'';
+    const hourModes=[['fixed-times',t('Vaste tijden')],['daily-hours',t('Uren per dag')],['total-hours',t('Totaaluren')]];
+    if(!initialMode)hourModes.unshift(['',t('Uren niet ingesteld')]);
     const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t(readonly?'Gegevens van het geplande werk.':'Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">
       ${field('Project',select('projectId',projectRows,original.projectId,readonly||fixedSource?'disabled':''))}
       ${field('Fase',select('planningPhase',[],'',readonly||fixedSource?'disabled':''))}
@@ -343,12 +352,14 @@
       ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" ${readonly?'readonly':'placeholder="'+esc(t('Optioneel'))+'"'}`))}
       ${field('Afdeling',select('departmentId',deptRows,departmentChoice(original.departmentId),readonly?'disabled':departmentScoped?'required':''))}
       ${field('Datum',input('date',original.date,'date',`required ${readonly?'readonly':''}`))}
+      ${field('Urenregeling',select('bookingMode',hourModes,initialMode,readonly||original.nightShift?'disabled':''))}
       <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="60" ${readonly?'readonly':''}`))}${field('Tot',input('endTime',displayEnd(original.endTime),'time',`step="60" ${readonly?'readonly':''}`))}</div>
+      <div class="dp-form-inline">${field('Pauze van',input('breakStart',initialBreak?M().timeString(initialBreak.start):'','time',readonly?'readonly':''))}${field('Pauze tot',input('breakEnd',initialBreak?displayEnd(M().timeString(initialBreak.end)):'','time',readonly?'readonly':''))}</div>
       ${!readonly&&!original.seriesId&&!original.nightShift ? field('Nachtdienst tot de volgende dag', '<input type="checkbox" name="overnight">')+
         '<div data-night-end hidden>'+field('Einddatum',input('endDate',M().addDays(original.date,1),'date','disabled'))+'</div>' : ''}
       ${field('Benodigde mensen',input('requiredPeople',original.requiredPeople,'number',`min="0" max="1000" step="1" ${readonly?'readonly':''}`))}
       ${field('Benodigde mensuren',hourInput('hours',Object.hasOwn(original,'hours')?(original.hours??''):Math.max(0,(M().timeMinutes(original.endTime)-M().timeMinutes(original.startTime))/60*original.requiredPeople),(readonly?'readonly ':'')+'placeholder="'+esc(t('Uren niet ingesteld'))+'"'))}
-    </div><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))} ${esc(t('Planning rekent met lokale klokuren. Werkelijk gewerkte uren vult u apart in.'))}</span></div>
+    </div><p data-hours-description class="dp-muted"></p><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))} ${esc(t('Planning rekent met lokale klokuren. Werkelijk gewerkte uren vult u apart in.'))}</span></div>
     <div class="dp-assignment-preview" data-testid="dp-assignment-preview" aria-live="polite"></div>
     <section class="dp-form-section"><h3>${esc(t('Mensen'))}</h3>${!readonly && M().crews(st).length ? field('Ploeg',select('crew',[['',t('Ploeg kiezen')],...M().crews(st).map(team=>[team.id,team.name])],'')) : ''}<div data-team-bindings></div><input class="dp-picker-search" type="search" placeholder="${esc(t('Medewerkers zoeken'))}" aria-label="${esc(t('Medewerkers zoeken'))}" data-search="people"><div class="dp-resource-picker" data-picker="people"></div></section>
     <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Middelen'))}</h3><button type="button" class="dp-button" data-action="new-resource" ${!canManage()?'disabled':''}>${esc(t('+ Middel'))}</button></div><div class="dp-picker-tools"><input type="search" placeholder="${esc(t('Middelen zoeken'))}" aria-label="${esc(t('Middelen zoeken'))}" data-search="resources"><select aria-label="${esc(t('Soort middel'))}" data-resource-filter><option value="">${esc(t('Alle soorten'))}</option></select></div><div class="dp-resource-picker" data-picker="resources"></div></section>
@@ -356,6 +367,28 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
+    const hoursOnly=()=>['daily-hours','total-hours'].includes(form.elements.bookingMode.value);
+    function reflectMode(){
+      const untimed=hoursOnly();
+      for(const field of ['startTime','endTime','breakStart','breakEnd','overnight']){
+        const input=form.elements[field];
+        if(!input)continue;
+        input.disabled=untimed;
+        (input.closest('.dp-form-inline')||input.closest('label')).style.display=untimed?'none':'';
+      }
+      if(untimed&&form.elements.overnight?.checked){
+        form.elements.overnight.checked=false;
+        form.elements.overnight.dispatchEvent(new Event('input'));
+      }
+      const calculate=$('[data-action="calculate-hours"]',form);
+      if(calculate)calculate.hidden=untimed;
+      $('[data-hours-description]',form).textContent=t(untimed
+        ?'Opslaan zonder tijdvak of pauze. De mensuren worden verdeeld over de gekoppelde medewerkers.'
+        :'Pauzes uit het rooster tellen mee. Een overlappende pauze telt één keer. Middelen blijven gereserveerd.');
+    }
+    form.elements.bookingMode.addEventListener('input',reflectMode);
+    form.elements.bookingMode.addEventListener('change',reflectMode);
+    reflectMode();
     if(form.elements.overnight){
       const updateEnd=()=>{
         const on=form.elements.overnight.checked,end=form.elements.endDate;
@@ -469,7 +502,24 @@
       const staffPlan={};
       for(const key of ['jobRole','staffSource','preferred','transportNote'])if(val(key).trim())staffPlan[key]=val(key).trim();
       for(const key of ['percent','sequence','travelHours','setupHours','overtimeHours'])if(val(key)!=='')staffPlan[key]=number(key);
-      const extras={};
+      const extras={},untimed=hoursOnly(),startTime=untimed?'':val('startTime');
+      const endTime=untimed?'':form.elements.overnight?.checked?val('endTime'):dayEnd(startTime,val('endTime'));
+      const mode=val('bookingMode');
+      if(mode&&(mode!==initialMode||original.bookingMode||!existing||val('breakStart')||val('breakEnd')))extras.bookingMode=mode;
+      if(!mode&&original.bookingMode)extras.bookingMode=undefined;
+      if(!untimed&&(val('breakStart')||val('breakEnd'))){
+        const start=M().timeMinutes(startTime);
+        const relative=value=>{
+          const minute=M().timeMinutes(value);
+          if(minute===null||start===null)return null;
+          return minute<start&&(form.elements.overnight?.checked||endTime==='24:00')?minute+1440-start:minute-start;
+        };
+        const left=relative(val('breakStart')),right=relative(val('breakEnd'));
+        extras.breakOffsetMinutes=left??-1;
+        extras.breakDurationMinutes=left!==null&&right!==null&&right>left?right-left:-1;
+      }else if(original.breakDurationMinutes){
+        extras.breakOffsetMinutes=0;extras.breakDurationMinutes=0;
+      }
       extras.resourceRequirements=$$('[data-resource-need]',form).map(row=>{const v=name=>row.querySelector('[name='+name+']').value;return {id:row.dataset.resourceNeed,type:v('needType'),quantity:Number(v('needQuantity')),...(v('needResource')?{resourceId:v('needResource')} : {}),...(v('needUnit').trim()?{unit:v('needUnit').trim()}:{}),...(v('needFrom')||v('needTo')?{startTime:v('needFrom'),endTime:v('needTo')}:{} )};});
       // An explicitly cleared value must not reappear via an older alias in
       // normalize() or the hours allocated to departments.
@@ -480,7 +530,7 @@
       if(Object.keys(staffPlan).length||original.staffPlan)extras.staffPlan=staffPlan;
       if(val('skillList').trim()||original.requiredSkills)extras.requiredSkills=[...new Set(val('skillList').split(',').map(v=>v.trim()).filter(Boolean))];
       const teamIds=(original.teamIds||[]).filter(id=>{const team=(original.teamSnapshots||[]).find(team=>team.teamId===id);return !team||team.employeeIds.every(id=>employeeSet.has(id))&&team.resourceBookings.every(row=>(bookingMap.get(row.resourceId)||0)>=row.quantity);});
-      return M().normalize({...original,...extras,teamIds,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
+      return M().normalize({...original,...extras,teamIds,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime,endTime,hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
     }
     const handoff=document.createElement('div');
     if(form.elements.crew){
@@ -500,7 +550,7 @@
     }
     function seriesChange(item){
       if(!original.seriesId)return null;
-      const allowed=['title','notes','departmentId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','requirements','requiredSkills','location','bookingMode','resourceRequirements'];
+      const allowed=['title','notes','departmentId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','requirements','requiredSkills','location','bookingMode','breakOffsetMinutes','breakDurationMinutes','resourceRequirements'];
       const patch=Object.fromEntries(allowed.filter(key=>item[key]!==undefined).map(key=>[key,clone(item[key])]));
       return M().editSeries(state(),original.id,{scope:form.elements.seriesScope.value,patch,days:Math.round((Date.parse(item.date+'T00:00:00Z')-Date.parse(original.date+'T00:00:00Z'))/86400000),remove:form.elements.seriesAction.value==='remove',today:today()});
     }
@@ -900,15 +950,21 @@
       }});
     }
     $('[data-action="calculate-hours"]',form).onclick=()=>{
-      const start=M().timeMinutes(form.elements.startTime.value);
-      let end=M().timeMinutes(form.elements.endTime.value);
-      if(start!==null && end!==null) {
-        if(end<start && (end===0 || form.elements.overnight?.checked)) end+=1440;
-        if(end>start){
-          form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;
-          edited.add('hours');
+      if(hoursOnly())return;
+      try{
+        const st=state(),ctx=M().calculationContext(st),rows=shiftRows(collect());
+        let total=0;
+        for(const row of rows){
+          const from=M().timeMinutes(row.startTime),to=M().timeMinutes(row.endTime);
+          if(from===null||to===null||to<=from||!M().validBookingBreak(row))return preview();
+          const people=row.employeeIds.slice(0,row.requiredPeople);
+          const generic=(!st.settings?.dayPlanning?.breaks&&!st.settings?.dayPlanning?.workIntervals&&ctx.byId.get(people[0]))||{id:'',type:'employee'};
+          total+=M().assignedHours(st,{...row,employeeIds:people},ctx)+
+            (row.requiredPeople-people.length)*M().productiveHours(st,row,generic,ctx);
         }
-      }
+        form.elements.hours.value=Math.round(total*100)/100;
+        edited.add('hours');
+      }catch(error){d.error(error.message);}
       preview();
     };
     if(readonly) $$('[data-action="calculate-hours"],[data-action="new-resource"],[data-action="add-requirement"],[data-remove-requirement]',form).forEach(n=>n.remove());
@@ -1327,7 +1383,7 @@
     // replace the original daily allocation or inherit release evidence.
     const copy={id,date,source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,
       status:'gepland',releaseStatus:'concept',actualHours:null,remainingHours:item.hours,locked:false};
-    for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan','notes','shiftError','workItemId','bookingMode','teamIds','teamSnapshots','resourceRequirements'])
+    for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan','notes','shiftError','workItemId','bookingMode','breakOffsetMinutes','breakDurationMinutes','teamIds','teamSnapshots','resourceRequirements'])
       if(item[field]!=null)copy[field]=clone(item[field]);
     copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
     if(item.details){
@@ -1560,10 +1616,11 @@
     const pendingWork=new Set(['TIME_REQUIRED','MISSING_PEOPLE','UNASSIGNED_HOURS','CREW_REQUIRED']);
     const rows=items.map(a=>{
       const unplanned=['gantt','ganttV2'].includes(a.source)&&!a.startTime&&!a.endTime;
+      const pause=M().bookingBreak(a),breakText=pause?' · '+t('Pauze')+' '+M().timeString(pause.start)+'–'+M().timeString(pause.end):'';
       const project=snapshot.projects?.byId?.[a.projectId]||{},warnings=issues.filter(e=>(e.itemId===a.id||e.itemId==='dp_'+a.id)&&!(unplanned&&pendingWork.has(e.code))).map(e=>t(e.message));
       return{id:a.id,date:a.date,hours:a.hours,departmentId:a.departmentId||'',item:a,values:{
         project:[project.nr,project.name||a.projectId,a.title||t('Los werkpakket')].filter(Boolean).join('\n'),
-        dateTime:a.date+'\n'+(a.startTime||'—')+'–'+(a.endTime||'—'),department:window.CWS_InteractivePlanning.departmentLabel(a.departmentId,snapshot),
+        dateTime:a.date+'\n'+(a.startTime||'—')+'–'+(a.endTime||'—')+breakText,department:window.CWS_InteractivePlanning.departmentLabel(a.departmentId,snapshot),
         people:(a.employeeIds||[]).map(id=>resources.get(id)?.name||id).join('\n')||'—',
         teams:(a.teamSnapshots||[]).filter(team=>(a.teamIds||[]).includes(team.teamId)).map(team=>team.name).join('\n')||'—',
         resources:(a.resourceBookings||[]).map(b=>{const r=resources.get(b.resourceId);return(r?.name||b.resourceId)+' × '+fmt(b.quantity)+(r?.unit?' '+r.unit:'');}).join('\n')||'—',
@@ -1629,9 +1686,23 @@
       const dayTasks=date=>(byDay.get(date)||[]).map(card).join('');
       const weekday=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{weekday:'short',timeZone:'UTC'});
       const caption=`<caption>${esc(dateRange(chosen))}</caption>`;
+      // The period defines the axis, while byDay determines the disclosed
+      // bookings. No extra tasks are fetched to fill a quiet day or week.
+      function periodDays(){
+        const days=[];
+        const length=1+(Date.parse(range.end)-Date.parse(range.start))/86400000;
+        for(let i=0;i<length;i++){
+          const date=M().addDays(range.start,i);
+          const index=new Date(date+'T00:00:00Z').getUTCDay();
+          if(chosen.period==='current'&&weekLength===5&&(index===0||index===6)&&!byDay.has(date))continue;
+          days.push(date);
+        }
+        return days;
+      }
       if(['week','list'].includes(chosen.layout)){
         const wholeWeek=!selected&&(weekRequest(chosen)||boardWeek(chosen));
-        if(!filtered.length&&!(wholeWeek&&chosen.layout==='week'))return '';
+        const wholeMonth=!selected&&(chosen.period==='month'&&extend(chosen)||chosen.period==='current'&&ctx.datedPeriod==='month');
+        if(!filtered.length&&!((wholeWeek||wholeMonth)&&chosen.layout==='week'))return '';
         // Avoid ten single-word columns on a narrow sheet. Keep each chosen
         // field and its label, grouping the secondary fields within the row.
         const compact=fields.length>5&&tight;
@@ -1654,9 +1725,7 @@
           return '<table class="cp-week-print'+(compact?' cp-tight':'')+'"><thead>'+title+'<tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
         }
         if(chosen.layout==='list')return table(filtered,'');
-        // Preserve the five or seven day headings of a printed week, even on quiet days.
-        const days=wholeWeek
-          ?Array.from({length:weekWidth},(_,i)=>M().addDays(range.start,i)):dates;
+        const days=wholeWeek||wholeMonth?periodDays():dates;
         return days.map(date=>table(byDay.get(date)||[],[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
       }
       if(chosen.layout==='timeline'){
@@ -1672,14 +1741,7 @@
             }
           }
           if(!groups.size)groups.set('',{label:t(kind==='work'?'Project / werk':kind==='people'?'Medewerker':'Middel'),rows:new Map()});
-          const days=[];
-          for(let date=range.start;date<=range.end;date=M().addDays(date,1)){
-            // Only hide weekends for the current board when its own dated axis
-            // hides them. An explicitly chosen print period keeps its dates.
-            const index=new Date(date+'T00:00:00Z').getUTCDay();
-            if(chosen.period==='current'&&weekLength===5&&(index===0||index===6))continue;
-            days.push(date);
-          }
+          const days=periodDays();
           const entries=[...groups.values()],width=tight?2:4,tables=[];
           for(let offset=0;offset<entries.length;offset+=width){
             const batch=entries.slice(offset,offset+width);
@@ -1691,17 +1753,20 @@
           return tables.join('');
         }
         const weeks=new Map();
-        for(const date of dates){
+        for(const date of periodDays()){
           const start=monday(date);
           if(!weeks.has(start))weeks.set(start,[]);
-          weeks.get(start).push(...byDay.get(date));
+          weeks.get(start).push(date);
         }
         const includeWork=chosen.show_project!==false,includeTime=chosen.show_dateTime!==false;
-        return [...weeks].map(([start,tasks])=>{
-          const days=Array.from({length:weekWidth},(_,i)=>M().addDays(start,i));
+        return [...weeks].map(([start,days])=>{
+          const tasks=days.flatMap(date=>byDay.get(date)||[]);
+          const weekLabel='W'+M().isoWeekMeta(start).week;
           const heading='<th scope="col">'+esc(t('Details'))+'</th>';
           const axisDate=date=>tight?new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'2-digit',month:'2-digit',timeZone:'UTC'}):dateLabel(date);
-          const datesHead=days.map(date=>'<th scope="col">'+esc(weekday(date))+'<br>'+esc(axisDate(date))+'</th>').join('');
+          const datesHead=days.map(date=>'<th scope="col" data-print-date="'+esc(date)+'">'+esc(weekday(date))+'<br>'+esc(axisDate(date))+'</th>').join('');
+          // Use one compact strip for an empty week, not a mostly blank page.
+          if(!tasks.length)return '<table class="cp-quiet-week"><tbody><tr><th scope="row">'+weekLabel+'</th>'+datesHead+'</tr></tbody></table>';
           const printBar=(row,date)=>{
             if(row.date!==date)return '<td'+(M().globalNonWorking(snapshot,date)?' class="nonwork"':'')+'></td>';
             const from=M().timeMinutes(row.item.startTime),to=M().timeMinutes(row.item.endTime);
@@ -1718,7 +1783,7 @@
               '<td class="cp-task-fields">'+details(row,false)+'</td>'+days.map(date=>printBar(row,date)).join('')+'</tr>';
           }).join('');
           const lead=includeWork||includeTime?'<th scope="col" style="width:16%">'+esc(t(includeWork?'Project / werk':'Datum / tijd'))+'</th>':'';
-          return '<table class="cp-calendar-print cp-time-print"><caption>'+esc(dateRange(chosen))+' · W'+M().isoWeekMeta(start).week+'</caption><thead><tr>'+lead+heading.replace('<th ','<th style="width:32%" ')+datesHead+'</tr></thead><tbody>'+body+'</tbody></table>';
+          return '<table class="cp-calendar-print cp-time-print"><caption>'+esc(dateRange(chosen))+' · '+weekLabel+'</caption><thead><tr>'+lead+heading.replace('<th ','<th style="width:32%" ')+datesHead+'</tr></thead><tbody>'+body+'</tbody></table>';
         }).join('')||'<table>'+caption+'</table>';
       }
       const first=!extend(chosen)&&chosen.period==='custom' && range.start<currentRange.start?currentRange.start:range.start;
@@ -1736,7 +1801,9 @@
           if(week.some(date=>date>=first&&date<=last))days.push(...week);
         }
       }
-      const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))}</strong>${dayTasks(date)}</td>`);
+      // Derive the number from the cell date, including reordered weekdays
+      // and the ISO week that spans the December/January boundary.
+      const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))} <small>W${M().isoWeekMeta(date).week}</small></strong>${dayTasks(date)}</td>`);
       return `<table class="cp-calendar-print">${caption}<thead><tr>${headings.map(label=>`<th>${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:cells.length/width},(_,index)=>'<tr>'+cells.slice(index*width,(index+1)*width).join('')+'</tr>').join('')}</tbody></table>`;
     }
     function projectLabelFromRow(row){
@@ -1767,7 +1834,7 @@
         }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+scopeNote(chosen),renderRows:renderBoard,
-      extraCss:'[data-personal-line] td{font-style:italic;min-height:1.2em;border-bottom:1px dashed #7790a3}.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
+      extraCss:'[data-personal-line] td{font-style:italic;min-height:1.2em;border-bottom:1px dashed #7790a3}.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-quiet-week{table-layout:fixed;margin:8px 0;break-inside:avoid}.cp-quiet-week th{text-align:center;background:#f0f5fa;color:#345772;padding:4px 2px;overflow-wrap:anywhere}.cp-day>strong small{color:#174e83;white-space:nowrap}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }
 

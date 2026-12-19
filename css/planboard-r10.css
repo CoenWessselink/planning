@@ -330,3 +330,48 @@
   #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools :is([data-action=view-fullscreen] span,.dp-axis-direction) {display:none}
   #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools [data-action=view-fullscreen] svg {margin:0}
 }
+
+/* Reserve the first screen for actual bookings. Keep all existing controls
+   available, including the keyboard names of icon-only mobile buttons. */
+#cpRoot .dp-selectionbar .dp-selection-hidden {font-weight:700}
+#cpRoot .dp-selectionbar :is(.dp-selection-range,.dp-selection-hidden) {white-space:nowrap}
+@media screen and (max-width:767px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-toolbar {padding:2px!important;gap:3px!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-toolbar :is(.dp-btn,.dp-select,.dp-input) {
+    min-height:38px!important;height:auto!important;padding-block:4px!important;line-height:1.24!important;
+  }
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-toolbar .dp-btn {padding-inline:4px!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-view-tools [data-dp=layout] {flex:1 1 74px;min-width:72px;width:74px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-view-tools [data-action=swap-axis] {
+    min-width:38px;justify-content:center;gap:0;
+  }
+  #cpRoot .dp-header.dp-r10:not(.more-open) [data-action=swap-axis] span {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  #cpRoot .dp-header.dp-r10:not(.more-open) [data-action=swap-axis] svg {margin:0}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-view-tools .dp-zoom-controls {gap:3px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates h2 {margin-block:0}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-mode {min-width:0;flex:0 1 auto}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-mode .dp-btn {white-space:normal;overflow-wrap:anywhere;min-width:0}
+}
+@media screen and (max-width:379px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav :is(.dp-mode,.dp-lenses) .dp-btn[data-cws-icon]::before {display:none!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav .dp-mode svg {display:none}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav [data-action=add-assignment][data-cws-icon]::before {display:block!important}
+}
+@media screen and (max-width:389px) {
+  /* Do not repeat the visible date, staff label and full unit three times
+     on the smallest screens. Keep the complete units for assistive tools. */
+  #cpRoot .dp-load-values .dp-hours-unit,
+  #cpRoot .dp-load .dp-scope-period {
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+  }
+  #cpRoot .dp-board .dp-load-values strong:has(+.dp-hours-unit)::after {content:" h";font-size:11px;font-weight:500}
+  #cpRoot .dp-board .dp-load-values>div+div {padding-inline-start:4px}
+  #cpRoot .dp-board .dp-load-values>div {font-size:11px;line-height:1.24}
+  #cpRoot .dp-board .dp-metrics.dp-load {line-height:1.25;padding:3px 4px;gap:2px 3px}
+  #cpRoot .dp-board .dp-load-alert {padding:4px 5px}
+  #cpRoot .dp-board .dp-mobile-resource-head {padding:2px 5px;min-height:44px}
+  #cpRoot .dp-board .dp-mobile-resource-head>button:first-child {padding:2px;gap:1px}
+  #cpRoot .dp-board .dp-mobile-resource {gap:4px}
+}

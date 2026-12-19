@@ -235,6 +235,7 @@ window.CWSProjectDialog = function createProjectDialog({
       destinations.append(button);
     }
     openNP(true);
+    if(editable)window.parent?.CWSFormDrafts?.watch(backdrop,{type:"project",projectId:projectId||null});
   }
 
   function bindNP(){

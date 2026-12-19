@@ -900,10 +900,11 @@
         return {entries,html};
       });
       const rows=userRows.map(row=>row.html).join("");
+      const inviteStamp=value=>value?new Date(value).toLocaleString(L.locale(),{dateStyle:'medium',timeStyle:'short'}):'—';
       const inviteRows = (invites.invitations || [])
         .map(
           (i) =>
-            L.html`<tr><td><strong>${esc(i.displayName || i.email)}</strong><small>${esc(i.email)}</small></td><td>${esc(i.projectId?t(i.projectRole):labels[i.role]||i.role)}<small>${esc(i.projectId?(projectNames.get(i.projectId)||i.projectId)+" · "+scope(i):t("totalCompany")+" · "+(deptLabel(i.departmentIds)||t("allDepartments")))}</small></td><td>${status(i.status==="pending"&&i.expired?"expired":i.status)}<small>${esc(labels[i.deliveryStatus] || i.deliveryStatus || "")}</small></td><td>${date(i.expiresAt)}</td><td>${i.status === "pending" ? `${button(_t("Opnieuw uitnodigen"), "resend-invite", true, `data-id="${esc(i.id)}"`)} ${button(_t("Intrekken"), "revoke-invite", true, `data-id="${esc(i.id)}"`)}` : ""}</td></tr>`,
+            L.html`<tr><td><strong>${esc(i.displayName || i.email)}</strong><small>${esc(i.email)}</small><small>${esc(t("sender"))} ${esc(i.initialOwner?'CWS Planning':i.createdBy||'—')}</small><small>${esc(t("requestedOn"))} <time datetime="${esc(i.createdAt)}">${esc(inviteStamp(i.createdAt))}</time></small></td><td>${esc(i.projectId?t(i.projectRole):labels[i.role]||i.role)}<small>${esc(i.projectId?(projectNames.get(i.projectId)||i.projectId)+" · "+scope(i):t("totalCompany")+" · "+(deptLabel(i.departmentIds)||t("allDepartments")))}</small></td><td>${status(i.status==="pending"&&i.expired?"expired":i.status)}<small>${esc(t("mail"))} · ${esc(t(i.deliveryStatus||"notSent"))}</small></td><td><time datetime="${esc(i.expiresAt)}">${esc(inviteStamp(i.expiresAt))}</time></td><td>${i.status === "pending" ? `${button(_t("Opnieuw uitnodigen"), "resend-invite", true, `data-id="${esc(i.id)}"`)} ${button(_t("Intrekken"), "revoke-invite", true, `data-id="${esc(i.id)}"`)}` : ""}</td></tr>`,
         )
         .join("");
       return {
@@ -925,7 +926,7 @@
             _t("Uitnodigingen"),
             _t("Iedere uitnodiging is persoonlijk en tijdelijk geldig."),
             inviteRows
-              ? L.html`<div class="table-wrap"><table><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>Geldig tot</th><th></th></tr></thead><tbody>${inviteRows}</tbody></table></div>`
+              ? L.html`<div class="table-wrap"><table id="companyInvitationsTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>${esc(t("linkExpiry"))}</th><th></th></tr></thead><tbody>${inviteRows}</tbody></table></div>`
               : empty(
                   _t("Nog geen uitnodigingen"),
                   _t("Nodig een medewerker uit om samen te plannen."),

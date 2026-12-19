@@ -1,6 +1,7 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {sections} from './home-focus.mjs';
+import {projectOverview} from '../../website/home-planning.mjs';
 import {practicePath,specialSlugs} from './practice.mjs';
 
 const langs=['nl','de','en'];
@@ -37,7 +38,7 @@ function render(l,kind,route){
   {kind:'board',src:'/assets/website/planning-planbord-'+l+'.png?v=20261219-r11',original:'/assets/website/planning-planbord-'+l+'.png?v=20261219-r11',width:1440,height:1360,title:t('Planbord · werk verdelen|Plantafel · Arbeit verteilen|Planning board · allocate work'),desc:t('Een weergave voor de concrete inzet.|Eine Ansicht für den konkreten Einsatz.|A view for detailed assignments.')},
   {kind:'mobile',src:'/assets/website/planning-gantt-mobile-'+l+'.png?v=20261219-r11',original:'/assets/website/planning-gantt-mobile-'+l+'.png?v=20261219-r11',width:390,height:844,title:t('Mobiele Gantt|Mobiles Gantt|Mobile Gantt'),desc:t('De weekplanning op je telefoon.|Der Wochenplan auf dem Smartphone.|The weekly schedule on your phone.')}
  ].map(s=>'<figure><a data-product-view="'+s.kind+'" href="'+s.original+'" aria-label="'+esc(t('Vergroot productbeeld|Produktansicht vergrößern|Enlarge product view')+': '+s.title)+'"><img src="'+s.src+'" width="'+s.width+'" height="'+s.height+'" loading="lazy" decoding="async" alt="'+esc(s.title+' — '+s.desc)+'"></a><figcaption><strong>'+esc(s.title)+'</strong><span>'+esc(s.desc)+' '+t('Productbeeld met fictieve demogegevens.|Produktansicht mit fiktiven Demodaten.|Product view with fictional demo data.')+'</span></figcaption></figure>').join('')+'</div>':'';
- return '<section class="cws-workflow '+(full?'section cws-wf-full':'cws-wf-compact')+'" id="werkwijze" data-cws-workflow="20261219-r01" aria-labelledby="cws-workflow-title"><div class="container"><div class="cws-wf-heading"><p class="cws-wf-eyebrow">'+t('Eén samenhangende werkwijze|Ein zusammenhängender Ablauf|One connected workflow')+'</p><h2 id="cws-workflow-title">'+heading+'</h2>'+(full?'<p class="cws-wf-intro">'+intro+'</p>':'')+'</div><ol class="cws-wf-steps">'+cards+'</ol><p class="cws-wf-feedback"><span aria-hidden="true">↻</span> '+feedback+'</p>'+pictures+'</div></section>';
+ return '<section class="cws-workflow '+(full?'section cws-wf-full':'cws-wf-compact')+'" id="werkwijze" data-cws-workflow="20261219-r01" aria-labelledby="cws-workflow-title"><div class="container"><div class="cws-wf-heading"><p class="cws-wf-eyebrow">'+t('Eén samenhangende werkwijze|Ein zusammenhängender Ablauf|One connected workflow')+'</p><h2 id="cws-workflow-title">'+heading+'</h2>'+(full?'<p class="cws-wf-intro">'+intro+'</p>':'')+'</div><ol class="cws-wf-steps">'+cards+'</ol><p class="cws-wf-feedback"><span aria-hidden="true">↻</span> '+feedback+'</p>'+(route===prefix(l)?projectOverview(l,true):'')+pictures+'</div></section>';
 }
 export async function addWorkflow(out){
  const manifest=JSON.parse(await readFile(new URL('../../website/pages.json',import.meta.url),'utf8'));

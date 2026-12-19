@@ -2,6 +2,11 @@
 (() => {
   'use strict';
   const labels = {
+    sender:['Uitgenodigd door','Invited by','Eingeladen von'],
+    requestedOn:['Aangevraagd op','Requested on','Angefragt am'],
+    linkExpiry:['Link geldig tot','Link valid until','Link gültig bis'],
+    not_sent:['Niet verstuurd','Not sent','Nicht gesendet'],
+    uncertain:['Verzendstatus niet bevestigd','Sending status unconfirmed','Versandstatus nicht bestätigt'],
     participants:['Deelnemers aan dit project','Project participants','Projektteilnehmer'],
     directory:['Kies wie je wilt uitnodigen. De status hieronder geldt voor dit project.','Choose whom to invite. Each status applies to this project.','Personen einladen. Der Status gilt für dieses Projekt.'],
     noGrant:['Geen toegang tot dit project','No access to this project','Kein Zugriff auf dieses Projekt'],
@@ -76,6 +81,15 @@
     if(user().supportReadOnly||window.CWSCompany?.get?.()?.supportSession)return false;
     if (user().accessScope === 'projects') return allowed('manage_project', {projectId:id});
     return ['admin','planner'].includes(user().role)||allowed('manage_project',{projectId:id})===true;
+  }
+  function invitationTime(value) {
+    return value?new Date(value).toLocaleString(window.CWSLocale?.locale?.()||'nl-NL',{dateStyle:'medium',timeStyle:'short'}):'—';
+  }
+  function invitationSummary(inv,data){
+    const stamp=value=>`<time datetime="${esc(value)}">${esc(invitationTime(value))}</time>`;
+    return `<p>${esc(data.companyName)} · ${esc(t('project'))} ${esc(data.project?.name||data.projectId)}</p>
+      <p>${esc(t('sender'))} ${esc(inv.createdBy||'—')} · ${esc(t('requestedOn'))} ${stamp(inv.createdAt)}</p>
+      <p>${esc(t('linkExpiry'))} ${stamp(inv.expiresAt)}${inv.accessExpiresAt?' · '+esc(t('expires'))+' '+stamp(inv.accessExpiresAt):''}</p>`;
   }
   function readableDate(value) { return value ? new Date(value).toLocaleDateString(window.CWSLocale?.locale?.() || 'nl-NL') : t('unlimited'); }
   async function api(path, body) {
@@ -343,7 +357,7 @@
       <p class="pa-empty" hidden>${esc(t(members.length?'empty':'noMembers'))}</p>
       ${members.some(m=>m.hasCompanyAccess)?`<p class="pa-help">${esc(t('staff'))} · ${esc(t('companyAccess'))}</p>`:''}
       </section>
-<section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<details><summary aria-label="${esc(t('actions')+' '+inv.email)}">⋮</summary><div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div></details>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
+<section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p>${invitationSummary(inv,data)}<p>${esc(scopeText(inv))} · ${esc(t('mail'))} ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<details><summary aria-label="${esc(t('actions')+' '+inv.email)}">⋮</summary><div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div></details>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
     const rows=[...body.querySelectorAll('.pa-directory-table tbody tr')],all=body.querySelector('#pa-all'),bar=body.querySelector('.pa-selection');
     const checks=rows.map(row=>row.querySelector('input'));
     const selected=()=>members.filter((_,i)=>checks[i]?.checked&&!rows[i].hidden);

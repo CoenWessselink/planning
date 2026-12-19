@@ -11,8 +11,8 @@
 <script defer src="../js/core/planboard-excel.js?v=20261219-addresses-r01"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script defer src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
-<script defer src="../js/core/dayplanning_dialogs.js?v=20261219-r08-final"></script>
+<script defer src="../js/core/dayplanning_model.js?v=20261219-r09-01"></script>
+<script defer src="../js/core/dayplanning_dialogs.js?v=20261219-r09-01"></script>
 <script defer src="../js/core/planboard-grid.js?v=20261219-r08-final"></script>
 <link rel="stylesheet" href="../css/personal-work.css?v=20261213-upgrade-r02"/>
 <script defer src="../js/core/personal-work.js?v=20261213-upgrade-r02"></script>
@@ -171,12 +171,12 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r09-01"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261218-r04-final"></script>
-<script src="../js/core/project-dialog.js?v=20261216-r06"></script>
+<script src="../js/core/project-dialog.js?v=20261219-r09-01"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 

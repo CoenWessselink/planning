@@ -71,6 +71,11 @@ test('weekly top rows show 640 capacity,777.57 needed and −137.57 while whole-
 
 test('working calendars, overrides, exact date boundaries, grouping and mobile use the same period capacity without mutating project hours',async({page,request,baseURL},testInfo)=>{
   await seed(request,baseURL,{calendar:true});const f=await open(page,{custom:true}),before=await business(page);await metrics(f,'448','777,57','-329,57');
+  await f.locator('[data-cap-view="day"]').click();
+  const closedTotals=f.locator('#bodyRows :is(tr.total-row,tr.department-title) td.nonworking');
+  await expect(closedTotals.first()).toBeVisible();
+  expect(await closedTotals.evaluateAll(cells=>cells.every(c=>getComputedStyle(c).backgroundColor==='rgb(255, 255, 255)'))).toBe(true);
+  await expect(f.locator('#headRow .nonworking').first()).not.toHaveCSS('background-color','rgb(255, 255, 255)');
   await custom(f,'2027-01-05','2027-01-07');
   for(const mode of ['day','week','month']){
     await f.locator(`[data-cap-view="${mode}"]`).click();await metrics(f,'320','470','-150');

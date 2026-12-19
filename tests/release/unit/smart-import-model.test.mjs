@@ -313,3 +313,44 @@ test('an ambiguous or conflicting allocation, missing department or restricted f
   }
   assert.equal(M.buildPlan(projectExample(),reviewedRows(),{updateFields:['name']}).ok,false);
 });
+
+test('P38 a single separator before three digits in text requires an explicit decision per source cell',()=>{
+  for(const sample of ['1.250','1,250','123,000 hours','12.345 uur','1.000 Std.']){
+    assert.equal(M.hours(sample).error,'HOURS_AMBIGUOUS');
+  }
+  for(const [sample,result] of [[1.234,1.234],[1250,1250],['0,125',.125],['1234.567',1234.567],['1.250,00',1250],['1,250.00',1250],['1250',1250],['1,25',1.25],['1.25',1.25],['',null],['0',0]]){
+    assert.deepEqual(M.hours(sample),{value:result});
+  }
+  const sheet=M.paste('Projectnummer;Projectnaam;Uren\n001;Noord;1.250\n002;Zuid;1,250'),hourReviews=new WeakMap();
+  const records=()=>M.records(sheet,M.recognize(sheet),{target:'projects',hourReviews}).records;
+  const first=records(),plan=M.buildPlan(empty(),first);
+  assert.equal(first[0].values.hours,null);
+  assert.deepEqual(first[0].hourChoices[0].choices,{decimal:1.25,thousands:1250});
+  assert.equal(plan.ok,false);assert.throws(()=>M.apply(empty(),plan),/PLAN_INVALID/);
+  hourReviews.set(sheet.rows[1],{2:{raw:'1.250',choice:'thousands',field:'hours'}});
+  assert.equal(M.buildPlan(empty(),records()).ok,false);
+  hourReviews.set(sheet.rows[2],{2:{raw:'1,250',choice:'decimal',field:'hours'}});
+  const chosen=records();assert.deepEqual(chosen.map(row=>row.values.hours),[1250,1.25]);
+  assert.deepEqual(chosen.map(row=>row.raw.hours),['1.250','1,250']);
+  assert.equal(M.buildPlan(empty(),chosen).ok,true);
+  sheet.rows[1].values[2]='1.500';
+  assert.equal(records()[0].issues[0].code,'HOURS_AMBIGUOUS');
+  assert.equal(source('Project,Hours\nNorth,1,250')[0].issues[0].code,'CSV_EXTRA_CELLS');
+  assert.equal(source('Project,Hours\nNorth,"1,250"')[0].issues[0].code,'HOURS_AMBIGUOUS');
+  assert.equal(source('Project;Hours\nNorth;1,250','board')[0].issues.length,0);
+});
+
+test('P38 resource and derived hour fields retain numeric XLSX precision and check ambiguous text before calculation',()=>{
+  const sheet=M.paste('Projectnummer\tTaak\tBestede uren\tResterende uren\tMachine-uren\n12\tTekenen\t1.234\t1,250\t3.141');
+  const read=()=>M.records(sheet,M.recognize(sheet),{target:'tasks'}).records;
+  assert.deepEqual(read()[0].issues.map(issue=>issue.code),Array(3).fill('HOURS_AMBIGUOUS'));
+  sheet.rows[1].values.splice(2,3,1.234,1.25,3.141);
+  const [row]=globalThis.CWSSmartImportDerived.deriveRecords(read());
+  assert.deepEqual(row.issues,[]);
+  assert.deepEqual([row.values.actualHours,row.values.remainingHours,row.values.machineHours],[1.234,1.25,3.141]);
+  const resource=M.paste('Medewerker;Maandag\nJan;1,250'),hourReviews=new WeakMap();
+  const record=()=>M.records(resource,M.recognize(resource),{target:'resources',hourReviews}).records[0];
+  assert.equal(record().issues[0].code,'HOURS_AMBIGUOUS');
+  hourReviews.set(resource.rows[1],{1:{raw:'1,250',field:'mondayHours',choice:'thousands'}});
+  assert.equal(record().issues[0].code,'RESOURCE_DAY_HOURS_INVALID');
+});

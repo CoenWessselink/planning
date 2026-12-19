@@ -223,3 +223,50 @@ test('A30/A44 work filters, stock numbering and dated publication respect exact 
  const mismatch=source('work-stock',{stateVersion:3,view:{...view,workFilter:{key:'title',text:'Missing'}}});
  assert.equal((await f.write({action:'prepare-workboard',requestId:'stock-mismatch',source:mismatch})).status,403);
 });
+
+for(const [lang,date,hours,caption] of [
+ ['nl','17-12-2026','0,25','Kolommen'],['en','17/12/2026','0.25','Columns'],['de','17.12.2026','0,25','Spalten']
+])test('H14 '+lang+' dated board, period filtering and frozen PDF agree on local days and decimal hours',async t=>{
+ const f=await fixture(t),current=structuredClone(f.state);
+ Object.assign(current.planningAssignments[0],{hours:.25,endTime:'08:15',title:'Lot 012.50'});
+ await writeStateCAS(scopedDatabase(f.db,TENANT),{state:current,baseVersion:2,email:OWNER});
+ const request=source('dayplanning',{lang,stateVersion:3});
+ const p=await prepare(f,request);
+ const replay=await response(await f.write({action:'prepare-workboard',requestId:'prepare-1',source:request}));
+ assert.deepEqual(replay.presentation,p.presentation);
+ assert.equal(p.presentation.lang,lang);
+ assert.equal(p.board.document.rows[0].cells.c1.text,date);
+ assert.equal(p.board.document.rows[0].cells.c2.text,hours);
+ assert.ok(p.board.name.endsWith(date+' – '+date));
+ p.presentation={...p.presentation,scope:'period',dateColumn:'c1',period:{start:'2026-12-17',end:'2026-12-17'},columns:[0,1,2]};
+ const revision=await publish(f,p),id=revision.deliveries[0].id;
+ const doc=(await response(await f.read('id='+id))).revision.document;
+ assert.deepEqual(Object.values(doc.rows[0].cells).map(c=>c.text),['Lot 012.50',date,hours]);
+ const pdf=await f.read('id='+id+'&format=pdf');assert.equal(pdf.status,200);
+ const text=cwsPdfText(Buffer.from(await pdf.arrayBuffer()));
+ for(const marker of [date,hours,caption,'Lot 012.50'])assert.ok(text.includes(marker),marker);
+ assert.doesNotMatch(text,/2026-12-17|SECRET|PRIVATE|Public name|T:P1/);
+ const saved=await readActiveState(scopedDatabase(f.db,TENANT));
+ assert.equal(saved.state.planningAssignments[0].date,'2026-12-17');
+ assert.equal(saved.state.planningAssignments[0].hours,.25);
+});
+
+test('H08 a frozen break follows the selected time column into the reader and PDF and stays out of a restricted selection',async t=>{
+ const f=await fixture(t),current=structuredClone(f.state);
+ Object.assign(current.planningAssignments[0],{bookingMode:'fixed-times',breakOffsetMinutes:60,breakDurationMinutes:15});
+ await writeStateCAS(scopedDatabase(f.db,TENANT),{state:current,baseVersion:2,email:OWNER});
+ const request=source('dayplanning',{stateVersion:3});
+ request.view.columns=['activity','time','hours'];
+ const p=await prepare(f,request);
+ assert.equal(p.board.document.rows[0].cells.c1.text,'08:00–12:00 · Pauze 09:00–09:15');
+ const revision=await publish(f,p),id=revision.deliveries[0].id;
+ const doc=(await response(await f.read('id='+id))).revision.document;
+ assert.match(doc.rows[0].cells.c1.text,/Pauze 09:00–09:15/);
+ const pdf=await f.read('id='+id+'&format=pdf');assert.equal(pdf.status,200);
+ const text=cwsPdfText(Buffer.from(await pdf.arrayBuffer()));
+ for(const marker of ['Pauze','09:00','09:15'])assert.ok(text.includes(marker),marker);
+ assert.doesNotMatch(text,/SECRET|PRIVATE|breakOffsetMinutes|breakDurationMinutes/);
+ request.view.columns=['activity','hours'];
+ const hidden=await prepare(f,request,'hidden-time');
+ assert.doesNotMatch(JSON.stringify(hidden.board.document),/Pauze|09:00|09:15|breakOffsetMinutes|breakDurationMinutes/);
+});

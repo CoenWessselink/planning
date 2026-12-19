@@ -388,3 +388,80 @@ test('P38 website XLSX and earlier downloads without cell addresses reopen in th
   await dialog.locator('[data-si-close]').last().click();
   expect(await projects(page)).toEqual(before);
 });
+
+test('P38 pasted hours require an explicit choice for each ambiguous text value before saving and reopening',async({page})=>{
+  const dialog=await open(page),before=await projects(page);
+  await paste(dialog,'Projectnummer\tProjectnaam\tUren\n501\tHal A\t1.250\n502\tHal B\t1,250\n503\tHal C\t1.250,00\n504\tHal D\t1,250.00\n505\tHal E\t1,25');
+  await preview(dialog);
+  const choices=dialog.locator('[data-si-hours]');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toHaveValue('');
+  await expect(choices.first()).toContainText('Decimaal getal · 1,25 h');
+  await expect(choices.first()).toContainText('Duizendtallen · 1250 h');
+  await next(dialog);
+  await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await choices.first().selectOption('thousands');
+  await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await choices.last().selectOption('decimal');
+  await expect(dialog.locator('[data-si-next]')).toBeEnabled();
+  expect(await projects(page)).toEqual(before);
+  await dialog.locator('[data-source-sheet] summary').click();
+  const cell=dialog.locator('[data-si-cell][data-row="2"][data-column="2"]');
+  await cell.fill('1.500');await cell.blur();
+  await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await dialog.locator('[data-si-recheck]').click();
+  await expect(choices.first()).toHaveValue('');
+  await expect(choices.last()).toHaveValue('decimal');
+  await choices.first().selectOption('thousands');
+  await next(dialog);
+  await expect(dialog).toContainText('Import centraal opgeslagen.');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  const all=Object.values((await projects(page)).byId);
+  expect(['501','502','503','504','505'].map(nr=>all.find(p=>p.nr===nr).needHours)).toEqual([1500,1.25,1250,1250,1.25]);
+});
+
+test('P38 numeric XLSX cells stay numeric while inline and cached text are checked in both Excel entry points',async({page,context})=>{
+  const writer=await context.newPage();
+  await writer.addScriptTag({path:fileURLToPath(new URL('../../../scripts/growth/zip.js',import.meta.url))});
+  const bytes=await writer.evaluate(()=>{
+    const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',enc=new TextEncoder();
+    const cell=value=>'<c t="inlineStr"><is><t>'+value+'</t></is></c>';
+    const rows=['<c t="n"><v>1.234</v></c>',cell('1.250'),'<c t="str"><v>1,250</v></c>','<c><v>1250</v></c>'];
+    return Array.from(fflate.zipSync({
+      'xl/workbook.xml':enc.encode('<workbook xmlns="'+ns+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Projecten" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      'xl/_rels/workbook.xml.rels':enc.encode('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+      'xl/worksheets/sheet1.xml':enc.encode('<worksheet xmlns="'+ns+'"><sheetData><row>'+['Projectnummer','Projectnaam','Uren'].map(cell).join('')+'</row>'+rows.map((h,i)=>'<row>'+cell(600+i)+cell('Hal '+i)+h+'</row>').join('')+'</sheetData></worksheet>')
+    }));
+  });
+  await writer.close();
+  const dialog=await open(page);
+  const file={name:'controle.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)};
+  await dialog.locator('[data-si-file]').setInputFiles(file);
+  await expect(dialog.locator('[data-si-sheets]')).toContainText('Projecten');
+  await preview(dialog);
+  await expect(dialog.locator('[data-si-hours]')).toHaveCount(2);
+  expect(await dialog.locator('[data-si-hours]').evaluateAll(inputs=>inputs.map(input=>input.dataset.row))).toEqual(['3','4']);
+  const parsed=await page.evaluate(async data=>{
+    const sheet=(await CWS_ExcelImport.parseWorkbook(new File([new Uint8Array(data)],'controle.xlsx'))).sheets[0];
+    const rows=CWS_ExcelImport.rowsForImport(sheet);
+    return rows.map(row=>row.hoursError||row.hours);
+  },bytes);
+  expect(parsed).toEqual([1.234,'HOURS_AMBIGUOUS','HOURS_AMBIGUOUS',1250]);
+});
+
+test('P38 English and German choices keep the pasted characters and show local decimal notation',async({page})=>{
+  for(const [lang,prompt,decimal,thousands] of [
+    ['en','Choose the number of hours','Decimal number · 1.25 h','Thousands · 1250 h'],
+    ['de','Stundenzahl auswählen','Dezimalzahl · 1,25 h','Tausender · 1250 h']
+  ]){
+    await page.goto('/index.html?app=projecten&lang='+lang);
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    await page.locator('#workspaceImport').click();
+    const dialog=page.locator('.cws-smart-import');
+    await paste(dialog,'Project number\tProject name\tHours\n505\tHal E\t1,250');
+    await preview(dialog);
+    await expect(dialog.locator('[data-si-hours] option')).toHaveText([prompt,decimal,thousands]);
+    await expect(dialog.locator('[data-si-cell][data-row="2"][data-column="2"]')).toHaveValue('1,250');
+    await dialog.locator('[data-si-close]').first().click();
+  }
+});

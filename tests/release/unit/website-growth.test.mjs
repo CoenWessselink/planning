@@ -93,6 +93,13 @@ test('growth website publishes 288 searchable pages with localized resources and
    assert.ok(homeSections[1].includes('href="'+href+'"')&&homeSections[1].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }
   assert.ok(homeSections[1].includes('data-product-view="gantt"'));
+  const example=homeSections[1].match(/<div class="case-plan" data-example-schedule>([\s\S]*?)<\/dialog>/)?.[1];
+  assert.ok(example,'The combined example survives homepage simplification');
+  assert.equal((example.match(/data-example-project=/g)||[]).length,2);
+  assert.equal((example.match(/class="case-track"/g)||[]).length,5);
+  for(const label of {nl:['Hal Noord','Hal Zuid','Productie','Controle','Afwerking','Fictieve projecten'],en:['North Hall','South Hall','Production','Inspection','Finishing','Fictional projects'],de:['Halle Nord','Halle Süd','Produktion','Prüfung','Nachbearbeitung','Fiktive Projekte']}[language])assert.ok(example.includes(label),label);
+  assert.ok(example.includes('href="/'+prefix+'inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+language)+'"'));
+  assert.ok(example.includes('href="/'+prefix+'demo/"'));
   const primary=homepage.match(/<div class="actions purchase-actions" data-home-actions>([\s\S]*?)<\/div>/)[1];
   assert.equal([...primary.matchAll(/<a\b/g)].length,2);
   assert.ok(primary.includes('/inloggen/?next=')&&primary.includes('/demo/'));

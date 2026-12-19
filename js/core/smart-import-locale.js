@@ -2,6 +2,30 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+  "Meer waarden dan kolommen. Zet getallen met een komma tussen aanhalingstekens of gebruik een puntkomma als scheidingsteken.": {
+    "en": "More values than columns. Quote numbers that contain a comma or use semicolons as delimiters.",
+    "de": "Mehr Werte als Spalten. Setzen Sie Zahlen mit Komma in Anführungszeichen oder trennen Sie die Spalten mit Semikolon."
+  },
+  "Dit aantal uren heeft twee mogelijke betekenissen. Kies de juiste waarde.": {
+    "en": "This number of hours has two possible meanings. Choose the correct value.",
+    "de": "Diese Stundenangabe ist mehrdeutig. Wählen Sie den richtigen Wert."
+  },
+  "Kies het aantal uren": {
+    "en": "Choose the number of hours",
+    "de": "Stundenzahl auswählen"
+  },
+  "Decimaal getal": {
+    "en": "Decimal number",
+    "de": "Dezimalzahl"
+  },
+  "Duizendtallen": {
+    "en": "Thousands",
+    "de": "Tausender"
+  },
+  "Controleer de uren op deze rij. Gebruik een getal in Excel of kies de juiste waarde in Slim importeren.": {
+    "en": "Check the hours on this row. Use a numeric cell in Excel or choose the correct value in Smart import.",
+    "de": "Prüfen Sie die Stunden in dieser Zeile. Verwenden Sie in Excel eine Zahl oder wählen Sie den richtigen Wert im intelligenten Import."
+  },
 "Ploeg / team": {
     "en": "Crew / team",
     "de": "Kolonne / Team"

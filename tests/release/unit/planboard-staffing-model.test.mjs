@@ -120,3 +120,12 @@ test('only an explicit manual need identity, source or range link lets a continu
 test('separate manual needs copied from one ancestor are still separate declared work',()=>{
  const {state,need}=fixture();need.ganttTaskId='';need.carriedFromId='COPY-PARENT';state.planningAssignments.push(book({id:'SIBLING',ganttTaskId:'',startTime:'08:00',endTime:'16:00',carriedFromId:'COPY-PARENT',resourceBookings:[{resourceId:'CRANE',quantity:1}]}));const result=S.gaps(state,need);assert.equal(result.people.open,1);assert.equal(result.resources[0].open,1);
 });
+
+test('H08 explicit booking breaks reduce employee coverage without interrupting the machine reservation',()=>{
+ const {state,need}=fixture();
+ Object.assign(need,{breakOffsetMinutes:180,breakDurationMinutes:30,resourceBookings:[{resourceId:'CRANE',quantity:1}]});
+ const result=S.gaps(state,need);
+ assert.equal(result.people.assignedHours,15);
+ assert.equal(result.resources[0].assignedHours,8);
+ assert.deepEqual(result.people.windows[1],{start:'11:00',end:'11:30',required:3,assigned:0,open:3,known:true});
+});

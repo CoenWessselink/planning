@@ -15,7 +15,7 @@
   const unique = values => [...new Set(arr(values).map(str).filter(Boolean))];
   const DAY_KEYS = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   const RESOURCE_FIELDS = ["equipmentIds", "toolIds", "vehicleIds", "workspaceIds"];
-  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "bookingMode", "requiredPeople", "employeeIds", "resourceBookings", "resourceRequirements", "staffPlan", "requiredSkills"];
+  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "bookingMode", "breakOffsetMinutes", "breakDurationMinutes", "requiredPeople", "employeeIds", "resourceBookings", "resourceRequirements", "staffPlan", "requiredSkills"];
   const ORIGIN_FIELDS = ["sourceAssignmentId", "sourceDate", "sourceDepartmentId", "sourceProjectId", "sourceTaskId", "sourceHours"];
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   // The native Weld route identifies both the project and the weld. Only the
@@ -49,6 +49,20 @@
   function timeString(value) { const n = Number(value); return Number.isInteger(n) && n >= 0 && n <= 1440 ? `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}` : ""; }
   function interval(row) { const start = timeMinutes(row?.startTime ?? row?.start), end = timeMinutes(row?.endTime ?? row?.end); return start !== null && end !== null && start < end ? { start, end } : null; }
   function intervals(rows) { return arr(rows).map(interval).filter(Boolean).sort((a, b) => a.start - b.start); }
+  // Relative to the local start so a moved or repeated booking keeps its break.
+  // Empty fields preserve legacy records. A zero pair explicitly clears a break.
+  const invalidBreak = "Kies een begin en einde voor de pauze binnen de boeking.";
+  function validBookingBreak(row,span=interval(row)){
+    const {breakOffsetMinutes:offset,breakDurationMinutes:minutes}=row;
+    if(offset===undefined&&minutes===undefined || offset===0&&minutes===0)return true;
+    return !!span && Number.isInteger(offset) && offset>=0 && Number.isInteger(minutes) && minutes>0 &&
+      offset+minutes<=span.end-span.start;
+  }
+  function bookingBreak(row,span=interval(row)){
+    if(!row.breakDurationMinutes||!validBookingBreak(row,span))return null;
+    const start=span.start+row.breakOffsetMinutes;
+    return {start,end:start+row.breakDurationMinutes};
+  }
   const overlaps = (a, b) => !!a && !!b && a.start < b.end && b.start < a.end;
   const duration = spans => round(arr(spans).reduce((sum, span) => sum + span.end - span.start, 0) / 60);
   function union(spans) { const out = []; for (const span of arr(spans).map(x => ({ ...x })).sort((a, b) => a.start - b.start)) { const last = out.at(-1); if (last && span.start <= last.end) last.end = Math.max(last.end, span.end); else out.push(span); } return out; }
@@ -206,7 +220,10 @@
     return {fingerprint,resources:catalogue,all,context:calculationContext(st,catalogue,all)};
   }
   function supplyFor(st, context, resource, date) { const key = JSON.stringify([resource?.id, date]); if (!context.supply.has(key)) { if(context.supply.size>=50000)context.supply.clear(); context.supply.set(key, availability(st, resource, date)); } return context.supply.get(key); }
-  function productiveHours(st, item, resourceOrId, context) { const span = interval(item); if (!span) return ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours) !== null && arr(item.employeeIds).length ? round(number(item.hours) / unique(item.employeeIds).length) : 0; const ctx = context || calculationContext(st), resource = typeof resourceOrId === "string" ? ctx.byId.get(resourceOrId) : resourceOrId, supply = supplyFor(st, ctx, resource, item.date); return duration(subtract([span], intervals(supply.breaks))); }
+  function productiveHours(st, item, resourceOrId, context) { const span = interval(item); if (!span) return ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours) !== null && arr(item.employeeIds).length ? round(number(item.hours) / unique(item.employeeIds).length) : 0; const ctx = context || calculationContext(st), resource = typeof resourceOrId === "string" ? ctx.byId.get(resourceOrId) : resourceOrId, supply = supplyFor(st, ctx, resource, item.date); const breaks=intervals(supply.breaks),extra=bookingBreak(item,span);
+    if(extra)breaks.push(extra);
+    return duration(subtract([span],breaks));
+  }
   function effortKnown(st,item,context){const ctx=context||calculationContext(st);return !arr(item.employeeIds).some(id=>ctx.byId.get(id)?.type==="employee") || !!interval(item) || ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours)!==null;}
   function assignedHours(st, item, context) {
     const ctx = context || calculationContext(st);
@@ -232,7 +249,8 @@
       if(stock){used+=qty;continue;}
       const span=interval(row);if(!span){if(person&&["daily-hours","total-hours"].includes(row.bookingMode)&&number(row.hours)!==null)used+=productiveHours(st,row,resource,context);else unknown=true;continue;}
       const spans=person?subtract([span],intervals(supply.breaks)):[span];
-      used+=qty*duration(spans);
+      // A booked break reduces labour, not the reserved slot or machine duration.
+      used+=qty*(person&&row.breakDurationMinutes?productiveHours(st,row,resource,context):duration(spans));
       for(const part of spans)busy.push({...part,qty});
     }
     if(unknown)return empty;
@@ -396,7 +414,7 @@
   }
   function editSeries(st, assignmentId, options = {}) {
     const all = list(st), source = all.find(row => row.id === assignmentId), scope = options.scope, patch = options.patch || {}, days = Number(options.days || 0), minutes = Number(options.minutes || 0), today = options.today || iso(new Date());
-    const fields = ["title","notes","departmentId","startTime","endTime","hours","requiredPeople","employeeIds","resourceBookings","resourceRequirements","requirements","requiredSkills","location","bookingMode"];
+    const fields = ["title","notes","departmentId","startTime","endTime","hours","requiredPeople","employeeIds","resourceBookings","resourceRequirements","requirements","requiredSkills","location","bookingMode","breakOffsetMinutes","breakDurationMinutes"];
     if (!source?.seriesId || !["this","future"].includes(scope) || !obj(patch) || Object.keys(patch).some(key => !fields.includes(key)) || !Number.isInteger(days) || Math.abs(days) > 3650 || !Number.isInteger(minutes) || Math.abs(minutes) > 1440 || !validDate(today)) throw new Error(tr("Kies een geldige reeks en wijzigingsomvang."));
     const items = [], removeIds = [], skipped = [];
     const selected = scope === "this" ? [source] : all.filter(row => row.seriesId === source.seriesId && row.seriesIndex >= source.seriesIndex).sort((a,b) => a.seriesIndex-b.seriesIndex);
@@ -441,22 +459,51 @@
     }
     after.teamIds.push(reliefTeamId);
   }
-  // One logical shift with two existing day assignments. The shared interval
+  // One logical shift with one or two day assignments. The shared interval
   // is explicit so legacy split rows never get joined by a guessed suffix.
   const shiftFields = ["id","startDate","endDate","startTime","endTime"];
   const invalidNight = "Controleer beide dagen van de nachtdienst. Wijzig de periode via de hele nachtdienst.";
+  const nightStaffHours = ["travelHours","setupHours","overtimeHours"];
+  const protectedNight = row => row.locked || row.actualHours>0 || ["bezig","gereed","geannuleerd"].includes(row.status);
+  function nightBudget(first,second){
+    const total={};
+    for(const key of ["hours","remainingHours"]){
+      if(second && (first[key]==null)!==(second[key]==null))return null;
+      total[key]=first[key]==null?null:round(first[key]+(second?.[key]??0));
+    }
+    for(const key of nightStaffHours){
+      if(first.staffPlan?.[key]==null&&second?.staffPlan?.[key]==null)continue;
+      (total.staffPlan??={})[key]=round((first.staffPlan?.[key]??0)+(second?.staffPlan?.[key]??0));
+    }
+    return total;
+  }
   function nightProblem(previous, proposed) {
     const rows = new Map(arr(proposed).map(row=>[row.id,row]));
+    let before;
     for(const old of arr(previous)){
       if(!old?.nightShift)continue;
-      const row=rows.get(old.id);
+      const row=rows.get(old.id),key=old.nightShift.id;
       if(!row){
+        // Only a whole-shift edit ending exactly at midnight may remove just
+        // the continuation. Its root and totals are checked below as well.
+        const root=rows.get(key);
+        if(old.id===key+"_nacht" && old.nightShift.endTime!=="00:00" &&
+            root?.nightShift?.id===key && root.nightShift.endTime==="00:00" && !protectedNight(old))continue;
         if(rows.has(old.nightShift.id)||rows.has(old.nightShift.id+"_nacht")||old.actualHours>0||old.locked||["bezig","gereed"].includes(old.status))return old.id;
         continue;
       }
       if(row.nightShift?.id!==old.nightShift.id)return old.id;
-      if((old.actualHours>0||old.locked||["bezig","gereed"].includes(old.status))&&
+      if(protectedNight(old)&&
           shiftFields.some(key=>old.nightShift[key]!==row.nightShift[key]))return old.id;
+      if(old.id===key && (old.nightShift.endTime==="00:00")!==(row.nightShift.endTime==="00:00")){
+        before??=new Map(previous.map(item=>[item.id,item]));
+        const was=before.get(key+"_nacht"),now=rows.get(key+"_nacht");
+        if(old.nightShift.endTime==="00:00"){
+          if(was||!now)return old.id;
+        }else if(was?.nightShift?.id!==key||now)return old.id;
+        const budget=nightBudget(old,was);
+        if(!budget||JSON.stringify(budget)!==JSON.stringify(nightBudget(row,now)))return old.id;
+      }
     }
     for(const row of rows.values()){
       const shift=row.nightShift;
@@ -496,37 +543,45 @@
     }
     if(item.staffPlan){
       before.staffPlan={...before.staffPlan};after.staffPlan={...after.staffPlan};
-      for(const key of ['travelHours','setupHours','overtimeHours'])if(Number.isFinite(item.staffPlan[key])){
+      for(const key of nightStaffHours)if(Number.isFinite(item.staffPlan[key])){
         before.staffPlan[key]=round(item.staffPlan[key]*share);
         after.staffPlan[key]=round(item.staffPlan[key]-before.staffPlan[key]);
       }
     }
     return [before, after];
   }
-  function changeNightShift(st,id,changes){
+  function changeNightShift(st,id,changes={}){
     const parts=nightParts(st,id);
-    if(!parts.length||parts.some(row=>row.locked||row.actualHours>0||["bezig","gereed","geannuleerd"].includes(row.status)))throw Error(tr(invalidNight));
+    if(!parts.length||parts.some(protectedNight)||!obj(changes)||
+      Object.keys(changes).some(key=>!shiftFields.includes(key)||typeof changes[key]!=="string"))throw Error(tr(invalidNight));
     const [first,second]=parts,original=first.nightShift,shift={...original,...changes,id:first.id};
+    if(shiftFields.every(key=>shift[key]===original[key]))return parts;
     first.date=shift.startDate;first.startTime=shift.startTime;first.nightShift=shift;
+    if(!second && shift.endTime!=="00:00"){
+      // Reuse the normal split including roster breaks, crew snapshots, source
+      // identity, consumables, and collision checks for the continuation ID.
+      delete first.nightShift;
+      return splitNightShift(st,{...first,endTime:shift.endTime},null,{endDate:shift.endDate});
+    }
+    const total=nightBudget(first,second);
+    if(!total)throw Error(tr(invalidNight));
+    if(second && shift.endTime==="00:00"){
+      if(nightProblem([],[first]))throw Error(tr(invalidNight));
+      first.hours=total.hours;
+      first.remainingHours=total.remainingHours;
+      if(total.staffPlan)first.staffPlan={...first.staffPlan,...total.staffPlan};
+      return [first];
+    }
     if(second){second.date=shift.endDate;second.endTime=shift.endTime;second.nightShift={...shift};}
     if(nightProblem([],parts))throw Error(tr(invalidNight));
-    if(!second||shiftFields.every(key=>shift[key]===original[key]))return parts;
-    const total={staffPlan:{}};
-    for(const field of ["hours","remainingHours"]){
-      if((first[field]===null)!==(second[field]===null))throw Error(tr(invalidNight));
-      total[field]=first[field]===null?null:round(first[field]+second[field]);
-    }
-    for(const key of ["travelHours","setupHours","overtimeHours"]){
-      if(first.staffPlan?.[key]!=null||second.staffPlan?.[key]!=null)
-        total.staffPlan[key]=round((first.staffPlan?.[key]||0)+(second.staffPlan?.[key]||0));
-    }
-    if(!Object.keys(total.staffPlan).length)delete total.staffPlan;
-    return allocateNight(st,total,first,second);
+    return second?allocateNight(st,total,first,second):parts;
   }
   function splitNightShift(st, item, reliefIds=null, { reliefTeamId, endDate = addDays(item.date,1) } = {}) {
     const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
     if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
       throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
+    const nightSpan={start,end:1440+end};
+    if(!validBookingBreak(item,nightSpan))throw Error(tr(invalidBreak));
     if (item.actualHours > 0) throw new Error(tr("Verdeel een dienst vóór het registreren van gewerkte uren."));
     if (arr(st.planningAssignments).some(existing=>existing.id === item.id + "_nacht"))
       throw new Error(tr("Voor dit werk bestaat al een boeking na middernacht. Open die dagboeking om deze aan te passen."));
@@ -541,7 +596,17 @@
       resourceBookings: item.resourceBookings.filter(b => resourcesById.get(b.resourceId)?.planningMode !== "consumable"),
       equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
     });
-    for (const key of ORIGIN_FIELDS) delete after[key];
+    for (const key of [...ORIGIN_FIELDS,"overbooking","transferOperationId","transferFromAssignmentId","transferFromProjectId","transferFromTaskId"]) delete after[key];
+    const pause=bookingBreak(item,nightSpan);
+    if(pause){
+      // A single overnight break may span the boundary. Each daily segment
+      // carries only its own minutes, never a second copy of the full break.
+      for(const [row,from,to] of [[before,start,1440],[after,1440,1440+end]]){
+        const left=Math.max(from,pause.start),right=Math.min(to,pause.end);
+        row.breakDurationMinutes=Math.max(0,right-left);
+        row.breakOffsetMinutes=right>left?left-from:0;
+      }
+    }
     if (reliefTeamId || arr(after.teamIds).length) bindNightTeams(st, after, reliefTeamId);
     return allocateNight(st,item,before,after);
   }
@@ -588,7 +653,7 @@
     if (list(st).some(row => row.id === id)) throw new Error(tr("Dit restwerk bestaat al op de gekozen datum en tijd."));
     const catalogue = new Map(resources(st).map(row => [row.id, row])), remainingBookings = options.resourceBookings ?? item.resourceBookings.filter(booking => catalogue.get(booking.resourceId)?.planningMode !== "consumable");
     const newItem = { ...clone(item), ...clone(options), resourceBookings: clone(remainingBookings), id, hours: remaining, actualHours: null, remainingHours: remaining, releaseStatus: "concept", locked: false, carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment", status: "gepland" };
-    for (const field of [...ORIGIN_FIELDS,...SERIES_FIELDS,"seriesException","seriesRevision","overbooking","nightShift","rangeRootId","transferOperationId","transferFromAssignmentId","transferFromProjectId","transferFromTaskId"]) delete newItem[field];
+    for (const field of [...ORIGIN_FIELDS,...SERIES_FIELDS,"seriesException","seriesRevision","overbooking","nightShift","breakOffsetMinutes","breakDurationMinutes","rangeRootId","transferOperationId","transferFromAssignmentId","transferFromProjectId","transferFromTaskId"]) delete newItem[field];
     // Do not book the original trip, setup and overtime twice.
     if(newItem.staffPlan)for(const key of ["travelHours","setupHours","overtimeHours"])delete newItem.staffPlan[key];
     // Approval, inspections and reservations are scoped to the original work.
@@ -603,7 +668,7 @@
   }
   const SOFT_OVERBOOKING_CODES = ["EMPLOYEE_CONFLICT","RESOURCE_CONFLICT","DAILY_HOURS_EXCEEDED"];
   function overbookingSignature(st,item,code,resourceId,next=list(st)){
-    const resource=resources(st).find(row=>row.id===resourceId),supply=resource?availability(st,resource,item.date):{},rows=next.filter(row=>row.date===item.date&&row.status!=="geannuleerd"&&(arr(row.employeeIds).includes(resourceId)||arr(row.resourceBookings).some(b=>b.resourceId===resourceId))).map(row=>[row.id,row.projectId,row.date,row.startTime,row.endTime,row.hours,row.bookingMode||"",unique(row.employeeIds).sort(),arr(row.resourceBookings).map(b=>[b.resourceId,b.quantity]).sort((a,b)=>a[0].localeCompare(b[0]))]).sort((a,b)=>a[0].localeCompare(b[0]));
+    const resource=resources(st).find(row=>row.id===resourceId),supply=resource?availability(st,resource,item.date):{},rows=next.filter(row=>row.date===item.date&&row.status!=="geannuleerd"&&(arr(row.employeeIds).includes(resourceId)||arr(row.resourceBookings).some(b=>b.resourceId===resourceId))).map(row=>[row.id,row.projectId,row.date,row.startTime,row.endTime,row.hours,row.bookingMode||"",...(row.breakDurationMinutes?[row.breakOffsetMinutes,row.breakDurationMinutes]:[]),unique(row.employeeIds).sort(),arr(row.resourceBookings).map(b=>[b.resourceId,b.quantity]).sort((a,b)=>a[0].localeCompare(b[0]))]).sort((a,b)=>a[0].localeCompare(b[0]));
     const raw=JSON.stringify([code,resourceId,item.date,resource?.planningMode,resource?.quantity,supply.hours,supply.intervals,supply.breaks,supply.blocked,rows]),lanes=[2166136261,3335557771,2246822507,3266489909,374761393,668265263,2654435761,1597334677];
     for(let i=0;i<raw.length;i++)for(let lane=0;lane<lanes.length;lane++)lanes[lane]=Math.imul(lanes[lane]^raw.charCodeAt(i),16777619+lane*2);
     return lanes.map(n=>(n>>>0).toString(16).padStart(8,"0")).join("");
@@ -642,6 +707,7 @@
       if (!item.projectId || !Object.hasOwn(st.projects?.byId || {}, item.projectId)) issue("error", "PROJECT_REQUIRED", "Kies een bestaand project.", item);
       if (item.releaseStatus === "released" && !item.departmentId.trim()) issue("error", "DEPARTMENT_REQUIRED", "Kies voor vrijgave een afdeling.", item);
       if (!validDate(item.date)) issue("error", "DATE_INVALID", "Kies een geldige datum.", item);
+      if (!validBookingBreak(item,span))issue("error","BREAK_INVALID",invalidBreak,item);
       if (raw.shiftError) issue("error", "OUTSIDE_DAY", raw.shiftError, item);
       if (raw.hours != null && number(raw.hours) === null || item.hours !== null && (item.hours < 0 || item.hours > 1e7)) issue("error", "HOURS_INVALID", "Benodigde mensuren moeten een niet-negatief getal zijn.", item);
       if (item.hours === null) warn("HOURS_UNKNOWN", "Benodigde mensuren zijn onbekend. Leg een schatting vast voordat dit werk wordt vrijgegeven.", item);
@@ -713,7 +779,8 @@
         // Include bookings already active at the start; touching endpoints do not overlap.
         maximum = Math.max(maximum, bookings.filter(b => b.start <= span.start && b.end > span.start).reduce((n, b) => n + b.quantity, 0));
         if (maximum > limit + 1e-6) issue("error", resource.type === "employee" ? "EMPLOYEE_CONFLICT" : "RESOURCE_CONFLICT", messageTemplate("{0}: gelijktijdige inzet {1} overschrijdt beschikbaar {2}.", [resource.name, round(maximum), limit]), item, resource.id);
-        if (resource.type === "employee" && supply.hours !== null && round(bookings.reduce((n, b) => n + (b.end - b.start) / 60, 0)) > supply.hours + 1e-6) issue("error", "DAILY_HOURS_EXCEEDED", messageTemplate("{0}: meer uren ingepland dan beschikbaar volgens het dagrooster.", [resource.name]), item, resource.id);
+        // The dailyHours check above uses productive minutes including the
+        // booking break. Checking raw reserved slots again would count it twice.
       }
     }
     for (const problem of root.CWS_ActivityDetailsModel?.validate(st,items,others) || []) issue('error',problem.code,problem.message,{id:problem.itemId});
@@ -730,6 +797,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, reservation, transfer, SOFT_OVERBOOKING_CODES, overbookingSignature, createSeries, editSeries, SERIES_FIELDS, shift, splitNightShift, nightParts, nightProblem, changeNightShift, splitRemaining, splitWork, availability, calculationContext, renderContext, effortKnown, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, validBookingBreak, bookingBreak, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, reservation, transfer, SOFT_OVERBOOKING_CODES, overbookingSignature, createSeries, editSeries, SERIES_FIELDS, shift, splitNightShift, nightParts, nightProblem, changeNightShift, splitRemaining, splitWork, availability, calculationContext, renderContext, effortKnown, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

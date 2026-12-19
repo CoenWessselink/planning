@@ -48,3 +48,11 @@
 .pw-table [data-work-group] th{position:static;padding:6px 8px;background:#e8f0fa;border-bottom:1px solid #c7d7e8}
 .pw-table [data-work-group] th span{position:sticky;left:8px}
 .pw-table th[data-work-column] > span{overflow-wrap:anywhere}
+
+.pw-table .pw-owners{min-width:162px;color:inherit;text-align:left;white-space:normal}
+.pw-owners .pw-choices{max-height:160px;overflow:auto;overscroll-behavior:contain}
+.pw-owners label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.pw-table .pw-owners input[type=checkbox]{width:17px;height:17px;flex:none;margin:0}
+.pw-owners .pw-buttons{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.pw-owners .pw-buttons .dp-btn{padding:5px 7px;min-height:32px}
+@media(pointer:coarse){.pw-owners label,.pw-owners .pw-buttons .dp-btn{min-height:40px}}

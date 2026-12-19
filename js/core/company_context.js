@@ -36,7 +36,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     location.href = CWSL.url('/beheer/?tab=platform');
   }
 
-  function block(message, code = '') {
+  function block(message, code = '', sameUserSwitch = false) {
     if (blocked) return;
     // A background refresh can receive the revocation before the next user action.
     // Keep that denial distinct from a company switch, without another network call.
@@ -44,6 +44,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       ? { status: 403, code, error: "Uw projecttoegang is verlopen of ingetrokken." }
       : { status: 409, code: "COMPANY_CONTEXT_CHANGED", error: "Open de bedrijfsomgeving opnieuw." };
     document.body.dataset.companyBlocked = "true";
+    window.CWSFormDrafts?.onBlocked(sameUserSwitch);
     const frame = document.getElementById("appFrame");
     if (frame) { frame.hidden = true; frame.style.display = "none"; }
     const overlay = document.createElement("div");
@@ -51,7 +52,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     overlay.setAttribute("role", "alertdialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "company-blocked-title");
-    overlay.innerHTML = CWSL.html`<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="${CWSL.url("/beheer/?tab=bedrijven")}">Bedrijf kiezen</a></div></section>`;
+    overlay.innerHTML = CWSL.html`<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p data-draft-message>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="${CWSL.url("/beheer/?tab=bedrijven")}">Bedrijf kiezen</a></div></section>`;
+    if(window.CWSFormDrafts?.pending()) {
+      overlay.querySelector("[data-draft-message]").textContent=sameUserSwitch
+        ? ({en:"Unsaved input. Download the changes before reopening the original company.",de:"Ungespeicherte Eingaben. Lade die Änderungen herunter, bevor du das ursprüngliche Unternehmen erneut öffnest."})[CWSL.get()]||"Nog niet opgeslagen invoer. Download de wijzigingen voordat je het oorspronkelijke bedrijf opnieuw opent."
+        : ({en:"Your form has not been saved.",de:"Dein Formular wurde nicht gespeichert."})[CWSL.get()]||"Je formulier is niet opgeslagen.";
+    }
     if(code==='TRIAL_NOT_ACTIVE'){
       const trial=context?.company?.trial,end=trial?.endsAt;
       if(end&&Number.isFinite(Date.parse(end))){const detail=document.createElement('p');detail.textContent=({en:'Trial end: ',de:'Ende des Testzeitraums: '})[CWSL.get?.()]||'Einde proefperiode: ';detail.append(document.createTextNode(new Date(end).toLocaleString(CWSL.locale())));overlay.querySelector('section').append(detail);}
@@ -124,7 +130,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const actualEmail = response.headers.get("X-CWS-User-Email");
       if ((actual && actual !== context.companyId) || (actualEmail && actualEmail.toLowerCase() !== context.email.toLowerCase())) {
         block(
-          "Het actieve bedrijf is in een ander tabblad gewijzigd. Open de juiste omgeving opnieuw.",
+          "Het actieve bedrijf is in een ander tabblad gewijzigd. Open de juiste omgeving opnieuw.", "", Boolean(actualEmail && actualEmail.toLowerCase()===context.email.toLowerCase() && !context.supportSession),
         );
         return new Response(
           JSON.stringify({
@@ -163,7 +169,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         ) {
           block(
             payload.error ||
-              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.", payload.code,
+              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.", payload.code, payload.code==="COMPANY_CONTEXT_CHANGED"&&!context.supportSession,
           );
         }
       }
@@ -429,6 +435,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         CWSL.text`Bedrijf ${context.company.name}. Bedrijfsbeheer openen`,
       );
       button.addEventListener("click", async () => {
+        if(window.CWSFormDrafts?.canLeave()===false)return;
         button.disabled = true;
         try {
           await window.CWS?.persistNow?.("company-navigation");
@@ -466,7 +473,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     }
     if (value.companyId !== context.companyId || value.email !== context.email || (value.supportSessionId || '') !== (context.supportSession?.id || ''))
       block(
-        "In een ander tabblad is de bedrijfsomgeving, gebruiker of supportsessie gewijzigd.",
+        "In een ander tabblad is de bedrijfsomgeving, gebruiker of supportsessie gewijzigd.", "", Boolean(value.email === context.email && !value.supportSessionId && !context.supportSession),
       );
   });
   window.CWSCompany = {

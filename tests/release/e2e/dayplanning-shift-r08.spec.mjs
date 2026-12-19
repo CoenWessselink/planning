@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 
@@ -138,4 +139,99 @@ test('P28 labels staffing warnings separately for the original booking and the r
   await expect(source).toContainText(/Oorspronkelijk werkpakket · 7 dec/);
   await preview.getByRole('button',{name:'Annuleren'}).click();
   expect(await stored()).toEqual(before);
+});
+
+test('A20 whole shift preview and save from the second day support midnight in both directions across a year boundary',async({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0(),model=globalThis.CWS_DayPlanningModel;
+  seed.planningAssignments.push(...model.splitNightShift(seed,model.normalize({id:'MID',dayPlanningVersion:1,
+    projectId:'P-26041',departmentId:'PR',title:'Nachtwerk',date:'2026-12-07',startTime:'22:00',endTime:'04:00',
+    hours:6,remainingHours:7.5,source:'manual',hoursSource:'manual-assignment'})));
+  const {frame:f,drawer:d,edit,stored}=await open({page,context,request,baseURL},seed);
+  const rows=async()=> (await stored()).filter(r=>r.nightShift?.id==='MID').sort((a,b)=>a.date.localeCompare(b.date))
+    .map(r=>[r.id,r.date,r.startTime,r.endTime,r.hours,r.remainingHours]);
+  const date=f.locator('[data-dp=date]'),whole=f.getByTestId('dp-night-shift');
+  await date.fill('2026-12-08');await date.press('Enter');
+  await edit('MID_nacht');
+  await d.getByTestId('dp-edit-night').click();
+  await whole.locator('[name=startDate]').fill('2026-12-31');
+  await whole.locator('[name=endTime]').fill('00:00');
+  await expect(whole.locator('[name=endDate]')).toHaveValue('2027-01-01');
+  await expect(whole.locator('[data-night-removed]')).toContainText('2026-12-08');
+  await expect(whole.locator('[data-night-preview]')).toContainText('Totaal · 6');
+  expect(await rows()).toHaveLength(2);
+  await whole.getByTestId('dp-save').click();
+  await expect(whole).toHaveCount(0);
+  await expect(date).toHaveValue('2026-12-31');
+  await page.reload();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  expect(await rows()).toEqual([['MID','2026-12-31','22:00','24:00',6,7.5]]);
+  await date.fill('2026-12-31');await date.press('Enter');
+  await edit('MID');
+  await d.getByTestId('dp-edit-night').click();
+  await whole.locator('[name=endTime]').fill('04:00');
+  await expect(whole.locator('[data-night-removed]')).toHaveCount(0);
+  await expect(whole.locator('[data-night-preview]')).toContainText('2027-01-01');
+  await whole.getByTestId('dp-save').click();
+  await expect(whole).toHaveCount(0);
+  await page.reload();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  expect(await rows()).toEqual([['MID','2026-12-31','22:00','24:00',2,2.5],['MID_nacht','2027-01-01','00:00','04:00',4,5]]);
+});
+
+test('H08 a booking break overlaps lunch once, preserves Gantt demand and survives save and reload',async({page,context,request,baseURL})=>{
+  const {frame:f,drawer:d,edit,stored}=await open({page,context,request,baseURL});
+  const field=name=>d.locator('[name='+name+']');
+  const original=await stored();
+  await edit('N02');
+  await d.locator('[data-activity-tab=general]').click();
+  await expect(field('bookingMode')).toHaveValue('fixed-times');
+  await field('endTime').fill('13:00');
+  await field('breakStart').fill('11:45');
+  await field('breakEnd').fill('13:01');
+  await d.getByTestId('dp-save').click();
+  await expect(d.getByTestId('dp-dialog-errors')).toContainText('pauze binnen de boeking');
+  expect(await stored()).toEqual(original);
+  await field('breakEnd').fill('12:15');
+  await expect(d.getByTestId('dp-assignment-preview')).toContainText('3,25 ingeplande mensuren');
+  await expect(field('hours')).toHaveValue('6');
+  await d.locator('[data-action=calculate-hours]').click();
+  await expect(field('hours')).toHaveValue('6.5');
+  await d.getByTestId('dp-save').click();
+  await expect(d).toHaveCount(0);
+  await page.reload();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  expect((await stored()).find(r=>r.id==='N02')).toMatchObject({bookingMode:'fixed-times',hours:6.5,sourceHours:6,
+    startTime:'09:00',endTime:'13:00',breakOffsetMinutes:165,breakDurationMinutes:30,actualHours:null});
+  await f.locator('.dp-block[data-assignment-id="N02"]').last().click();
+  await f.locator('[data-action="print-selection"]').click();
+  await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
+  await expect(f.frameLocator('#cwsPrintPreview').locator('body')).toContainText('Pauze 11:45–12:15');
+  await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+  await openPlanboardMore(f);
+  const download=page.waitForEvent('download');
+  await f.locator('[data-action=export-csv]').click();
+  const csv=await readFile(await (await download).path(),'utf8');
+  expect(csv).toContain('Pauze 11:45–12:15');
+  expect(csv).not.toContain('Maatcontrole');
+  await edit('N02');
+  await expect(field('breakStart')).toHaveValue('11:45');
+  await expect(field('breakEnd')).toHaveValue('12:15');
+  await field('breakStart').fill('');await field('breakEnd').fill('');
+  await expect(d.getByTestId('dp-assignment-preview')).toContainText('3,5 ingeplande mensuren');
+  await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
+  expect((await stored()).find(r=>r.id==='N02')).toMatchObject({breakOffsetMinutes:0,breakDurationMinutes:0,sourceHours:6});
+});
+
+test('H08 daily and total hour modes keep explicit effort without fictitious times',async({page,context,request,baseURL})=>{
+  const {frame:f,drawer:d,edit,stored}=await open({page,context,request,baseURL});
+  for(const mode of ['daily-hours','total-hours']){
+    await edit('N03');
+    const select=d.locator('[name=bookingMode]');
+    if(mode==='total-hours')await expect(select).toHaveValue('daily-hours');
+    await select.selectOption(mode);
+    await expect(d.locator('[name=startTime]')).toBeHidden();
+    await expect(d.locator('[name=breakStart]')).toBeHidden();
+    await d.locator('[name=hours]').fill('2');
+    await expect(d.getByTestId('dp-assignment-preview')).toContainText('2 ingeplande mensuren');
+    await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
+    await page.reload();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    expect((await stored()).find(r=>r.id==='N03')).toMatchObject({bookingMode:mode,startTime:'',endTime:'',hours:2,sourceHours:1});
+  }
 });

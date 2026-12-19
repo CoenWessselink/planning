@@ -14,6 +14,13 @@ const conflict=()=>httpError('De planning is gewijzigd. Herlaad en controleer de
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),list=x=>Array.isArray(x)?x:[],text=x=>String(x??''),norm=x=>text(x).trim().toLowerCase();
 const stable=x=>Array.isArray(x)?x.map(stable):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
 const own=(o,k)=>Object.hasOwn(o||{},k);
+// Format the typed values in the immutable display projection, so the reader
+// and its PDF agree. Calendar days have no time zone. Leave raw custom fields,
+// project codes, free text and the source contract untouched.
+export function workboardDay(value,lang){
+  if(!M.validDate(value))return value||'';
+  return value.split('-').reverse().join(lang==='en'?'/':lang==='de'?'.':'-');
+}
 const words={nl:['Projectplanning','Werkvoorraad','Volgorde','Project / werkitem','Behandelaar','Werkstatus','Actie','Benodigd','Toegewezen','Nog te verdelen','Planning','Project','Werkpakket','Datum','Van','Tot','Mensuren','Mensen','Middelen','Afdeling','Status','Werkitem'],en:['Project planning','Work stock','Sequence','Project / work item','Owner','Work status','Action','Required','Assigned','Remaining','Planning','Project','Work package','Date','From','Until','Person hours','People','Resources','Department','Status','Work item'],de:['Projektplanung','Arbeitsvorrat','Reihenfolge','Projekt / Arbeitseintrag','Bearbeiter','Arbeitsstatus','Aktion','Benötigt','Zugewiesen','Verbleibend','Planung','Projekt','Arbeitspaket','Datum','Von','Bis','Personenstunden','Personen','Ressourcen','Abteilung','Status','Arbeitseintrag']};
 // Applies to JSON reads, PDFs, acknowledgement and queued mail through the
 // existing delivery gate. Project-only recipients need current full-project
@@ -116,6 +123,7 @@ function projection(state,source,actor){
   if(chosen.some(row=>!match(row)))throw httpError('De selectie valt buiten de opgegeven filters of actuele gegevens.',403,'WORKBOARD_SCOPE_MISMATCH');
   const work=W.list(state),workFor=row=>work.find(item=>row.workItemId?item.id===row.workItemId:item.projectId===row.projectId&&(item.ganttTaskId?item.ganttTaskId===String(row.ganttTaskId||row.sourceTaskId):!row.ganttTaskId));
   const scalar=value=>value===null?'':typeof value==='number'?Number.isFinite(value)?String(value):'':['string','boolean'].includes(typeof value)?String(value):'';
+  const quantity=value=>lang==='en'?scalar(value):scalar(value).replace('.',',');
   const value=(row,key,resourceId)=>{
     const project=state.projects.byId[row.projectId],field=fieldByKey.get(key);
     if(field){
@@ -125,6 +133,8 @@ function projection(state,source,actor){
       return scalar(W.fieldValue(state,item,field,context));
     }
     if(key==='location')return scalar(row.location);
+    if(key==='date')return workboardDay(row.date,lang);
+    if(['hours','assignedHours','remainingHours'].includes(key))return quantity(row[key]);
     if(key==='project')return [project.nr,project.name].filter(Boolean).join(' · ');
     if(key==='title')return [row.title,[project.nr,project.name].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     if(key==='activity')return row.title||'';
@@ -135,13 +145,13 @@ function projection(state,source,actor){
     if(key==='notes')return [row.location,row.notes].filter(Boolean).join(' · ');
     if(key==='vehicles')return names(resourceIds(row).filter(id=>byResource.get(id)?.type==='vehicle'));
     if(key==='supplies'){
-      const conditions=list(row.requirements).map(req=>[req.label,req.quantity==null?'':String(req.quantity)+(req.unit?' '+req.unit:''),enumText(req.status==='ready'?'Gereed':req.status==='blocked'?'Geblokkeerd':'Open')].filter(Boolean).join(' · '));
+      const conditions=list(row.requirements).map(req=>[req.label,req.quantity==null?'':quantity(req.quantity)+(req.unit?' '+req.unit:''),enumText(req.status==='ready'?'Gereed':req.status==='blocked'?'Geblokkeerd':'Open')].filter(Boolean).join(' · '));
       const index=lang==='en'?1:lang==='de'?2:0,typeNames={machine:['Machine','Machine','Maschine'],equipment:['Middel','Equipment','Betriebsmittel'],tool:['Gereedschap','Tool','Werkzeug'],vehicle:['Voertuig','Vehicle','Fahrzeug'],workspace:['Werkplek','Workspace','Arbeitsplatz'],consumable:['Verbruiksartikel','Consumable','Verbrauchsmaterial'],material:['Materiaal','Material','Material'],document:['Document','Document','Dokument'],certificate:['Certificaat','Certificate','Zertifikat']};
       const demands=list(row.resourceRequirements).map(need=>{
         const name=byResource.get(String(need.resourceId||''))?.name||typeNames[need.type]?.[index]||(String(need.type||'').startsWith('custom:')?String(need.type).slice(7):typeNames.equipment[index]);
-        const quantity=typeof need.quantity==='number'&&Number.isFinite(need.quantity)?' × '+need.quantity+(need.unit?' '+need.unit:''):'';
+        const amount=typeof need.quantity==='number'&&Number.isFinite(need.quantity)?' × '+quantity(need.quantity)+(need.unit?' '+need.unit:''):'';
         const from=need.startTime||row.startTime,to=need.endTime||row.endTime,window=from&&to?' · '+from+'–'+to:'';
-        return ['Benodigd','Required','Benötigt'][index]+': '+name+quantity+window+' · '+['behoefte, geen reservering','demand, not a reservation','Bedarf, keine Reservierung'][index];
+        return ['Benodigd','Required','Benötigt'][index]+': '+name+amount+window+' · '+['behoefte, geen reservering','demand, not a reservation','Bedarf, keine Reservierung'][index];
       });return [...conditions,...demands].join('\n');
     }
     if(['status','workStatus','planningStatus'].includes(key))return enumText(scalar(row[key]));
@@ -150,7 +160,10 @@ function projection(state,source,actor){
     if(key==='resources')return names(resourceIds(row).filter(id=>!list(row.employeeIds).includes(id)));
     if(key==='owners')return names(row.ownerIds);
     if(key==='department')return list(state.settings?.tables?.departments).find(d=>d.id===departments.canonical(row.departmentId))?.name||row.departmentId||'';
-    if(key==='time')return [row.startTime,row.endTime].filter(Boolean).join('–');
+    if(key==='time'){
+      const slot=[row.startTime,row.endTime].filter(Boolean).join('–'),pause=M.bookingBreak(row);
+      return pause?slot+' · '+({nl:'Pauze',en:'Break',de:'Pause'})[lang]+' '+M.timeString(pause.start)+'–'+M.timeString(pause.end):slot;
+    }
     return scalar(row[key]);
   };
   const sequence=source.kind==='work-sequence',offset=sequence?2:0;
@@ -182,7 +195,7 @@ function projection(state,source,actor){
   }
   const document={view:'list',columns,rows:display.map(({row,resource,resourceId,position},i)=>({id:'r'+i,cells:{...(sequence?{c0:{text:resource},c1:{text:String(position)}}:{}),...Object.fromEntries(view.columns.map((key,j)=>['c'+(j+offset),{text:value(row,key,resourceId)}]))}}))};
   const contract={...source,projectIds:[...new Set(chosen.map(row=>row.projectId))].sort(),requiresCompanyAccess:view.columns.some(key=>key==='client'||fieldByKey.get(key)?.binding==='project.client')};
-  const name=(source.kind==='dayplanning'&&view.lens&&view.lens!=='work'?({nl:'Inzetplanning',en:'Resource planning',de:'Einsatzplanung'})[lang]:l[source.kind==='dayplanning'?0:source.kind==='work-stock'?1:2])+' · v'+source.stateVersion+(view.periodStart?' · '+view.periodStart+' – '+view.periodEnd:'');
+  const name=(source.kind==='dayplanning'&&view.lens&&view.lens!=='work'?({nl:'Inzetplanning',en:'Resource planning',de:'Einsatzplanung'})[lang]:l[source.kind==='dayplanning'?0:source.kind==='work-stock'?1:2])+' · v'+source.stateVersion+(view.periodStart?' · '+workboardDay(view.periodStart,lang)+' – '+workboardDay(view.periodEnd,lang):'');
   return {document,contract,name};
 }
 export async function prepareWorkboard(scope,body){
@@ -215,9 +228,13 @@ export async function prepareWorkboard(scope,body){
     if(replay?.request_hash===requestHash)return result(replay,true);
     throw conflict();
   }
-  return result({board_id:boardId,version:next.version,name,document_json:JSON.stringify(document)},false);
+  return result({board_id:boardId,version:next.version,name,lang:source.lang,document_json:JSON.stringify(document)},false);
 }
-function result(row,replayed){const document=JSON.parse(row.document_json);return json({ok:true,board:{boardId:row.board_id,version:row.version,name:row.name,document,locked:true},presentation:{scope:'visible',rows:document.rows.map((_,i)=>i),columns:document.columns.map((_,i)=>i)},replayed},replayed?200:201);}
+function result(row,replayed){
+  const document=JSON.parse(row.document_json),lang=(replayed?JSON.parse(row.source_json).lang:row.lang)||'nl';
+  return json({ok:true,board:{boardId:row.board_id,version:row.version,name:row.name,document,locked:true},
+    presentation:{scope:'visible',lang,rows:document.rows.map((_,i)=>i),columns:document.columns.map((_,i)=>i)},replayed},replayed?200:201);
+}
 export async function assertWorkboardPublication(scope,boardId,version,recipients,presentation){
   const source=await scope.db.prepare('SELECT source_json FROM cws_workboard_sources WHERE company_id=? AND board_id=? AND version=?').bind(scope.tenantId,boardId,version).first();
   if(!source)return;

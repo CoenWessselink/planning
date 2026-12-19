@@ -22,7 +22,7 @@
   const numeric={duration:{integer:true,max:3660,suffix:/\s*(?:werkdagen|dagen|days?|working days|arbeitstage|tage)\s*$/i},peopleCount:{integer:true,max:100000,suffix:/\s*(?:personen|mensen|people|persons?|mitarbeiter)\s*$/i},hoursPerPersonDay:{max:24,suffix:/\s*(?:uur|uren|hours?|hrs?|stunden|std\.?|u|h)\s*$/i},actualHours:{max:1e9,suffix:hoursSuffix},remainingHours:{max:1e9,suffix:hoursSuffix},plannedHours:{max:1e9,suffix:hoursSuffix},machineHours:{max:1e9,suffix:hoursSuffix},quantity:{max:1e9},progress:{max:100,suffix:/\s*%\s*$/}};
   function number(value,rule={}){
     if(!present(value))return {value:null};let raw=(rule.suffix?text(value).replace(rule.suffix,''):text(value)).replace(/\s/g,'');
-    if(/^[1-9]\d{0,2}[.,]\d{3}$/.test(raw))return {value:null,error:'DERIVED_NUMBER_AMBIGUOUS'};
+    if(typeof value!=='number'&&/^[1-9]\d{0,2}[.,]\d{3}$/.test(raw))return {value:null,error:'DERIVED_NUMBER_AMBIGUOUS'};
     if(/^\d{1,3}(?:\.\d{3})+,\d+$/.test(raw))raw=raw.replace(/\./g,'').replace(',','.');
     else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(raw))raw=raw.replace(/,/g,'');
     else if(/^\d+(?:[.,]\d+)?$/.test(raw))raw=raw.replace(',','.');else return {value:null,error:'DERIVED_NUMBER_INVALID'};

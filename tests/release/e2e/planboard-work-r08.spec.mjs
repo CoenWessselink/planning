@@ -116,3 +116,23 @@ test('A30 grouping is a presentation choice and engineering statuses do not chan
  expect(await page.evaluate(()=>JSON.stringify(CWS.getState().projects))).toBe(before);
  expect(await page.evaluate(()=>CWS.getState().projects.byId.P.status)).toBe('In te plannen');
 });
+
+test('H06 inline owner editing supports multiple people and cancellation without changing resource bookings',async({page})=>{
+  const f=await open(page),before=await facts(page);
+  await f.locator('[data-dp=layout]').selectOption('work-stock');
+  const cell=f.locator('[data-work-row="W:ONE"] [data-work-cell=owners]');
+  await cell.dblclick();
+  await expect(f.locator('dialog[open]')).toHaveCount(0);
+  await cell.getByLabel('Jan',{exact:true}).check();
+  await page.keyboard.press('Escape');
+  await expect(cell).toHaveText('Piet');
+  await cell.press('F2');
+  await cell.getByLabel('Jan',{exact:true}).check();
+  await cell.locator('[data-confirm-owners]').click();
+  await expect(cell).toHaveText('Piet, Jan');
+  await expect.poll(()=>page.evaluate(()=>CWS.hasPendingChanges())).toBe(false);
+  await page.reload();
+  await expect(cell).toHaveText('Piet, Jan');
+  expect(await page.evaluate(()=>CWS.getState().projects.byId.P.planWork.byId['W:ONE'])).toMatchObject({ownerIds:['PIET','JAN'],resourceIds:['JAN']});
+  expect(await facts(page)).toBe(before);
+});

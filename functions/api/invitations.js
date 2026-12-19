@@ -8,7 +8,7 @@ import { sha256Hex } from './_state_storage.js';
 import { identityContext,requireCompanyContext,scopedDatabase,companyCookie,memberError,companyView,syncInternalMembership,trialView } from './_tenancy.js';
 import { validateMember } from './users.js';
 import { invitationMailConfigured,sendInvitationEmail } from './_mail.js';
-import { invitationView,readProject,projectSummary,validateProjectGrant,requireProjectManager,assertInviterStillAuthorized,seatAvailability,projectManagementGate } from './_project_members.js';
+import { invitationView,managedInvitationView,readProject,projectSummary,validateProjectGrant,requireProjectManager,assertInviterStillAuthorized,seatAvailability,projectManagementGate } from './_project_members.js';
 const DAYS=7;
 function requireCompanyAdmin(user){if(user.accessScope==='projects'||user.role!=='admin')throw httpError('Alleen een bedrijfsbeheerder mag bedrijfsuitnodigingen beheren.',403,'ADMIN_REQUIRED');}
 
@@ -42,7 +42,7 @@ export async function onRequestGet(context){
     const rows=projectId
       ? await db.prepare('SELECT * FROM cws_invitations WHERE company_id=? AND project_id=? ORDER BY created_at DESC LIMIT 200').bind(tenantId,projectId).all()
       : await db.prepare('SELECT * FROM cws_invitations WHERE company_id=? ORDER BY created_at DESC LIMIT 200').bind(tenantId).all();
-    return json({ok:true,invitations:(rows.results||[]).map(invitationView),emailConfigured:invitationMailConfigured(context.env)});
+    return json({ok:true,invitations:(rows.results||[]).map(managedInvitationView),emailConfigured:invitationMailConfigured(context.env)});
   }catch(e){return errorResponse(e);}
 }
 

@@ -229,3 +229,9 @@ html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworki
   .capacity-kpis{min-height:40px;padding:6px 14px;margin-bottom:6px}
   .cap-footer{padding-top:0}
 }
+
+/* Total rows stay neutral, including non-working days. The calendar
+   header and ordinary planning cells keep their non-working-day shading. */
+html:not([data-theme="dark"]) .matrix #bodyRows :is(.total-row,.department-title) td.period-column.nonworking {
+  background:#fff!important;color:#142b44!important;font-weight:700;
+}

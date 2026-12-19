@@ -67,3 +67,27 @@ test('A15 resend replacement and audit are atomic and retrying the same request 
  f.db.failBatchAt=2;assert.equal((await f.write(body)).status,500);assert.equal((await f.db.prepare('SELECT status FROM cws_board_invitations WHERE id=?').bind(first.invitation.id).first()).status,'pending');assert.equal((await f.db.prepare('SELECT count(*) n FROM cws_board_invitations').first()).n,1);
  f.db.failBatchAt=null;const created=await result(await f.write(body),201),replayed=await result(await f.write(body));assert.equal(replayed.replayed,true);assert.equal(replayed.invitation.id,created.invitation.id);assert.equal((await f.db.prepare('SELECT count(*) n FROM cws_board_invitations').first()).n,2);assert.equal(created.invitation.deliveryStatus,'not_requested');
 });
+
+test('H10 H23 active participants use accepted names, current company prerequisites and the correct board',async t=>{
+  const f=await fixture(t);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,role,active) VALUES(?,?,'admin',1)").bind(COMPANY,PLANNER).run();
+  const a=await invited(f,{email:PLANNER,role:'admin',displayName:'Jan'});
+  await result(await f.write({action:'accept',token:a.token},PLANNER,''));
+  const b=await invited(f,{displayName:'Piet',requestId:'another-invite'});
+  await result(await f.write({action:'accept',token:b.token},EXTERNAL,''));
+  const asManager=await result(await f.read('boardId=one&q=JAN',PLANNER));
+  assert.deepEqual(asManager.participants.map(p=>[p.displayName,p.email,p.companyRole]),[['Jan',PLANNER,'admin']]);
+  assert.deepEqual(asManager.invitations.map(i=>[i.displayName,i.createdBy,i.boardName]),[['Jan',OWNER,'one']]);
+  assert.deepEqual((await result(await f.read('boardId=two&q=jan'))).participants,[]);
+  const outsider=await result(await f.read('token='+b.token,EXTERNAL,''));
+  assert.equal(outsider.participant.companyRole,undefined);
+  assert.doesNotMatch(JSON.stringify(outsider),/Jan|planner@cws/);
+  await f.db.prepare("UPDATE cws_memberships SET role='planner' WHERE company_id=? AND email=?").bind(COMPANY,PLANNER).run();
+  const after=(await result(await f.read('boardId=one&q=planner'))).participants[0];
+  assert.equal(after.companyRole,'planner');
+  assert.equal(after.role,'admin');
+  assert.equal((await f.read('boardId=one',PLANNER)).status,403);
+  assert.equal((await f.write(invite({requestId:'denied-invite'}),PLANNER)).status,403);
+  assert.equal((await f.write({action:'set',boardId:'one',email:PLANNER,role:'admin',accessExpiresAt:a.body.accessExpiresAt})).status,403);
+  assert.equal((await f.read('token='+a.token,PLANNER,'')).status,404);
+});

@@ -51,3 +51,18 @@ for (const language of ['nl','en','de']) test('R10 calendar periods, stock, sequ
   expect((await read()).planningAssignments).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+for(const language of ['nl','en','de'])test('H04 compact mobile controls keep the first booking accessible '+language,async({page,context,baseURL})=>{
+  await page.setViewportSize({width:390,height:844});
+  const {frame:f}=await openPracticeBoard({page,context,baseURL},language);
+  const header=f.locator('.dp-header.dp-r10');
+  for(const [width,height] of [[390,844],[320,640],[410,884]]){
+    await page.setViewportSize({width,height});
+    await expect(header).toBeVisible();
+    await expect(header.locator('[data-action=swap-axis]')).toHaveAccessibleName(/.+/);
+    const rect=await header.boundingBox();
+    expect(rect.height).toBeLessThanOrEqual(260);
+    expect(await header.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(2);
+    await expect(f.locator('.dp-mobile-card').first()).toBeInViewport();
+  }
+});

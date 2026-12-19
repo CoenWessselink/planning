@@ -114,8 +114,57 @@ test('A19 the source changes halfway through the first PDF build and every page 
    expect(received.ok()).toBe(true);
    // The system-generated publication date can change around midnight.
    const deliveryText=cwsPdfText(await received.body());
-   const withoutDate=value=>value.replace(/\d{4}-\d{2}-\d{2}(?=\s+Kol)/gi,'');
+   const withoutDate=value=>value.replace(/\d{2}-\d{2}-\d{4}(?=\s+Kol)/gi,'');
    expect(withoutDate(deliveryText)).toBe(withoutDate(text));
    await info.attach('A19-first-generation-proof',{body:JSON.stringify({midpoint,originalVersion:source.version,changedVersion:changed.version,pages:text.split('\f').length}),contentType:'application/json'});
  }finally{Atomics.store(signal,0,1);Atomics.notify(signal,0);await worker.terminate();}
+});
+
+for(const axis of ['top','left'])test('A26/H12 sparse weeks, calendar and monthly timeline retain every date on paper, time '+axis,async({page,context,request,baseURL})=>{
+ test.setTimeout(90000);
+ test.skip(!tools.pdftotext.available,'This PDF check needs Poppler pdftotext on PATH.');
+ const state=fixture();
+ state.planningAssignments=state.planningAssignments.slice(0,3);
+ state.planningAssignments[1].date='2026-12-27';
+ state.planningAssignments[2].date='2027-01-01';
+ const created=await request.post('/api/platform',{headers:auth(baseURL),data:{name:'A26 empty weeks '+crypto.randomUUID(),ownerEmail:ADMIN,status:'active'}});expect(created.status(),await created.text()).toBe(201);
+ const company=(await created.json()).company,headers=auth(baseURL,company.id);
+ const previous=await request.get('/api/state?payload=raw-state',{headers});
+ const saved=await request.put('/api/state',{headers,data:{baseVersion:Number(previous.headers()['x-cws-version']),state}});
+ expect(saved.ok(),await saved.text()).toBe(true);
+ expect((await context.request.post('/api/companies',{headers:auth(baseURL),data:{action:'select',companyId:company.id}})).ok()).toBe(true);
+ await page.setViewportSize({width:1680,height:1100});await page.goto('/app/?app=capaciteit-dagplanning&lang=nl');
+ const frame=page.frameLocator('#appFrame');
+ await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+ await page.waitForFunction(()=>CWS.getState().meta.v78PostBootIntegrityReason==='after-app-ready');
+ await frame.locator('#cpRoot').evaluate((_,axis)=>CWS_DayPlanningBoard.setState({date:'2026-12-07',scale:'detail',timeAxis:axis,layout:'board',lens:'work',weekend:true,departmentId:'PR',projectId:'P',resourceId:'',resourceType:'',query:'',status:'all'}),axis);
+ const before=await page.evaluate(()=>JSON.stringify(CWS.getState().planningAssignments));
+ await frame.locator('[data-print-current]').click();
+ const preview=frame.frameLocator('#cwsPrintPreview'),ready=frame.locator('#cwsPrintConfirm');
+ await expect(ready).toBeEnabled();
+ await frame.locator('#cwsPrint-paper').selectOption('A3');await frame.locator('#cwsPrint-orientation').selectOption('landscape');
+ const output=await context.newPage();await output.goto('/api/health');
+ for(const period of ['week','month']){
+  const month=period==='month';
+  await frame.locator('#cwsPrint-period').selectOption(period);
+  if(month)await frame.locator('#cwsPrint-extend').check();
+  for(const layout of ['calendar','week','timeline']){
+   await frame.locator('#cwsPrint-layout').selectOption(layout);
+   await expect(ready).toBeEnabled();
+   await expect(preview.locator('[data-print-row]')).toHaveCount(month?2:1);
+   const count=month?31:7;
+   if(layout==='timeline')await expect(preview.locator('[data-print-date]')).toHaveCount(count);
+   if(layout==='week')await expect(preview.locator('.cp-week-day')).toHaveCount(count);
+   if(layout==='calendar')await expect(preview.locator('.cp-day')).toHaveCount(month?35:7);
+   await output.setContent(await frame.locator('#cwsPrintPreview').getAttribute('srcdoc'));await output.evaluate(()=>document.fonts.ready);
+   const pdf=await output.pdf({preferCSSPageSize:true,printBackground:true});
+   const text=execFileSync('pdftotext',['-layout','-','-'],{input:pdf,encoding:'utf8'});
+   expect((text.match(/A18BOOK\d{3}/g)||[]).sort()).toEqual(month?['A18BOOK001','A18BOOK002']:['A18BOOK001']);
+   expect([...new Set(text.match(/\bW\d+\b/g))].sort()).toEqual(month?['W49','W50','W51','W52','W53']:['W50']);
+   for(let day=month?1:7;day<=(month?31:13);day++)expect(text,layout+' day '+day).toContain(String(day).padStart(2,'0')+'-12-2026');
+  }
+ }
+ await output.close();
+ await frame.getByRole('button',{name:'Annuleren',exact:true}).click();
+ expect(await page.evaluate(()=>JSON.stringify(CWS.getState().planningAssignments))).toBe(before);
 });

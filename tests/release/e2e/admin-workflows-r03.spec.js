@@ -125,3 +125,15 @@ test('local fixture remains isolated across edits, iframe API attempts and reloa
   const unchanged=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL)});expect(unchanged.headers()['x-cws-version']).toBe(version);expect((await unchanged.json()).projects.order).toEqual(['KEEP','DONE']);expect(writes).toEqual([]);
   frame=await module(page,'importexport');await frame.locator('#ioLeaveTest').click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect.poll(()=>page.evaluate(()=>CWS.recovery.isLocalTestMode())).toBe(false);expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(2);expect(await page.evaluate(()=>CWS.getState().projects.order)).toEqual(['KEEP','DONE']);expect(writes).toEqual([]);
 });
+
+test('P38 CSV resource and assignment imports reject ambiguous hours and extra decimal columns atomically',async({page})=>{
+  const frame=await open(page);await tab(frame,'csv');
+  const before=await page.evaluate(()=>[CWS.getState().resources,CWS.getState().allocations]);
+  await frame.locator('#impResources').setInputFiles(csv('resources.csv','Naam;Afdeling;UrenPerDag\nJan;Engineering;1,250'));
+  await expect(frame.locator('#ioResult')).toContainText('Onduidelijk aantal uren');
+  await frame.locator('#impAlloc').setInputFiles(csv('uren.csv','Week;Projectnummer;ResourceNaam;Dag;Uren\n2026-W49;QA-01;Jan;2;1.250'));
+  await expect(frame.locator('#ioResult')).toContainText('Onduidelijk aantal uren');
+  await frame.locator('#impAlloc').setInputFiles(csv('uren.csv','Week,Projectnummer,ResourceNaam,Dag,Uren\n2026-W49,QA-01,Jan,2,1,250'));
+  await expect(frame.locator('#ioResult')).toContainText('Meer waarden dan kolommen');
+  expect(await page.evaluate(()=>[CWS.getState().resources,CWS.getState().allocations])).toEqual(before);
+});

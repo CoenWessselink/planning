@@ -3,7 +3,7 @@ import { canWriteState,assertSameOrigin,errorResponse,httpError,json,optionsResp
 import { readJsonBody,normalizeEmail } from './_validation.js';
 import { requireCompanyContext,memberError } from './_tenancy.js';
 import { departmentIndex } from './_department_scope.js';
-import { readProject,projectSummary,projectMemberView,invitationView,canManageProject,canSeeProject,requireProjectManager,validateProjectGrant,seatAvailability,isProjectGuest,projectManagementGate } from './_project_members.js';
+import { readProject,projectSummary,projectMemberView,managedInvitationView,canManageProject,canSeeProject,requireProjectManager,validateProjectGrant,seatAvailability,isProjectGuest,projectManagementGate } from './_project_members.js';
 
 export async function onRequestGet(context) {
   try {
@@ -56,7 +56,7 @@ export async function onRequestGet(context) {
       });
     }
     const seats=canManage?await seatAvailability(db,tenantId,company.seat_limit):null;
-    return json({ok:true,companyId:tenantId,project:projectSummary(id,project),members,invitations:(inviteRows.results||[]).map(invitationView),
+    return json({ok:true,companyId:tenantId,...(canManage?{companyName:company.name}:{}),project:projectSummary(id,project),members,invitations:(inviteRows.results||[]).map(managedInvitationView),
       candidates,departments,canManage,canReadHistory,showActivity:staff,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
   }catch(error){return errorResponse(error);}
 }

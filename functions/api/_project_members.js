@@ -119,6 +119,16 @@ export function invitationView(row) {
     projectId:row.project_id||'',projectRole:row.project_role||'viewer',scopeKind:row.scope_kind||'project',
     accessExpiresAt:row.access_expires_at||null,externalCompany:row.external_company||''};
 }
+// Restricted to company/project managers. Never add actor details to the
+// personal token response or expose a platform operator to a new customer.
+export function managedInvitationView(row) {
+  const view=invitationView(row);
+  return {...view,createdBy:view.initialOwner?'':row.created_by,createdAt:invitationTimestamp(row.created_at)};
+}
+// SQLite CURRENT_TIMESTAMP is UTC without an explicit offset.
+export function invitationTimestamp(value) {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)?value.replace(' ','T')+'Z':value;
+}
 export async function assertInviterStillAuthorized(db,companyId,invitation) {
   const row=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND active=1').bind(companyId,invitation.created_by).first();
   if(!row)throw httpError('De uitnodiger heeft geen toegang meer tot dit project. Vraag een nieuwe uitnodiging.',403,'INVITER_ACCESS_CHANGED');

@@ -99,7 +99,9 @@
       const availability=supply.get(key);
       if(!availability.known)return {windows:[],known:false};
       const allowed=intervals(isPerson?availability.intervals:availability.reservationIntervals||availability.intervals);
-      return {windows:intersect([booked],allowed),known:true};
+      const pause=isPerson&&root.CWS_DayPlanningModel?.bookingBreak?.(row,booked);
+      const working=pause?[{start:booked.start,end:pause.start},{start:pause.end,end:booked.end}]:[booked];
+      return {windows:intersect(working,allowed),known:true};
     }
     for(const row of rows){
       const ids=unique(row.employeeIds);

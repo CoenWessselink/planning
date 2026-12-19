@@ -575,7 +575,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const unit=rows[0]?.unit || (equipment?t("uur"):t("mensuren"));
     const scope=single?.name || (teamMode && view.resourceId && teams[0]?.name) ||
       (view.resourceType?typeLabel(view.resourceType):equipment?t("Middelen"):t("Mensen"));
-    const metric=(key,label,value,units=unit)=>`<span>${esc(t(label))} <strong data-testid="dp-metric-${key}">${value==null?esc(t("Onbekend")):number(value)}</strong>${value==null?"":" "+esc(units)}</span>`;
+    const metric=(key,label,value,units=unit)=>`<span>${esc(t(label))} <strong data-testid="dp-metric-${key}">${value==null?esc(t("Onbekend")):number(value)}</strong>${value==null?"":units===t('mensuren')?' <span class="dp-hours-unit">'+esc(units)+'</span>':' '+esc(units)}</span>`;
     const period=periodTitle();
     const planned=total?.planned, selected=total?.selected;
     const filtered=rows.some(row=>row.filtered);
@@ -590,7 +590,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const demand=single?"":`<div class="dp-load-demand">${metric("required","Benodigd",result.requiredHours,t("mensuren"))} · ${metric("unassigned","Nog toe te wijzen",result.unassignedHours,t("mensuren"))}</div>`;
     return `<div class="dp-metrics dp-load" aria-label="${esc(t("Uren per mens of middel"))}">
       ${primary}
-      <div class="dp-load-scope"><b>${esc(scope)}</b> · ${esc(period)}<div>${single||filtered?esc(t("Alle boekingen in deze periode"))+" · ":""}<span class="dp-small">${esc(bookingCount(lastItems.length))}${single?" "+esc(t("zichtbaar")):""}</span></div></div>
+      <div class="dp-load-scope"><b>${esc(scope)}</b><span class="dp-scope-period"> · ${esc(period)}</span><div>${single||filtered?esc(t("Alle boekingen in deze periode"))+" · ":""}<span class="dp-small">${esc(bookingCount(lastItems.length))}${single?" "+esc(t("zichtbaar")):""}</span></div></div>
       <div class="dp-load-meta">${note}${selection}${demand}</div>
       <button type="button" class="dp-btn dp-load-toggle" popovertarget="dp-workload">${esc(t("Werkdruk"))}</button>${warning}
     </div>${workloadPanel(details,conflicts,period)}`;
@@ -648,14 +648,52 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function groupingBar() {
     return `<div class="dp-groupbar" data-group-drop="end"><span>${esc(t("Groepeer op"))}:</span>${view.groups.map(key => `<span class="dp-group-chip" draggable="true" data-group="${key}" tabindex="0" title="${esc(t("Sleep om de volgorde te veranderen. Alt+pijlen werkt ook."))}"><span class="dp-grip" aria-hidden="true">⠿</span>${esc(columnLabel(key))}<button type="button" data-action="remove-group" data-value="${key}" aria-label="${esc(t("Groep verwijderen"))}" ${view.groups.length < 2 ? "disabled" : ""}>×</button></span>`).join(`<span class="dp-chevron" aria-hidden="true">›</span>`)}<select class="dp-select dp-add-group" data-dp="addGroup" aria-label="${esc(t("Groep toevoegen"))}"><option value="">+ ${esc(t("Groeperen"))}</option>${columns.filter(([key]) => groupable.has(key) && !view.groups.includes(key)).map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join("")}</select><div class="dp-grow"></div>${button("Nog in te plannen", "backlog", `aria-pressed="${view.panel === "backlog"}"`)}${button("Mensen kiezen", "people-picker", `aria-pressed="${view.panel === "people"}"`)}${button("Middelen kiezen", "resources-picker", `aria-pressed="${view.panel === "resources"}"`)}</div>`;
   }
+  // Keep the selection across filters and view changes so restoring the
+  // original view restores the selection too. Rows outside the virtual
+  // viewport are still part of the current view, collapsed rows are not.
+  function selectionScope() {
+    const visible = new Set();
+    const mobileListActive = phoneMedia.matches && view.timeAxis !== "left" && view.mobilePresentation !== "planning";
+    if (view.layout === "split" || (view.layout === "board" && !mobileListActive)) {
+      for (const row of lastRows) for (const item of row.items) {
+        const id=String(item.id);
+        if (selected.has(id)) visible.add(id);
+      }
+    } else if (!["work-stock","work-sequence"].includes(view.layout)) {
+      for (const item of lastItems) {
+        const id=String(item.id);
+        if (selected.has(id)) visible.add(id);
+      }
+    }
+    return [...selected].filter(id => visible.has(id));
+  }
+  function hiddenSelectionWarning() {
+    return lang("De selectie bevat verborgen boekingen. Pas de selectie aan.", "Your selection contains hidden bookings. Adjust the selection.", "Die Auswahl enthält ausgeblendete Buchungen. Auswahl anpassen.");
+  }
   function selectionBar() {
     const items = allItems.filter(item => selected.has(String(item.id)));
     const editable = items.every(canEdit);
     const ids = items.map(item => String(item.id));
     if (!ids.length && !CP()?.canEdit?.()) return "";
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
+    const visible = selectionScope(), hidden = ids.length - visible.length;
+    let first="", last="";
+    for (const {date} of items) {
+      if (date && (!first || date < first)) first=date;
+      if (date && date > last) last=date;
+    }
+    const dateLabel = day => formatDate(day, {month:"short",year:"numeric"});
+    const period = !first ? "" : first === last ? dateLabel(first) : dateLabel(first) + " – " + dateLabel(last);
+    const info = `<strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>`;
+    const range = `<span class="dp-selection-range">${esc(period)}</span>`;
+    const bar = `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}">`;
+    if (hidden) {
+      const count = `${hidden} ${lang("verborgen", "hidden", "ausgeblendet")} · ${visible.length} ${lang("zichtbaar", "visible", "sichtbar")}`;
+      const keep = visible.length ? button(lang("Alleen zichtbare behouden", "Keep visible only", "Nur sichtbare behalten"), "keep-visible") : "";
+      return bar + `<span role="status" class="dp-selection-hidden">${esc(count)}</span>` + info + range + keep + button("Selectie opheffen", "clear-selection") + "</div>";
+    }
     const editableSelection=editable&&items.every(item=>!item.locked);
-    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch")+button("Naar ander project", "transfer") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${editable&&dialogs()?.canShare?.(items)?button("Delen / uitnodigen", "share"):""}${button("Selectie afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
+    return bar + info + range + `${editable ? button("Bewerken / verplaatsen", "batch")+button("Naar ander project", "transfer") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${editable&&dialogs()?.canShare?.(items)?button("Delen / uitnodigen", "share"):""}${button("Selectie afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
   function groupValues(item, key) {
     if (key === "project") return [{ id: String(item.projectId || "none"), name: projectName(item.projectId) }];
@@ -781,27 +819,29 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (start < 0 || end > 1440 || end <= start) next.shiftError = t("De eindtijd moet na de begintijd liggen, binnen dezelfde dag.");
     return next;
   }
-  function clusterItems(items) {
-    if (view.scale === "detail") return items.map(item => ({ items: [item], start: item.date, end: item.date, minuteStart: minutes(item.startTime), minuteEnd: minutes(item.endTime) }));
-    const groups = new Map();
-    for (const item of items) { const key = JSON.stringify([item.projectId, item.rangeRootId || (item.carriedFromId ? item.id : item.ganttTaskId || item.title || item.id), !!item.rangeRootId]); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); }
-    const clusters = [];
-    for (const group of groups.values()) { group.sort((a, b) => a.date.localeCompare(b.date)); let current = null; for (const item of group) { if (!current || !item.rangeRootId && dayDiff(item.date, current.end) > 3) { current = { items: [], start: item.date, end: item.date }; clusters.push(current); } current.items.push(item); current.end = item.date; } }
-    return clusters;
-  }
   function projectWeek() {
     return view.layout==="board" && view.timeAxis==="top" && view.lens==="work" &&
       view.groups.length===1 && view.groups[0]==="project" && view.scale==="day" && (view.datedPeriod==="week" || view.periodDays===7);
   }
-  // An ordinary entry represents a single day. Only an explicit range may
-  // connect separate dates in this presentation, never a repeated work title.
-  function projectWeekEntries(items) {
-    const linked=[],entries=[];
+  // A repeated title or shared Gantt task does not link day bookings.
+  // Keep only ranges made by stretching a bar together for resizing.
+  function clusterItems(items) {
+    if (view.scale === "detail") return items.map(item => ({ items: [item], start: item.date, end: item.date, minuteStart: minutes(item.startTime), minuteEnd: minutes(item.endTime) }));
+    const ranges=new Map(),entries=[];
     for(const item of items){
-      if(item.rangeRootId)linked.push(item);
-      else entries.push({items:[item],start:item.date,end:item.date});
+      const key=item.rangeRootId && JSON.stringify([item.projectId,item.rangeRootId]);
+      let entry=key && ranges.get(key);
+      if(!entry) {
+        entry={items:[],start:item.date,end:item.date};
+        entries.push(entry);
+        if(key) ranges.set(key,entry);
+      }
+      entry.items.push(item);
+      if(item.date<entry.start)entry.start=item.date;
+      if(item.date>entry.end)entry.end=item.date;
     }
-    return entries.concat(clusterItems(linked)).sort((a,b)=>a.start.localeCompare(b.start)||
+    for (const range of ranges.values()) range.items.sort((a,b)=>a.date.localeCompare(b.date));
+    return entries.sort((a,b)=>a.start.localeCompare(b.start)||
       String(a.items[0].startTime||"24:00").localeCompare(String(b.items[0].startTime||"24:00")));
   }
   const shortHour=()=>({de:"Std.",en:"h"}[L.get?.()]||"u");
@@ -837,7 +877,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const vertical=view.timeAxis==="left", laneWidth=view.cardSize==="small"?190:view.cardSize==="large"?280:220;
     const laneHeight=view.cardSize==='small'?36:view.cardSize==='large'?68:49;
     const stacked=projectWeek();
-    const clusters = stacked ? projectWeekEntries(row.items) : clusterItems(row.items), lanes = [], bars = [];
+    const clusters = clusterItems(row.items), lanes = [], bars = [];
     for (const cluster of clusters) {
       let start = axisX(cluster.start, cluster.minuteStart), end = axisX(view.scale === "detail" ? cluster.end : addDays(cluster.end, 1), cluster.minuteEnd);
       const unscheduled = view.scale === "detail" && (cluster.minuteStart == null || cluster.minuteEnd == null || cluster.minuteEnd <= cluster.minuteStart);
@@ -847,7 +887,12 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       }
       const x = Math.max(0, start), right = Math.min(1, end);
       if (right <= 0 || x >= 1) continue;
-      let lane = lanes.findIndex(stop => stop <= x); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = stacked ? right : right + 0.003;
+      // Compressed scales use a minimum clickable width. Do not mask a
+      // separate booking in the next date cell with that enlarged target.
+      const stop=Math.max(right,x+(vertical?26:30)/lastRange.minWidth);
+      let lane = lanes.findIndex(boundary => boundary <= x+1e-10);
+      if (lane < 0) lane = lanes.length;
+      lanes[lane] = view.scale === "detail" ? stop + .003 : stop;
       const item = cluster.items[0], ids = cluster.items.map(a => String(a.id)), isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
       const title = view.lens === "work" ? item.title || t("Los werkpakket") : `${projectName(item.projectId)} / ${item.title || t("Los werkpakket")}`;
       const hint = unscheduled ? `${t("Tijd instellen")} · ${number(item.hours)} ${t("mensuren")}` : view.scale === "detail" ? `${item.startTime}–${item.endTime} · ${employeeIds(item).map(resourceName).join(", ") || t("Geen medewerker")}${resourceIds(item).length ? ` · ${resourceIds(item).map(resourceName).join(", ")}` : ""}` : `${formatDate(cluster.start, { month: "short" })} – ${formatDate(cluster.end, { month: "short" })} · ${bookingCount(cluster.items.length)}`;
@@ -913,7 +958,11 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     ].join(", ")||"—";
     if (key === "resources") return resourceIds(item).map(resourceLabel).join(", ") || "—";
     if (key === "date") return `${formatDate(item.date, { month: "short", year: "numeric" })} · W${pad(week(item.date).week)}`;
-    if (key === "time") return item.startTime && item.endTime ? `${item.startTime}–${item.endTime}` : t("Tijd instellen");
+    if (key === "time") {
+      if(!item.startTime||!item.endTime)return t("Tijd instellen");
+      const pause=M().bookingBreak(item);
+      return item.startTime+"–"+item.endTime+(pause?" · "+t("Pauze")+" "+M().timeString(pause.start)+"–"+M().timeString(pause.end):"");
+    }
     if (key === "hours") return number(item.hours);
     if (key === "status") return (snapshot?.issues || issues)(item).join(" · ") || t(item.releaseStatus === "released" ? "Vrijgegeven" : "Gepland");
     return "";
@@ -1154,7 +1203,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         const classicLines=view.classicLines.map(row=>row.id===id?{...row,values}:row);
         if(saveOrder({classicLines}))close();else error.textContent=t("De persoonlijke indeling is vol. Verwijder eerst oude regels.");
       }}];
-    W.UI.openModal({title:t("Vrije regel bewerken")+" · "+formatDate(day),contentEl:form,actions});
+    W.UI.openModal({title:t("Vrije regel bewerken")+" · "+formatDate(day),contentEl:form,actions,onClose:()=>stopDraft?.()});
+    const stopDraft=W.parent?.CWSFormDrafts?.watch(form,{type:"personal-line",day,id});
   }
   function classicLineHTML(line){
     const controls=rowGripper()+'<button type="button" class="dp-link" data-action="classic-line" data-id="'+esc(line.id)+'" aria-label="'+esc(t("Vrije regel bewerken"))+'">✎</button> ';
@@ -1581,7 +1631,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     try { return JSON.parse(element.dataset.assignmentIds || "[]").map(String); } catch (_) { return element.dataset.assignmentId ? [String(element.dataset.assignmentId)] : []; }
   }
   function getItems(ids) { const set = new Set(ids.map(String)); return M().list(appState()).filter(item => set.has(String(item.id))); }
-  // Keep the selection for exports, but never drag or remove a filtered-out booking.
+  // Never drag or remove a filtered-out booking.
   function selectedOr(ids) {
     if (!ids.some(id => selected.has(id))) return ids;
     const visible = new Set(visibleSelectionRows().flatMap(getIds));
@@ -1621,10 +1671,58 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     updateSelectionDOM();
   }
   function closeContext() { contextNode?.remove(); contextNode = null; }
-  function showContext(element, x, y, trigger = element) {
+  // A range can span weekends, a hidden day or two records on the same
+  // date. For a single-day action, resolve a unique calendar hit or ask
+  // which booking was meant. Keyboard and menu buttons have no hit date.
+  function withDayBooking(block, action, point) {
+    const ids = getIds(block);
+    if (!ids.length) return;
+    if (ids.length === 1) return action(ids[0]);
+    const items = getItems(ids).sort((a,b) => a.date.localeCompare(b.date));
+    const track = block.closest(".dp-track");
+    if (track && point && view.scale === "day") {
+      const {date} = pointOnTrack(track, point.clientX, point.clientY);
+      const hits = items.filter(item => item.date === date);
+      if (hits.length === 1) return action(String(hits[0].id));
+    }
+    const label = lang("Kies een dagboeking", "Choose a daily assignment", "Tageseinsatz auswählen");
+    const list = document.createElement("div");
+    list.className = "dp-form-grid";
+    list.dataset.testid = "dp-day-choice";
+    const modal = W.UI.openModal({title:label,contentEl:list,actions:[{label:t("Annuleren")}]});
+    for (const item of items) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "btn";
+      option.dataset.dayChoice = item.date;
+      option.textContent = [formatDate(item.date,{weekday:"short",month:"short",year:"numeric"}),
+        item.startTime && item.endTime ? item.startTime+"–"+item.endTime : effortLabel(item.hours),
+        item.title,employeeIds(item).map(resourceName).join(", ")].filter(Boolean).join(" · ");
+      option.onclick = () => {
+        modal.close();
+        // The modal restores the old focus on the next frame. Move focus
+        // to the chosen editor/menu only after that restoration has run.
+        requestAnimationFrame(() => {
+          if (!block.isConnected || getItems([item.id])[0]?.date !== item.date)
+            return notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."), true);
+          action(String(item.id));
+        });
+      };
+      list.append(option);
+    }
+    requestAnimationFrame(() => { if (list.isConnected) list.firstElementChild?.focus(); });
+  }
+  function openBooking(block, point) {
+    return withDayBooking(block, assignmentId => invoke("openAssignment", {assignmentId}), point);
+  }
+  function showContext(element, x, y, trigger = element, point = null, dayId = "") {
     closeContext();
     const info=orderInfo(element);
-    const ids = selectedOr(getIds(element)), items = getItems(ids), editable = items.length && items.every(canEdit);
+    const blockIds = getIds(element);
+    if (!dayId && blockIds.length > 1 && element.matches(".dp-block")) {
+      return withDayBooking(element, id => showContext(element, x, y, trigger, null, id), point);
+    }
+    const ids = dayId ? [dayId] : selectedOr(blockIds), items = getItems(ids), editable = items.length && items.every(canEdit);
     if(!info&&!ids.length)return;
     if(ids.length){selected = new Set(ids); updateSelectionDOM();}
     contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
@@ -1634,7 +1732,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const menuActions=bookingActions.slice();
     menuActions.splice(editable?menuActions.length-1:menuActions.length,0,...orderActions(info));
     const heading=ids.length?bookingCount(ids.length):t(info?.horizontal?"Kolomvolgorde veranderen":"Rijvolgorde veranderen");
-    contextNode.innerHTML = `<strong>${esc(heading)}</strong>` + menuActions.map(([key,label,disabled])=>
+    const day = dayId && items[0] ? formatDate(items[0].date,{month:"short",year:"numeric"}) : "";
+    contextNode.innerHTML = `<strong>${esc(heading)}</strong>` + (day ? `<span>${esc(day)}</span>` : "") + menuActions.map(([key,label,disabled])=>
       `<button type="button" role="menuitem" data-context-action="${key}" ${disabled?"disabled":""}>${esc(t(label))}</button>`).join("");
     document.body.append(contextNode);
     contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
@@ -1652,8 +1751,9 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       const action = event.target.closest("[data-context-action]")?.dataset.contextAction; if (!action) return;
       closeContext();
       if(action.startsWith("order-")||action.startsWith("line-"))return orderAction(info,action);
+      if (!element.isConnected) return notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."), true);
       selected = new Set(ids);
-      if (action === "details") return invoke("openDetails", ids[0]);
+      if (action === "details") return invoke("openDetails", dayId || blockIds[0]);
       if (action === "edit") return invoke("openAssignment", { assignmentId: ids[0] });
       if (action === "split") return invoke("openSplit", items[0]);
       if (action === "move") return invoke("openBatch", ids);
@@ -1929,6 +2029,12 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if (action === "my-planning") {setState({myPlanning:!view.myPlanning,projectId:"",resourceId:"",resourceType:"",query:"",status:"all",freeOnly:false,lens:"work",groups:["project","activity"],layout:"board"});if(view.myPlanning&&!myResourceIds().length)notify(t("Je account is nog niet gekoppeld aan een medewerker. Vraag de beheerder om de koppeling te controleren."));return;}
       if(action==="print"&&["work-stock","work-sequence"].includes(view.layout))return W.CWSPlanboardWork.print();
       if(action==="export-csv"&&["work-stock","work-sequence"].includes(view.layout))return W.CWSPlanboardWork.exportCsv();
+      if (action === "keep-visible") {
+        selected = new Set(selectionScope()); lastSelected = ""; selectionAnchor = null;
+        return updateSelectionDOM();
+      }
+      if (["batch","transfer","repeat-series","sequence","simulate-move","print-selection","share"].includes(action) &&
+          selectionScope().length !== selected.size) return notify(hiddenSelectionWarning(), true);
       if (action === "print" || action === "print-selection") return R02()?.advanced.has(view.layout) ? R02().print(r02Context(),action === "print-selection" ? [...selected] : null) : invoke("print", action === "print-selection" ? [...selected] : null);
       if(action==="smart-import")return (W.CWSSmartImport||W.parent?.CWSSmartImport)?.open();
       if (action === "export-csv") return exportCSV();
@@ -1950,7 +2056,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       }
       if (action === "pick-assign") { const payload = JSON.parse(target.closest("[data-payload]").dataset.payload); return applyPayload(payload); }
       if (action === "details" && block && (event.ctrlKey || event.metaKey || event.shiftKey)) return select(getIds(block), event);
-      if (action === "details" || action === "edit-assignment") return invoke(action === "details" ? "openDetails" : "openAssignment", action === "details" ? getIds(block)[0] : { assignmentId: getIds(block)[0] });
+      if (action === "details") return withDayBooking(block, id => invoke("openDetails", id));
+      if (action === "edit-assignment") return openBooking(block);
       if (action === "block-menu") return showContext(block, event.clientX || actionNode.getBoundingClientRect().left, event.clientY || actionNode.getBoundingClientRect().bottom, actionNode);
       const checkbox = target.closest("[data-select-id]");
       if (checkbox) return select(block ? getIds(block) : [checkbox.dataset.selectId], event, checkbox.checked);
@@ -2016,7 +2123,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       const free=event.target.closest("[data-free-cell]");
       if(free)return editClassicCell(free);
       const block = event.target.closest("[data-assignment-id]");
-      if (block) return invoke("openAssignment", { assignmentId: getIds(block)[0] });
+      if (block) return openBooking(block, event);
       const resourceRow = event.target.closest(".dp-row-label")?.closest("[data-resource-id]");
       if (resourceRow && !resourceRow.dataset.resourceId) {
         const row = lastRows.find(value=>value.key===resourceRow.dataset.rowKey);
@@ -2037,7 +2144,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     el.oncontextmenu = event => {
       if(view.layout==="monitor")return;
       const node=event.target.closest("[data-assignment-id],[data-classic-line],[data-column],[data-group],[data-weekday],[data-row-drag],.dp-row-label,.dp-group-row");
-      if(node&&(node.dataset.assignmentId||CP()?.canEdit?.())){event.preventDefault();showContext(node,event.clientX,event.clientY);}
+      if(node&&(node.dataset.assignmentId||CP()?.canEdit?.())){event.preventDefault();showContext(node,event.clientX,event.clientY,node,event);}
     };
     el.onkeydown = event => {
       if (event.key==="Escape" && moreOpen && event.target.closest(".dp-header") && !event.defaultPrevented) {
@@ -2130,7 +2237,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (left && ["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); return setState({ leftWidth: view.leftWidth + (event.key === "ArrowLeft" ? -20 : 20) }); }
     if (!block || target.closest("button")) return;
     if (event.key === "Delete") { event.preventDefault(); return removeAssignments(selectedOr(getIds(block))); }
-    if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); return invoke("openAssignment", { assignmentId: getIds(block)[0] }); }
+    if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); return openBooking(block); }
     if (event.key === " ") { event.preventDefault(); return select(getIds(block), { ctrlKey: true }); }
     if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { event.preventDefault(); const box = block.getBoundingClientRect(); return showContext(block, box.left, box.bottom); }
     if (event.altKey && !event.shiftKey && (W.CWSPlanboardAxes?.vertical(block)?["ArrowUp","ArrowDown"]:["ArrowLeft","ArrowRight"]).includes(event.key)) {
@@ -2235,6 +2342,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const assigned = (items, name) => ({kind:"commit", items, name, reason:"dayplanning_resource_assigned", message:t("Inzet toegevoegd aan werkpakket")});
     const scheduled = (item, name, reason) => ({kind:"commit", items:[item], name, reason, message:t("Werk ingepland")});
     const block = target?.closest?.("[data-assignment-id]");
+    if (!block && selected.size && (payload.kind === "crew" || payload.kind === "resource" && !target)
+        && selectionScope().length !== selected.size) return {kind:"error",message:hiddenSelectionWarning()};
     if(["projects","resources"].includes(payload.kind)){
       if(!CP()?.canEdit?.() || !Array.isArray(payload.ids))return;
       const ids=[...new Set(payload.ids.map(String))];

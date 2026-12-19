@@ -285,17 +285,17 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r08-final"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261219-r09-01"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261218-r04-final"></script>
 <link rel="stylesheet" href="../css/dayplanning-dialogs.css?v=20261213-upgrade-r02">
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script src="../js/core/dayplanning_locale.js?v=20261219-r08-final"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261219-r09-01"></script>
 <script src="../js/core/activity-details-model.js?v=20261219-r10"></script>
-<script src="../js/core/dayplanning_model.js?v=20261219-r08-final"></script>
-<script src="../js/core/dayplanning_dialogs.js?v=20261219-r08-final"></script>
+<script src="../js/core/dayplanning_model.js?v=20261219-r09-01"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261219-r09-01"></script>
 <script src="../js/core/sector-templates.js?v=20261216-revision-login-templates"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};

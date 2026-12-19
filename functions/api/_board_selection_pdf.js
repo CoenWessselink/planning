@@ -1,6 +1,7 @@
 import {pdfLayout,writeCwsPages,supportsInvoiceText} from './_billing_pdf.js';
 import {httpError} from './_validation.js';
 import {currentActor,enabledRecipient} from './_planboard_revision_mail.js';
+import {workboardDay} from './_workboard_publication.js';
 
 const labels={
   nl:['nl-NL','Planbord','Pagina','Regel','Zichtbare selectie','Kolommen','Vervolg'],
@@ -19,8 +20,9 @@ export function selectionPdf(doc,{name,sequence,version,createdAt,period,lang,ki
   const [locale,title,pageLabel,rowLabel,visible,colLabel,continued]=labels[lang]||labels.nl;
   const pages=[],width=1191,height=842,left=34,space=width-2*left-45;
   const navy='0.066 0.145 0.231',blue='0.09 0.42 0.91',grey='0.29 0.39 0.5';
-  const rev='R'+String(sequence).padStart(2,'0'),range=period?period.start+' – '+period.end:visible;
-  const date=createdAt.slice(0,10);
+  const day=value=>kind==='gantt'?value:workboardDay(value,lang);
+  const rev='R'+String(sequence).padStart(2,'0'),range=period?day(period.start)+' – '+day(period.end):visible;
+  const date=day(createdAt.slice(0,10));
   let page,y;
   function text(x,top,value,size=10,bold=false,color=navy) {
     page.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf '+color+' rg 1 0 0 1 '+x+' '+(height-top)+' Tm <'+
