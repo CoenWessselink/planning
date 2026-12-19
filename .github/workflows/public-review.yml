@@ -1,4 +1,4 @@
-name: CWS Planning domain health
+name: CWS public website and domain checks
 on:
   push:
     branches: [codex/controle-productie-20261219]
@@ -16,7 +16,24 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24.24.0'
+      - name: Check published content, HTTPS and canonicals on the three independent sites
+        run: |
+          node --input-type=module <<'JS'
+          const expected = {"https://joannebusscherpedicure.nl/contact/":"Uw route naar de praktijk in Borne","https://joannebusscherpedicure.nl/behandelingen/":"Twijfelt u over een deelbehandeling?","https://joannebusscherpedicure.nl/eerste-afspraak/":"Wanneer staat uw afspraak vast?","https://joannebusscherpedicure.nl/tarieven/":"Welke prijs en tijd gelden voor uw bezoek?","https://joannebusscherpedicure.nl/pedicure-nabij-almelo/":"Vanuit Almelo naar Joanne Busscher Pedicure in Borne? Bekijk d","https://joannebusscherpedicure.nl/pedicure-nabij-hengelo/":"Plan uw pedicureafspraak in Borne vanuit Hengelo (Overijssel).","https://weldinspectpro.com/weld-inspection-software":"Which beam does the photo of weld L-27 belong to?","https://weldinspectpro.com/nl/lasinspectie-software":"Bij welke ligger hoort de foto van las L-27?","https://weldinspectpro.com/de/weld-inspection-software":"Zu welchem Träger gehört das Foto von Schweißnaht L-27?","https://weldinspectpro.com/en-1090-software":"Which weld records need review after a drawing change?","https://weldinspectpro.com/nl/en-1090-software":"Welke lasgegevens vragen aandacht na een tekeningwijziging?","https://weldinspectpro.com/de/en-1090-software":"Welche Nahtdaten sind von einer Zeichnungsänderung betroffen?","https://weldinspectpro.com/ce-dossier-software":"How do you track a missing material certificate?","https://weldinspectpro.com/nl/ce-dossier-software":"Hoe volg je een ontbrekend materiaalcertificaat op?","https://weldinspectpro.com/de/ce-dossier-software":"Wie lässt sich ein fehlendes Werkstoffzeugnis nachverfolgen?","https://www.cws-material.nl/sectoren/staalbouw/":"Hoe boek je staal uit twee charges op één project?"};
+          for (const [url, headline] of Object.entries(expected)) {
+            try {
+              const res=await fetch(url, {redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'cache-control':'no-cache'}});
+              const body=await res.text();
+              const canonical=(body.match(/<link\b[^>]*\brel=["']canonical["'][^>]*>/i)||[''])[0].includes('href="'+url+'"');
+              const found=body.normalize().includes(headline.normalize());
+              const ok=res.status===200 && canonical && found;
+              console.log('Content', new URL(url).hostname, new URL(url).pathname, res.status, 'canonical',canonical,'R06',found);
+              if(!ok) process.exitCode=1;
+            }catch(e){console.log('Content error',url,e.cause?.code||e.name);process.exitCode=1;}
+          }
+          JS
       - name: Verify the public domain registrations, nameservers and HTTPS identities
+        if: always()
         run: |
           node --input-type=module <<'JS'
           import {resolveNs,resolve4} from 'node:dns/promises';
