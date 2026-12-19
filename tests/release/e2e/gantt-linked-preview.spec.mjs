@@ -22,22 +22,29 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   const bar = frame.locator('.bar[data-id="ST-DEMO-1-T3"]');
   const panel = frame.locator("#linkedPreview");
   const schedule = () => page.evaluate(() => window.CWS.getState().ganttV2.byProject["ST-DEMO-1"].sched);
+  await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
   await expect(bar).toBeVisible();
+  await bar.evaluate(async element => { await element.ownerDocument.fonts.ready; });
   const initial = await schedule();
-  // The initial demo render and Undo can replace the visible bar before
-  // Playwright measures it. Wait for the new target before moving the mouse.
+  // The demo banner and progress summary can leave T3 below the scroll pane.
+  // A bounding box alone does not mean the centre can receive a pointer event.
+  // Use the real target again after Undo, which can replace the whole bar.
   async function measure(target) {
-    let box;
-    await expect.poll(async () => {
-      box = await target.boundingBox();
-      return Boolean(box && box.width > 0 && box.height > 0);
-    }).toBe(true);
-    return box;
+    await target.hover();
+    await expect(target).toBeInViewport();
+    await expect.poll(() => target.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(element.ownerDocument.elementFromPoint(
+        box.left + box.width/2, box.top + box.height/2
+      ));
+    })).toBe(true);
+    return target.boundingBox();
   }
   const day = (await measure(bar)).width / 5;
   async function hold(target, delta) {
     const {x,y,width,height} = await measure(target);
     await page.mouse.move(x+width/2,y+height/2);
+    await expect.poll(() => target.evaluate(element => element.matches(":hover"))).toBe(true);
     await page.mouse.down();
     await page.mouse.move(x+width/2+delta,y+height/2,{steps:9});
     await expect(panel).toBeVisible();
