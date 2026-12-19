@@ -1,0 +1,53 @@
+/* Each page owns one fixed, inert list of same-origin dependencies and its entry point. */
+(() => {
+  'use strict';
+  const assets = document.getElementById('cws-on-demand');
+  const name = assets.dataset.api;
+  if (!['CWSBoardGrid', 'CWSSmartImport'].includes(name) || window[name]) return;
+  const scripts = [...assets.content.querySelectorAll('script[src]')];
+  const entry = scripts.pop();
+  const button = name === 'CWSSmartImport' && document.getElementById('workspaceImport');
+  const loaded = new Map();
+  const failure = 'Laden mislukt. Probeer het opnieuw.';
+  window.CWSLocale?.register({[failure]:{en:'Loading failed. Try again.',de:'Laden fehlgeschlagen. Bitte erneut versuchen.'}});
+  function load(item) {
+    if (loaded.has(item)) return loaded.get(item);
+    const url = new URL(item.getAttribute('src'), document.baseURI);
+    if (url.origin !== location.origin) throw new Error('Invalid asset origin');
+    const pending = new Promise((resolve,reject) => {
+      const script = document.createElement('script');
+      script.async = false; // parallel downloads, execution in template order
+      script.src = url.href;
+      script.onload = () => resolve();
+      script.onerror = () => { script.remove(); loaded.delete(item); reject(new Error('Asset unavailable')); };
+      document.head.appendChild(script);
+    });
+    loaded.set(item,pending);
+    return pending;
+  }
+  let pending;
+  function launch(method,args) {
+    if (pending) return pending;
+    const context = window.CWSCompany || window.parent.CWSCompany;
+    const company = context?.get?.()?.companyId;
+    const frame = window.frameElement;
+    pending = (async () => {
+      try {
+        await Promise.all(scripts.map(load));
+        await load(entry);
+        if (window[name] === proxy) { loaded.delete(entry); throw new Error('Missing entry point'); }
+        if (button) button.removeEventListener('click',proxy.open);
+      } catch {
+        window.alert(window.CWSLocale?.t(failure) || failure);
+        return;
+      }
+      if (frame && frame.contentWindow !== window || context?.get?.()?.companyId !== company) return;
+      return window[name][method](...args);
+    })().finally(() => { pending = null; });
+    return pending;
+  }
+  const proxy = { open: (...args) => launch('open',args) };
+  if (name === 'CWSSmartImport') proxy.undo = (...args) => launch('undo',args);
+  window[name] = proxy;
+  if (button) button.addEventListener('click',proxy.open);
+})();

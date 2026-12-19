@@ -1,0 +1,57 @@
+import {test,expect} from '@playwright/test';
+import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
+const ADMIN='local-admin@cws.test';
+const auth=(baseURL,id='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':ADMIN,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
+async function open({page,context,request,baseURL},lang="nl"){
+  const created=await request.post('/api/platform',{headers:auth(baseURL),data:{name:'R10 acceptance '+crypto.randomUUID(),ownerEmail:ADMIN,status:'active'}});
+  expect(created.status(),await created.text()).toBe(201);const company=(await created.json()).company;
+  const previous=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)});
+  const seed=await request.put('/api/state',{headers:auth(baseURL,company.id),data:{baseVersion:Number(previous.headers()['x-cws-version']),state:dayPlanningB0()}});
+  expect(seed.ok(),await seed.text()).toBe(true);
+  expect((await context.request.post('/api/companies',{headers:auth(baseURL),data:{action:'select',companyId:company.id}})).ok()).toBe(true);
+  await page.goto('/index.html?app=capaciteit-dagplanning&lang='+lang);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  const f=page.frameLocator('#appFrame');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await page.waitForFunction(()=>CWS.getState().meta.v78PostBootIntegrityReason==='after-app-ready');
+  return {f,company};
+}
+
+test('A24 Dutch board loads only the active view and handles consecutive requests once',async({page,context,baseURL,request})=>{
+  const paths=[];
+  page.on('request',req=>paths.push(new URL(req.url()).pathname));
+  const {f}=await open({page,context,request,baseURL});
+  expect(paths.filter(path=>path==='/api/companies')).toHaveLength(1);
+  for (const asset of ['dayplanning_locale','smart-import','smart-import-images','planboard-grid','planboard-excel']) {
+    expect(paths).not.toContain('/js/core/'+asset+'.js');
+  }
+  await f.locator('body').evaluate(()=>Promise.all([CWSBoardGrid.open(),CWSBoardGrid.open()]));
+  await expect(f.locator('.cws-board-editor[open]')).toHaveCount(1);
+  expect(paths.filter(path=>path==='/js/core/planboard-grid.js')).toHaveLength(1);
+  await f.locator('.cws-board-editor [data-act="close"]').click();
+  await page.evaluate(()=>Promise.all([CWSSmartImport.open(),CWSSmartImport.open()]));
+  await expect(page.locator('.cws-smart-import[open]')).toHaveCount(1);
+  expect(paths.filter(path=>path==='/js/core/smart-import.js')).toHaveLength(1);
+  await page.locator('[data-si-close]').first().click();
+  await page.evaluate(()=>document.getElementById('workspaceImport').click());
+  await expect(page.locator('.cws-smart-import[open]')).toHaveCount(1);
+});
+
+test('A24 editor retries a failed dependency before opening',async({page,context,request,baseURL})=>{
+  const {f}=await open({page,context,request,baseURL});
+  const messages=[];
+  page.on('dialog',async alert=>{messages.push(alert.message());await alert.accept();});
+  await page.route('**/planboard-excel.js?*',route=>route.abort(),{times:1});
+  await f.locator('body').evaluate(()=>CWSBoardGrid.open());
+  expect(messages).toEqual(['Laden mislukt. Probeer het opnieuw.']);
+  await expect(f.locator('.cws-board-editor')).toHaveCount(0);
+  await f.locator('body').evaluate(()=>CWSBoardGrid.open());
+  await expect(f.locator('.cws-board-editor[open]')).toHaveCount(1);
+  expect(await f.locator('body').evaluate(()=>typeof CWSBoardExcel.open)).toBe('function');
+});
+
+for (const [lang,translation] of [['de','Plantafelansicht'],['en','Board view']]) {
+  test('A24 board dictionaries register before '+lang+' rendering',async({page,context,baseURL,request})=>{
+    const {f}=await open({page,context,request,baseURL},lang);
+    expect(await page.evaluate(()=>CWSLocale.t('Planbordweergave'))).toBe(translation);
+    expect(await f.locator('body').evaluate(()=>CWSLocale.t('Planbordweergave'))).toBe(translation);
+  });
+}
