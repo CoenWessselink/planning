@@ -5,8 +5,8 @@ import {handoffPlanning} from '../helpers/activity-handoff-fixture.mjs';
 test('the four departments explicitly release and finish each task in order after the board blocks a premature start',async({page,context,request,baseURL})=>{
  test.setTimeout(100000);
  await page.setViewportSize({width:1600,height:1100});
- const email='local-admin@cws.test',headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email};
- const created=await request.post('/api/platform',{headers,data:{name:'Overdracht '+crypto.randomUUID(),ownerEmail:email,status:'active'}});
+ const email='handoff-'+crypto.randomUUID()+'@cws.test',headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email};
+ const created=await request.post('/api/platform',{headers:{...headers,'X-CWS-Local-User-Email':'local-admin@cws.test'},data:{name:'Overdracht '+crypto.randomUUID(),ownerEmail:email,status:'active'}});
  expect(created.status(),await created.text()).toBe(201);
  const {id}= (await created.json()).company;
  const scoped={...headers,'X-CWS-Company':id,Cookie:'cws_company='+id};
@@ -16,6 +16,7 @@ test('the four departments explicitly release and finish each task in order afte
  state.resources.byId.JAN.planningCertificates=[{name:'Lasbevoegdheid',validUntil:'2026-12-07'}];
  const seeded=await request.put('/api/state',{headers:scoped,data:{state,baseVersion:Number((await read()).headers()['x-cws-version'])}});
  expect(seeded.ok(),await seeded.text()).toBe(true);
+ await context.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
  expect((await context.request.post('/api/companies',{headers,data:{action:'select',companyId:id}})).ok()).toBe(true);
  await page.goto('/index.html?app=capaciteit-dagplanning&lang=nl');
  const frame=page.frameLocator('#appFrame'),drawer=frame.getByTestId('dp-assignment-dialog');

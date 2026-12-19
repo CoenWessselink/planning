@@ -105,3 +105,6 @@
 @media screen and (max-width:760px) {
   #cpRoot .dp-board[data-time-axis=left] .dp-header.dp-r10:not(.more-open) .dp-toolbar.dp-primary-dates{display:none!important}
 }
+@media screen and (max-width:767px){
+  #cpRoot .dp-header.dp-r10 .dp-toolbar .dp-lenses .dp-btn {flex:1 0 max-content;min-width:min-content}
+}

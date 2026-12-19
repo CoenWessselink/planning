@@ -9,7 +9,7 @@ for(const [product,brand] of Object.entries(contract.brands)){
       const opts={details:{Project:'Hal <Klant>',Access:'Read only'},expires:'17 December 2026 12:00 UTC',...(coded?{code:'01234567'}:{url:'https://'+brand.hosts[0]+'/'} )};
       const {html,text,subject}=productEventMail(product,name,opts);
       assert.ok(html.includes('<html lang="en">'));if(product==='planning'){
-        assert.doesNotMatch(html,/<img\b|\bsrc=|width="560"|\[if mso\]/i);
+        assert.doesNotMatch(html,/<img\b|\bsrc=|width="560"|max-width:560px|\[if mso\]/i);
         assert.match(html,/>CWS<\/td>/);assert.match(html,/>Planning<\/td>/);
         assert.match(html,/width="100%"/);
       }else assert.ok(html.includes(brand.logo));

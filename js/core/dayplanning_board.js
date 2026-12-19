@@ -480,6 +480,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         ${edit?button("+ Inplannen","add-assignment","","primary"):""}
         ${canPublishBoard()?button("Delen en revisies", "publish-board"):""}
         ${button("Afdrukken", "print", "data-print-current")}
+        ${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}
         <button class="dp-btn" type="button" data-action="more-r05" aria-controls="dpMoreActions" aria-expanded="${moreOpen}">${esc(t("Meer"))}<span aria-hidden="true">⌄</span></button>
       </div>
       <div class="dp-toolbar dp-primary-dates">
@@ -511,7 +512,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
           ${CP()?.canEdit?.()?button("Importeren","smart-import"):""}${button("CSV","export-csv",`aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}
         </div>
         <div class="dp-toolbar dp-saved-actions">
-          ${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${button("Weergaven beheren", "manage-views")}
+          ${button("Weergave opslaan", "save-view")}${button("Weergaven beheren", "manage-views")}
           ${button("Mijn planning", "my-planning",`aria-pressed="${view.myPlanning}"`)}<select class="dp-select" data-dp="start-view" aria-label="${esc(t("Startindeling"))}"><option value="">${esc(t("Startindeling"))}</option>${[["engineering","Engineering"],["workshop","Werkplaats"],["installation","Montage"],["reset","Standaardweergave herstellen"]].map(([key,label])=>`<option value="${key}">${esc(t(label))}</option>`).join("")}</select>${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select>
         </div>
       </div>

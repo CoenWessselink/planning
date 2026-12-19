@@ -16,7 +16,7 @@ test('Planning mail fits a narrow reading pane without images or media queries',
     for(const html of mails)for(const noMedia of [false,true]){
       // Also exercise a stripped message. No CSS media rule or max-width
       // support is needed for the inline, percentage-based layout.
-      await page.setContent(noMedia?html.replace(/<style>[\s\S]*?<\/style>/,'').replaceAll('max-width:560px;',''):html);
+      await page.setContent(noMedia?html.replace(/<style>[\s\S]*?<\/style>/,'').replaceAll('max-width:35rem;',''):html);
       await expect(page.locator('img')).toHaveCount(0);
       await expect(page.getByText('CWS',{exact:true})).toBeVisible();
       await expect(page.getByText('Planning',{exact:true})).toBeVisible();
