@@ -83,17 +83,26 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.equal(homeSections.length,7,'Focused, concise homepage');
   assert.ok(homeSections[1].includes('data-cws-workflow='),'Workflow directly follows the hero');
   assert.deepEqual([...homeSections[1].matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
-  assert.ok(homeSections[0].includes('11'));
+  assert.ok(homepage.includes('data-home-experience="20261219-r02"'));
+  assert.equal((homeSections[0].match(/role="tab"/g)||[]).length,4);
+  assert.equal((homeSections[0].match(/role="tabpanel"/g)||[]).length,4);
+  assert.ok(homeSections[0].includes('max="32" value="16"'));
   assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
   assert.ok(homeSections[2].includes('data-branch-counts')&&homeSections[2].includes('practice-grid'),'Examples follow the workflow');
-  assert.ok(homeSections[3].includes('data-customer-review="tasche-staalbouw"'),'Approved customer evidence appears early');
+  assert.ok(homeSections[4].includes('data-customer-review="tasche-staalbouw"'),'Approved customer evidence follows the exercise');
+  assert.ok(homeSections[3].includes('data-hx-guide')&&homeSections[3].includes('class="ww-save"'),'Guidance retains the functional workweek exercise');
+  const choices=JSON.parse(homeSections[2].match(/id="hx-choices">([^<]+)/)[1]);
+  assert.equal(choices.length,24);assert.equal(new Set(choices.map(c=>c.id)).size,24);
+  for(const choice of choices){assert.ok(urls.includes(host+choice.example));assert.ok(choice.demo.startsWith('/'+prefix+'demo/'));}
+  const prices=await get(prefix+'tarieven/index.html');
+  for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[5].includes(price));}
   for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
    const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261219-r11';
-   assert.equal(homeSections[1].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the workflow section');
-   assert.ok(homeSections[1].includes('href="'+href+'"')&&homeSections[1].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
+   assert.equal(homeSections[0].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
+   assert.ok(homeSections[0].includes('href="'+href+'"')&&homeSections[0].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }
-  assert.ok(homeSections[1].includes('data-product-view="gantt"'));
-  const example=homeSections[1].match(/<div class="case-plan" data-example-schedule>([\s\S]*?)<\/dialog>/)?.[1];
+  assert.ok(homeSections[0].includes('data-product-view="gantt"'));
+  const example=homeSections[0].match(/<div class="case-plan" data-example-schedule>([\s\S]*?)<\/dialog>/)?.[1];
   assert.ok(example,'The combined example survives homepage simplification');
   assert.equal((example.match(/data-example-project=/g)||[]).length,2);
   assert.equal((example.match(/class="case-track"/g)||[]).length,5);
@@ -105,8 +114,10 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(primary.includes('/inloggen/?next=')&&primary.includes('/demo/'));
   const review=await get(prefix+'functies/'+hubs[language]+'/'+({nl:'klantervaring-tasche-staalbouw',de:'kundenerfahrung-tasche-staalbouw',en:'customer-experience-tasche-staalbouw'}[language])+'/index.html');
   const customerQuote=review.match(/<blockquote><p>([\s\S]*?)<\/p>/)[1];
-  assert.ok(homeSections[3].includes(customerQuote),'Preserve the complete approved quote');
-  assert.doesNotMatch(homeSections[3],/aggregateRating|ratingValue|"@type":"Review"/);
+  assert.ok(homeSections[4].includes(customerQuote),'Preserve the complete approved quote');
+  assert.doesNotMatch(homeSections[4],/aggregateRating|ratingValue|"@type":"Review"/);
+  for(const [route,step,next]of [['modules/projecten/',1,'projectplanning/'],['projectplanning/',2,'capaciteitsplanning/'],['modules/gantt/',2,'capaciteitsplanning/'],['capaciteitsplanning/',3,'modules/planbord/'],['modules/capaciteit/',3,'modules/planbord/'],['modules/planbord/',4,'capaciteitsplanning/']]){const html=await get(prefix+'functies/'+route+'index.html');const journey=html.match(/<aside class="hx-journey"[\s\S]*?<\/aside>/)[0];assert.ok(journey.includes('data-hx-journey="'+step+'"'));assert.ok(journey.includes('href="/'+prefix+'functies/'+next+'"'));}
+  const steel=await get(prefix+'voor-wie/staalbouwer/index.html');assert.ok(steel.includes('data-hx-steel'));assert.ok(steel.includes(customerQuote));assert.ok(steel.includes('/demo/?sector=staalbouwer#werkweek'));
   assert.ok(homepage.includes('href="/'+prefix+'betalen/"'),'Direct purchase stays reachable');
   for(const route of ['demo/','voor-wie/'])assert.ok((await get(prefix+route+'index.html')).includes('data-branch-counts'));
   const hub=prefix+'functies/'+hubs[language]+'/';

@@ -1,9 +1,9 @@
 {
   "/": {
     "nl": {
-      "title": "Online planningssoftware voor bouw en productie | CWS Planning",
-      "description": "Plan projecten, Gantt-taken en afdelingsuren online. Bekijk de samenhang tussen werkvoorbereiding, productie en montage in de CWS-demo.",
-      "h1": "Projectplanning die ruimte maakt voor goed werk.",
+      "title": "Planningssoftware voor bouw en productie | CWS Planning",
+      "description": "Van project naar een haalbare werkplanning. Plan taken in Gantt, controleer capaciteit en verdeel mensen en middelen op het planbord. Probeer CWS 14 dagen.",
+      "h1": "Planningssoftware voor bouw, productie en montage.",
       "scenario": "Van losse Excel-planningen naar één projectoverzicht",
       "steps": [
         "Leg de volgorde van projecten en taken vast voordat u medewerkers indeelt.",
@@ -20,9 +20,9 @@
       ]
     },
     "de": {
-      "title": "Planungssoftware für Bau, Fertigung und Montage | CWS Planning",
-      "description": "Projekte, Gantt-Vorgänge und Abteilungsstunden online planen. Arbeitsvorbereitung, Fertigung und Montage in der CWS-Demo gemeinsam betrachten.",
-      "h1": "Projektplanung für Bau, Fertigung und Montage.",
+      "title": "Planungssoftware für Bau und Fertigung | CWS Planning",
+      "description": "Vom Projekt zum machbaren Arbeitsplan. Vorgänge im Gantt planen, Kapazität prüfen und Menschen und Betriebsmittel auf der Plantafel einsetzen. 14 Tage testen.",
+      "h1": "Planungssoftware für Bau, Fertigung und Montage.",
       "scenario": "Von einzelnen Excel-Plänen zur gemeinsamen Projektübersicht",
       "steps": [
         "Legen Sie die Reihenfolge von Projekten und Vorgängen fest, bevor Sie Personal zuordnen.",
@@ -39,9 +39,9 @@
       ]
     },
     "en": {
-      "title": "Online planning software for construction and production | CWS Planning",
-      "description": "Plan projects, Gantt tasks and department hours online. Explore work preparation, production and installation together in the CWS demo.",
-      "h1": "Project planning that makes room for good work.",
+      "title": "Construction and production scheduling software | CWS Planning",
+      "description": "From project to a feasible work schedule. Schedule tasks in Gantt, check capacity and allocate people and equipment on the planning board. Try CWS for 14 days.",
+      "h1": "Scheduling software for construction and manufacturing.",
       "scenario": "From separate Excel schedules to a shared project overview",
       "steps": [
         "Set the order of projects and tasks before assigning people.",
@@ -278,8 +278,8 @@
   },
   "/functies/modules/gantt/": {
     "nl": {
-      "title": "Gantt planning: taken, balken en afhankelijkheden | CWS Planning",
-      "description": "Plan taken als balken op een tijdlijn. Maak taakvolgorde zichtbaar en controleer de gevolgen van verschuiven voor de rest van het project.",
+      "title": "Gantt gebruiken: taken, balken en afhankelijkheden | CWS Planning",
+      "description": "Leer de Gantt-weergave gebruiken: taken op de tijdlijn, werkvolgorde, afhankelijkheden en een wijziging controleren. Vervolg daarna met de capaciteitscontrole.",
       "h1": "Maak een Gantt-planning met samenhang tussen taken",
       "scenario": "Van balkenplanning naar uitvoerbare werkvolgorde",
       "steps": [
@@ -295,8 +295,8 @@
       ]
     },
     "de": {
-      "title": "Gantt-Planung mit Vorgängen und Abhängigkeiten | CWS Planning",
-      "description": "Vorgänge als Balken auf einer Zeitachse planen. Reihenfolgen sichtbar machen und die Folgen von Verschiebungen für das Projekt prüfen.",
+      "title": "Gantt-Diagramm bedienen: Vorgänge und Abhängigkeiten | CWS Planning",
+      "description": "Gantt-Ansicht kennenlernen: Vorgänge auf der Zeitachse, Reihenfolge, Abhängigkeiten und Änderungen prüfen. Anschließend die verfügbare Kapazität kontrollieren.",
       "h1": "Einen Gantt-Plan mit verknüpften Vorgängen erstellen",
       "scenario": "Vom Balkenplan zur ausführbaren Reihenfolge",
       "steps": [
@@ -312,8 +312,8 @@
       ]
     },
     "en": {
-      "title": "Gantt planning with tasks and dependencies | CWS Planning",
-      "description": "Plan tasks as bars on a timeline. Make sequence visible and check how moving work affects the rest of the project.",
+      "title": "Using Gantt: tasks, timelines and dependencies | CWS Planning",
+      "description": "Learn to use the Gantt view: timeline tasks, work sequence, dependencies and checking a change. Then review available capacity before allocating work.",
       "h1": "Create a Gantt schedule with connected tasks",
       "scenario": "From a bar chart to a workable sequence",
       "steps": [
@@ -437,9 +437,9 @@
   },
   "/voor-wie/staalbouwer/": {
     "nl": {
-      "title": "Planning software voor staalbouw en werkplaats | CWS Planning",
-      "description": "Plan werkvoorbereiding, productie en montage van staalconstructies. Vergelijk projecttaken met beschikbare werkplaatsuren en volg de uitvoering per fase.",
-      "h1": "Staalbouwplanning van engineering tot montage",
+      "title": "Planningssoftware staalbouw: productie en montage | CWS Planning",
+      "description": "Plan staalconstructies van engineering tot montage. Verbind projecttaken, werkplaatsuren en ploegen. Bekijk het staalbouwvoorbeeld en de goedgekeurde klantervaring.",
+      "h1": "Planningssoftware voor staalbouw en staalconstructies",
       "scenario": "Een praktische volgorde voor uw werk",
       "steps": [
         "Controleer wanneer tekeningen en uitgangspunten beschikbaar moeten zijn.",
@@ -454,9 +454,9 @@
       ]
     },
     "de": {
-      "title": "Planungssoftware für Stahlbau und Werkstatt | CWS Planning",
-      "description": "Arbeitsvorbereitung, Fertigung und Montage von Stahlkonstruktionen planen. Projektvorgänge mit verfügbaren Werkstattstunden vergleichen und Phasen verfolgen.",
-      "h1": "Stahlbauplanung vom Engineering bis zur Montage",
+      "title": "Planungssoftware für Stahlbau und Montage | CWS Planning",
+      "description": "Stahlbauprojekte von Engineering bis Montage planen. Projektvorgänge, Werkstattstunden und Kolonnen abstimmen. Stahlbaubeispiel und freigegebene Kundenerfahrung ansehen.",
+      "h1": "Planungssoftware für Stahlbau, Fertigung und Montage",
       "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
       "steps": [
         "Prüfen Sie, wann Zeichnungen und Vorgaben vorliegen müssen.",
@@ -471,9 +471,9 @@
       ]
     },
     "en": {
-      "title": "Planning software for steel fabrication and workshops | CWS Planning",
-      "description": "Schedule preparation, fabrication and installation of steel structures. Compare project tasks with available workshop hours and track execution by phase.",
-      "h1": "Steel fabrication scheduling from engineering to installation",
+      "title": "Steel fabrication and installation scheduling | CWS Planning",
+      "description": "Schedule steel projects from engineering to installation. Coordinate project tasks, workshop hours and crews. Explore a worked example and approved customer experience.",
+      "h1": "Scheduling software for steel fabrication and installation",
       "scenario": "A practical sequence for your work",
       "steps": [
         "Check when drawings and design inputs must be available.",
