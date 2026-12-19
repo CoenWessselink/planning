@@ -39,5 +39,27 @@
   }
   async function undo(projectId){if(!canSplit())return false;const child=C().getState().projects?.byId?.[projectId];if(!child?.splitReceipt||!window.confirm(t('De oorspronkelijke urenverdeling herstellen en dit ongewijzigde projectdeel verwijderen?')))return false;if(C().hasPendingChanges?.()&&(!await C().persistNow('before-split-undo')||C().hasPendingChanges?.()))throw Error(t('Sla de bestaande wijzigingen eerst centraal op.'));const response=await window.CWSCompany.fetch('/api/project-split',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'undo',projectId,baseVersion:C().getRemoteVersion()})}),result=await response.json();if(!response.ok)throw Error(result.error);const source=C().getState().projects.byId[projectId]?.splitOrigin?.sourceProjectId;refresh(source||'');return true;}
   window.CWSProjectSplit=Object.freeze({open,undo,canSplit});
-  const result=new URL(location.href).searchParams.get('splitResult');if(result){const showResult=()=>{if(C().getState().projects?.byId?.[result]){C().setUi(ui=>{ui.globalSearchTarget={module:'projecten',projectId:result,openedAt:new Date().toISOString()};});window.UI?.toast?.(t('Projectgegevens centraal opgeslagen.'));}const url=new URL(location.href);url.searchParams.delete('splitResult');history.replaceState(null,'',url.href);};if(C()?.isStateReady?.())showResult();else{const ready=event=>{if(event.detail?.phase==='app-ready'){window.removeEventListener('cws:bootphase',ready);showResult();}};window.addEventListener('cws:bootphase',ready);}}
+  const result=new URL(location.href).searchParams.get('splitResult');
+  if(result){
+    const showResult=()=>{
+      const url=new URL(location.href),projects=C().getState().projects?.byId||{};
+      const project=Object.hasOwn(projects,result)?projects[result]:null;
+      if(url.searchParams.get('app')==='projecten'&&!url.searchParams.has('sharedCompany')&&
+          project&&!project.deleted&&!project.deletedAt&&canSplit()){
+        C().setUi(ui=>{
+          ui.activeProjectId=ui.lastProjectId=ui.selectedProjectId=result;
+          ui.globalSearchTarget={module:'projecten',projectId:result,source:'project-split',openedAt:new Date().toISOString()};
+        });
+        window.CWS_ProjectAccess?.refresh?.();
+        window.UI?.toast?.(t('Projectgegevens centraal opgeslagen.'));
+      }
+      url.searchParams.delete('splitResult');
+      history.replaceState(null,'',url.href);
+    };
+    if(C()?.isStateReady?.())showResult();
+    else{
+      const ready=event=>{if(event.detail?.phase==='app-ready'){window.removeEventListener('cws:bootphase',ready);showResult();}};
+      window.addEventListener('cws:bootphase',ready);
+    }
+  }
 })();

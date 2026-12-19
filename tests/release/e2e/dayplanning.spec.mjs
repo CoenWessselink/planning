@@ -334,6 +334,59 @@ test('repeated stock drops add employees to one work package and keep its time, 
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');
 });
 
+test('dropping stock onto a team checks its machine first, then binds the actual crew once and keeps the source after reload', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const seed = dayPlanningB0();
+  seed.settings.datasets.teams = {order:['BUS_CREW','MACHINE_CREW'],byId:{
+    BUS_CREW:{name:'Montage Noord',employeeIds:['JAN','PIET'],resourceBookings:[{resourceId:'BUS',quantity:1}]},
+    MACHINE_CREW:{name:'Montage lasbank',employeeIds:['PIET'],resourceBookings:[{resourceId:'LB2',quantity:1}]}
+  }};
+  const company = await fixture(request,baseURL,seed);
+  const frame = await openBoard(page,context,baseURL,company);
+  const saved = () => serverState(request,baseURL,company);
+  const before = await saved();
+  await frame.locator('button[data-lens="resources"]').click();
+  await frame.locator('[data-action="filters"]').click();
+  await frame.locator('[data-dp="resourceType"]').selectOption('team');
+  await expect(frame.locator('[data-dp="resourceId"] option[value="BUS_CREW"]')).toHaveText('Montage Noord');
+  await frame.locator('[data-action="filters"]').click();
+  await frame.locator('.dp-groupbar [data-action="backlog"]').click();
+  const card = stockCard(frame,'N02');
+  const track = id => frame.locator('.dp-resource-row[data-resource-kind="teams"][data-resource-id="'+id+'"] .dp-track');
+  const preview = frame.locator('.dp-drag-preview');
+  await expect(card).toBeVisible();
+  await dropStockAt(page,card,track('MACHINE_CREW'),10.5,async()=>{
+    await expect(preview).toHaveClass(/is-invalid/);
+    await expect(preview).toContainText('Montage lasbank');
+    await expect(preview).toContainText('Lasbank 2');
+  });
+  await expect(frame.locator('.dp-notice.is-error')).toContainText('Lasbank 2');
+  expect(await saved()).toEqual(before);
+  await dropStockAt(page,card,track('BUS_CREW'),10.5,async()=>{
+    await expect(preview).toContainText('Montage Noord');
+    await expect(preview).toContainText('09:00–12:00');
+    await expect(preview).toContainText('Ingepland 6 mensuren');
+    expect(await saved()).toEqual(before);
+  });
+  await expect.poll(async () => (await saved()).version).toBe(before.version+1);
+  const linked = await saved();
+  const jobs = linked.state.planningAssignments.filter(item=>item.ganttTaskId==='T-N02');
+  expect(jobs).toHaveLength(1);
+  expect(jobs[0]).toMatchObject({
+    id:'N02',startTime:'09:00',endTime:'12:00',hours:6,sourceHours:6,sourceTaskId:'T-N02',employeeIds:['JAN','PIET'],
+    teamIds:['BUS_CREW'],teamSnapshots:[{version:1,teamId:'BUS_CREW',...seed.settings.datasets.teams.byId.BUS_CREW}],
+    resourceBookings:[{resourceId:'LB1',quantity:1},{resourceId:'BUS',quantity:1}]
+  });
+  expect(linked.state.projects.deptHours).toEqual(before.state.projects.deptHours);
+  await dropStockAt(page,card,track('BUS_CREW'),10.5,async()=>{
+    await expect(preview).toContainText('Al gekoppeld aan dit werkpakket');
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expect(track('BUS_CREW').locator('[data-assignment-id="N02"]')).toHaveCount(1);
+  expect(await saved()).toEqual(linked);
+});
+
 test('adding means from stock keeps a staffed booking at its original time across hour, day and week views', async ({page, context, request, baseURL}) => {
   await page.setViewportSize({width:1680, height:1500});
   const company = await fixture(request, baseURL);

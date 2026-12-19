@@ -28,7 +28,7 @@
   html body.r02-gantt:not(.printing) .mobile-gantt-view button{flex:1}
   html body.r02-gantt:not(.printing) .mobile-gantt-zoom button{min-width:26px;flex:1;padding:4px;font-size:11px}
   html body.r02-gantt:not(.printing) #mobileGanttRevision{grid-column:1/-1;grid-row:5}
-  html body.r02-gantt:not(.printing) #pa-project-toolbar{gap:5px!important;padding:3px 0 5px!important;min-height:0!important}
+  html body.r02-gantt:not(.printing) #pa-project-toolbar{flex:none;gap:5px!important;padding:3px 0 5px!important;min-height:0!important}
   html body.r02-gantt:not(.printing) #pa-project-toolbar button{height:34px!important;min-height:34px!important;padding:3px 7px!important;font-size:11px!important}
   html body.r02-gantt:not(.printing) #r02Bulk.has-selection{max-height:42px;overflow:hidden;flex-wrap:nowrap}
   html body.r02-gantt:not(.printing) #r02Bulk.has-selection>:not(#bulkCount,#bulkClearBtn,#bulkMoreBtn){display:none!important}
@@ -50,4 +50,11 @@
   html body.r02-gantt:not(.printing) .mobile-gantt-segments.mobile-gantt-view{grid-column:1/-1;grid-row:4}
   html body.r02-gantt:not(.printing) .mobile-gantt-zoom{grid-column:1/-1;grid-row:5}
   html body.r02-gantt:not(.printing) #mobileGanttRevision{grid-row:6}
+}
+
+/* Let long project/phase summaries scroll within a bounded panel instead of
+   collapsing the participants row over the project selector. */
+@media screen and (max-width:760px){
+  html body.r02-gantt:not(.printing):not(.project-reader-mode) .gantt-shell{overflow-y:auto!important}
+  html body.r02-gantt:not(.printing):not(.project-reader-mode) #ganttExecutionSummary{flex:none;max-height:clamp(100px,18dvh,200px);overflow:auto}
 }

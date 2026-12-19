@@ -36,6 +36,31 @@ async function open(page){
   await expect(d).toBeVisible();
   return d;
 }
+async function checkParticipantTarget(page,id,name){
+  const frame=page.frameLocator('#appFrame'),picker=frame.locator('#pa-project-select');
+  await expect(picker).toHaveValue(id);
+  expect(await page.evaluate(()=>CWS_ProjectAccess.selectedProject())).toBe(id);
+  expect(await page.evaluate(()=>CWS.getState().ui.activeProjectId)).toBe(id);
+  const writes=[];
+  const capture=r=>{if(r.method()!=='GET'&&/^\/api\/(invitations|project-members)$/.test(new URL(r.url()).pathname))writes.push(r.url());};
+  page.on('request',capture);
+  for(const tab of ['people','invite']){
+    const [response]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/project-members'&&r.request().method()==='GET'),
+      frame.locator('[data-pa-open="'+tab+'"]').click()
+    ]);
+    expect(response.ok()).toBe(true);
+    expect(new URL(response.url()).searchParams.get('projectId')).toBe(id);
+    const dialog=page.locator('#projectAccessDialog');
+    await expect(dialog).toHaveAttribute('data-project-id',id);
+    await expect(dialog.locator('#pa-subtitle')).toHaveText(name);
+    if(tab==='invite')await expect(dialog.locator('#pa-search')).toBeVisible();
+    await dialog.locator('[data-pa-action=close]').click();
+    await expect(dialog).toHaveCount(0);
+  }
+  page.off('request',capture);
+  expect(writes).toEqual([]);
+}
 async function applyAndReload(page,button,action){
   // The result query is removed at boot. Observe the actual navigation before reading the new document.
   const [response,navigation]=await Promise.all([
@@ -67,6 +92,12 @@ test('project context split conserves 100 hours as 60 plus 40, reloads the actua
   expect(Object.keys(after.byId)).toHaveLength(2);
   expect(child).toMatchObject({id:childId,name:'Hal Zuid',needHours:40,status:'In te plannen',client:'Voorbeeldklant'});
   expect(after.byId.P.needHours).toBe(60);
+  await checkParticipantTarget(page,childId,'Hal Zuid');
+  const picker=page.frameLocator('#appFrame').locator('#pa-project-select');
+  await picker.selectOption('P');
+  await expect(picker).toHaveValue('P');
+  await picker.selectOption(childId);
+  await expect(picker).toHaveValue(childId);
   expect(await page.evaluate(()=>CWS.getState().planningAssignments)).toEqual([]);
 
   await page.reload();await ready(page,childId);
@@ -91,6 +122,7 @@ test('project context split conserves 100 hours as 60 plus 40, reloads the actua
   await f.locator('#rows tr[data-cws-row-key="'+child.id+'"]').click({button:'right'});
   page.once('dialog',dialog=>dialog.accept());
   expect(await applyAndReload(page,f.getByRole('menuitem',{name:'Splitsing ongedaan maken',exact:true}),'undo')).toBe(child.id);
+  await checkParticipantTarget(page,'P','Hal Noord');
   const restored=await projects(page);
   expect(Object.keys(restored.byId)).toEqual(['P']);
   expect(restored.byId.P.needHours).toBe(100);
@@ -130,4 +162,31 @@ test('cancel writes nothing; a concurrent source change keeps split input and re
   expect(Object.values(after.byId).reduce((n,p)=>n+p.needHours,0)).toBe(80);
   expect(after.byId[childId]).toMatchObject({name:'Bewaar mijn invoer',needHours:40});
   expect(after.byId.P.needHours).toBe(40);
+});
+
+test('a split result URL cannot grant management permissions or select a result for a company viewer',async({browser,context,request,baseURL})=>{
+  const headers=await seed({request,context,baseURL}),email='split-viewer-'+crypto.randomUUID()+'@example.test';
+  const user=await request.put('/api/users',{headers,data:{email,role:'viewer',active:true,displayName:'Lezer'}});
+  expect(user.ok(),await user.text()).toBe(true);
+  const current=await request.get('/api/state?payload=raw-state',{headers});
+  const response=await request.post('/api/project-split',{headers,data:{
+    action:'split',baseVersion:Number(current.headers()['x-cws-version']),operationId:crypto.randomUUID(),
+    sourceProjectId:'P',newName:'Hal Zuid',newNumber:'100-2',transfers:[{key:'budget:',hours:40}]
+  }});
+  expect(response.ok(),await response.text()).toBe(true);
+  const {projectId}=await response.json();
+  const viewer=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
+  try{
+    const selected=await viewer.request.post('/api/companies',{headers:{Origin:baseURL},data:{action:'select',companyId:headers['X-CWS-Company']}});
+    expect(selected.ok(),await selected.text()).toBe(true);
+    const page=await viewer.newPage();
+    await page.goto('/index.html?app=projecten&lang=nl&splitResult='+encodeURIComponent(projectId));
+    await ready(page);
+    const frame=page.frameLocator('#appFrame');
+    await expect(frame.locator('#pa-project-select')).toHaveValue('P');
+    await expect(frame.locator('[data-pa-open=invite]')).toHaveCount(0);
+    expect(await page.evaluate(id=>[CWSProjectSplit.canSplit(),CWS_ProjectAccess.canManage(id),CWS.getState().ui.globalSearchTarget?.source==='project-split'],projectId)).toEqual([false,false,false]);
+    const denied=await viewer.request.post('/api/project-split',{headers:{Origin:baseURL,'X-CWS-Company':headers['X-CWS-Company']},data:{action:'undo',projectId,baseVersion:(await response.json()).version}});
+    expect(denied.status()).toBe(403);
+  }finally{await viewer.close();}
 });

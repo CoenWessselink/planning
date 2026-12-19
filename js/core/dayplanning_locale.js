@@ -5,6 +5,7 @@
   window.CWSLocale?.register({
     "Na middernacht worden de medewerkers los ingepland. De ploeggegevens of middelen wijken af.": {en:"After midnight the employees will be scheduled individually. The crew details or resources differ.", de:"Nach Mitternacht werden die Mitarbeiter einzeln eingeplant. Die Teamdaten oder Ressourcen weichen ab."},
     "Al gekoppeld aan dit werkpakket": {en:"Already linked to this work package", de:"Bereits mit diesem Arbeitspaket verknüpft"},
+    "Deze ploeg is niet beschikbaar. Controleer de medewerkers en middelen.": {en:"This crew is unavailable. Check its employees and resources.", de:"Dieses Team ist nicht verfügbar. Prüfen Sie die Mitarbeiter und Ressourcen."},
     "Planning rekent met lokale klokuren. Werkelijk gewerkte uren vult u apart in.": {en:"Planning uses local clock hours. Enter actual worked hours separately.",de:"Die Planung rechnet mit lokalen Uhrzeiten. Tatsächlich geleistete Stunden tragen Sie separat ein."},
     "Werk en gekoppelde inzet verplaatst":{"en":"Work and linked assignment moved","de":"Arbeit und verknüpfter Einsatz verschoben"},
     "Zoom":{"en":"Zoom","de":"Zoom"},

@@ -53,6 +53,23 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   expect(await frame.locator('#boardWrap').evaluate(node=>{const r=node.getBoundingClientRect();return Math.min(innerHeight,r.bottom)-Math.max(0,r.top);})).toBeGreaterThan(90);
   expect(Math.abs((await geometry(frame)).left-next.left)/86400000).toBeLessThan(1.1);
+  const scales=await frame.locator('.mobile-gantt-segments:not(.mobile-gantt-view) button').evaluateAll(nodes=>nodes.map(node=>{
+    const {top,width,height}=node.getBoundingClientRect();return {top,width,height};
+  }));
+  expect(scales).toHaveLength(4);
+  expect(scales.every(scale=>scale.height>=44&&scale.width>=44&&Math.abs(scale.top-scales[0].top)<1)).toBe(true);
+  await testInfo.attach('mobile-gantt-landscape',{body:await page.screenshot(),contentType:'image/png'});
+  const more=frame.locator('#mobileGanttMore'),summary=frame.locator('#ganttExecutionSummary');
+  await more.tap();
+  await expect(more).toHaveAttribute('aria-expanded','true');
+  await expect(summary.locator('[data-progress-scope=project]')).toHaveAttribute('data-total','18');
+  await summary.scrollIntoViewIfNeeded();
+  await expect(summary).toBeInViewport({ratio:.95});
+  await more.tap();
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  await expect(summary).toBeHidden();
+  await expect(frame.locator('#boardWrap')).toBeInViewport({ratio:.9});
+  expect(Math.abs((await geometry(frame)).left-next.left)/86400000).toBeLessThan(1.1);
   await page.locator('#workspaceFullscreen').click();
   await expect(frame.locator('.cws-fullscreen-strip')).toBeVisible();
   await frame.locator('.cws-fullscreen-strip button').click();
@@ -76,5 +93,30 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   expect(model.rows.find(row=>row.id==='T0').notes).toBe('Levering vooraf controleren.');
   expect(model.rows.find(row=>row.id==='T0').feedback||'').toBe('');
   expect(model.sched).toEqual(JSON.parse(before).gantt.byProject[pid].sched);
+  const actions=frame.locator('#pa-project-toolbar [data-pa-open]');
+  await expect(actions).toHaveCount(2);
+  const selector=await frame.locator('#mobileProjectSel').boundingBox();
+  for(const action of await actions.all()){
+    const box=await action.boundingBox();
+    expect(box.y+box.height).toBeLessThanOrEqual(selector.y);
+    await expect(action).toBeInViewport({ratio:.99});
+  }
   await testInfo.attach('mobile-gantt-week',{body:await page.screenshot(),contentType:'image/png'});
+});
+
+test('short landscape phone retains the project action, schedule and translated button name',async({page},testInfo)=>{
+  const frame=await open(page),before=await business(page);
+  await page.setViewportSize({width:667,height:375});
+  await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  const create=frame.locator('#mobileNewProject');
+  await expect(create).toHaveAccessibleName('Nieuw project');
+  await expect(create).toBeInViewport({ratio:.99});
+  const box=await create.boundingBox();
+  expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+  await testInfo.attach('mobile-gantt-short-landscape',{body:await page.screenshot(),contentType:'image/png'});
+  await create.tap();
+  await expect(frame.locator('#npBackdrop')).toBeVisible();
+  await frame.locator('#npCancel').tap();
+  await expect(frame.locator('#npBackdrop')).toBeHidden();
+  expect(await business(page)).toBe(before);
 });
