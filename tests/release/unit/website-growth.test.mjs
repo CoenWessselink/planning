@@ -23,6 +23,23 @@ test('growth website publishes 288 searchable pages with localized resources and
  const rendered=manifest.flatMap(p=>WEBSITE_LANGUAGES.map(l=>({...p,path:localizedPath(p.path,l)})));
  reviewSitemap(urls,expectedSitemap(rendered,host,true));
  assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,288*4);
+ let fullWorkflows=0,compactWorkflows=0;
+ for(const url of urls){
+  const html=await get(new URL(url).pathname.slice(1)+'index.html');
+  const lang=html.match(/<html lang="([^" ]+)"/)[1],prefix=lang==='nl'?'/':'/'+lang+'/';
+  assert.match(html.match(/<header\b[\s\S]*?<\/header>/)[0],new RegExp(prefix+'functies/#werkwijze'));
+  const footer=html.match(/<footer\b[\s\S]*?<\/footer>/)[0];
+  const order=['functies/modules/projecten/','functies/projectplanning/','functies/capaciteitsplanning/','functies/modules/planbord/'].map(p=>footer.indexOf('href="'+prefix+p+'"'));
+  assert.ok(order.every(n=>n>=0));assert.deepEqual([...order].sort((a,b)=>a-b),order,'Footer follows the same working order');
+  if(!html.includes('data-cws-workflow='))continue;
+  assert.equal((html.match(/id="werkwijze"/g)||[]).length,1);
+  assert.deepEqual([...html.matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
+  if(html.includes('cws-wf-full'))fullWorkflows++;else compactWorkflows++;
+  for(const path of ['functies/modules/projecten/','functies/projectplanning/','functies/capaciteitsplanning/','functies/modules/planbord/'])assert.ok(html.includes('href="'+prefix+path+'"'));
+  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261219-r10'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261219-r10'));}
+ }
+ assert.equal(fullWorkflows,24);assert.equal(compactWorkflows,132);
+
  for(const prefix of ['', 'en/', 'de/']){const route=prefix+'functies/modules/planbord/';assert.ok(urls.includes(host+'/'+route));const html=await get(route+'index.html');assert.doesNotMatch(html,/noindex/);assert.ok(html.includes('rel="canonical" href="'+host+'/'+route+'"'));assert.equal((html.match(/rel="alternate" hreflang=/g)||[]).length,4);}
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
@@ -64,17 +81,19 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(homepage.includes('data-home-focus="20261219-r01"'));
   const homeSections=sections(homepage.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]);
   assert.equal(homeSections.length,7,'Focused, concise homepage');
+  assert.ok(homeSections[1].includes('data-cws-workflow='),'Workflow directly follows the hero');
+  assert.deepEqual([...homeSections[1].matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   assert.ok(homeSections[0].includes('11'));
   assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
-  assert.ok(homeSections[1].includes('data-branch-counts')&&homeSections[1].includes('practice-grid'),'Examples follow the hero');
-  assert.ok(homeSections[2].includes('data-customer-review="tasche-staalbouw"'),'Approved customer evidence appears early');
+  assert.ok(homeSections[2].includes('data-branch-counts')&&homeSections[2].includes('practice-grid'),'Examples follow the workflow');
+  assert.ok(homeSections[3].includes('data-customer-review="tasche-staalbouw"'),'Approved customer evidence appears early');
   const primary=homepage.match(/<div class="actions purchase-actions" data-home-actions>([\s\S]*?)<\/div>/)[1];
   assert.equal([...primary.matchAll(/<a\b/g)].length,2);
   assert.ok(primary.includes('/inloggen/?next=')&&primary.includes('/demo/'));
   const review=await get(prefix+'functies/'+hubs[language]+'/'+({nl:'klantervaring-tasche-staalbouw',de:'kundenerfahrung-tasche-staalbouw',en:'customer-experience-tasche-staalbouw'}[language])+'/index.html');
   const customerQuote=review.match(/<blockquote><p>([\s\S]*?)<\/p>/)[1];
-  assert.ok(homeSections[2].includes(customerQuote),'Preserve the complete approved quote');
-  assert.doesNotMatch(homeSections[2],/aggregateRating|ratingValue|"@type":"Review"/);
+  assert.ok(homeSections[3].includes(customerQuote),'Preserve the complete approved quote');
+  assert.doesNotMatch(homeSections[3],/aggregateRating|ratingValue|"@type":"Review"/);
   assert.ok(homepage.includes('href="/'+prefix+'betalen/"'),'Direct purchase stays reachable');
   for(const route of ['demo/','voor-wie/'])assert.ok((await get(prefix+route+'index.html')).includes('data-branch-counts'));
   const hub=prefix+'functies/'+hubs[language]+'/';

@@ -60,56 +60,59 @@
   },
   "/functies/": {
     "nl": {
-      "title": "Planningssoftware: Gantt, capaciteit en projectoverzicht | CWS Planning",
-      "description": "Vergelijk projectplanning, Gantt en capaciteitsplanning. Kies de passende pagina voor projecten, afdelingsuren en het dagelijks planbord.",
+      "title": "Werkwijze: project, planning, capaciteit en planbord | CWS Planning",
+      "description": "Van project naar een haalbare werkplanning: maak projecten aan, plan taken in Gantt, controleer capaciteit en verdeel de inzet op het planbord.",
       "h1": "Kies de juiste werkwijze voor uw planning",
-      "scenario": "Welke planning heeft u nodig?",
+      "scenario": "Van project naar uitvoering",
       "steps": [
-        "Gebruik projectplanning voor fasen, volgorde en mijlpalen.",
-        "Gebruik de capaciteitspagina voor de balans tussen beschikbaar en benodigd werk.",
-        "Gebruik het planbord om de dagelijkse inzet bij het project te bespreken."
+        "Maak een project aan met het werk en de geraamde uren.",
+        "Maak de projectplanning: fasen, taken, datums en afhankelijkheden.",
+        "Controleer beschikbare en benodigde capaciteit.",
+        "Verdeel het werk over mensen en middelen op het planbord."
       ],
-      "boundary": "De modulepagina beschrijft de bediening; de praktijkgids helpt bij het plannen. Controleer in de demo welke onderdelen bij uw werkproces passen.",
+      "boundary": "Gantt is de tijdlijnweergave binnen Projectplanning. Bedrijfsinstellingen ondersteunen de werkwijze. Controleer bij wijzigingen opnieuw de planning en capaciteit.",
       "links": [
+        "/functies/modules/projecten/",
         "/functies/projectplanning/",
         "/functies/capaciteitsplanning/",
-        "/functies/modules/gantt/",
         "/functies/modules/planbord/"
       ]
     },
     "de": {
-      "title": "Planungssoftware: Gantt, Kapazität und Projektübersicht | CWS Planning",
-      "description": "Projektplanung, Gantt und Kapazitätsplanung vergleichen. Die passende Ansicht für Projekte, Abteilungsstunden und die tägliche Plantafel wählen.",
+      "title": "Ablauf: Projekt, Terminplan, Kapazität und Plantafel | CWS Planning",
+      "description": "Vom Projekt zum machbaren Arbeitsplan: Projekte anlegen, Vorgänge im Gantt planen, Kapazität prüfen und den Einsatz auf der Plantafel verteilen.",
       "h1": "Den passenden Planungsablauf wählen",
-      "scenario": "Welche Planung benötigen Sie?",
+      "scenario": "Vom Projekt zur Ausführung",
       "steps": [
-        "Nutzen Sie die Projektplanung für Phasen, Reihenfolgen und Meilensteine.",
-        "Nutzen Sie die Kapazitätsplanung für den Vergleich verfügbarer und benötigter Arbeit.",
-        "Besprechen Sie den täglichen Einsatz am Projekt mit der Plantafel."
+        "Projekt mit den Arbeiten und geschätzten Stunden anlegen.",
+        "Projektplan mit Phasen, Vorgängen, Terminen und Abhängigkeiten erstellen.",
+        "Verfügbare und benötigte Kapazität prüfen.",
+        "Arbeit auf der Plantafel auf Menschen und Betriebsmittel verteilen."
       ],
-      "boundary": "Die Modulseite erklärt die Bedienung; der Praxisleitfaden unterstützt die Planungsmethode. Prüfen Sie in der Demo, welche Teile zu Ihrem Ablauf passen.",
+      "boundary": "Gantt ist die Zeitachsenansicht innerhalb der Projektplanung. Unternehmenseinstellungen unterstützen den Ablauf. Bei Änderungen Terminplan und Kapazität erneut prüfen.",
       "links": [
+        "/functies/modules/projecten/",
         "/functies/projectplanning/",
         "/functies/capaciteitsplanning/",
-        "/functies/modules/gantt/",
         "/functies/modules/planbord/"
       ]
     },
     "en": {
-      "title": "Planning software: Gantt, capacity and project overview | CWS Planning",
-      "description": "Compare project scheduling, Gantt and capacity planning. Choose the right view for projects, department hours and the daily planning board.",
+      "title": "Workflow: project, schedule, capacity and planning board | CWS Planning",
+      "description": "From project to a feasible work schedule: create projects, schedule tasks in Gantt, check capacity and allocate work on the planning board.",
       "h1": "Choose the right workflow for your schedule",
-      "scenario": "Which kind of planning do you need?",
+      "scenario": "From project to delivery",
       "steps": [
-        "Use project scheduling for phases, sequence and milestones.",
-        "Use capacity planning to compare available and required work.",
-        "Use the planning board to discuss daily project assignments."
+        "Create a project with the work and estimated hours.",
+        "Build the project schedule: phases, tasks, dates and dependencies.",
+        "Check available and required capacity.",
+        "Allocate work to people and equipment on the planning board."
       ],
-      "boundary": "Module pages explain operation; field guides explain scheduling methods. Check which parts fit your workflow in the demo.",
+      "boundary": "Gantt is the timeline view within Project scheduling. Company settings support the workflow. After changes, recheck the schedule and capacity.",
       "links": [
+        "/functies/modules/projecten/",
         "/functies/projectplanning/",
         "/functies/capaciteitsplanning/",
-        "/functies/modules/gantt/",
         "/functies/modules/planbord/"
       ]
     }

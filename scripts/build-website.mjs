@@ -47,6 +47,8 @@ import {addPracticeExamples} from './growth/practice.mjs';
 await addPracticeExamples(out);
 import {refineHomepages} from './growth/home-focus.mjs';
 await refineHomepages(out);
+import {addWorkflow} from './growth/workflow.mjs';
+await addWorkflow(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';
 await addTrialNavigation(out);
 const files=[];
