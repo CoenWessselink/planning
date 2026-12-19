@@ -407,7 +407,37 @@
     return {items,removeIds,skipped};
   }
   function shift(item, amount = {}, daysArg) { const options = typeof amount === "number" ? { minutes: amount, days: daysArg || 0 } : amount || {}, next = clone(item), days = Number(options.days || 0), minutes = Number(options.minutes || 0); if (item.seriesId && (days || minutes)) next.seriesException = true; if (days) next.date = addDays(item.date, days); if (minutes) { const span = interval(item); if (!span || span.start + minutes < 0 || span.end + minutes > 1440) return { ...next, startTime: "", endTime: "", shiftError: "Verplaatsing valt buiten de gekozen dag." }; next.startTime = timeString(span.start + minutes); next.endTime = timeString(span.end + minutes); } return next; }
-  function splitNightShift(st, item, reliefIds=null) {
+  function bindNightTeams(st, after, reliefTeamId) {
+    // Keep the original snapshots as provenance. A new binding also needs
+    // an active master and every actual employee and resource in this shift.
+    const history = arr(after.teamSnapshots), people = new Set(after.employeeIds);
+    const amounts = new Map(after.resourceBookings.map(row => [row.resourceId, row.quantity]));
+    const covered = team => team && team.employeeIds.every(id => people.has(id)) &&
+      team.resourceBookings.every(row => amounts.get(row.resourceId) >= row.quantity);
+    const active = new Set(crews(st).map(team => team.id));
+    after.teamIds = arr(after.teamIds).filter(id => id !== reliefTeamId && active.has(id) &&
+      covered(history.find(team => team.teamId === id)));
+    if (!reliefTeamId || !active.has(reliefTeamId)) return;
+
+    // Selecting a relief crew replaces people only. Never reserve another
+    // machine or charge consumables again just to make a team label fit.
+    const teams = root.CWSPlanboardTeams || root.parent?.CWSPlanboardTeams;
+    let relief;
+    try { relief = teams?.capture(st, reliefTeamId); }
+    catch (error) { if (error.message === "TEAM_SNAPSHOT_INVALID") return; throw error; }
+    if (!covered(relief) || relief.employeeIds.length !== people.size) return;
+    const prior = history.find(team => team.teamId === reliefTeamId);
+    if (prior) {
+      if (prior.name !== relief.name || prior.employeeIds.length !== people.size || !covered(prior) ||
+          prior.resourceBookings.length !== relief.resourceBookings.length ||
+          prior.resourceBookings.some(a => !relief.resourceBookings.some(b => a.resourceId === b.resourceId && a.quantity === b.quantity))) return;
+    } else {
+      if (history.length >= 100) return;
+      after.teamSnapshots = history.concat(relief);
+    }
+    after.teamIds.push(reliefTeamId);
+  }
+  function splitNightShift(st, item, reliefIds=null, { reliefTeamId } = {}) {
     const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
     if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
       throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
@@ -424,6 +454,7 @@
       equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
     });
     for (const key of ORIGIN_FIELDS) delete after[key];
+    if (reliefTeamId || arr(after.teamIds).length) bindNightTeams(st, after, reliefTeamId);
     // Allocate demand exactly once. Weight by crew working time so roster breaks count on the right day.
     const ctx = calculationContext(st), first = assignedHours(st, before, ctx), second = assignedHours(st, after, ctx);
     const share = first + second > 0 ? first / (first + second) : (1440 - start) / (1440 - start + end);

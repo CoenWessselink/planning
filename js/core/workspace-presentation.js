@@ -37,8 +37,24 @@
     if(focused){event.preventDefault();event.stopImmediatePropagation();void leave();}
   };
   document.addEventListener('keydown',escape,true);
+  const dialogHeads='.modal-head,.dp-dialog-head,.dialog-header,dialog>header,.cws-modal-header';
+  function watchDialogs(doc){
+    const observer=new MutationObserver(records=>{
+      // A replacement may remove the expand button from an existing head.
+      // Text updates elsewhere (e.g. moving task dates) need no global scan.
+      for(const {target,addedNodes} of records){
+        if(target.matches?.(dialogHeads)) return dialogs(doc);
+        for(const node of addedNodes){
+          if(node.nodeType===1 && node.isConnected &&
+             (node.matches(dialogHeads) || node.querySelector(dialogHeads))) return dialogs(doc);
+        }
+      }
+    });
+    observer.observe(doc.body,{childList:true,subtree:true});
+    return observer;
+  }
   function dialogs(doc){
-    for(const head of doc.querySelectorAll('.modal-head,.dp-dialog-head,.dialog-header,dialog>header,.cws-modal-header')){
+    for(const head of doc.querySelectorAll(dialogHeads)){
       const container=head.closest('dialog,.modal,.dialog,.cws-modal');if(!container||head.querySelector('[data-cws-dialog-expand]'))continue;
       const button=doc.createElement('button');button.type='button';button.className='cws-dialog-expand';button.dataset.cwsDialogExpand='true';button.textContent=t('Venster vergroten');button.setAttribute('aria-pressed','false');
       button.onclick=event=>{event.preventDefault();event.stopPropagation();const expanded=container.classList.toggle('cws-expanded-dialog');button.textContent=t(expanded?'Venster verkleinen':'Venster vergroten');button.setAttribute('aria-pressed',String(expanded));};
@@ -53,9 +69,9 @@
     const strip=doc.createElement('div');strip.className='cws-fullscreen-strip';strip.setAttribute('role','toolbar');strip.setAttribute('aria-label',t('Volledig scherm'));
     const title=doc.createElement('strong');title.textContent=document.getElementById('moduleTitle')?.textContent||'CWS Planning';
     const back=doc.createElement('button');back.type='button';back.className='cws-dialog-expand';back.textContent=t('Terug naar normaal');back.onclick=leave;strip.append(title,back);doc.body.prepend(strip);
-    dialogs(doc);observer=new MutationObserver(()=>dialogs(doc));observer.observe(doc.body,{childList:true,subtree:true});reflect();
+    dialogs(doc);observer=watchDialogs(doc);reflect();
   }
   dialogs(document);
-  new MutationObserver(()=>dialogs(document)).observe(document.body,{childList:true,subtree:true});
+  watchDialogs(document);
   frame.addEventListener('load',attach);attach();
 })();

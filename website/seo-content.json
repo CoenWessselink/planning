@@ -285,7 +285,12 @@
         "paragraphs": [
           "De samenvatting toont capaciteit, benodigd en verschil voor de gekozen periode. De vaste projectkolommen vergelijken het projectbudget met de benodigde uren over de hele planning. Kies de juiste afdeling en filters en controleer welke vergelijking u bekijkt voordat u uren wijzigt."
         ],
-        "links": []
+        "links": [
+          [
+            "/functies/capaciteitsplanning/",
+            "Capaciteitsplanning per afdeling"
+          ]
+        ]
       },
       {
         "heading": "Van een rood verschil naar een concrete taak",

@@ -2,12 +2,25 @@
 @media screen and (min-width:500px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
   html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-workbar{grid-template-columns:minmax(170px,1fr) minmax(100px,.6fr) minmax(170px,1fr)!important}
   html body.r02-gantt:not(.printing) .mobile-gantt-head{grid-column:1;grid-row:1}
-  html body.r02-gantt:not(.printing) .mobile-gantt-segments:not(.mobile-gantt-view){grid-column:2/4;grid-row:1}
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments:not(.mobile-gantt-view){grid-column:2/4;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr))!important}
   html body.r02-gantt:not(.printing) .mobile-gantt-navigation:not(.mobile-gantt-zoom){grid-column:1;grid-row:2}
   html body.r02-gantt:not(.printing) .mobile-gantt-segments.mobile-gantt-view{grid-column:2;grid-row:2}
   html body.r02-gantt:not(.printing) .mobile-gantt-zoom{grid-column:3;grid-row:2}
-  html body.r02-gantt:not(.printing) #mobileNewProject{display:none!important}
+  /* A rotated phone has room for only the two control rows and the chart.
+     Keep status details in the existing scrollable More view. */
+  html body.r02-gantt:not(.printing):not(.mobile-gantt-actions-open) #ganttExecutionSummary{display:none!important}
+  html body.r02-gantt:not(.printing) .gantt-shell{overflow-y:auto!important}
+  html body.r02-gantt:not(.printing) #ganttExecutionSummary{flex:none;margin:0 0 6px}
   html body.r02-gantt:not(.mobile-gantt-actions-open) #pa-project-toolbar{display:none!important}
   html body.r02-gantt:not(.mobile-gantt-actions-open):not(.mobile-bulk-open) #r02Bulk{display:none!important}
   html body.r02-gantt:not(.printing) .mobile-gantt-navigation span{min-width:0;font-size:10px;overflow:hidden;white-space:nowrap}
+}
+/* The narrow toolbar already hides its desktop New Project button. Preserve
+   the mobile action and its translated accessible name in that size range. */
+@media screen and (min-width:500px) and (max-width:760px) and (max-height:500px) and (pointer:coarse){
+  html body.r02-gantt:not(.printing) #mobileNewProject:not([hidden]){flex:0 0 44px;height:44px!important;padding:0!important}
+  html body.r02-gantt:not(.printing) #mobileNewProject>span[data-cws-i18n]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
+  html body.r02-gantt:not(.printing) #mobileNewProject{display:none!important}
 }

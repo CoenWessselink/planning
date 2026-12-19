@@ -18,11 +18,23 @@ async function seed(request,baseURL,{calendar=false}={}){
   s.planningAssignments=[];
   const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{baseVersion:version,state:s}});expect(saved.ok(),await saved.text()).toBe(true);
 }
+async function setAppearance(page,frame,theme){
+  await page.locator('[data-account-menu]').click();
+  await page.locator('[data-account-action=appearance]').click();
+  await page.locator('[data-account-preference=theme]').selectOption(theme);
+  await page.locator('.r02-account-preferences').locator('..').locator('..').getByRole('button',{name:'Opslaan',exact:true}).click();
+  await expect(page.locator('.r02-account-preferences')).toHaveCount(0);
+  await expect(frame.locator('html')).toHaveAttribute('data-theme',theme);
+}
 async function open(page,{custom=false,...overrides}={}){
   await page.clock.setFixedTime(new Date('2027-01-04T10:00:00Z'));
   await page.addInitScript(preferences=>{if(window.top!==window||sessionStorage.getItem('r11-initialized'))return;sessionStorage.setItem('cws.capacity.r02',JSON.stringify(preferences));sessionStorage.setItem('r11-initialized','1');},{mode:'week',anchor:'2026-11-30',weeks:8,dayWeeks:2,months:6,range:custom?'custom':'preset',...(custom?{start:START,end:END}:{}),dept:'PR',status:'Ingepland',open:{[PID]:true},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,...overrides});
   await page.goto('/index.html?app=capaciteit',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
-  const f=page.frameLocator('#appFrame');await expect(f.locator('body')).toHaveAttribute('data-capacity-ready','true');await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.liveReadiness?.lightweight===true)).toBe(true);return f;
+  const f=page.frameLocator('#appFrame');await expect(f.locator('body')).toHaveAttribute('data-capacity-ready','true');await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.liveReadiness?.lightweight===true)).toBe(true);
+  // Account preferences survive state imports. Choose the theme explicitly so
+  // this fixture still exercises the approved white totals after a dark test.
+  await setAppearance(page,f,'light');
+  return f;
 }
 const summary=(f,metric)=>f.locator(`#capacitySummaryRows [data-capacity-metric="${metric}"]`);
 const summaryCell=(f,metric,date)=>summary(f,metric).locator(`[data-period-start="${date}"]`);
@@ -109,4 +121,44 @@ test('R03 capacity overload list',async({page,request,baseURL})=>{
   await expect(summaryCell(f,'capacity',START)).toHaveAttribute('data-usage',/121,5/);
   await f.locator('#modalBody [data-r03-task=T]').first().click();
   await expect(f.locator('#tableRows tr[data-id=T]')).toHaveClass(/selected/);
+});
+
+test('dark capacity totals and sign colours stay readable across real period filters without changing hours',async({page,request,baseURL},testInfo)=>{
+  await seed(request,baseURL);
+  const f=await open(page,{custom:true}),before=await business(page);
+  await setAppearance(page,f,'dark');
+  const results=[];
+  for(const [sign,dept,from,to,available,needed,delta] of [
+    ['negative','PR',START,END,'640','777,57','-137,57'],
+    ['positive','MO',START,END,'40','12','28'],
+    ['zero','PR','2027-01-09','2027-01-10','0','0','0']
+  ]){
+    await f.locator('#deptSel').selectOption(dept);
+    if(from!==START)await custom(f,from,to);
+    await metrics(f,available,needed,delta);
+    const checks=await f.locator('.capacity-kpis>div>span,.capacity-kpis strong,.capacity-kpi-scope,.cap-scope-explanation').evaluateAll(nodes=>{
+      const channels=value=>value.match(/[\d.]+/g).map(Number);
+      function luminance(rgb){
+        const [r,g,b]=rgb.map(channel=>channel/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      }
+      return nodes.map(node=>{
+        let bg=node;
+        while(bg&&getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement;
+        const color=channels(getComputedStyle(node).color),background=channels(getComputedStyle(bg).backgroundColor);
+        const a=luminance(color),b=luminance(background);
+        return {id:node.id||node.textContent,color,background,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+      });
+    });
+    expect(checks).toHaveLength(9);
+    for(const check of checks)expect(check.contrast,JSON.stringify(check)).toBeGreaterThanOrEqual(4.5);
+    const [red,green]=checks.find(item=>item.id==='remainingPill').color;
+    if(sign==='negative')expect(red-green).toBeGreaterThan(40);
+    if(sign==='positive')expect(green-red).toBeGreaterThan(40);
+    if(sign==='zero')await expect(f.locator('#remainingPill')).toHaveClass(/zero/);
+    results.push({sign,checks});
+  }
+  await testInfo.attach('dark-period-contrast',{body:JSON.stringify(results),contentType:'application/json'});
+  await setAppearance(page,f,'light');
+  expect(await business(page)).toBe(before);
 });

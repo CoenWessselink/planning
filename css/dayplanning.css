@@ -13,7 +13,7 @@
     height:100%; min-height:0;
   }
   .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-palette {
-    max-height:100%; min-height:0;
+    max-height:100%; min-height:0; overflow:auto; overscroll-behavior:contain;
   }
   .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-main .dp-scroll {
     max-height:100%; overflow:auto; scroll-padding-block-start:64px;

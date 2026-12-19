@@ -252,7 +252,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if(mineCache.resources!==allResources||mineCache.email!==email)mineCache={resources:allResources,email,ids:email?allResources.filter(resource=>resource.active!==false&&isPerson(resource)&&String(resource.email||"").trim().toLowerCase()===email).map(resource=>String(resource.id)):[]};
     return mineCache.ids;
   }
-  function matches(item, includeRange = true, departmentFilter = view.departmentId, groups = view.layout === "board" ? view.groups : []) {
+  function matches(item, includeRange = true, departmentFilter = view.departmentId, groups = view.layout === "board" ? view.groups : [], teamStock = false) {
     // A regenerated Gantt cache includes explicit zero-day allocations. They do
     // not extend a booking or create extra resize targets in the daily views.
     if (item.source === "gantt" && item.hoursSource === "task-day-override" && item.hours === 0 &&
@@ -262,7 +262,10 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const ids = resourceIds(item), people = employeeIds(item);
     if (view.myPlanning && !people.some(id=>myResourceIds().includes(id))) return false;
     const teams=teamSnapshots(item);
-    if(view.resourceType==="team"){if(!teams.length||view.resourceId&&!teams.some(team=>team.teamId===view.resourceId))return false;}
+    if(view.resourceType==="team"){
+      if (!teams.length && !teamStock) return false;
+      if (teams.length && view.resourceId && !teams.some(team=>team.teamId===view.resourceId)) return false;
+    }
     else{if(view.resourceId&&!ids.includes(view.resourceId)&&!people.includes(view.resourceId))return false;
       if(view.resourceType==="employee"&&!people.length)return false;
       if(view.resourceType&&view.resourceType!=="employee"&&!ids.some(id=>resourceCategory(resourceById.get(id))===view.resourceType))return false;}
@@ -291,6 +294,13 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function resourceType(resource) { return String(resource?.type || "resource"); }
   function resourceCategory(resource) { return resource?.customType ? `custom:${resource.customType}` : resourceType(resource); }
   function resourceDept(resource) { return resource?.departmentId || resource?.dept || resource?.department || ""; }
+  function resourceInDepartment(resource) {
+    const department = resourceDept(resource);
+    if (resource.type !== "team" || department || !view.departmentId) return deptMatch(department);
+    // New teams can have members in the department before their first booking.
+    const belongs = id => deptMatch(resourceDept(resourceById.get(id)));
+    return resource.employeeIds?.some(belongs) || resource.resourceBookings?.some(booking=>belongs(booking.resourceId));
+  }
   function isPerson(resource) { return ["employee", "person", "medewerker"].includes(resourceType(resource)); }
   function isMachine(resource) { return resourceType(resource) === "machine"; }
   function typeLabel(type) { return String(type).startsWith("custom:") ? String(type).slice(7) : t(({ employee: "Medewerker", person: "Medewerker", equipment: "Materieel", machine: "Machine", tool: "Gereedschap", vehicle: "Voertuig", workspace: "Werkplek", room: "Ruimte", space: "Ruimte", consumable: "Verbruiksmiddel", material: "Materiaal", document: "Document", service: "Dienst", external: "Externe inzet", team: "Ploeg", resource: "Middel" })[type] || type); }
@@ -417,7 +427,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const themeLabel=esc(t("Donkere modus"));
     const themeButton=`<button type="button" class="dp-btn" data-action="dark-mode" aria-pressed="${view.darkMode}" aria-label="${themeLabel}" title="${themeLabel}"><span aria-hidden="true">◐</span><span>${themeLabel}</span></button>`;
     const clearAvailability = view.freeOnly ? `<button type="button" class="dp-btn active" data-action="clear-availability" title="${esc(t("Filters wissen"))}">${esc(lastRange.availabilityFilter || availabilityLabel(false))} ×</button>` : "";
-    const resourceOptions = (view.resourceType==="team"?teamCatalogue():allResources).filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
+    const resourceOptions = (view.resourceType==="team"?teamCatalogue():allResources).filter(r => r.active !== false && resourceInDepartment(r) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
     return `<header class="dp-header${moreOpen?" more-open":""}"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Planbord"))}</span><div class="dp-grow"></div><button class="dp-btn" type="button" data-action="more-r05" aria-expanded="${moreOpen}">${({en:"More",de:"Mehr"})[L.get?.()]||"Meer"}</button>${themeButton}${edit ? (window.parent.document.getElementById("globalSave")?.getClientRects().length?"":button("Opslaan","manual-save",'data-r03-save="true" aria-label="'+esc(t('Opslaan'))+' · '+esc(t('Planbord'))+' (Ctrl+S)"'))+button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}<button type="button" data-hour-r04>◷ ${esc(t("Uren"))}</button></div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
@@ -479,7 +489,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const kind = view.groups.length === 1 ? view.groups[0] : "";
     if (["people", "resources","teams"].includes(kind)) {
       for (const r of kind==="teams"?teamCatalogue():allResources) {
-        if (r.active === false || !deptMatch(resourceDept(r)) || (kind === "teams"?r.type!=="team":kind === "people" ? !isPerson(r) : isPerson(r))) continue;
+        if (r.active === false || !resourceInDepartment(r) || (kind === "teams"?r.type!=="team":kind === "people" ? !isPerson(r) : isPerson(r))) continue;
         if (view.myPlanning && !myResourceIds().includes(String(r.id))) continue;
         if (view.freeOnly && !available(r.id)) continue;
         if (view.resourceId && String(r.id) !== view.resourceId) continue;
@@ -971,7 +981,10 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       const options = departments.map(d => `<option value="${esc(d.id)}" ${String(d.id) === backlogDepartment ? "selected" : ""}>${esc(d.name || d.label || d.id)}</option>`).join("");
       departmentPicker = `<label class="dp-palette-filter"><span>${esc(t("Afdeling"))}</span><select class="dp-select" data-dp="backlogDepartmentId" aria-label="${esc(t("Afdeling"))}"><option value="">${esc(t("Alle afdelingen"))}</option>${options}</select></label>`;
       let sources = []; try { sources = M().sourceTasks(appState()) || []; } catch (_) { /* The list remains empty for a project without source tasks. */ }
-      const candidates = allItems.filter(item => matches(item, false, backlogDepartment, []) && item.status !== "gereed" && item.releaseStatus !== "released");
+      // The team lens filters the destination rows. Stock without a team is
+      // precisely what the planner needs to drag onto those rows.
+      const teamStock = view.layout === "board" && view.groups.includes("teams");
+      const candidates = allItems.filter(item => matches(item, false, backlogDepartment, [], teamStock) && item.status !== "gereed" && item.releaseStatus !== "released");
       const represented = new Set(allItems.map(a => JSON.stringify([a.projectId, a.ganttTaskId || a.id])));
       const unscheduled = sources.filter(src => !represented.has(JSON.stringify([src.projectId, src.ganttTaskId || src.id]))
         && deptMatch(src.departmentId, backlogDepartment) && (!view.projectId || src.projectId === view.projectId));
@@ -1670,11 +1683,11 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (!context.projectId && row?.key) { const match = row.key.match(/\/project:([^/]+)/); if (match && Object.hasOwn(appState().projects?.byId || {}, match[1])) context.projectId = match[1]; }
     return context;
   }
-  function backlogItem(payload) {
+  function backlogItem(payload, bookingId) {
     if (payload.kind === "assignment") return getItems([payload.id])[0];
     const task = M().sourceTasks(appState()).find(source => source.projectId === payload.projectId && source.id === payload.id);
     if (!task) return null;
-    return M().normalize({ id: "work_" + crypto.randomUUID(), projectId: task.projectId, ganttTaskId: task.ganttTaskId,
+    return M().normalize({ id: bookingId || "work_" + crypto.randomUUID(), projectId: task.projectId, ganttTaskId: task.ganttTaskId,
       title: task.title, departmentId: task.departmentId, date: M().validDate(task.start) ? task.start : view.date,
       hours: task.hours, requiredPeople: task.row?.requiredPeople ?? 1, locked: task.row?.locked === true });
   }
@@ -1697,16 +1710,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     return item;
   }
   const atMinute=value=>minutes(value)??480;
-  async function applyPayload(payload, target = null, at = {}) {
-    if (payload?.kind === "crew") {
-      const team = M().crews(appState()).find(team => team.id === payload.id);
-      if (!team || !CP()?.canEdit?.()) return;
-      const block = target?.closest("[data-assignment-id]");
-      const items = getItems(block ? getIds(block) : [...selected]);
-      if(!items.length){const defaults=rowDefaults(target,at),snapshot=teamModel()?.capture(appState(),team.id),ids=[...snapshot.employeeIds,...snapshot.resourceBookings.map(row=>row.resourceId)],reservation=directReservation(defaults,ids);if(reservation)return commit([teamModel().attach(appState(),reservation,team.id)],"dayplanning_team_reserved",t("Werk ingepland"));return notify(t("Kies een project of selecteer een bewerkbaar werkpakket."),true);}
-      if(items.some(item=>item.locked||!canEdit(item)))return notify(t("Selecteer een bewerkbaar werkpakket met een tijdvak."),true);
-      return commit(items.map(item=>teamModel().attach(appState(),item,team.id)),"dayplanning_resource_assigned",t("Inzet toegevoegd aan werkpakket"));
-    }
+  async function applyPayload(payload, target = null, at = {}, bookingId) {
     if(payload && ["projects","resources"].includes(payload.kind)){
       if(!CP()?.canEdit?.() || !Array.isArray(payload.ids))return;
       const ids=[...new Set(payload.ids.map(String))];
@@ -1726,25 +1730,64 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if(!items.length||items.some(item=>!item.startTime||!item.endTime||item.locked||!canEdit(item)))return notify(t("Selecteer een bewerkbaar werkpakket met een tijdvak."),true);
       return commit(items.map(item=>ids.reduce((next,id)=>addResourceTo(next,id),item)),"dayplanning_resource_assigned",t("Inzet toegevoegd aan werkpakket"));
     }
-    if (!payload || !["assignment", "source", "resource"].includes(payload.kind)) return;
+    const proposal = workDropProposal(payload, target, at, bookingId);
+    if (!proposal || proposal.kind === "noop") return;
+    if (proposal.kind === "error") return notify(proposal.message, true);
+    if (proposal.kind === "edit") return invoke("openAssignment", proposal.defaults);
+    if (proposal.kind === "split") return invoke("openSplit", proposal.item, proposal.defaults);
+    return commit(proposal.items, proposal.reason, proposal.message);
+  }
+  // Preview and drop resolve the same package and slot. Recompute at release
+  // against the current state; never save an earlier hover or a second demand.
+  function workDropProposal(payload, target, at, bookingId) {
+    try { return resolveWorkDrop(payload, target, at, bookingId); }
+    catch (error) {
+      if (error.message !== "TEAM_SNAPSHOT_INVALID") throw error;
+      return {kind:"error",message:t("Deze ploeg is niet beschikbaar. Controleer de medewerkers en middelen.")};
+    }
+  }
+  function resolveWorkDrop(payload, target, at, bookingId) {
+    if (!payload || !["assignment", "source", "resource", "crew"].includes(payload.kind)) return;
+    const assigned = (items, name) => ({kind:"commit", items, name, reason:"dayplanning_resource_assigned", message:t("Inzet toegevoegd aan werkpakket")});
+    const scheduled = (item, name, reason) => ({kind:"commit", items:[item], name, reason, message:t("Werk ingepland")});
     const block = target?.closest?.("[data-assignment-id]");
+    if (payload.kind === "crew") {
+      const team = M().crews(appState()).find(team => team.id === payload.id);
+      if (!team || !CP()?.canEdit?.()) return;
+      const items = getItems(block ? getIds(block) : [...selected]);
+      if (!items.length && !block) {
+        const snapshot = teamModel().capture(appState(),team.id);
+        const ids = [...snapshot.employeeIds,...snapshot.resourceBookings.map(row=>row.resourceId)];
+        const reservation = directReservation(rowDefaults(target,at),ids,bookingId);
+        if (reservation) return scheduled(teamModel().attach(appState(),reservation,team.id), team.name, "dayplanning_team_reserved");
+        return {kind:"error",message:t("Kies een project of selecteer een bewerkbaar werkpakket.")};
+      }
+      if (!items.length || items.some(item=>item.locked||!canEdit(item))) return {kind:"error",message:t("Selecteer een bewerkbaar werkpakket met een tijdvak.")};
+      return assigned(items.map(item=>teamModel().attach(appState(),item,team.id)), team.name);
+    }
     if (payload.kind === "resource") {
       const resource = allResources.find(r => String(r.id) === String(payload.id)); if (!resource) return;
       const ids = block ? getIds(block) : target ? [] : [...selected], items = getItems(ids);
       if (!items.length) {
+        if (block) return {kind:"error",message:t("Het werkpakket is intussen gewijzigd. Probeer opnieuw.")};
         const defaults = rowDefaults(target, at); defaults.resourceId = payload.id;
-        const direct=target&&directReservation(defaults,[payload.id]);
-        return direct?commit([direct],"dayplanning_reservation_created",t("Werk ingepland")):invoke("openAssignment", defaults);
+        const direct = target && directReservation(defaults,[payload.id],bookingId);
+        return direct ? scheduled(direct,resourceName(payload.id),"dayplanning_reservation_created") : {kind:"edit",defaults};
       }
-      if (items.some(item => !item.startTime || !item.endTime)) return invoke("openAssignment", { assignmentId: items[0].id, resourceId: payload.id, ...at.date ? { date: at.date } : {} });
-      return commit(items.map(item => addResourceTo(item, payload.id)), "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
+      if (items.some(item => !item.startTime || !item.endTime)) return {kind:"edit",defaults:{ assignmentId: items[0].id, resourceId: payload.id, ...at.date ? { date: at.date } : {} }};
+      return assigned(items.map(item => addResourceTo(item, payload.id)), resourceName(payload.id));
     }
-    const item = backlogItem(payload);
+    const item = backlogItem(payload, bookingId);
     if (!item) return;
-    if (!target) return invoke("openAssignment", payload.kind === "source" ? item : { assignmentId: item.id });
+    if (!target) return {kind:"edit", defaults:payload.kind === "source" ? item : { assignmentId: item.id }};
     const row = target.closest("[data-resource-id],[data-mobile-resource-id]");
     const resourceId = row?.dataset.resourceId || row?.dataset.mobileResourceId;
-    const person = resourceId && isPerson(resourceById.get(resourceId));
+    const teamRow = row?.dataset.resourceKind === "teams";
+    const team = teamRow && activeTeams().find(entry=>entry.id===resourceId);
+    if (teamRow && !team) return {kind:"error",message:t("Deze ploeg is niet beschikbaar. Controleer de medewerkers en middelen.")};
+    const name = team ? team.name : resourceId && resourceName(resourceId);
+    const attach = value => team ? teamModel().attach(appState(),value,team.id) : addResourceTo(value,resourceId);
+    const person = !team && resourceId && isPerson(resourceById.get(resourceId));
     const timed = item.startTime && item.endTime;
     const date = at.date || (timed ? item.date : view.date);
     const sameSlot = timed && date === item.date && (view.scale !== "detail" || at.minute == null ||
@@ -1753,20 +1796,21 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (resourceId && (sameSlot || staffed)) {
       if (!sameSlot && item.hours > 0) {
         const startTime = view.scale === "detail" && at.minute != null ? time(at.minute) : item.startTime;
-        return invoke("openSplit", item, { date, employeeId: resourceId, startTime });
+        return {kind:"split", item, defaults:{ date, employeeId: resourceId, startTime }};
       }
-      if ((person ? employeeIds(item) : resourceIds(item)).includes(resourceId)) return;
-      const next = addResourceTo(item, resourceId);
+      const attached = team ? item.teamIds || [] : person ? employeeIds(item) : resourceIds(item);
+      if (attached.includes(resourceId)) return {kind:"noop", item, name};
+      const next = attach(item);
       if (person && !next.requiredPeople) next.requiredPeople = 1;
-      return commit([next], "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
+      return assigned([next], name);
     }
     const start = view.scale === "detail" && at.minute != null ? Math.min(at.minute, 1425) : minutes(item.startTime) ?? 480;
     const estimatedMinutes = (item.hours || 1) * 60 / Math.max(1, item.requiredPeople);
     const duration = timed ? minutes(item.endTime) - minutes(item.startTime) : Math.max(15, Math.min(60, Math.ceil(estimatedMinutes / 15) * 15));
     let next = { ...item, date, startTime: time(start), endTime: time(Math.min(1440, start + duration)) };
-    if (resourceId) next = addResourceTo(next, resourceId);
+    if (resourceId) next = attach(next);
     if (person && !next.requiredPeople) next.requiredPeople = 1;
-    return commit([next], "dayplanning_work_scheduled", t("Werk ingepland"));
+    return scheduled(next, name, "dayplanning_work_scheduled");
   }
   let dragOrder=null;
   function nativeDragStart(event) {
@@ -1867,6 +1911,37 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function preview(message, valid = true, warnings = false) {
     const node = root()?.querySelector(".dp-drag-preview"); if (!node) return;
     node.hidden = false; node.textContent = message; node.className = `dp-drag-preview ${valid ? warnings ? "has-warning" : "is-valid" : "is-invalid"}`;
+  }
+  function pickerSlot(destination, event) {
+    const track = destination.closest(".dp-track");
+    return track ? pointOnTrack(track,event.clientX,event.clientY) : {date:destination.closest("[data-board-day]")?.dataset.boardDay};
+  }
+  function previewWorkDrop(proposal) {
+    if (!proposal) return preview(t("Sleep naar een werkpakket of een tijdvak"), false);
+    if (proposal.kind === "error") return preview(proposal.message, false);
+    if (proposal.kind === "edit") return preview(t("Activiteit en tijd kiezen; de bestaande projectkoppeling blijft behouden"));
+    if (proposal.kind === "split") {
+      const {date,employeeId,startTime} = proposal.defaults;
+      return preview([t("Werkpakket splitsen"),proposal.item.title,resourceName(employeeId),date,startTime].join(" · "));
+    }
+    if (proposal.kind === "noop") return preview([proposal.item.title,proposal.name,t("Al gekoppeld aan dit werkpakket")].join(" · "));
+    const items = proposal.items.map(syncTeamBindings);
+    if (items.some(item=>!canEdit(item))) return preview(t("Je hebt geen bewerkrechten voor deze afdeling."),false);
+    const st = appState(), check = M().validate(st,items,{replacingIds:items.map(item=>item.id)});
+    const label = [proposal.name];
+    if (items.length === 1) {
+      const item = check.items[0];
+      label.push(projectName(item.projectId), item.title, item.date,
+        item.startTime && item.endTime ? item.startTime+"–"+item.endTime : t("Tijd instellen"));
+      // Required work is independent of the actual number of people assigned.
+      // A standalone reservation contributes to scheduled hours only.
+      const effort = value => value == null ? t("Onbekend") : number(value)+" "+t("mensuren");
+      if (item.demandMode !== "reservation") label.push(t("Benodigd")+" "+effort(item.hours));
+      const assigned = M().effortKnown(st,item,hoursContext) ? M().assignedHours(st,item,hoursContext) : null;
+      label.push(t("Ingepland")+" "+effort(assigned));
+    } else label.push(bookingCount(items.length));
+    label.push(check.errors[0]?.message || check.warnings[0]?.message);
+    return preview(label.filter(Boolean).join(" · "),check.ok,!!check.warnings.length);
   }
   // Calendar scales persist the same daily bookings that capacity and resource views read.
   function resizeCalendar(drag, delta) {
@@ -2036,17 +2111,13 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     document.querySelectorAll(".dp-drop-target").forEach(node => node.classList.remove("dp-drop-target"));
     if (drag.kind === "picker") {
       const destination = target?.closest?.("[data-assignment-id],[data-board-day],.dp-track,[data-row-key],[data-mobile-resource-id]"); destination?.classList.add("dp-drop-target");
-      if (!destination) return preview(t("Sleep naar een werkpakket of een tijdvak"), false);
-      const items = getItems(getIds(target.closest("[data-assignment-id]")));
-      if (drag.payload.kind === "resource" && items.length) {
-        const next = items.map(item => addResourceTo(item, drag.payload.id)), check = M().validate(appState(), next, { replacingIds: items.map(a => a.id) });
-        return preview(`${resourceName(drag.payload.id)} → ${items[0].title}${check.errors.length ? ` · ${check.errors[0].message}` : ` · ${t("Toevoegen aan werkpakket")}`}`, check.ok, !!check.warnings.length);
-      }
-      const defaults=rowDefaults(target,{...pointOnTrack(targetTrack||target,event.clientX,event.clientY)}),projectId=drag.payload.kind==="projects"&&drag.payload.ids?.length===1?drag.payload.ids[0]:defaults.projectId;
-      const resourceId=drag.payload.kind==="resource"?drag.payload.id:defaults.resourceId;
-      const direct=resourceId&&directReservation({...defaults,projectId},[resourceId],drag.previewId||(drag.previewId=uid()));
-      if(direct){const check=M().validate(appState(),[direct]);return preview([projectName(direct.projectId),resourceName(resourceId),direct.date,direct.startTime&&direct.endTime?direct.startTime+"–"+direct.endTime:t("Tijd instellen"),number(direct.hours)+" "+t("mensuren"),check.errors[0]?.message].filter(Boolean).join(" · "),check.ok,!!check.warnings.length);}
-      return preview(t("Activiteit en tijd kiezen; de bestaande projectkoppeling blijft behouden"));
+      if (!destination) { drag.previewTrack = null; return previewWorkDrop(null); }
+      const at = pickerSlot(destination,event), slot = at.date + "/" + at.minute;
+      if (drag.previewTrack === destination && drag.previewSlot === slot) return;
+      drag.previewTrack = destination;
+      drag.previewSlot = slot;
+      drag.previewId ||= drag.payload.kind === "source" ? "work_"+crypto.randomUUID() : uid();
+      return previewWorkDrop(workDropProposal(drag.payload,destination,at,drag.previewId));
     }
     const scroller = targetTrack?.closest(".dp-scroll") || drag.sourceTrack?.closest(".dp-scroll");
     if (scroller) {
@@ -2132,7 +2203,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (drag.kind === "picker") {
       const dest = target?.closest?.("[data-assignment-id],[data-board-day],.dp-track,[data-row-key],[data-mobile-resource-id]"); if (!dest) return render();
-      const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX, event.clientY) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
+      return applyPayload(drag.payload, dest, pickerSlot(dest,event), drag.previewId);
     }
     const track = drag.resize ? drag.sourceTrack : target?.closest?.(drag.dated ? "[data-board-day]" : ".dp-track"); if (!track) return render();
     if(drag.dated&&!drag.copy&&drag.origin.date===track.dataset.boardDay&&drag.ids.length===1){

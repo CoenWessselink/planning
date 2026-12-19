@@ -3,6 +3,8 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Wijzigingshistorie":{"en":"Change history","de":"Änderungsverlauf"},
+  "{0} {1} u":{"en":"{0} {1} h","de":"{0} {1} Std."},
   "Inzoomen":{"en":"Zoom in","de":"Vergrößern"},
   "Uitzoomen":{"en":"Zoom out","de":"Verkleinern"},
   "Normaal":{"en":"Normal","de":"Normal"},

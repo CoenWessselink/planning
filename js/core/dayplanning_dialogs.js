@@ -419,7 +419,7 @@
       const id=!unassigned&&afterMidnight&&form.elements.reliefCrew?.value;
       const team=id&&M().crews(state()).find(team=>team.id===id);
       if(id&&!team)throw new Error(t('Kies de ploeg na middernacht opnieuw.'));
-      return M().splitNightShift(state(),item,team?.employeeIds);
+      return M().splitNightShift(state(),item,team?.employeeIds,{reliefTeamId:team?.id});
     }
     function seriesChange(item){
       if(!original.seriesId)return null;
@@ -443,6 +443,13 @@
           `<p class="${check.errors.includes(issue)?'dp-error-text':'dp-warning-text'}">${esc(t(issue.message))}</p>`).join('');
         box.innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(metrics.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(metrics.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(metrics.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${split}${issues}`;
         if(rows.length===2){
+          const reliefId=!series&&form.elements.reliefCrew?.value;
+          if(reliefId&&!rows[1].teamIds?.includes(reliefId)){
+            const warning=document.createElement('p');
+            warning.className='dp-warning-text';warning.dataset.reliefTeamWarning='';
+            warning.textContent=t('Na middernacht worden de medewerkers los ingepland. De ploeggegevens of middelen wijken af.');
+            box.append(warning);
+          }
           const names=new Map(M().resources(state()).map(resource=>[resource.id,resource.name]));
           const labels=[['travelHours','Reistijd (uur)'],['setupHours','Omsteltijd (uur)'],['overtimeHours','Overwerk (uur)']];
           for(const row of rows){
@@ -861,7 +868,7 @@
         if(sourceRef.source==='gantt'||sourceRef.source==='ganttV2'||sourceRef.sourceAssignmentId)item=M().materialize(state(),sourceRef,item);
         else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};
         const options={replacingIds:[original.id]};
-        const draft={...item,releaseStatus:'concept',employeeIds:[],resourceBookings:[],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[]};
+        const draft={...item,releaseStatus:'concept',employeeIds:[],resourceBookings:[],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],teamIds:[]};
         const series=seriesChange(item),rows=series?series.items:shiftRows(unassigned?draft:item,unassigned),removeIds=series?.removeIds||[];
         if(series&&!rows.length&&!removeIds.length)throw Error(t('Er zijn geen bewerkbare inzetten binnen deze omvang.'));
         const check=M().validate(state(),rows,{...options,removeIds});

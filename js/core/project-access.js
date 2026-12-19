@@ -47,7 +47,7 @@
   const frameApp = () => { const fr=frame();return fr?.dataset.loadedApp||new URL(fr?.src||location.href,location.href).searchParams.get('app')||''; };
   const roleNames = ['viewer','member','planner','manager'];
   const grants = () => (user().projectGrants || []).filter(g => g && g.active!==false && g.active!==0 && (!g.expiresAt || Date.parse(g.expiresAt) > Date.now()));
-  let selectedProject = '', currentDialog = null, frameObserver = null, hookTimer = null;
+  let selectedProject = '', lastSplitTarget = '', currentDialog = null, frameObserver = null, hookTimer = null;
   const selected = () => {
     try { if (frameApp() === 'gantt') return String(frame().contentWindow.CWS_GanttFrameAPI?.getProjectId?.() || ''); } catch {}
     return selectedProject || String(st().ui?.activeProjectId || st().ui?.lastProjectId || '');
@@ -602,6 +602,14 @@
     let bar=doc.getElementById('pa-project-toolbar');
     if(!bar){bar=doc.createElement('div');bar.id='pa-project-toolbar';bar.className='pa-toolbar';bar.dataset.noPrint='true';const container=app==='gantt'?doc.querySelector('.gantt-shell'):doc.querySelector('.projects-infinite-panel');if(!container)return;container.prepend(bar);}
     const projects=Object.entries(st().projects?.byId||{}).filter(([,p])=>!p.deletedAt&&!p.deleted);
+    // Match the filtered split/undo result once. Later explicit choices must stay selected.
+    const target=st().ui?.globalSearchTarget;
+    if(app==='projecten'&&!sharedCompany&&target?.module==='projecten'&&target.source==='project-split'&&
+        target.openedAt&&target.openedAt!==lastSplitTarget&&Date.parse(target.openedAt)+120000>=Date.now()&&
+        projects.some(([id])=>id===target.projectId)&&canManage(target.projectId)){
+      selectedProject=target.projectId;
+      lastSplitTarget=target.openedAt;
+    }
     if(app==='projecten'&&(!selectedProject||!st().projects?.byId?.[selectedProject]))selectedProject=projects[0]?.[0]||'';
     const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
     const guest=user().accessScope==='projects',manage=canManage(id),tasks=ownTaskRows(id).length;

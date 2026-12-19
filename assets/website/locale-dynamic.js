@@ -1,5 +1,9 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Mobiele Gantt-tijdlijn in CWS Planning met fictieve gegevens": {"en": "Mobile CWS Planning Gantt timeline with fictional data", "de": "Mobile CWS-Gantt-Zeitleiste mit fiktiven Daten"},
+  "Planbord met fictieve projecten, medewerkers en middelen in CWS Planning": {"en": "CWS Planning board with fictional projects, people and equipment", "de": "CWS-Plantafel mit fiktiven Projekten, Personen und Betriebsmitteln"},
+  "Planbord voor werk, mensen en middelen | CWS Planning": {"en": "Planning board for work, people and equipment | CWS Planning", "de": "Plantafel für Arbeit, Personal und Betriebsmittel | CWS Planning"},
+
   "Kies ‘Sign in with code’ voor een e-mail van CWS. Open voor een passkey, wachtwoord of Google de beveiligde inlogpagina.": {
     "en":"Choose ‘Sign in with code’ to receive an email from CWS. For a passkey, password or Google, continue to secure sign-in.",
     "de":"Wählen Sie „Sign in with code“ für eine E-Mail von CWS. Für Passkey, Passwort oder Google gehen Sie zur sicheren Anmeldung."

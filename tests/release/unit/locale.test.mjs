@@ -117,3 +117,12 @@ test('a default Dutch website handoff overrides a stale English preference on th
  assert.equal(app.locale.url('/betalen/?company=fixture'),'/betalen/?company=fixture&lang=nl');
  assert.equal(website.sandbox.CWSUI.url('https://checkout.mollie.com/pay/fixture'),'https://checkout.mollie.com/pay/fixture');
 });
+
+test('change history and planboard hour labels translate without altering resource names or hours',()=>{
+ for (const [language,heading,unit] of [['de','Änderungsverlauf','Std.'],['en','Change history','h']]) {
+  const {locale}=context({stored:language});
+  assert.equal(locale.t('Wijzigingshistorie'),heading);
+  assert.equal(locale.text`${'Opslaan'} ${'3,5'} u`,'Opslaan 3,5 '+unit);
+  assert.deepEqual(Array.from(locale.missing()),[]);
+ }
+});

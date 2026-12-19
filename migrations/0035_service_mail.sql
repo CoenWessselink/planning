@@ -95,7 +95,7 @@ BEGIN
       NEW.id,o.created_by
     FROM cws_billing_orders o WHERE o.company_id=NEW.company_id AND o.mode='live' AND o.id=NEW.first_order_id
       AND NOT EXISTS(SELECT 1 FROM cws_service_mail q WHERE q.company_id=NEW.company_id
-        AND q.kind=CASE WHEN NEW.canceled_at IS NULL THEN 'subscription' ELSE 'cancellation' END AND q.source_key=NEW.id);
+        AND q.kind = CASE WHEN NEW.canceled_at IS NULL THEN 'subscription' ELSE 'cancellation' END AND q.source_key=NEW.id);
 END;
 
 -- Never send a grant to an arbitrary newly entered address. Only announce

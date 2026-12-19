@@ -77,7 +77,17 @@ test('moving an employee occurrence changes only that employee; moving a machine
   await frame.locator('[data-action="clear-selection"]').click();
   const block=frame.locator('.dp-resource-row[data-resource-id="LB1"] .dp-block[data-assignment-id="N01"]');
   const machine=frame.locator('.dp-resource-row[data-resource-id="LB2"] .dp-track');
-  await block.scrollIntoViewIfNeeded();const c=await block.boundingBox(),d=await machine.boundingBox();
+  // The bottom resource panels stay fixed. Bring both rows into the working
+  // area and check the exact pointer coordinates before moving the machine.
+  await block.scrollIntoViewIfNeeded();
+  await machine.evaluate(el=>el.scrollIntoView({block:'nearest',inline:'nearest'}));
+  const c=await block.boundingBox(),d=await machine.boundingBox();
+  const hit = (el,[dx,dy]) => {
+    const box=el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(box.x+dx,box.y+dy));
+  };
+  expect(await block.evaluate(hit,[40,18])).toBe(true);
+  expect(await machine.evaluate(hit,[c.x+40-d.x,25])).toBe(true);
   await page.mouse.move(c.x+40,c.y+18);await page.mouse.down();await page.mouse.move(c.x+40,d.y+25,{steps:10});await page.mouse.up();
   await expect.poll(async()=>{const {value}=await state(request,baseURL,company.id);return value.planningAssignments.find(a=>a.id==='N01').resourceBookings.map(b=>b.resourceId).sort();}).toEqual(['KLEMMEN','LB2']);
   saved=(await state(request,baseURL,company.id)).value.planningAssignments.find(a=>a.id==='N01');expect(saved.employeeIds).toEqual(['JAN','PIET']);expect(saved.hours).toBe(4);expect(saved.sourceTaskId).toBe('T-N01');

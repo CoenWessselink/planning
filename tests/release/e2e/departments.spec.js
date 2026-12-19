@@ -74,8 +74,8 @@ async function openModule(page, app) {
 
 async function departmentSettings(page) {
   const frame = await openModule(page, "instellingen");
-  await frame.getByRole("navigation", { name: "Instellingen onderdelen" })
-    .getByRole("button", { name: "Afdelingen", exact: true }).click();
+  await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app", "instellingen");
+  await frame.getByRole("button", { name: "Open Afdelingen", exact: true }).click();
   const dialog = frame.locator('.cws-modal[role="dialog"]').last();
   await expect(dialog).toBeVisible();
   return dialog;

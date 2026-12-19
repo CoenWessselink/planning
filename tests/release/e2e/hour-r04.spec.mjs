@@ -45,7 +45,10 @@ test('R04 shared hourly planning',async ({page,context,request,baseURL})=>{
   await show();
   const bar=id=>f.locator('[data-hour-item="'+id+'"]').first();
   await expect(bar('N01')).toBeVisible();
-  await f.locator('header select').filter({hasText:'15 min'}).selectOption('30');
+  const step = f.locator('dialog[open]').getByRole('combobox', {name:'Tijdstap', exact:true});
+  await expect(step.locator('option[value="15"]')).toHaveText('15 min');
+  await step.selectOption('30');
+  await expect(step).toHaveValue('30');
   await drag(page,bar('N03'),{dx:35});
   await expect(f.locator('form input[type=time]').first()).toHaveValue('13:30');
   await f.locator('form .blue').click();

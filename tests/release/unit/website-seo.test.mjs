@@ -173,11 +173,12 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
   const version = '20261216-revision-login-templates';
+  const expectedVersion = asset => asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
       const skip = page.path === '/' && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
-      assert.equal(source.split(asset+'?v='+(asset.endsWith('/site.css')?'20261218-r04-final':version)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
+      assert.equal(source.split(asset+'?v='+expectedVersion(asset)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
       if (skip) assert.ok(!source.includes('src="'+asset));
     }
     if (page.path === '/') {
@@ -187,7 +188,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
         assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp 800w'));
         assert.ok(!home.includes('__CWS_'));
         if (language !== 'nl') for(const dict of ['locale-catalog','locale-dynamic']) {
-          assert.equal(home.split('/assets/website/'+dict+'.js?v='+version+'"').length-1,1);
+          assert.equal(home.split('/assets/website/'+dict+'.js?v='+expectedVersion('/'+dict+'.js')+'"').length-1,1);
         }
       }
     }
@@ -473,4 +474,20 @@ test('released Planbord is public within Capacity and mobile Gantt uses actual l
   }
  }
  assert.deepEqual([...seen].sort(),[...expectedImages].sort(),'All fifteen refreshed product image URLs are versioned');
+});
+
+test('capacity guide and application module point to each other in the selected language within the page body', async t => {
+  const { directory } = await generated(t);
+  const guide = 'functies/capaciteitsplanning/', app = 'functies/modules/capaciteit/';
+  for (const [prefix, label] of [['', 'Capaciteitsplanning per afdeling'], ['en/', 'Capacity planning by department'], ['de/', 'Kapazitätsplanung je Abteilung']]) {
+    for (const [source, target] of [[app, guide], [guide, app]]) {
+      const page = await readFile(path.join(directory, prefix, source, 'index.html'), 'utf8');
+      const body = page.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
+      assert.ok(body);
+      const links = [...body.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gs)];
+      const link = links.find(([, href]) => href === '/' + prefix + target);
+      assert.ok(link, prefix + source + ' → ' + target);
+      if (target === guide) assert.equal(visibleText(link[2]), label);
+    }
+  }
 });

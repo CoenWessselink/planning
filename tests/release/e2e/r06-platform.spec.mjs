@@ -101,12 +101,30 @@ test('R06 company display name, region and future invoice data persist in the ma
   await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await evidence(page,testInfo,'company-profile-mobile.png');
 });
 
-test('operator can inspect internal mail separately without a company filter',async({page})=>{
+test('operator can inspect internal mail separately without a company filter',async({page,request,baseURL})=>{
+  const company=await create(request,baseURL,unique('Mailbox'));
+  const description=unique('Private support text');
+  const ticket=await request.post('/api/support',{headers:{Origin:baseURL},data:{
+    companyId:company.id,subject:'Support fixture',description
+  }});
+  expect(ticket.status(),await ticket.text()).toBe(201);
   await portal(page,'platform');
   const response=apiResponse(page,'/api/platform-mail','GET');
   await page.locator('#operator-mail-status summary').click();
   const r=await response;
   expect(r.status()).toBe(200);
-  expect(new URL(r.url()).search).toBe('?source=inbox');
-  await expect(page.locator('#operator-mail-status [data-mail-status]')).not.toBeEmpty();
+  expect(new URL(r.url()).search).toBe('?source=inbox&details=correspondence');
+  const {streams,companyId}=await r.json();
+  expect(companyId).toBeNull();
+  expect(Object.keys(streams)).toEqual(['inbox']);
+  const notification=streams.inbox.items[0];
+  expect(notification).toMatchObject({kind:'support',correspondence:{scope:'operator-inbox'}});
+  expect(await r.text()).not.toContain(description);
+  await expect(page.locator('#operator-mail-status [data-mail-status]')).toContainText('Support');
+  const compact=await request.get('/api/platform-mail?source=inbox');
+  expect(compact.status()).toBe(200);
+  expect((await compact.json()).streams.inbox.items[0].kind).toBe('support');
+  expect(await compact.text()).not.toMatch(/correspondence|recipient|@/i);
+  const denied=await request.get(r.url(),{headers:{'X-CWS-Local-User-Email':'member@example.test'}});
+  expect(denied.status()).toBe(403);
 });

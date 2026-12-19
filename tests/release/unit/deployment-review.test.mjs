@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, reviewPageAssets, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, reviewPublishedPrices, reviewPageAssets, trustedOrigin } from '../../../scripts/review-deployment.mjs';
 import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
@@ -251,4 +251,22 @@ test('catalog review rejects incorrect test markers, application destinations an
     { appUrl: 'https://app.cws-planning.com.evil.example' }, { appUrl: 'https://www.cws-planning.com' },
     { appUrl: undefined }, { checkoutAvailable: 'true' }, { plans: null },
   ]) assert.throws(() => reviewBillingCatalog({ ...data, ...change }, options));
+});
+
+test('public price check detects drift between checkout, static cards and terms without mutating offers', async () => {
+  const template = name => readFile(new URL('../../../website/templates/' + name + '/index.html', import.meta.url), 'utf8');
+  const [cards, terms] = await Promise.all(['tarieven', 'voorwaarden'].map(template));
+  const common = { enabled: true, paymentType: 'recurring', currency: 'EUR', seatLimit: 5 };
+  const month = Object.freeze({ ...common, interval: 'month', amountCents: 5900, taxCents: 1239, totalCents: 7139 });
+  const year = Object.freeze({ ...common, interval: 'year', amountCents: 59900, taxCents: 12579, totalCents: 72479 });
+  const plans = Object.freeze([year, month, { ...year, enabled: false }]);
+  assert.equal(reviewPublishedPrices(plans, cards, terms).year.net, year.amountCents);
+  const mismatch = { ...year, amountCents: 49900, taxCents: 10479, totalCents: 60379 };
+  assert.throws(() => reviewPublishedPrices([month, mismatch], cards, terms), /49900 versus 59900/);
+  assert.throws(() => reviewPublishedPrices(plans, cards.replace('data-plan-price>€ 599,00', 'data-plan-price>€ 499,00'), terms), /Tariefkaart wijkt af/);
+  assert.throws(() => reviewPublishedPrices(plans, cards, terms.replace('€ 724,79', '€ 604,79')));
+  for (const change of [{ currency: 'USD' }, { seatLimit: 4 }, { paymentType: 'oneoff' }, { enabled: false }, { taxCents: 0 }]) {
+    assert.throws(() => reviewPublishedPrices([month, { ...year, ...change }], cards, terms));
+  }
+  assert.throws(() => reviewPublishedPrices([year, month, month], cards, terms));
 });

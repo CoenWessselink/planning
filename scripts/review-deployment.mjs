@@ -131,6 +131,39 @@ export function reviewBillingCatalog(data, { mode, checkoutAvailable, appOrigin 
   return { mode: data.mode, checkoutAvailable: data.checkoutAvailable, testMode: data.testMode, planCount: data.plans.length };
 }
 
+// Compare the pre-hydration price and terms to the real catalogue. The browser
+// replaces card prices after loading, which can otherwise mask stale terms.
+export function reviewPublishedPrices(plans, pricing, terms) {
+  const active = plans.filter(plan => plan.enabled === true);
+  const offers = {};
+  const cents = (euros, fraction) => Number(euros) * 100 + Number(fraction);
+  const rows = [...terms.matchAll(/<tr>\s*<td\b[^>]*>Per (maand|jaar)<\/td>((?:\s*<td>€\s*\d+,\d{2}<\/td>){3})\s*<\/tr>/g)];
+  for (const [interval, name] of [['month','maand'], ['year','jaar']]) {
+    const cards = [...pricing.matchAll(/<article\b[^>]*data-plan-interval="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)]
+      .filter(card => card[1] === interval);
+    const matches = active.filter(plan => plan.interval === interval);
+    const prices = rows.filter(row => row[1] === name);
+    assert.equal(cards.length, 1, 'Verwacht één tariefkaart per ' + name);
+    assert.equal(prices.length, 1, 'Verwacht één regel in de voorwaarden per ' + name);
+    assert.equal(matches.length, 1, 'Verwacht één actief tarief per ' + name);
+    const markup = cards[0][2].match(/\bdata-plan-price>\s*€\s*(\d+),(\d{2})\s*</);
+    assert.ok(markup, 'Onleesbaar tarief per ' + name);
+    const [net, tax, gross] = [...prices[0][2].matchAll(/€\s*(\d+),(\d{2})/g)].map(([,a,b]) => cents(a,b));
+    const plan = matches[0];
+    assert.equal(plan.currency, 'EUR');
+    assert.equal(plan.seatLimit, 5);
+    assert.equal(plan.paymentType, 'recurring');
+    assert.equal(cents(markup[1], markup[2]), net, 'Tariefkaart wijkt af van voorwaarden per ' + name);
+    assert.equal(plan.amountCents, net, 'Catalogus wijkt af per ' + name + ' (centen): ' + plan.amountCents + ' versus ' + net);
+    assert.equal(plan.taxCents, tax);
+    assert.equal(plan.totalCents, gross);
+    assert.equal(net + tax, gross);
+    offers[interval] = { net, tax, gross, currency: plan.currency, accounts: plan.seatLimit };
+  }
+  assert.equal(active.length, 2, 'Onverwacht extra actief tarief.');
+  return offers;
+}
+
 export function reviewAuthMethods(data, { production, appOrigin, expectedPath }) {
   assert.equal(typeof production, 'boolean', 'De vrijgaveomgeving moet expliciet zijn.');
   assert.equal(data.ok, true); assert.equal(data.available, true);
@@ -425,7 +458,13 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   });
   check('catalog-checkout-' + (expectedBilling.checkoutAvailable ? 'enabled' : 'disabled'), '/api/billing/catalog', async () => {
     const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));
-    return reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
+    const result = reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
+    if (production && result.mode === 'live' && result.checkoutAvailable) {
+      result.offers = reviewPublishedPrices(data.plans,
+        await readFile(path.join(ROOT, 'website/templates/tarieven/index.html'), 'utf8'),
+        await readFile(path.join(ROOT, 'website/templates/voorwaarden/index.html'), 'utf8'));
+    }
+    return result;
   });
   for (const endpoint of PRIVATE_PATHS) check('private-404:' + endpoint, endpoint, async () => {
     // HEAD deliberately avoids fetching a customer/source body even if a

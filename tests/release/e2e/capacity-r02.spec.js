@@ -76,7 +76,9 @@ test("dag, week en kalendermaand tellen dezelfde grensdatums eenmaal en volgen p
 
 test("matrix behoudt kop en rijlabels en voldoende hoogte op 1280 bij 720",async({page},testInfo)=>{
   await page.setViewportSize({width:1280,height:720});const f=await open(page);await f.locator('#periodPreset').selectOption('26');
-  const before=await f.evaluate(()=>({height:document.getElementById("matrixWrap").clientHeight,headerY:document.querySelector("#headRow th").getBoundingClientRect().top,labelX:document.querySelector("#bodyRows .sticky").getBoundingClientRect().left}));expect(before.height).toBeGreaterThan(300);
+  const before=await f.evaluate(()=>({height:document.getElementById("matrixWrap").clientHeight,headerY:document.querySelector("#headRow th").getBoundingClientRect().top,labelX:document.querySelector("#bodyRows .sticky").getBoundingClientRect().left}));
+  await testInfo.attach('capacity-1280-geometry',{body:JSON.stringify(before),contentType:'application/json'});
+  expect(before.height).toBeGreaterThan(300);
   await page.screenshot({path:testInfo.outputPath("capacity-r02-1280.png")});
   await f.locator("#matrixWrap").evaluate(el=>{el.scrollLeft=400;el.scrollTop=150;});const after=await f.evaluate(()=>({x:document.querySelector("#bodyRows .sticky").getBoundingClientRect().left,y:document.querySelector("#headRow th").getBoundingClientRect().top,left:document.getElementById("matrixWrap").scrollLeft}));expect(after.left).toBeGreaterThan(300);expect(Math.abs(after.x-before.labelX)).toBeLessThan(1);expect(Math.abs(after.y-before.headerY)).toBeLessThan(1);
 });
