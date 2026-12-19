@@ -448,12 +448,17 @@ test('guest moves between two companies with the same project ID and loses only 
     expect((await denied.json()).code).toBe('PROJECT_ACCESS_REVOKED');
     expect(await page.evaluate(()=>fetch('/api/state?payload=raw-state').then(r=>r.status))).toBe(403);
     await expect(page.locator('body')).toHaveAttribute('data-company-blocked','true');
+    await expect(page.locator('#appFrame')).toBeHidden();
+    await expect(page.locator('.company-blocked[role="alertdialog"]')).toBeVisible();
     const retry=await page.evaluate(async()=>{
       const response=await fetch('/api/state?payload=raw-state');
-      return {status:response.status,code:(await response.json()).code};
+      const data=await response.json();
+      return {status:response.status,code:data.code,hasProjects:'projects' in data};
     });
-    expect(retry).toEqual({status:403,code:'PROJECT_ACCESS_REVOKED'});
-    expect((await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,second.id)})).ok()).toBe(true);
+    expect(retry).toEqual({status:403,code:'PROJECT_ACCESS_REVOKED',hasProjects:false});
+    const retained=await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,second.id)});
+    expect(retained.status()).toBe(200);
+    expect(Object.keys((await retained.json()).projects.byId)).toEqual([projectId]);
   }finally{await guest.close();}
 });
 

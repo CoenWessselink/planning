@@ -74,9 +74,21 @@ test('vertical pointer move, conflict rejection, Escape and keyboard resize use 
   await page.mouse.move(box.x+25,box.y+20);await page.mouse.down();await page.mouse.move(box.x+25,box.y+20+interval.height/2,{steps:10});await page.mouse.up();
   await expect.poll(async()=>(await persisted(request,baseURL,company.id)).planningAssignments.find(row=>row.id==='Z01').startTime).toBe('08:00');
   let saved=await persisted(request,baseURL,company.id);expect(saved.planningAssignments.map(physical)).toEqual(before.planningAssignments.map(physical));
-  await bar(f,'N01').scrollIntoViewIfNeeded();const handle=bar(f,'N01').locator('[data-resize=end]');box=await handle.boundingBox();
-  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+interval.height/2,{steps:10});await page.mouse.up();
-  await expect(f.locator('.dp-notice.is-error')).toBeVisible();expect((await persisted(request,baseURL,company.id)).planningAssignments).toEqual(saved.planningAssignments);
+  // The server can already report 08:00 before the client has finished
+  // committing and replaced its bars. Start the next drag on the new board.
+  await expect(bar(f,'Z01')).toHaveAttribute('aria-pressed','true');
+  await expect(bar(f,'Z01')).toHaveAttribute('aria-label',/08:00–10:00/);
+  const handle=bar(f,'N01').locator('[data-resize=end]');
+  await handle.hover();
+  box=await handle.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await expect.poll(()=>handle.evaluate(el=>el.matches(':hover'))).toBe(true);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2+interval.height/2,{steps:10});
+  await expect(f.locator('.dp-drag-preview.is-invalid')).toBeVisible();
+  await page.mouse.up();
+  await expect(f.locator('.dp-notice.is-error')).toBeVisible();
+  expect((await persisted(request,baseURL,company.id)).planningAssignments).toEqual(saved.planningAssignments);
   await bar(f,'Z01').scrollIntoViewIfNeeded();box=await bar(f,'Z01').boundingBox();
   await page.mouse.move(box.x+25,box.y+20);await page.mouse.down();await page.mouse.move(box.x+25,box.y+20+interval.height/2,{steps:10});
   await expect(f.locator('.dp-bar-preview')).toBeVisible();await page.keyboard.press('Escape');await page.mouse.up();

@@ -285,7 +285,17 @@ test('A06 project-axis drag moves only the chosen employee occurrence and preser
   await page.setViewportSize({width:1680,height:1400});const {f}=await open({page,context,request,baseURL}),before=await page.evaluate(()=>CWS.getState().planningAssignments);
   await set(f,{groups:['project','people','activity'],layout:'board',lens:'work'});
   const source=f.locator('.dp-block[data-assignment-id=N01][data-source-resource=JAN]').last(),target=f.locator('.dp-track[data-project-id="P-26042"]').first();
-  await physicalMove(page,source,target);await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN')).length)).toBe(1);
+  // The transfer reconnects by reloading the main page. Register both waits
+  // before releasing the pointer so even a fast local response is observed.
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/api/dayplanning-command'),
+    page.waitForEvent('framenavigated',frame=>frame===page.mainFrame()),
+    physicalMove(page,source,target)
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN')).length)).toBe(1);
   const after=await page.evaluate(()=>CWS.getState().planningAssignments),original=after.find(row=>row.id==='N01'),moved=after.find(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN'));
   expect(original).toMatchObject({projectId:'P-26041',employeeIds:['PIET'],hours:4});expect(original.resourceBookings).toEqual(before.find(row=>row.id==='N01').resourceBookings);
   expect(moved).toMatchObject({employeeIds:['JAN'],resourceBookings:[],hours:2,demandMode:'reservation',ganttTaskId:''});expect(moved.id).not.toBe('N01');await expect.poll(()=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual([moved.id]);
