@@ -1,0 +1,58 @@
+name: CWS Planning R05 release verification
+
+on:
+  push:
+    branches:
+      - codex/maak-compleet-r05-20261219
+    paths-ignore:
+      - docs/**
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cws-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      CI: 'true'
+      PLAYWRIGHT_SHARDS: '4'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+      - name: Install pinned Chromium for isolated tests
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Run full verification and build app, website and demo without deploying
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          git rev-parse HEAD HEAD^{tree}
+          npm run build:release -- --environment=production --commit="$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/cws-release.log"
+      - name: Keep verification output
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: cws-r05-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/cws-release.log
+            .release/verification.log
+            .release/verification.json
+            .release/release-manifest.json
+            .release/compile-*.log
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
