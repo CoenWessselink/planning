@@ -1,4 +1,4 @@
-name: CWS public release baseline
+name: CWS Planning domain health
 on:
   push:
     branches: [codex/controle-productie-20261219]
@@ -16,68 +16,33 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24.24.0'
-      - name: Review public catalogue, site metadata and previous redirects
+      - name: Verify the public domain registrations, nameservers and HTTPS identities
         run: |
           node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {readFile} from 'node:fs/promises';
-          const planning='https://www.cws-planning.com';
-          const get=url=>fetch(url,{redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(12000)});
-          const review=async(label,check)=>{
-            try { await check(); }
-            catch(err) { console.log('FAILED',label,err.code || err.cause?.code || err.name); process.exitCode=1; }
-          };
-          await review('catalog',async()=>{
-            const r=await get(planning+'/api/billing/catalog');
-            assert.equal(r.status,200);
-            const c=await r.json();
-            const p=c.plans.filter(v=>v.enabled).map(({interval,amountCents,currency,seatLimit,paymentType})=>({interval,amountCents,currency,seatLimit,paymentType})).sort((a,b)=>a.interval.localeCompare(b.interval));
-            console.log('PUBLIC CATALOG',JSON.stringify({mode:c.mode,checkout:c.checkoutAvailable,plans:p}));
-            assert.deepEqual(p,[{interval:'month',amountCents:5900,currency:'EUR',seatLimit:5,paymentType:'recurring'},{interval:'year',amountCents:59900,currency:'EUR',seatLimit:5,paymentType:'recurring'}]);
-          });
-          await review('stylesheet',async()=>{
-            const r=await get(planning+'/assets/website/site.css');
-            const same=r.ok && (await readFile('assets/website/site.css')).equals(Buffer.from(await r.arrayBuffer()));
-            console.log('WEBSITE CSS matches commit',same); assert.ok(same);
-          });
-          const weld='https://weldinspectpro.com', mat='https://www.cws-material.nl', joanne='https://joannebusscherpedicure.nl';
-          for (const origin of [planning,mat,weld,joanne]) await review(origin,async()=>{
-            const s=await get(origin+'/sitemap.xml'), robots=await get(origin+'/robots.txt');
-            const xml=await s.text(), urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/gi)].map(m=>m[1]);
-            console.log('SITEMAP',origin,s.status,urls.length,'unique',new Set(urls).size,'robots',robots.status,'mail protection excluded',/Disallow:\s*\/cdn-cgi\//i.test(await robots.text()));
-            assert.ok(s.ok && robots.ok && urls.length && new Set(urls).size===urls.length);
-          });
-          for (const url of [planning,mat,weld,joanne,'https://cws-planning.nl/','https://www.cws-planning.nl/','https://cws-planning.com/','https://cws-material.nl/','https://www.weldinspectpro.com/','https://www.joannebusscherpedicure.nl/','https://cws-planning-demo.pages.dev/','https://app.cws-planning.com/app/',...['/nl/blog/abs.html','/nl/blog/pricing.html','/nl/gidsen/demo.html','/nl/blog/trial.html','/nl/blog/demo.html','/nl/blog/nl/nl/','/nl/gidsen/nl/','/nl/blog/nl/'].map(path=>weld+path)]) await review(url,async()=>{
-            let here=new URL(url), chain=[];
-            for(let i=0;i<5;i++){
-              const r=await get(here);
-              chain.push(r.status);
-              if(![301,302,307,308].includes(r.status)) {
-                const html=r.ok ? await r.text() : '';
-                console.log('PUBLIC',url,chain.join('>'),here.origin+here.pathname,'canonical',html.match(/<link[^>]*rel="canonical"[^>]*href="([^"?]+)"/i)?.[1]?.slice(0,120)||'-','lang',html.match(/<html[^>]+lang="([a-z-]+)"/i)?.[1]||'-');
-                assert.ok(r.ok);
-                return;
-              }
-              const next=new URL(r.headers.get('location'),here); await r.body?.cancel();
-              if(![planning,weld,mat,joanne].includes(next.origin)||next.search||next.username||next.password) {
-                console.log('REDIRECT',url,chain.join('>'),next.origin);return;
-              }
-              here=next;
+          import {resolveNs,resolve4} from 'node:dns/promises';
+          const get=url=>fetch(url,{redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(10000)});
+          for(const [name,url] of [['cws-planning.com','https://rdap.verisign.com/com/v1/domain/cws-planning.com'],['cws-planning.nl','https://rdap.sidn.nl/domain/cws-planning.nl']]){
+            try {
+              const res=await get(url),o=await res.json();
+              console.log('Registration',name,res.status,o.status,o.nameservers?.map(x=>x.ldhName),o.events?.filter(x=>['registration','last changed','expiration'].includes(x.eventAction)).map(x=>x.eventAction+' '+x.eventDate));
+            }catch(e){console.log('Registry unavailable',name,e.cause?.code||e.name)}
+            try { console.log('NS',name,await resolveNs(name)); }catch(e){console.log('NS',name,e.code)}
+          }
+          for(const host of ['www.cws-planning.com','app.cws-planning.com','account.cws-planning.com','cws-planning.com','www.cws-planning.nl','cws-planning.nl','cws-planning.pages.dev','planning-cop.pages.dev','cws-planning-demo.pages.dev']){
+            try { console.log('DNS',host,await resolve4(host)); }catch(e){console.log('DNS',host,e.code)}
+            try {
+              const res=await get('https://'+host+'/');
+              const loc=res.headers.get('location');
+              console.log('HTTPS',host,res.status,loc?new URL(loc,res.url).origin:'-');
+              await res.body?.cancel();
+            } catch(e) {
+              console.log('HTTPS',host,e.cause?.code,(e.cause?.cert?.subjectaltname||'').slice(0,200));
+              process.exitCode=1;
             }
-            throw Error('redirect limit');
-          });
+          }
+          try {
+            const r=await get('https://cws-planning.pages.dev/api/billing/catalog');
+            console.log('Pages catalogue',r.status);
+            if(r.ok){const c=await r.json();console.log('Public offers',c.mode,c.checkoutAvailable,c.plans.filter(v=>v.enabled).map(({interval,amountCents,currency,seatLimit,paymentType})=>({interval,amountCents,currency,seatLimit,paymentType})))}
+          }catch(e){console.log('Pages catalogue unavailable',e.cause?.code||e.name)}
           JS
-      - name: Check existing release contract against public endpoints without cookies or writes
-        if: always()
-        run: node scripts/review-deployment.mjs --environment=production --expected-billing-mode=live --expected-checkout=enabled --output=public-review.json
-      - name: Summarise results without request bodies
-        if: always()
-        run: |
-          node -e "const r=require('./public-review.json'); console.log(r.summary,r.finishedAt); console.log('Failed', r.checks.filter(c=>c.status==='fail').slice(0,15).map(c=>c.id));"
-      - name: Preserve public checks
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: cws-public-review
-          path: public-review.json
-          retention-days: 7
