@@ -208,19 +208,55 @@
     if(month<0)return parsed;const year=Number(match[2]||(options.yearConfirmed?options.year:0));if(!year)return {value:null,error:'YEAR_REQUIRED',month:true};
     const result=year+'-'+String(month+1).padStart(2,'0')+'-01';return validDate(result)?{value:result,month:true}:{value:null,error:'DATE_INVALID'};
   }
+  // The field labels stay on the original header. Only consider adjacent, purely
+  // calendrical bands below grouped week numbers, never search through data.
+  function dailyHeader(sheet,header,recognition){
+    if(!header||sheet.imageId||sheet.sourceType==='image')return null;
+    const fields=recognition.proposals.filter(p=>p.field&&p.confidence>=.6);
+    if(fields.length<2||!fields.some(p=>['task','name','nr','projectId'].includes(p.field)))return null;
+    const after=fields.at(-1).column+1;
+    const filled=(row,start)=>row.values.flatMap((v,i)=>i>=start&&nonempty(v)?[i]:[]);
+    const labels=filled(header,after).filter(i=>/^(?:(?:w|wk|week|kw|woche)\s*)?(?:0?[1-9]|[1-4]\d|5[0-3])$/i.test(text(header.values[i])));
+    const from=labels.find((col,i)=>[5,7].includes(labels[i+1]-col));
+    if(from===undefined)return null;
+    const weeks=labels.slice(labels.indexOf(from));
+    if(!weeks.every((col,i)=>!i||[5,7].includes(col-weeks[i-1])))return null;
+    let best=null,longest=0;
+    for(let offset=1;offset<=2;offset++){
+      const row=sheet.rows.find(r=>r.rowNo===header.rowNo+offset);
+      if(!row||row.hidden||row.values.slice(0,after).some(nonempty))break;
+      const cols=filled(row,from);
+      if(cols.length<2||cols[0]!==from)break;
+      const days=cols.map(i=>{
+        const v=row.values[i],parsed=date(v);
+        if(!parsed.value||parsed.week||typeof v==='number'&&(!Number.isInteger(v)||v<20000||v>100000))return NaN;
+        return Date.parse(parsed.value+'T00:00:00Z')/86400000;
+      });
+      if(!days.every((d,i)=>Number.isFinite(d)&&(!i||d>days[i-1])))break;
+      if(cols.every((c,i)=>c===weeks[i]))continue;
+      // Calendar days or working days (Friday to Monday), with no missing cells.
+      if(cols.at(-1)-from+1!==cols.length||cols.length<7||!days.every((d,i)=>!i||d-days[i-1]===1||
+        d-days[i-1]===3&&new Date(d*86400000).getUTCDay()===1))break;
+      if(cols.length>longest&&cols.at(-1)>=weeks.at(-1)){best={row,from};longest=cols.length;}
+    }
+    return best;
+  }
   function gridProposal(sheet,options={}){
-    const recognition=recognize(sheet,{headerRow:options.headerRow??null}),header=sheet.rows.find(row=>row.rowNo===recognition.headerRow),dates=[];
+    const recognition=recognize(sheet,{headerRow:options.headerRow??null}),labels=sheet.rows.find(row=>row.rowNo===recognition.headerRow),dates=[];
+    const daily=options.dateRow===recognition.headerRow?null:dailyHeader(sheet,labels,recognition);
+    const header=daily?.row||labels,dateRow=header?.rowNo??recognition.headerRow;
     for(const [column,value]of (header?.values||[]).entries()){
+      if(daily&&column<daily.from)continue;
       let parsed=date(value,options);if(!parsed.value&&parsed.error!=='YEAR_REQUIRED')parsed=gridDate(value,options,'month');if(parsed.value||parsed.error==='YEAR_REQUIRED')dates.push({column,value:parsed.value,week:!!parsed.week,month:!!parsed.month,error:parsed.error});
     }
     const from=Number.isInteger(options.from)?options.from:dates[0]?.column,to=Number.isInteger(options.to)?options.to:dates.at(-1)?.column;
-    const colors=new Set((sheet.styleCells||[]).filter(cell=>cell.fill&&cell.row>recognition.headerRow&&cell.column>=from&&cell.column<=to).map(cell=>cell.fill));
-    if(sheet.rows.some(row=>row.rowNo>recognition.headerRow&&row.values.some((value,column)=>column>=from&&column<=to&&nonempty(value)&&!(sheet.styleCells||[]).some(cell=>cell.row===row.rowNo&&cell.column===column&&cell.fill))))colors.add('text-marker');
-    return {headerRow:recognition.headerRow,from,to,dates,colors:[...colors],suggested:dates.length>=2};
+    const colors=new Set((sheet.styleCells||[]).filter(cell=>cell.fill&&cell.row>dateRow&&cell.column>=from&&cell.column<=to).map(cell=>cell.fill));
+    if(sheet.rows.some(row=>row.rowNo>dateRow&&row.values.some((value,column)=>column>=from&&column<=to&&nonempty(value)&&!(sheet.styleCells||[]).some(cell=>cell.row===row.rowNo&&cell.column===column&&cell.fill))))colors.add('text-marker');
+    return {headerRow:recognition.headerRow,dateRow,from,to,dates,colors:[...colors],suggested:dates.length>=2};
   }
   function gridRecords(sheet,recognition,options={}){
-    const config=options.grid||{},proposal=gridProposal(sheet,{...options,headerRow:recognition.headerRow,...config}),header=sheet.rows.find(row=>row.rowNo===recognition.headerRow),from=Number(config.from),to=Number(config.to),issues=[];
-    if(!config.confirmed)issues.push({code:'GRID_CONFIRM_REQUIRED'});
+    const config=options.grid||{},proposal=gridProposal(sheet,{...options,...config,headerRow:recognition.headerRow}),header=sheet.rows.find(row=>row.rowNo===proposal.dateRow),from=Number(config.from),to=Number(config.to),issues=[];
+    if(!config.confirmed||config.dateRow!=null&&config.dateRow!==proposal.dateRow)issues.push({code:'GRID_CONFIRM_REQUIRED'});
     if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<from||to>=Math.max(...sheet.rows.map(row=>row.values.length)))issues.push({code:'GRID_RANGE_INVALID'});
     if(!['day','week','month'].includes(config.unit))issues.push({code:'GRID_UNIT_REQUIRED'});
     const dates=[];
@@ -230,7 +266,7 @@
       if(parsed.value&&dates.length>1&&dates.at(-2).end>=parsed.value)issues.push({code:'GRID_DATE_ORDER',column});
     }
     const mapping=Object.fromEntries(Object.entries(options.mapping||recognition.mapping).filter(([column])=>Number(column)<from||Number(column)>to));
-    const base=records(sheet,recognition,{...options,mapping}),result=[];
+    const base=records(sheet,{...recognition,headerRow:proposal.dateRow},{...options,mapping}),result=[];
     const fills=new Map((sheet.styleCells||[]).map(cell=>[cell.row+':'+cell.column,cell.fill]));
     for(const row of base.records){
       const original=sheet.rows.find(source=>source.rowNo===row.source.row),periods=[];let current=null;const metadata={};
@@ -255,7 +291,7 @@
       if(periods.length>1&&typeof row.values.hours==='number'&&!config.splitHoursConfirmed)rowIssues.push({code:'GRID_SPLIT_HOURS_REQUIRED'});
       const totalDays=periods.reduce((sum,period)=>sum+1+(Date.parse(period.end)-Date.parse(period.start))/86400000,0);let allocated=0;
       for(const [index,period]of (periods.length?periods:[null]).entries()){
-        const record=clone(row);record.values={...record.values,...metadata};record.issues.push(...rowIssues);record.source.grid={from,to,unit:config.unit,period:index+1,periods:periods.length,columns:period?.columns||[],regions:(period?.columns||[]).flatMap(column=>(original?.rasterBoxes?.[column]||original?.sourceBoxes?.[column])?[{column,...(original.rasterBoxes?.[column]||original.sourceBoxes[column])}]:[]),meanings:clone(config.meanings||{})};
+        const record=clone(row);record.values={...record.values,...metadata};record.issues.push(...rowIssues);record.source.grid={from,to,...(proposal.dateRow!==recognition.headerRow?{dateRow:proposal.dateRow}:{}),unit:config.unit,period:index+1,periods:periods.length,columns:period?.columns||[],regions:(period?.columns||[]).flatMap(column=>(original?.rasterBoxes?.[column]||original?.sourceBoxes?.[column])?[{column,...(original.rasterBoxes?.[column]||original.sourceBoxes[column])}]:[]),meanings:clone(config.meanings||{})};
         if(period){record.values.start=period.start;record.values.end=period.end;}
         if(periods.length>1){
           record.values.task=(row.values.task||row.values.name||'')+' · '+(index+1)+'/'+periods.length;

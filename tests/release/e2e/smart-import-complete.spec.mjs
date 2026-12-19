@@ -231,3 +231,46 @@ test('notes-only field selection preserves mapped source hours, dates, phase and
 test('reviewing derived values must be renewed after year, mapping or source corrections',async({page})=>{
  const dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tStart\tDuur\tAantal personen\tUren per persoon per dag\n12\tREVIEW\tReviewed calculation\t2026-12-14\t2\t3\t8');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');const confirm=dialog.locator('[data-si-option=derivedConfirmed]');await confirm.check();await dialog.locator('[data-si-option=year]').fill('2027');await dialog.locator('[data-si-option=year]').blur();await expect(confirm).not.toBeChecked();await confirm.check();await dialog.locator('[data-si-map][data-column="6"]').selectOption('hoursPerPersonDay');await expect(confirm).not.toBeChecked();await confirm.check();const source=dialog.locator('[data-source-sheet]');await source.locator('summary').click();await source.locator('[data-si-cell][data-row="2"][data-column="6"]').fill('6');await source.locator('[data-si-cell][data-row="2"][data-column="6"]').blur();await expect(confirm).not.toBeChecked();await confirm.check();await next(dialog);await next(dialog);await expect(dialog).toContainText('3 × 6 × 2 = 36');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP.rows.find(row=>row.importSource?.taskId==='REVIEW').manualHours)).toBe(36);
 });
+
+test('grouped week numbers and a daily Excel band keep the original mapping and require a new confirmation after edits',async({page})=>{
+  const dialog=await open(page),writes=[];
+  page.on('request',req=>{if(req.method()==='PUT'&&new URL(req.url()).pathname==='/api/state')writes.push(req.url());});
+  for(const name of ['planboard-fields','planboard-excel'])if(!await page.evaluate(name=>!!window[name==='planboard-fields'?'CWSBoardFields':'CWSBoardExcel'],name))await page.addScriptTag({url:'/js/core/'+name+'.js'});
+  const bytes=await page.evaluate(()=>{
+    const columns=Array.from({length:129},(_,i)=>({id:'c'+i,name:i?'':'Jaaroverzicht'}));
+    const rows=Array.from({length:11},(_,i)=>({id:'r'+(i+2),cells:{}})),merges=[];
+    rows[7].cells={c0:'Projectnummer',c1:'Taak-ID',c2:'Naam',c5:'Duur',c6:'Start',c7:'Einde',c8:'Onbekend'};
+    rows[9].cells.c8='2026-12-31';
+    for(let i=0;i<120;i++){
+      const key='c'+(i+9),day=new Date(Date.UTC(2027,0,4+i+2*Math.floor(i/5))).toISOString().slice(0,10);
+      if(i%5===0){
+        rows[7].cells[key]=String(1+i/5);rows[8].cells[key]=day;
+        merges.push({rows:['r9'],columns:columns.slice(i+9,i+14).map(c=>c.id)});
+      }
+      rows[9].cells[key]=day;
+    }
+    rows[10].cells={c0:'12',c1:'T-DAY',c2:'Laatste dag',c128:{text:'',style:{color:'#178346'}}};
+    return Array.from(CWSBoardExcel.write({name:'Raster',document:{columns,rows,merges}}));
+  });
+  await dialog.locator('[data-si-file]').setInputFiles({name:'week-dag.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)});
+  await next(dialog);
+  const grid=key=>dialog.locator('[data-si-grid='+key+']'),mapping=i=>dialog.locator('[data-si-map][data-column="'+i+'"]');
+  await mapping(2).selectOption('task');await dialog.locator('[data-si-layout]').selectOption('grid');
+  await expect(dialog.locator('[data-si-header]')).toHaveValue('9');await expect(dialog.locator('[data-si-date-row]')).toHaveValue('11');
+  await expect(grid('from')).toHaveValue('10');await expect(grid('to')).toHaveValue('129');
+  for(const [i,field] of [[2,'task'],[5,'duration'],[6,'start'],[7,'end']])await expect(mapping(i)).toHaveValue(field);
+  await expect(dialog.locator('[data-si-cell][data-row="10"],[data-si-cell][data-row="11"]')).toHaveCount(0);
+  await expect(dialog.locator('[data-si-cell][data-row="12"]')).toHaveCount(129);
+  await expect(dialog.locator('[data-si-color]')).toHaveCount(1);await dialog.locator('[data-si-color]').selectOption('planning');
+  await expect(grid('confirmed')).not.toBeChecked();await next(dialog);await next(dialog);await expect(dialog).toContainText('Bevestig het datumgebied');
+  await dialog.locator('[data-si-back]').click();await grid('confirmed').check();
+  await grid('unit').selectOption('week');await expect(grid('confirmed')).not.toBeChecked();
+  await grid('unit').selectOption('day');await grid('confirmed').check();await mapping(5).selectOption('');await expect(grid('confirmed')).not.toBeChecked();
+  await mapping(5).selectOption('duration');await grid('confirmed').check();
+  await dialog.locator('[data-si-date-row]').selectOption('9');await expect(grid('confirmed')).not.toBeChecked();
+  await dialog.locator('[data-si-date-row]').selectOption('11');await expect(mapping(2)).toHaveValue('task');
+  await dialog.locator('[data-si-color]').selectOption('planning');await grid('confirmed').check();await next(dialog);
+  await expect(dialog).toContainText('1 toevoegen');await expect(dialog).toContainText('Laatste dag');
+  await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(1);
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();expect(writes).toEqual([]);
+});

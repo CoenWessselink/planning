@@ -207,3 +207,50 @@ test('native and textual indentation produce only confirmable hierarchy proposal
  assert.deepEqual(rows.map(row=>M.hierarchyProposal(row.values)),['project','subproject','phase','task']);assert.equal(M.buildPlan(empty(),rows,{target:'hierarchy'}).ok,false);rows[0].selected=false;const plan=M.buildPlan(empty(),rows,{target:'hierarchy',hierarchyConfirmed:true});assert.equal(plan.ok,false);assert.ok(plan.errors.some(error=>error.code==='HIERARCHY_PARENT_REQUIRED'));
  const pasted=source('Projectnummer\tProjectnaam\n1\tHoofd\n2\t  Deel','hierarchy');assert.deepEqual(pasted.map(row=>M.hierarchyProposal(row.values)),['project','subproject']);
 });
+
+function groupedWeekGrid(width=5,workingDays=false){
+  const [labels,weeks,days,task]=Array.from({length:4},(_,i)=>({rowNo:9+i,values:Array(129).fill('')}));
+  labels.values.splice(0,9,'Projectnummer','Taak-ID','Naam','','','Duur','Start','Einde','Overig');
+  days.values[8]='2026-12-31';
+  for(let i=0;i<120;i++){
+    const col=i+9,day=new Date(Date.UTC(2027,0,4+i+(workingDays?2*Math.floor(i/5):0))).toISOString().slice(0,10);
+    if(i%width===0){labels.values[col]=1+i/width;weeks.values[col]=day;}
+    days.values[col]=day;
+  }
+  task.values.splice(0,3,'12','T-DAY','Montage');
+  return {name:'Kalender',rows:[labels,weeks,days,task],styleCells:[{row:10,column:9,fill:'header'},{row:11,column:14,fill:'header'},{row:12,column:128,fill:'blue'}]};
+}
+
+test('daily header after grouped weeks keeps field mappings and source row while excluding header styles and preceding dates',()=>{
+  for(const [width,working] of [[5,true],[5,false],[7,false]]){
+    const sheet=groupedWeekGrid(width,working),before=structuredClone(sheet),a=M.recognize(sheet),p=M.gridProposal(sheet);
+    assert.deepEqual([a.headerRow,p.headerRow,p.dateRow,p.from,p.to,p.dates.length],[9,9,11,9,128,120]);
+    assert.deepEqual([a.mapping[2],a.mapping[5],a.mapping[6],a.mapping[7]],['name','duration','start','end']);
+    assert.deepEqual(p.colors,['blue']);assert.equal(p.dates[0].value,'2027-01-04');
+    assert.equal(p.dates[5].value,working?'2027-01-11':'2027-01-09');
+    const config={target:'tasks',mapping:{...a.mapping,2:'task'},grid:{dateRow:11,from:9,to:128,unit:'day',meanings:{blue:{role:'planning'}}}};
+    assert.deepEqual(M.gridRecords(sheet,a,config).issues.map(i=>i.code),['GRID_CONFIRM_REQUIRED']);
+    config.grid.confirmed=true;const result=M.gridRecords(sheet,a,config);
+    assert.deepEqual(result.issues,[]);assert.equal(result.records.length,1);
+    const row=result.records[0];assert.equal(row.values.start,working?'2027-06-18':'2027-05-03');
+    assert.equal(row.values.task,'Montage');assert.equal(row.source.row,12);assert.equal(row.source.cells.task.column,2);
+    assert.equal(row.source.grid.dateRow,11);assert.deepEqual(row.source.grid.columns,[128]);
+    assert.deepEqual(sheet,before);assert.equal(M.gridProposal(sheet,{dateRow:9}).dateRow,9);
+  }
+});
+
+test('the daily header proposal never skips a data row, uncertain dates, hidden row, OCR or a gap',()=>{
+  for(const adjust of [
+    s=>s.rows[1].values[2]='Taakregel',s=>s.rows[2].values[6]='2027-01-04',
+    s=>s.rows[2].hidden=true,s=>s.rows[1].rowNo=8,s=>s.rows[2].rowNo=14,
+    s=>s.rows[2].values[30]='',s=>s.rows[2].values[30]='2027-12-01',
+    s=>s.rows[2].values=s.rows[2].values.map((v,i)=>i<9?'':i),
+    s=>s.sourceType='image',s=>s.rows[0].values.fill('',9)
+  ]){
+    const sheet=groupedWeekGrid();adjust(sheet);
+    assert.equal(M.gridProposal(sheet,{headerRow:9}).dateRow,9,String(adjust));
+  }
+  const adjacent=groupedWeekGrid();adjacent.rows[1].values=adjacent.rows[2].values.slice(0,125);
+  assert.equal(M.gridProposal(adjacent).dateRow,11);
+  adjacent.rows[2].values[2]='Eerste taak';assert.equal(M.gridProposal(adjacent).dateRow,10);
+});

@@ -729,6 +729,10 @@
     "en": "Map exactly one unambiguous predecessor for this date calculation.",
     "de": "Ordnen Sie dieser Terminberechnung genau einen eindeutigen Vorgänger zu."
   },
+  "Datumrij": {
+    "en": "Date row",
+    "de": "Datumszeile"
+  },
   "Koprij": {
     "en": "Header row",
     "de": "Kopfzeile"
