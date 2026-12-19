@@ -187,13 +187,29 @@ const CWS_Responsive = (() => {
     observeDynamicContent(doc);
   }
 
+  const wideAreas = ".table-wrap,.tablewrap,.matrix-wrap,.heatmap-wrap,.board-wrap,.rep-right,.assign-right,.pb-right";
+  const controls = "input,select,textarea,button";
+  const responsiveTargets = `table,th,td,${wideAreas},${controls}`;
+
+  function needsResponsiveUpdate(records){
+    // A drag changes the text of one output. Only new controls, table cells
+    // and scroll containers need the document-wide accessibility pass.
+    for(const {addedNodes} of records){
+      for(const node of addedNodes){
+        if(node.nodeType===1 && node.isConnected &&
+           (node.matches(responsiveTargets) || node.querySelector(responsiveTargets))) return true;
+      }
+    }
+    return false;
+  }
+
   function observeDynamicContent(doc){
     if(!doc?.documentElement || !doc?.body) return;
     if(doc.documentElement.dataset.v100ResponsiveObserver === "true") return;
     doc.documentElement.dataset.v100ResponsiveObserver = "true";
     let queued=false;
-    const observer=new MutationObserver(()=>{
-      if(queued) return;
+    const observer=new MutationObserver(records=>{
+      if(queued || !needsResponsiveUpdate(records)) return;
       queued=true;
       requestAnimationFrame(()=>{
         queued=false;
@@ -219,7 +235,7 @@ const CWS_Responsive = (() => {
   }
 
   function makeWideAreasScrollable(doc){
-    doc.querySelectorAll(".table-wrap,.tablewrap,.matrix-wrap,.heatmap-wrap,.board-wrap,.rep-right,.assign-right,.pb-right").forEach(wrap=>{
+    doc.querySelectorAll(wideAreas).forEach(wrap=>{
       wrap.classList.add("v100-scroll-container");
       wrap.style.overflowX = wrap.style.overflowX || "auto";
       wrap.style.webkitOverflowScrolling = "touch";
@@ -227,7 +243,7 @@ const CWS_Responsive = (() => {
   }
 
   function installMobileInputFocusGuard(doc){
-    doc.querySelectorAll("input,select,textarea,button").forEach(el=>{
+    doc.querySelectorAll(controls).forEach(el=>{
       el.style.touchAction = "manipulation";
       if((el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") && !el.dataset.v100FontGuard){
         el.dataset.v100FontGuard = "1";

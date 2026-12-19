@@ -99,8 +99,27 @@ test('91003 management menu follows the selected membership, including an invite
     await submit(viewer.request,baseURL,'companies',{action:'select',companyId:company.id});
     await p.setViewportSize({width:390,height:844});
     await p.goto('/beheer/?lang=nl&tab=overzicht');
-    await checkBar(p,'overzicht',tabs.slice(0,3));
+    const viewerTabs=[...tabs.slice(0,3),'support'];
+    await checkBar(p,'overzicht',viewerTabs);
     await p.screenshot({path:info.outputPath('portal-viewer.png')});
+    await p.locator('#portalNav [data-tab=support]').click();
+    await checkBar(p,'support',viewerTabs);
+    await expect(p.locator('#supportTable,[data-action=new-ticket],[data-action=start-support]')).toHaveCount(0);
+    await p.locator('[data-action=grant-support]').click();
+    await expect(p.locator('#field-targetEmail option')).toHaveCount(1);
+    await expect(p.locator('#field-targetEmail')).toHaveValue(email);
+    await expect(p.locator('input[name=confirmed]')).not.toBeChecked();
+    await p.locator('#closeDialog').click();
+    const headers={'X-CWS-Company':company.id,Origin:baseURL};
+    expect((await viewer.request.get('/api/support',{headers})).status()).toBe(403);
+    const denied=await viewer.request.post('/api/support-sessions',{headers,data:{
+      action:'grant',targetEmail:admin,minutes:30,reason:'Wrong target',
+      confirmation:'TOESTEMMING '+company.name,confirmed:true
+    }});
+    expect(denied.status()).toBe(403);
+    expect((await denied.json()).code).toBe('SUPPORT_TARGET_FORBIDDEN');
+    const consent=await viewer.request.get('/api/support-sessions?options=1',{headers});
+    expect(await consent.json()).toMatchObject({targets:[{email}],consents:[],sessions:[]});
     await p.goto('/beheer/?tab=platform');
     await expect(p.locator('#portalMain .loading-panel')).toHaveCount(0);
     await expect(p.locator('#portalNav [data-tab=platform],#platformTable,[data-action=platform-create]')).toHaveCount(0);

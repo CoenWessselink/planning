@@ -33,7 +33,8 @@ async function open(page,language='nl'){
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
   const frame=page.frameLocator('#appFrame');
-  await frame.locator('[data-settings-view="werknemers"]').click();
+  await frame.locator('[data-settings-view="tables"]').click();
+  await frame.locator('#settingsCatalog [data-setting-id="werknemers"]').click();
   return{frame,table:frame.locator('.cws-modal').filter({has:frame.locator('.cws-table-filter-tabs')})};
 }
 async function screenshot(page,name){
@@ -75,7 +76,9 @@ test('plus employee validates a draft and saves once with selected department, h
   expect(rows[5]).toMatchObject({name:'Robin Nieuw',dept:'P',email:'robin@example.test',ma:8,vr:6.5,za:0,zo:0,totalWeek:38.5,active:true,workweek:{1:true,5:true,6:false,7:false},workdays:'Ma,Di,Wo,Do,Vr'});
   expect(rows[5].id).toMatch(/^EMP-/);expect(saved.state.settings.calendar).toEqual(before.state.settings.calendar);
   ({frame,table}=await open(page));await table.getByRole('tab',{name:'Productie 3',exact:true}).click();await expect(table.locator('tbody')).toContainText('Robin Nieuw');
-  await table.getByRole('button',{name:'Sluiten',exact:true}).last().click();await frame.locator('[data-settings-view="afdelingen"]').click();
+  await table.getByRole('button',{name:'Sluiten',exact:true}).last().click();
+  await expect(table).toBeHidden();
+  await frame.locator('#settingsCatalog [data-setting-id="afdelingen"]').click();
   const departmentRow=frame.locator('.cws-modal tbody tr').filter({has:frame.locator('td[data-key="name"]').getByText('Productie',{exact:true})});
   await expect(departmentRow.locator('td[data-key="emp_count"]')).toHaveText('3');await expect(departmentRow.locator('td[data-key="cap_week"]')).toHaveText('118.5');
 });

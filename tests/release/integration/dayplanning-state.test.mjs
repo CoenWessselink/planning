@@ -244,6 +244,38 @@ test('team snapshots persist with original crew and machine names despite later 
  const {db,state,version}=await setup(t);state.settings.datasets.teams={order:['crew'],byId:{crew:{name:'Montage A',employeeIds:['Jan'],resourceBookings:[{resourceId:'LB1',quantity:1}]}}};state.planningAssignments[0]=globalThis.CWSPlanboardTeams.attach(state,state.planningAssignments[0],'crew');let response=await save(db,state,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db),changed=copy(loaded);changed.settings.datasets.teams.byId.crew.name='Andere ploeg';changed.settings.datasets.teams.byId.crew.employeeIds=['Piet'];response=await save(db,changed,version+1);assert.equal(response.status,200,await response.clone().text());const reread=await read(db);assert.equal(reread.planningAssignments[0].teamSnapshots[0].name,'Montage A');assert.deepEqual(reread.planningAssignments[0].employeeIds,['Jan']);const forged=copy(reread);forged.planningAssignments[0].teamSnapshots[0].name='Forged';response=await save(db,forged,version+2);assert.equal(response.status,409);assert.equal((await jsonBody(response)).code,'TEAM_SNAPSHOT_INVALID');
 });
 
+test('night relief saves both days atomically and rejects a forged active night binding on the morning crew',async t=>{
+  const {db,state,version}=await setup(t),night=['A','B'],morning=['C','D'];
+  for(const id of night.concat(morning)){
+    state.resources.byId[id]={id,name:id,dept:'D1',type:'employee',active:true,ma:2,di:6,
+      workIntervals:{ma:[{start:'22:00',end:'24:00'}],di:[{start:'00:00',end:'06:00'}]}};
+    state.resources.order.push(id);
+  }
+  state.settings.datasets.teams={order:['NIGHT','MORNING'],byId:{
+    NIGHT:{name:'Montage nacht',employeeIds:night},MORNING:{name:'Montage ochtend',employeeIds:morning}
+  }};
+  const item=globalThis.CWSPlanboardTeams.attach(state,M.normalize({
+    id:'SHIFT',dayPlanningVersion:1,projectId:'P1',departmentId:'D1',title:'Montage',
+    date:'2026-12-07',startTime:'22:00',endTime:'06:00',hours:16,requiredPeople:2,
+    source:'manual',hoursSource:'manual-assignment',releaseStatus:'released'
+  }),'NIGHT');
+  state.planningAssignments.push(...M.splitNightShift(state,item,morning,{reliefTeamId:'MORNING'}));
+  const forged=copy(state);
+  forged.planningAssignments.at(-1).teamIds=['NIGHT'];
+  const refused=await save(db,forged,version);
+  assert.equal(refused.status,409,await refused.clone().text());
+  assert.equal((await jsonBody(refused)).code,'TEAM_SNAPSHOT_INVALID');
+  assert.equal((await read(db)).planningAssignments.length,2);
+  const saved=await save(db,state,version);
+  assert.equal(saved.status,200,await saved.clone().text());
+  const loaded=await read(db),[first,second]=loaded.planningAssignments.slice(-2);
+  assert.deepEqual([first.teamIds,second.teamIds],[['NIGHT'],['MORNING']]);
+  assert.deepEqual([first.employeeIds,second.employeeIds],[night,morning]);
+  assert.deepEqual([first.hours,second.hours],[4,12]);
+  assert.equal(second.carriedFromId,first.id);
+  assert.deepEqual(second.teamSnapshots,[...first.teamSnapshots,globalThis.CWSPlanboardTeams.capture(loaded,'MORNING')]);
+});
+
 test('typed resource staffing needs persist and invalid type or unit cannot change a saved booking',async t=>{
  const {db,state,version}=await setup(t);state.resources.byId.LB1.unit='stuk';state.planningAssignments[0].resourceRequirements=[{id:'crane-needed',type:'machine',resourceId:'LB1',quantity:1,unit:'stuk',startTime:'09:00',endTime:'12:00'}];let response=await save(db,state,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db);assert.deepEqual(loaded.planningAssignments[0].resourceRequirements,state.planningAssignments[0].resourceRequirements);
  for(const patch of [{type:'tool'},{unit:'kg'},{resourceId:'UNKNOWN'}]){const bad=copy(loaded);Object.assign(bad.planningAssignments[0].resourceRequirements[0],patch);response=await save(db,bad,version+1);assert.equal(response.status,409,await response.clone().text());assert.equal((await read(db)).planningAssignments[0].resourceRequirements[0].type,'machine');}

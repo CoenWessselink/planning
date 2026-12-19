@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, PRIVATE_SHARED_MODULES, copyPrivateSharedModules, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, parseReleaseToml, resolveCommit, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
+  packageSnapshot, parseArguments, parseReleaseToml, resolveCommit, retainBrowserFailures, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
 import {buildDemo} from '../../../scripts/build-demo.mjs';
 import { validateRelease } from '../../../scripts/deploy-release.mjs';
 
@@ -16,6 +16,32 @@ async function temporary(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cws-release-guard-test-'));
   t.after(() => rm(root, { recursive: true, force: true })); return root;
 }
+
+test('only private browser failures survive disposable server cleanup, never databases, links or packages', async t => {
+  const release = await temporary(t), work = path.join(release,'.work');
+  const suite = path.join(work,'playwright-artifacts','e2e-55430'), folder = path.join(suite,'case');
+  await mkdir(folder, { recursive:true });
+  const allowed = ['error-context.md','test-failed-1.png','trace.zip'];
+  for (const name of [...allowed,'.env','server.sqlite','test.js']) await writeFile(path.join(folder,name), name);
+  for (const name of ['.wrangler','.local-d1','node_modules']) {
+    await mkdir(path.join(suite,name));
+    await writeFile(path.join(suite,name,'trace.zip'), 'unrelated');
+  }
+  await symlink(path.join(suite,'.local-d1'),path.join(suite,'linked'), 'junction');
+  const fingerprint = digest('source');
+  const first = await retainBrowserFailures(work,release,commit,fingerprint,'test failure');
+  const second = await retainBrowserFailures(work,release,commit,fingerprint,'another attempt');
+  assert.notEqual(first,second);
+  await rm(work,{recursive:true});
+  const metadata = JSON.parse(await readFile(path.join(first,'failure.json'),'utf8'));
+  assert.equal(metadata.commit,commit);
+  assert.equal(metadata.fingerprint,fingerprint);
+  assert.equal(metadata.reason,'test failure');
+  assert.deepEqual(metadata.files,allowed.map(name=>'e2e-55430/case/'+name));
+  for (const name of allowed) assert.equal(await readFile(path.join(first,'e2e-55430','case',name),'utf8'),name);
+  assert.ok((await readdir(release)).every(name=>name.startsWith('failed-browser-')));
+  await assert.rejects(packageSnapshot(first,'app'), /Onverwacht releasebestand/);
+});
 
 test('release CLI requires one explicit environment and refuses bypass/config/unknown options', () => {
   assert.throws(() => parseArguments([]), /environment/);

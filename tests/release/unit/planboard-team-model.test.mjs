@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import '../../../js/core/dayplanning_model.js';
 import '../../../js/core/planboard-team-model.js';
 const T=globalThis.CWSPlanboardTeams;
+const M=globalThis.CWS_DayPlanningModel;
 function fixture(){return {settings:{datasets:{teams:{order:['crew'],byId:{crew:{name:'Montage A',employeeIds:['a','b'],resourceBookings:[{resourceId:'crane',quantity:1}]}}}}},resources:{order:['a','b','c','crane'],byId:{a:{id:'a',type:'employee'},b:{id:'b',type:'employee'},c:{id:'c',type:'employee'},crane:{id:'crane',type:'machine'}}},planningAssignments:[]};}
 test('captured crew deduplicates members and machines and survives later master edits unchanged',()=>{
  const state=fixture(),row={id:'booking',projectId:'P',employeeIds:['a'],resourceBookings:[{resourceId:'crane',quantity:1}]},attached=T.attach(state,row,'crew');assert.deepEqual(attached.employeeIds,['a','b']);assert.deepEqual(attached.resourceBookings,[{resourceId:'crane',quantity:1}]);assert.deepEqual(attached.teamIds,['crew']);state.planningAssignments=[attached];const next=structuredClone(state);next.settings.datasets.teams.byId.crew.name='New name';next.settings.datasets.teams.byId.crew.employeeIds=['c'];next.settings.datasets.teams.byId.crew.active=false;assert.equal(T.validateChanges(state,next),true);assert.equal(next.planningAssignments[0].teamSnapshots[0].name,'Montage A');assert.deepEqual(next.planningAssignments[0].employeeIds,['a','b']);assert.deepEqual(globalThis.CWS_DayPlanningModel.crews(next),[]);assert.deepEqual(T.attach(next,attached,'crew'),attached);
@@ -10,6 +11,66 @@ test('captured crew deduplicates members and machines and survives later master 
 test('server rejects forged or rewritten team snapshots; explicit detach preserves individual bookings and history',()=>{
  const state=fixture(),row=T.attach(state,{id:'booking',projectId:'P',employeeIds:[],resourceBookings:[]},'crew');state.planningAssignments=[row];let next=structuredClone(state);next.planningAssignments[0].teamSnapshots[0].name='Forged';assert.throws(()=>T.validateChanges(state,next),/TEAM_SNAPSHOT_INVALID/);next=structuredClone(state);next.planningAssignments[0].employeeIds=['a'];assert.throws(()=>T.validateChanges(state,next),/TEAM_SNAPSHOT_INVALID/);const detached=T.detach(state,row,'crew');assert.deepEqual(detached.employeeIds,['a','b']);assert.deepEqual(detached.resourceBookings,row.resourceBookings);assert.deepEqual(detached.teamSnapshots,row.teamSnapshots);assert.deepEqual(detached.teamIds,[]);next=structuredClone(state);next.planningAssignments=[detached];assert.equal(T.validateChanges(state,next),true);
  const forged=fixture();forged.planningAssignments=[{...row,id:'new',teamSnapshots:[{...row.teamSnapshots[0],employeeIds:['c']}],employeeIds:['c']}];assert.throws(()=>T.validateChanges(fixture(),forged),/TEAM_SNAPSHOT_INVALID/);
+});
+
+function nightFixture(){
+  const state=fixture(), teams=state.settings.datasets.teams;
+  teams.order.push('relief');
+  teams.byId.relief={name:'Morning',employeeIds:['c'],resourceBookings:[{resourceId:'crane',quantity:1}]};
+  const row=T.attach(state,M.normalize({id:'job',projectId:'P',date:'2026-12-07',startTime:'22:00',endTime:'06:00',
+    requiredPeople:2,hours:12,remainingHours:7,staffPlan:{travelHours:2,setupHours:1,overtimeHours:2}}),'crew');
+  state.planningAssignments=[row];
+  return {state,row};
+}
+
+test('night relief captures the actual second crew without changing history, quantities or demand',()=>{
+  const {state,row}=nightFixture(),original=structuredClone(state);
+  const [first,second]=M.splitNightShift(state,row,['c'],{reliefTeamId:'relief'});
+  assert.deepEqual(state,original);
+  assert.deepEqual(first.teamIds,['crew']);
+  assert.deepEqual(first.teamSnapshots,row.teamSnapshots);
+  assert.deepEqual(second.teamIds,['relief']);
+  assert.deepEqual(second.employeeIds,['c']);
+  assert.deepEqual(second.teamSnapshots,[...row.teamSnapshots,T.capture(state,'relief')]);
+  assert.equal(second.carriedFromId,row.id);
+  assert.deepEqual(second.resourceBookings,row.resourceBookings);
+  for(const key of ['hours','remainingHours'])assert.equal(first[key]+second[key],row[key]);
+  for(const key of Object.keys(row.staffPlan))assert.equal(first.staffPlan[key]+second.staffPlan[key],row.staffPlan[key]);
+  const next={...state,planningAssignments:[first,second]};
+  assert.equal(T.validateChanges(state,next),true);
+  assert.deepEqual(M.splitNightShift(state,row)[1].teamIds,['crew']);
+  assert.deepEqual(M.splitNightShift(state,row,['c'])[1].teamIds,[]);
+  assert.deepEqual(M.splitNightShift(state,row,['a','b'],{reliefTeamId:'crew'})[1].teamSnapshots,row.teamSnapshots);
+});
+
+test('night relief keeps loose bookings when a team needs missing equipment or conflicts with its earlier snapshot',()=>{
+  const {state,row}=nightFixture(),teams=state.settings.datasets.teams.byId;
+  teams.relief.resourceBookings[0].quantity=2;
+  for(const id of ['relief','crew']){
+    if(id==='crew')teams.crew.employeeIds=['c'];
+    const [first,second]=M.splitNightShift(state,row,['c'],{reliefTeamId:id});
+    assert.deepEqual(second.employeeIds,['c']);
+    assert.deepEqual(second.teamIds,[]);
+    assert.deepEqual(second.teamSnapshots,row.teamSnapshots);
+    assert.deepEqual(second.resourceBookings,[{resourceId:'crane',quantity:1}]);
+    assert.equal(T.validateChanges(state,{...state,planningAssignments:[first,second]}),true);
+  }
+});
+
+test('a continuation cannot reactivate archived groups or rebook consumables to preserve a group',()=>{
+  for(const reason of ['archived','consumable']){
+    const {state,row}=nightFixture();
+    if(reason==='archived')state.settings.datasets.teams.byId.crew.archived=true;
+    else state.resources.byId.crane.planningMode='consumable';
+    const [first,second]=M.splitNightShift(state,row);
+    assert.deepEqual(first.teamIds,['crew']);
+    assert.deepEqual(first.resourceBookings,row.resourceBookings);
+    assert.deepEqual(second.employeeIds,['a','b']);
+    assert.deepEqual(second.resourceBookings,reason==='archived'?row.resourceBookings:[]);
+    assert.deepEqual(second.teamIds,[]);
+    assert.deepEqual(second.teamSnapshots,row.teamSnapshots);
+    assert.equal(T.validateChanges(state,{...state,planningAssignments:[first,second]}),true);
+  }
 });
 
 test('moving one captured team preserves independent extras and keeps exact historical crew on the child',()=>{

@@ -22,7 +22,22 @@ async function expectTotals(frame,{required=B0.required,planned=B0.planned,unass
 async function editWork(frame,id){await frame.locator(`.dp-block[data-assignment-id="${id}"]`).last().dblclick({position:{x:35,y:18}});const dialog=frame.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();return dialog;}
 async function saveDialog(dialog){await dialog.getByTestId('dp-save').click();await expect(dialog).not.toBeVisible();}
 async function shareAPI(request,baseURL,company,email,assignmentId='N03',requireConfirmation=true){const response=await request.post('/api/planning-share',{headers:headers(baseURL,company.id),data:{action:'create',assignmentId,email,displayName:'Externe uitvoerder',requireConfirmation,sendEmail:false}});expect(response.status(),await response.text()).toBe(201);const data=await response.json();expect(data.emailSent).toBe(false);expect(data.deliveryStatus).toBe('not_requested');return data;}
-async function pointerDrag(page,source,target,deltaX=0){if(target)await target.evaluate(el=>el.scrollIntoView({block:"nearest",inline:"nearest"}));await source.scrollIntoViewIfNeeded();const from=await source.boundingBox(),to=target?await target.boundingBox():from;expect(from).toBeTruthy();expect(to).toBeTruthy();await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2+deltaX,to.y+to.height/2,{steps:15});await page.mouse.up();}
+async function pointerDrag(page,source,target,deltaX=0,onHover){
+  if(target)await target.evaluate(el=>el.scrollIntoView({block:"nearest",inline:"nearest"}));
+  await source.scrollIntoViewIfNeeded();
+  const from=await source.boundingBox(),to=target?await target.boundingBox():from;
+  expect(from).toBeTruthy();expect(to).toBeTruthy();
+  // A clipped grip can still have a bounding box behind a fixed resource list.
+  expect(await source.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+  })).toBe(true);
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2+deltaX,to.y+to.height/2,{steps:15});
+  if(onHover)await onHover();
+  await page.mouse.up();
+}
 async function capture(page,info,name){const path=info.outputPath(name+'.png');await page.screenshot({path});await info.attach(name,{path,contentType:'image/png'});}
 
 test('shared work opens for its exact recipient without membership and reconfirms the latest persisted work',async({browser,request,baseURL},info)=>{
@@ -142,12 +157,12 @@ function stockCard(frame, id) {
   return frame.locator(`.dp-pickcard[data-payload*='"id":"${id}"']`);
 }
 
-async function dropStockAt(page, card, track, hour) {
+async function dropStockAt(page, card, track, hour, onHover) {
   // The detail board covers 06:00 through 18:00.
   await expect(track).toBeVisible();
   const width=await track.evaluate(el=>el.getBoundingClientRect().width);
   const deltaFromMiddle = width * ((hour - 6) / 12 - 0.5);
-  await pointerDrag(page, card.locator('[data-pick-grip]'), track, deltaFromMiddle);
+  await pointerDrag(page, card.locator('[data-pick-grip]'), track, deltaFromMiddle, onHover);
 }
 
 test('fractional draft hours persist and a Gantt resource label does not create phantom employee or equipment warnings', async ({page, context, request, baseURL}) => {
@@ -260,17 +275,57 @@ test('repeated stock drops add employees to one work package and keep its time, 
   await frame.locator('[data-action="backlog"]').first().click();
   const card = stockCard(frame, 'N02');
   const getSaved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.filter(a => a.ganttTaskId === 'T-N02');
+  const preview = frame.locator('.dp-drag-preview');
+  const writes = [];
+  page.on('request', req => {
+    if (req.method()==='PUT' && new URL(req.url()).pathname==='/api/state') writes.push(req.url());
+  });
+  const business = () => page.evaluate(() => {
+    const {planningAssignments,projects,ganttV2} = CWS.getState();
+    return {planningAssignments,projects,gantt:ganttV2.byProject};
+  });
+  const before = await business();
+  const initial = await serverState(request,baseURL,company);
   for (const [employeeId, expected] of [['PIET', ['JAN','PIET']], ['LISA', ['JAN','LISA','PIET']], ['LISA', ['JAN','LISA','PIET']]]) {
     const target = frame.locator('.dp-resource-row[data-resource-id="' + employeeId + '"] .dp-track');
     await expect(card).toBeVisible();
-    await dropStockAt(page, card, target, 10.5);
+    const priorWrites = writes.length;
+    await dropStockAt(page, card, target, 10.5, async () => {
+      await expect(preview).toBeVisible();
+      await expect(preview).toContainText('Lassen liggers');
+      if (employeeId === 'PIET') {
+        await expect(preview).toContainText('Piet');
+        await expect(preview).toContainText(DAYPLANNING_DATE);
+        await expect(preview).toContainText('09:00–12:00');
+        await expect(preview).not.toContainText('10:30–11:30');
+        await expect(preview).toContainText('Benodigd 6 mensuren');
+        await expect(preview).toContainText('Ingepland 6 mensuren');
+        expect(await business()).toEqual(before);
+        expect(await serverState(request,baseURL,company)).toEqual(initial);
+      } else if (priorWrites === 1) {
+        await expect(preview).toContainText('Benodigd 6 mensuren');
+        await expect(preview).toContainText('Ingepland 9 mensuren');
+      } else await expect(preview).toContainText('Al gekoppeld aan dit werkpakket');
+      expect(writes).toHaveLength(priorWrites);
+    });
     await expect.poll(async () => (await getSaved()).map(a => a.employeeIds.slice().sort())).toEqual([expected]);
+    expect((await getSaved())[0]).toMatchObject({id:'N02',sourceTaskId:'T-N02',sourceHours:6,hours:6,startTime:'09:00',endTime:'12:00'});
     await expect(frame.getByTestId('dp-assignment-dialog')).toHaveCount(0);
   }
-  await dropStockAt(page, card, frame.locator('.dp-resource-row[data-resource-id="AHMED"] .dp-track'), 14);
+  await dropStockAt(page, card, frame.locator('.dp-resource-row[data-resource-id="AHMED"] .dp-track'), 14, async () => {
+    await expect(preview).toContainText('Werkpakket splitsen');
+    await expect(preview).toContainText('Ahmed');
+    await expect(preview).toContainText('14:00');
+    await expect(preview).not.toContainText(/mensuren|14:00–15:00/);
+  });
   const split = frame.getByTestId('dp-split-dialog');
   await expect(split.locator('[name="startTime"]')).toHaveValue('14:00');
   await split.getByRole('button', {name: 'Annuleren'}).click();
+  expect(writes).toHaveLength(2);
+  const finalState = await serverState(request,baseURL,company);
+  expect(finalState.version).toBe(initial.version+2);
+  expect(finalState.state.projects.deptHours).toEqual(initial.state.projects.deptHours);
+  expect(finalState.state.ganttV2.byProject).toEqual(before.gantt);
   expect((await getSaved())[0]).toMatchObject({id: 'N02', hours: 6, startTime: '09:00', endTime: '12:00', resourceBookings: [{resourceId: 'LB1', quantity: 1}]});
   await page.reload({waitUntil: 'domcontentloaded'});
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready', 'true');
@@ -770,6 +825,15 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   const rows = async () => (await storedState()).planningAssignments.filter(r=>r.title==='Spanten plaatsen').sort((a,b)=>a.date.localeCompare(b.date));
   await expect.poll(rows).toHaveLength(2);
   const [first,second] = await rows();
+  const teams=Object.entries((await storedState()).settings.datasets.teams.byId);
+  const nightId=teams.find(([,team])=>team.name==='Montage nacht')[0];
+  const reliefId=teams.find(([,team])=>team.name==='Montage ochtend')[0];
+  expect(first.teamIds).toEqual([nightId]);
+  expect(first.teamSnapshots).toEqual([expect.objectContaining({teamId:nightId,name:'Montage nacht',employeeIds:members})]);
+  expect(second.teamIds).toEqual([reliefId]);
+  expect(second.teamSnapshots).toHaveLength(2);
+  expect(second.teamSnapshots).toContainEqual(first.teamSnapshots[0]);
+  expect(second.teamSnapshots).toContainEqual(expect.objectContaining({teamId:reliefId,name:'Montage ochtend',employeeIds:relief}));
   expect(first.staffPlan).toMatchObject({travelHours:0.5,setupHours:0.25,overtimeHours:0.5});
   expect(second.staffPlan).toMatchObject({travelHours:1.5,setupHours:0.75,overtimeHours:1.5});
   expect(first).toMatchObject({date:'2026-12-07',startTime:'22:00',endTime:'24:00',hours:4,employeeIds:members,releaseStatus:'released'});
@@ -804,6 +868,8 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   expect(finalRows).toHaveLength(2);
   expect(finalRows[0]).toMatchObject({employeeIds:members,staffPlan:first.staffPlan,hours:4});
   expect(finalRows[1]).toMatchObject({employeeIds:relief,staffPlan:second.staffPlan,hours:12,carriedFromId:first.id});
+  expect(finalRows[1].teamIds).toEqual([reliefId]);
+  expect(finalRows[1].teamSnapshots).toEqual(second.teamSnapshots);
   expect(finalRows.reduce((n,row)=>n+row.hours,0)).toEqual(16);
   await capture(page,info,'nachtploeg-na-middernacht');
   const persisted=await storedState();

@@ -303,11 +303,13 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await page.evaluate(()=>document.fonts.ready);
     await noHorizontalOverflow(page);
     const open=page.locator('[data-screen-link]');
-    await expect(open).toHaveAttribute('href','/assets/website/planning-gantt-'+language+'.png');
+    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261218-r04-final';
+    await expect(open).toHaveAttribute('href',fullImage);
     await open.focus();
     await page.keyboard.press('Enter');
     const dialog=page.locator('.screen-dialog');
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator('img')).toHaveAttribute('src',fullImage);
     await expect.poll(()=>dialog.locator('img').evaluate(image=>image.naturalWidth)).toBe(1680);
     if (width===390) await dialog.getByRole('button').click();
     else await page.keyboard.press('Escape');

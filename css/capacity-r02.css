@@ -209,3 +209,23 @@ html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworki
 /* Approved neutral totals: only the separate capacity difference row signals sign. */
 .matrix tr.total-row td,.matrix tr.department-title td{background:#fff!important;color:#142b44!important;font-weight:700}
 .matrix tr.total-row td button,.matrix tr.department-title td button{color:inherit!important;font-weight:700}
+
+/* Keep the KPI and its label readable against the actual account theme. */
+@media screen{
+  html[data-theme="dark"] body.capacity-r02 :is(.capacity-kpis span,.cap-scope-explanation,.cap-footer){color:#AFBFD1}
+  html[data-theme="dark"] body.capacity-r02 .capacity-kpis #remainingPill{color:#7CD5BD}
+  html[data-theme="dark"] body.capacity-r02 .capacity-kpis #remainingPill.negative{color:#FFAAA1}
+  html[data-theme="dark"] body.capacity-r02 .capacity-kpis #remainingPill.zero{color:#AFBFD1}
+  html[data-theme="dark"] body.capacity-r02 .capacity-kpis #pctPill{color:#A7C8FF}
+}
+/* On short desktop windows reduce whitespace between controls, keeping the
+   complete toolbar, period explanation and sticky matrix labels in view. */
+@media screen and (min-width:761px) and (max-height:760px){
+  .capacity-r02 .cap-shell{padding-bottom:2px}
+  .cap-planning-tabs{margin-bottom:2px}
+  .cap-tools{padding-bottom:4px}
+  .cap-toolrow{min-height:32px;padding:0;gap:4px}
+  .capacity-kpi-scope{margin-top:0}
+  .capacity-kpis{min-height:40px;padding:6px 14px;margin-bottom:6px}
+  .cap-footer{padding-top:0}
+}

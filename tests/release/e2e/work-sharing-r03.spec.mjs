@@ -110,20 +110,64 @@ test('full-board notice and optional recipient note stay separate from access sc
   expect(result[0].presentation).toEqual({scope:'full-board',view:'list',note:'Controleer de ochtendploeg.'});
 });
 
-test('mobile board recipient reads the publication note as plain text with no edit action',async({page})=>{
-  await page.setViewportSize({width:320,height:750});
-  const methods=[];
-  await page.route('**/api/planboard-revisions*',route=>{
-    methods.push(route.request().method());
-    return route.fulfill({json:{ok:true,acknowledgedAt:'2026-12-11T12:00:00Z',
-      revision:{name:'Montage',revNo:'R01',presentation:{scope:'full-board',note:'Controleer <b>hal A</b>.'},
-        document:{columns:[{id:'task',name:'Taak',width:650}],rows:[{id:'a',cells:{task:'Montage'}}]}}}});
-  });
-  await page.goto('/revisie/?kind=planboard&id=demo&lang=nl');
-  await expect(page.locator('.revision-message')).toHaveText('Controleer <b>hal A</b>.');
-  await expect(page.locator('.revision-message b')).toHaveCount(0);
-  await expect(page.getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('table')).toContainText('Montage');
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  expect(methods).toEqual(['GET']);
+test('mobile board recipient reads the publication note as plain text with no edit action',async({browser,request,baseURL})=>{
+  const boardId=crypto.randomUUID(),recipient='reader-'+boardId+'@example.test';
+  const note='Controleer <b>hal A</b>.',endpoint='/api/planboard-revisions';
+  const post=async(path,data,status=200)=>{
+    const response=await request.post(path,{headers:{Origin:baseURL},data});
+    expect(response.status(),await response.text()).toBe(status);
+    return response.json();
+  };
+  const {company}=await post('/api/platform',{name:'Read-only '+boardId,ownerEmail:'local-admin@cws.test',status:'active'},201);
+  await post('/api/companies',{action:'select',companyId:company.id});
+  const headers={Origin:baseURL,'X-CWS-Company':company.id};
+  const board={name:'Montage',boardId,version:0,action:'create',requestId:crypto.randomUUID(),
+    document:{view:'list',columns:[{id:'task',name:'Taak',width:650}],rows:[{id:'a',cells:{task:'Montage'}}]}};
+  const created=await request.post('/api/planboards',{headers,data:board});
+  expect(created.status(),await created.text()).toBe(200);
+  const published=await request.post(endpoint,{headers,data:{action:'publish',boardId,requestId:crypto.randomUUID(),
+    version:1,originalRecipients:[recipient],sendEmail:false,presentation:{scope:'full-board',view:'list',note}}});
+  expect(published.status(),await published.text()).toBe(201);
+  const {id}= (await published.json()).deliveries[0],url=endpoint+'?id='+id;
+  const guest=await browser.newContext({baseURL,viewport:{width:320,height:750},extraHTTPHeaders:{'X-CWS-Local-User-Email':recipient}});
+  try{
+    const ack=await guest.request.post(endpoint,{headers:{Origin:baseURL},data:{action:'acknowledge',id}});
+    expect(ack.status()).toBe(200);
+    expect((await ack.json()).acknowledgedAt).toBeTruthy();
+    const page=await guest.newPage(),api=[];
+    page.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(path.startsWith('/api/'))api.push([req.method(),path]);
+    });
+    await page.goto('/revisie/?kind=planboard&id='+id+'&lang=nl');
+    await expect(page.locator('.revision-message')).toHaveText(note);
+    await expect(page.locator('.revision-message b')).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveText('Ontvangst bevestigd');
+    await expect(page.getByRole('table')).toContainText('Montage');
+    const toolbar=page.getByRole('toolbar',{name:'Planningweergave en zoom'});
+    await expect(page.getByRole('button')).toHaveCount(5);
+    expect(await toolbar.locator('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))))
+      .toEqual(['Uitzoomen','Inzoomen','Normaal','Passend','Volledig scherm']);
+    await expect(page.locator('input,textarea,[contenteditable=true],form')).toHaveCount(0);
+    await toolbar.getByRole('button',{name:'Inzoomen'}).click();
+    await expect(toolbar.locator('[data-board-zoom-value]')).toHaveText('125%');
+    await toolbar.getByRole('button',{name:'Normaal'}).click();
+    await expect(toolbar.locator('[data-board-zoom-value]')).toHaveText('100%');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(api).toEqual([['GET',endpoint]]);
+    const denied=await guest.request.post('/api/planboards',{headers,data:{
+      ...board,action:'save',requestId:crypto.randomUUID(),version:1,name:'Unauthorized'
+    }});
+    expect(denied.status()).toBe(403);
+    const wrong=await guest.request.get(url,{headers:{'X-CWS-Local-User-Email':'other-'+recipient}});
+    expect(wrong.status()).toBe(404);
+    expect(await wrong.text()).not.toContain(note);
+    const revoked=await request.post(endpoint,{headers,data:{action:'revoke',id}});
+    expect(revoked.status(),await revoked.text()).toBe(200);
+    expect((await guest.request.get(url)).status()).toBe(404);
+    await page.reload();
+    await expect(page.getByRole('status')).toContainText('niet beschikbaar');
+    await expect(page.locator('.revision-message,table,[data-board-reader-controls]')).toHaveCount(0);
+    expect(api).toEqual([['GET',endpoint],['GET',endpoint]]);
+  }finally{await guest.close();}
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { copyFile, cp, lstat, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { finished } from 'node:stream/promises';
 import path from 'node:path';
@@ -355,6 +355,38 @@ async function packageTarget(work, releaseRoot, target, environment) {
     directory: target, output: 'dist', functionsCompiled: true, ...await packageSnapshot(directory, target) };
 }
 
+// Failed browser runs are otherwise removed along with the disposable server.
+// Keep only individual Playwright failure files in a private, unserved folder.
+export async function retainBrowserFailures(work, releaseRoot, commit, fingerprint, reason) {
+  const source = path.join(work, 'playwright-artifacts');
+  if (!existsSync(source) || !(await lstat(source)).isDirectory()) return null;
+  const out = await mkdtemp(path.join(releaseRoot, 'failed-browser-'));
+  const names = [], limit = 256 * 1024 * 1024;
+  let bytes = 0, omitted = 0;
+  async function visit(parts) {
+    const here = path.join(source, ...parts);
+    for (const name of (await readdir(here)).sort()) {
+      if (name.startsWith('.') || name === 'node_modules') continue;
+      const file = path.join(here, name), stat = await lstat(file);
+      if (stat.isDirectory() && parts.length < 2) {
+        if (parts.length || /^e2e(?:-\d+)?$/.test(name)) await visit([...parts, name]);
+      } else if (parts.length === 2 && stat.isFile() && stat.nlink === 1 &&
+          /^(?:trace\.zip|test-failed-\d+\.png|error-context\.md)$/.test(name)) {
+        if (names.length >= 512 || bytes + stat.size > limit) { omitted++; continue; }
+        const relative = [...parts, name].join('/');
+        await mkdir(path.join(out, ...parts), { recursive: true, mode: 0o700 });
+        await copyFile(file, path.join(out, relative));
+        bytes += stat.size;
+        names.push(relative);
+      }
+    }
+  }
+  await visit([]);
+  await writeFile(path.join(out, 'failure.json'), json({ commit, fingerprint, failedAt: new Date().toISOString(),
+    reason: String(reason).slice(0, 400), bytes, omitted, files: names }), { mode: 0o600 });
+  return out;
+}
+
 export async function buildRelease(options, root = ROOT) {
   if (!Object.hasOwn(ENVIRONMENTS, options.environment || '')) fail('Geldige releaseomgeving ontbreekt.');
   const commit = resolveCommit(root, options.commit), source = await sourceSnapshot(root);
@@ -382,6 +414,12 @@ export async function buildRelease(options, root = ROOT) {
     await writeFile(path.join(releaseRoot, 'release-manifest.json'), json(manifest));
     console.log(`Release gereed: ${options.environment} ${commit.sha}\nManifest: ${path.join(releaseRoot, 'release-manifest.json')}\nEr zijn geen migraties of deployments uitgevoerd.`);
     return manifest;
+  } catch (error) {
+    try {
+      const diagnostic = await retainBrowserFailures(work, releaseRoot, commit.sha, source.fingerprint, error.message);
+      if (diagnostic) console.error('Lokale browserdiagnose:', diagnostic);
+    } catch { console.warn('Browserdiagnose kon niet worden bewaard.'); }
+    throw error;
   } finally { await rm(work, { recursive: true, force: true }); await unlock(); }
 }
 

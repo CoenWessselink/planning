@@ -22,11 +22,11 @@ const CWS_MobileAdapter = (() => {
     if (!doc?.body || !doc.documentElement) return;
     const current = profile(width);
     [doc.documentElement, doc.body].forEach(node => {
-      node.classList.remove(...DEVICE_CLASSES);
-      node.classList.add(`is-${current.family}`);
-      if (touch) node.classList.add("is-touch");
-      node.dataset.cwsViewport = current.viewport;
-      node.dataset.cwsV100VisualSystem = "true";
+      for (const name of DEVICE_CLASSES) {
+        node.classList.toggle(name, name === "is-touch" ? touch : name === `is-${current.family}`);
+      }
+      if (node.dataset.cwsViewport !== current.viewport) node.dataset.cwsViewport = current.viewport;
+      if (node.dataset.cwsV100VisualSystem !== "true") node.dataset.cwsV100VisualSystem = "true";
     });
   }
 
@@ -79,8 +79,12 @@ const CWS_MobileAdapter = (() => {
     try {
       enhanceDocument(frame.contentDocument, window.innerWidth);
       if (!frameObserver) {
-        frameObserver = new MutationObserver(() => {
+        frameObserver = new MutationObserver(records => {
+          // Updated drag labels and running totals add text, not controls.
           if (resizeQueued) return;
+          const addedElement = records.some(({addedNodes}) =>
+            Array.prototype.some.call(addedNodes, node => node.nodeType === 1 && node.isConnected));
+          if (!addedElement) return;
           resizeQueued = true;
           requestAnimationFrame(() => {
             resizeQueued = false;

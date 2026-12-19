@@ -7,6 +7,11 @@ test('admin can inspect, revoke and restore one invited user and review mail sta
     expect(response.ok(),await response.text()).toBeTruthy();
     return response.json();
   };
+  const foreignEmail='other-'+id+'@example.test';
+  const {company:other}=await create('/api/platform',{name:'Separate '+id,ownerEmail:'local-admin@cws.test',status:'active'});
+  await create('/api/companies',{action:'select',companyId:other.id});
+  await create('/api/invitations',{action:'create',email:foreignEmail,displayName:'Separate member',role:'viewer'},
+    {'X-CWS-Company':other.id});
   const {company}=await create('/api/platform',{name:'Registry '+id,ownerEmail:'local-admin@cws.test',status:'active'});
   await create('/api/companies',{action:'select',companyId:company.id});
   const {inviteUrl}=await create('/api/invitations',{action:'create',email,displayName:'Team member',role:'viewer'},
@@ -17,9 +22,30 @@ test('admin can inspect, revoke and restore one invited user and review mail sta
   await create('/api/platform-customers',{id,version:0,name:company.name,reason:'Registration',
     products:{planning:company.id,material:null,weld:null}});
   await page.goto('/beheer/?lang=nl&tab=platform&section=producten&customer='+id);
+  const path='/api/platform-mail?companyId='+company.id;
+  const compact=await request.get(path);
+  expect(compact.status()).toBe(200);
+  expect((await compact.json()).streams.invitation.items).toHaveLength(1);
+  expect(await compact.text()).not.toContain(email);
+  expect(await compact.text()).not.toContain('correspondence');
+  const loading=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/platform-mail');
   await page.locator('#planning-mail-status summary').click();
-  await expect(page.locator('[data-mail-status]')).toContainText('Uitnodigingen');
-  await expect(page.locator('[data-mail-status]')).not.toContainText(email);
+  const response=await loading, details=path+'&details=correspondence';
+  expect(response.url()).toBe(baseURL+details);
+  expect(response.status()).toBe(200);
+  const token=new URL(inviteUrl).searchParams.get('token');
+  expect(token).toBeTruthy();
+  const body=await response.text();
+  expect(body).not.toContain(token);
+  expect(body).not.toMatch(/token|deliveryId|providerId/i);
+  expect(body).not.toContain(foreignEmail);
+  const row=page.locator('[data-mail-status] tr').filter({hasText:'Uitnodigingen'});
+  await expect(row).toContainText(email);
+  await expect(row).toContainText('Afzender niet historisch vastgelegd');
+  for(const endpoint of [path,details]){
+    const denied=await request.get(endpoint,{headers:{'X-CWS-Local-User-Email':email,'X-CWS-Company':company.id}});
+    expect(denied.status()).toBe(403);
+  }
   const target=()=>request.get('/api/identity',{headers:{'X-CWS-Local-User-Email':email,'X-CWS-Company':company.id}});
   expect((await target()).status()).toBe(200);
   for(const [label,reason,status] of [['Toegang intrekken','Geen project meer',403],['Toegang herstellen','Weer in dienst',200]]){
