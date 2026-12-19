@@ -169,6 +169,31 @@ test('zoom fits both timelines without writes and repeated keyboard changes reta
   await f.locator('[data-action=content-zoom-out]').click();await expect(f.locator('[data-action=content-zoom-out]')).toBeFocused();
 });
 
+test('two quick keyboard moves wait for confirmation and persist both steps in order',async({page,context,request,baseURL})=>{
+  const {f,company}=await open({page,context,request,baseURL});
+  await boardState(f,{layout:'board',timeAxis:'left',groups:['activity']});
+  const board=f.locator('#cpRoot');
+  await board.evaluate(()=>{
+    const dialogs=window.CWS_DayPlanningDialogs, save=dialogs.saveItems;
+    const gate=new Promise(resolve=>{window.releaseFirstStep=resolve;});
+    window.clockSteps=[];
+    dialogs.saveItems=async function(items,options){
+      window.clockSteps.push(items.find(item=>item.id==='Z01').startTime);
+      if(window.clockSteps.length===1)await gate;
+      return save.call(this,items,options);
+    };
+  });
+  await bar(f,'Z01').focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowDown');
+  expect(await board.evaluate(()=>window.clockSteps)).toEqual(['07:45']);
+  await board.evaluate(()=>window.releaseFirstStep());
+  await expect(bar(f,'Z01')).toContainText('08:00',{timeout:5000});
+  await expect(bar(f,'Z01')).toBeFocused();
+  expect(await board.evaluate(()=>window.clockSteps)).toEqual(['07:45','08:00']);
+  expect((await persisted(request,baseURL,company.id)).planningAssignments.find(row=>row.id==='Z01')).toMatchObject({startTime:'08:00',endTime:'10:00'});
+});
+
 test('vertical ancestor grip reorders its project group rather than the enclosing task',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:1680,height:1100});const {f}=await open({page,context,request,baseURL}),before=await sourceState(page);
   await boardState(f,{timeAxis:'left'});const north=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26041'}).first(),south=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26042'}).first();

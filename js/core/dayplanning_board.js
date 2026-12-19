@@ -1593,6 +1593,45 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     el.ondrop = nativeDrop;
     el.ondragend = () => { dragOrder=null; draggedCrew = null; document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
   }
+  // A second keypress can arrive while the first save still owns pendingCommit.
+  // Keep the intended steps, never a stale copy of the booking. Recheck the
+  // active company, selection and edit permissions before applying each step.
+  let keyboardRun = null;
+  function keyboardScope() {
+    const identity = W.parent.CWSCompany?.get?.() || W.CWSCompany?.get?.();
+    return JSON.stringify([identity?.companyId,identity?.email,identity?.supportSession?.id,
+      view.scale, view.layout, view.timeAxis, view.date, view.departmentId]);
+  }
+  async function moveWithKeys(block, edge, delta, repeat) {
+    const ids = selectedOr(getIds(block)), clock = view.scale === "detail" && !block.closest("[data-board-day]");
+    const scope = keyboardScope(), key = JSON.stringify([scope,ids,clock,edge]);
+    if (keyboardRun) {
+      // Avoid replaying an unbounded OS auto-repeat after a slow connection.
+      if (keyboardRun.key === key && (!repeat || !keyboardRun.steps.length)) keyboardRun.steps.push(delta);
+      return;
+    }
+    if (pendingCommit || !ids.length) return;
+    const run = keyboardRun = { key, steps:[delta] };
+    try {
+      while (run.steps.length && keyboardRun === run && initialized && scope === keyboardScope()) {
+        const items = getItems(ids);
+        if (items.length !== ids.length || items.some(item => !canEdit(item))) break;
+        const step = run.steps.shift();
+        let proposed, removeIds;
+        if (clock) proposed = items.map(item => changeClock(item, step * 15, edge));
+        else if (edge) {
+          const drag = { items, ids: items.map(item => item.id), resize: edge };
+          proposed = resizeCalendar(drag, step);
+          if (drag.invalidRange) return notify(t("De einddatum moet op of na de begindatum liggen."), true);
+          removeIds = drag.removeIds;
+        } else proposed = items.map(item => M().shift(item, { days: step }));
+        const ok = await commit(proposed, edge ? "dayplanning_resize" : "dayplanning_move",
+          clock || edge ? t("Tijd aangepast") : t("Werk verplaatst"), removeIds);
+        if (!ok || ids.some(id => !selected.has(String(id)))) break;
+      }
+    } finally { if (keyboardRun === run) keyboardRun = null; }
+  }
+
   function keyboard(event) {
     const target = event.target;
     if (event.key === "Escape") { if (dragging) cancelDrag(); closeContext(); return; }
@@ -1632,16 +1671,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (event.key === " ") { event.preventDefault(); return select(getIds(block), { ctrlKey: true }); }
     if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { event.preventDefault(); const box = block.getBoundingClientRect(); return showContext(block, box.left, box.bottom); }
     if (event.altKey && !event.shiftKey && (W.CWSPlanboardAxes?.vertical(block)?["ArrowUp","ArrowDown"]:["ArrowLeft","ArrowRight"]).includes(event.key)) {
-      event.preventDefault(); const delta = ["ArrowLeft","ArrowUp"].includes(event.key) ? -1 : 1, items = getItems(selectedOr(getIds(block)));
-      const edge = target.dataset.resize;
-      if (view.scale === "detail" && !block.closest("[data-board-day]")) return commit(items.map(item => changeClock(item, delta * 15, edge)), edge ? "dayplanning_resize" : "dayplanning_move", t("Tijd aangepast"));
-      if (edge) {
-        const drag = { items, ids: items.map(item => item.id), resize: edge };
-        const proposed = resizeCalendar(drag, delta);
-        if (drag.invalidRange) return notify(t("De einddatum moet op of na de begindatum liggen."), true);
-        return commit(proposed, "dayplanning_resize", t("Tijd aangepast"), drag.removeIds);
-      }
-      return commit(items.map(item => M().shift(item, { days: delta })), "dayplanning_move", t("Werk verplaatst"));
+      event.preventDefault();
+      return moveWithKeys(block, target.dataset.resize, ["ArrowLeft","ArrowUp"].includes(event.key) ? -1 : 1, event.repeat);
     }
   }
 
@@ -2246,7 +2277,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if(id&&id.length<=200&&expected&&expected===company?.companyId&&!company.supportSession){params.delete('boardId');params.delete('expectedCompany');W.parent.history.replaceState(null,'',W.parent.location.pathname+'?'+params.toString()+W.parent.location.hash);W.CWSBoardGrid?.open({boardId:id});}}
     catch(_){}
   }
-  function destroy() { phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
+  function destroy() { keyboardRun=null; phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
   W.CWS_DayPlanningBoard = {
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
     classicPrintSnapshot,
