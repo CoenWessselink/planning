@@ -10,7 +10,7 @@ const copy = {
     sector: 'Branche', unit: 'u', days: ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag'],
     short: ['Ma', 'Di', 'Wo', 'Do', 'Vr'], booked: 'Ingepland', moved: 'Uw taak', limit: 'Dagcapaciteit',
     over: 'uur te veel', free: 'uur vrij', full: 'Precies vol', reset: 'Opnieuw', save: 'Revisie maken',
-    received: 'Wat de ploeg ziet', note: 'Fictieve gegevens. Dit voorbeeld verstuurt niets.',
+    received: 'Wat de ploeg ziet', note: 'Fictieve gegevens. Wijzigingen blijven in dit voorbeeld.',
     request: 'Volledige demo aanvragen',
     guide: [
       ['Projectcockpit', 'Open de planning, documenten en revisies vanuit hetzelfde project. Zo blijft de juiste projectversie in beeld.'],
@@ -25,7 +25,7 @@ const copy = {
     sector: 'Industry', unit: 'h', days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
     short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], booked: 'Scheduled', moved: 'Your task', limit: 'Daily capacity',
     over: 'hours over capacity', free: 'hours available', full: 'Fully booked', reset: 'Reset', save: 'Create revision',
-    received: 'What the team sees', note: 'Sample data. This example sends nothing.',
+    received: 'What the team sees', note: 'Sample data. Changes stay within this example.',
     request: 'Request the full demo',
     guide: [
       ['Project cockpit', 'Open the schedule, documents and revisions from the same project to keep the right version in view.'],
@@ -40,7 +40,7 @@ const copy = {
     sector: 'Branche', unit: 'Std.', days: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'],
     short: ['Mo', 'Di', 'Mi', 'Do', 'Fr'], booked: 'Eingeplant', moved: 'Ihre Aufgabe', limit: 'Tageskapazität',
     over: 'Stunden zu viel', free: 'Stunden frei', full: 'Voll ausgelastet', reset: 'Zurücksetzen', save: 'Revision erstellen',
-    received: 'Ansicht des Teams', note: 'Fiktive Daten. Das Beispiel versendet nichts.',
+    received: 'Ansicht des Teams', note: 'Fiktive Daten. Änderungen bleiben in diesem Beispiel.',
     request: 'Vollständige Demo anfordern',
     guide: [
       ['Projektcockpit', 'Öffnen Sie Planung, Dokumente und Revisionen direkt im Projekt. So behalten Sie die richtige Version im Blick.'],

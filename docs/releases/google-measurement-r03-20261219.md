@@ -25,4 +25,10 @@ The public website now targets the verified CWS Planning GA4 web stream, with co
 
 49 website, routing, SEO, release and analytics checks pass with the verified configuration. The production build includes 288 measured public documents and three unmeasured privacy documents with preferences. An isolated browser test passes in NL, DE and EN: no Google requests before choice, persistent refusal, one page_view per page, safe event fields, privacy controls, withdrawal across tabs and exclusion of private forms.
 
-The isolated browser test uses the production build and a local tag stub; external requests are blocked. It does not prove actual GA4 ingestion. Live request and GA4 Realtime evidence belong in the completed release report after deployment.
+The isolated browser test uses the production build and a local tag stub; external requests are blocked. It does not prove actual GA4 ingestion.
+
+## Production verification
+
+The initial R03 deployment ccd305b6-ba39-4b48-be14-8419ced00f66 (source ad68a0c) passed a live audit of all 288 sitemap pages, 16 exact asset comparisons, three redirects, six private pages and three privacy preference documents. On a clean isolated browser visit, no Google resource loaded before choice or after refusal and reload. After permission, Google Analytics requests returned HTTP 204 and GA4 Realtime for property 571002909 confirmed one page_view and one product_view from the operator's test. These are test observations, not customer conversions.
+
+The final copy correction explains that exercise changes stay within the example. It avoids the former absolute claim that nothing is transmitted, since optional analytics can record allowlisted click intentions after consent. The homepage script has a new cache version. The completed release report records the final deployment and repeated live checks.
