@@ -144,6 +144,10 @@ test('each lower list filters, opens details and pre-fills planning from its act
     }
     await row(id).dblclick();
     if(index===3){
+      const details=f.locator('.cws-modal');
+      await expect(details.locator('[data-project-details-id]')).toHaveAttribute('data-project-details-id',id);
+      await expect(details).toContainText('Hal Zuid');
+      await details.getByRole('button',{name:'Project openen',exact:true}).click();
       await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
       expect(await page.evaluate(()=>CWS.getState().ui.selectedProjectId)).toBe(id);
     }else{

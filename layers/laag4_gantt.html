@@ -1916,6 +1916,20 @@ var CWS = window.CWS;</script>
     }
     function saveColumnOrder(ids){ const order=["actions",...ids.filter(id=>id!=="actions")];try{ localStorage.setItem(COL_ORDER_KEY, JSON.stringify(order)); }catch(e){} }
     function visibleColumns(){ const set=loadVisibleCols(); const order=loadColumnOrder(); const byId=new Map(ALL_COLUMNS.map(c=>[c.id,c])); return order.map(id=>byId.get(id)).filter(c=>c&&set.has(c.id)); }
+    // Keep the canonical key in the datalist. A name is a display value only,
+    // never a lookup key, even when two colleagues share the same name.
+    function resourceDisplay(st,id){
+      const key=String(id??""), name=String(st.resources?.byId?.[key]?.name||"").trim();
+      return name&&name!==key ? name+" ("+key+")" : key;
+    }
+    function resourceEdit(input,original){
+      return input.value===input.defaultValue ? original : input.value.trim();
+    }
+    function taskStatusOptions(row){
+      const {statuses,unknown}=window.CWSPlanningProgress;
+      const empty=statuses.includes(row.status)?"":`<option value="" selected>${esc(CWSL.t(unknown))}</option>`;
+      return empty+statuses.map(v=>`<option value="${esc(v)}" ${row.status===v?"selected":""}>${esc(CWSL.t(v))}</option>`).join("");
+    }
     function textForCol(col,row,sc){
       const d=taskDurationForInteraction(row,sc);
       if(col.id==="rowno") return row._displayNo || "";
@@ -1925,7 +1939,7 @@ var CWS = window.CWS;</script>
       if(col.id==="end") return toNL(sc.end);
       if(col.id==="duration") return `${d} d`;
       if(col.id==="progress") return `${Number(row.progress||0)} %`;
-      if(col.id==="taskStatus") return row.status || (Number(row.progress||0)>=100 ? "Gereed" : Number(row.progress||0)>0 ? "In uitvoering" : "Niet gestart");
+      if(col.id==="taskStatus") return CWSL.t(window.CWSPlanningProgress.statuses.includes(row.status)?row.status:window.CWSPlanningProgress.unknown);
       if(col.id==="feedback") return row.feedback || row.why || "";
       if(col.id==="hours") return `${displayHours(row)} u`;
       if(col.id==="predecessor") return predecessorDisplay(row.predecessor);
@@ -2037,7 +2051,7 @@ var CWS = window.CWS;</script>
         if (readOnly && col.id==="actions") return 0;
         let width = measurePx(col.label, 800) + 22;
         rows.forEach(({row,sc})=>{
-          const content = textForCol(col,row,sc);
+          const content = col.id==="resource" ? resourceDisplay(state(),row.resourceId) : textForCol(col,row,sc);
           const indent = col.id==="name" ? Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*18 : 0;
           const weight = (col.id==="name" && row.type==="summary") ? 900 : 600;
           // Colored department controls use the 12 px button font, unlike the
@@ -2059,7 +2073,7 @@ var CWS = window.CWS;</script>
       if(col.id==="end") return dateInputCell("end", sc.end, row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":"");
       if(col.id==="duration") return CWSL.html`<input class="cellinput duration-input" type="number" min="1" step="1" data-k="duration" value="${taskDurationForInteraction(row,sc)}" aria-label="Duur in dagen voor ${esc(row.name||row.id)}" ${row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":""}> d`;
       if(col.id==="progress") return CWSL.html`<input class="cellinput smallinput" data-k="progress" value="${Number(row.progress||0)}" aria-label="Voortgang in procenten voor ${esc(row.name||row.id)}" ${dis}>%`;
-      if(col.id==="taskStatus") return CWSL.html`<select class="resource-select" data-k="status" aria-label="Taakstatus voor ${esc(row.name||row.id)}" ${dis}>${["Niet gestart","In uitvoering","Gereed","Aandacht","Geblokkeerd","N.v.t."].map(v=>CWSL.html`<option value="${v}" ${(row.status||((Number(row.progress||0)>=100)?"Gereed":(Number(row.progress||0)>0?"In uitvoering":"Niet gestart")))===v?"selected":""}>${CWSL.t(v)}</option>`).join("")}</select>`;
+      if(col.id==="taskStatus") return CWSL.html`<select class="resource-select" data-k="status" aria-label="Taakstatus voor ${esc(row.name||row.id)}" ${dis}>${taskStatusOptions(row)}</select>`;
       if(col.id==="feedback") return CWSL.html`<input class="cellinput" data-k="feedback" title="${esc(row.feedback||row.why||"")}" value="${esc(row.feedback||row.why||"")}" ${dis}>`;
       if(col.id==="hours"){
         if(row.type==="summary"||row.milestone)return CWSL.html`<span class="r02-hours-total">${displayHours(row).toLocaleString(CWSL.locale(),{maximumFractionDigits:2})}</span>`;
@@ -2076,7 +2090,7 @@ var CWS = window.CWS;</script>
       }
       if(col.id==="predecessor") return CWSL.html`<div class="pred-cell" title="${esc(predecessorTitle(row.predecessor))}"><span class="pred-nos">${esc(predecessorDisplay(row.predecessor)||"—")}</span><button class="pred-pick" data-pred-pick="${esc(row.id)}" type="button" ${dis}>Kies</button></div>`;
       if(col.id==="department") return CWSL.html`<select class="dept-select" data-k="department" aria-label="Afdeling voor ${esc(row.name||row.id)}" ${dis}>${departmentOptionsHtml(st,row.department)}</select>`;
-      if(col.id==="resource") return CWSL.html`<input class="cellinput resource-input" data-k="resourceId" list="resourceOptions" value="${esc(row.resourceId||"")}" placeholder="Resource" aria-label="Resource voor ${esc(row.name||row.id)}" ${dis}>`;
+      if(col.id==="resource") return CWSL.html`<input class="cellinput resource-input" data-k="resourceId" list="resourceOptions" value="${esc(resourceDisplay(st,row.resourceId))}" placeholder="Resource" aria-label="Resource voor ${esc(row.name||row.id)}" ${dis}>`;
       if(col.id==="color") return colorPickerHtml("colorKey", row.colorKey, dis);
       if(col.id==="locked") return CWSL.html`<input class="lockbox" type="checkbox" data-k="locked" aria-label="Taak ${esc(row.name||row.id)} vergrendelen" ${row.locked?"checked":""} ${readOnly?"disabled":""}>`;
       if(col.id==="actions") return isCompactTimeline()?"":hierarchyButtonsHtml(row);
@@ -4052,7 +4066,7 @@ var CWS = window.CWS;</script>
               model.sched[rowId]={...old,...fixed,explicitRange:true};row.duration=fixed.workdays;row.unscheduled=false;
             } else if(k==="progress"){
               row.progress=Math.max(0,Math.min(100,Number(el.value)||0));
-              row.status=row.progress>=100?"Gereed":row.progress>0?(row.status||"In uitvoering"):(row.status||"Niet gestart");
+              if(window.CWSPlanningProgress.statuses.includes(row.status)&&row.progress>=100)row.status="Gereed";
               row.progressUpdatedAt=new Date().toISOString();
             } else if(k==="hoursMode"){
               const mode=el.value==="manual" ? "manual" : "auto";
@@ -4069,8 +4083,10 @@ var CWS = window.CWS;</script>
               row.manualHours=v;
               row.hours=v;
               delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
+            } else if(k==="resourceId"){
+              row.resourceId=resourceEdit(el,row.resourceId);
             } else if(k==="status"){
-              row.status=el.value;
+              if(el.value)row.status=el.value;
             } else if(k==="feedback"){
               row.feedback=el.value.trim();
               row.why=row.feedback || row.why || "";
@@ -4557,12 +4573,12 @@ var CWS = window.CWS;</script>
           <small class="type-mode-note">Een fase vat haar subtaken samen. Bestaand eigen werk blijft bij omzetting als subtaak behouden. Haal subtaken met uitspringen uit de fase om haar weer als gewone taak te gebruiken.</small>
         </label>
         <label class="field">Afdeling<select id="mDept">${deptOptions}</select></label>
-        <label class="field">Resource<input id="mResource" list="modalResourceOptions" value="${esc(row.resourceId||"")}" placeholder="Resource"><datalist id="modalResourceOptions">${resOptions}</datalist></label>
+        <label class="field">Resource<input id="mResource" list="modalResourceOptions" value="${esc(resourceDisplay(st,row.resourceId))}" placeholder="Resource"><datalist id="modalResourceOptions">${resOptions}</datalist></label>
         <label class="field">Start<input id="mStart" type="date" value="${esc(toIso(sc.start))}" ${row.type==="summary"?"disabled":""}><small class="weekno">${esc(sc.start?isoWeekLabel(sc.start):CWSL.t("W--"))}</small></label>
         <label class="field">Einde<input id="mEnd" type="date" value="${esc(toIso(sc.end))}" ${row.type==="summary"?"disabled":""}><small class="weekno">${esc(sc.end?isoWeekLabel(sc.end):CWSL.t("W--"))}</small></label>
         <label class="field">Duur<input id="mDur" type="number" min="1" step="1" value="${editDuration}" ${row.type==="summary"?"disabled":""}><small class="workday-rule-note">Duur telt alleen werkbare dagen. Weekend/niet-werkbaar wordt automatisch overgeslagen.</small></label>
         <label class="field">Voortgang<input id="mProg" type="number" min="0" max="100" value="${Number(row.progress||0)}"></label>
-        <label class="field">Status<select id="mStatus">${["Niet gestart","In uitvoering","Gereed","Aandacht","Geblokkeerd","N.v.t."].map(v=>`<option value="${v}" ${(row.status||((Number(row.progress||0)>=100)?"Gereed":(Number(row.progress||0)>0?"In uitvoering":"Niet gestart")))===v?"selected":""}>${CWSL.t(v)}</option>`).join("")}</select></label>
+        <label class="field">Status<select id="mStatus">${taskStatusOptions(row)}</select></label>
         <div class="field r13-pred-field"><span id="mPredTitle">Voorgangers</span><select id="mPredSel" class="pred-select" multiple aria-labelledby="mPredTitle">${predecessorOptionsHtml(model,rowId,row.predecessor)}</select><span class="pred-help">Meerdere voorgangers mogelijk. Kies per taak de relatie en de verschuiving in werkdagen.</span></div>
         <label class="field">Kleur${colorPickerHtml("mColor", row.colorKey, "")}</label>
         <label class="field">Balkvorm<select id="mBarShape" aria-label="Balkvorm" aria-describedby="mBarShapeHelp">${Object.entries(barShapes).map(([value,label])=>`<option value="${value}" ${normalizeBarShape(row.barShape)===value?"selected":""}>${CWSL.t(label)}</option>`).join("")}</select><span class="r13-shape-preview" aria-hidden="true"><span id="mBarShapePreview" data-bar-shape="${normalizeBarShape(row.barShape)}" style="background:${esc(colorHex(row.colorKey))}"></span></span><small id="mBarShapeHelp">De vorm verandert alleen de weergave. Fasen en mijlpalen behouden hun vaste vorm.</small></label>
@@ -4630,9 +4646,9 @@ var CWS = window.CWS;</script>
         if(!convertingToSummary)row.type=nextType;
         if(!convertingToSummary)row.milestone=selectedType==="milestone";
         row.department=$("#mDept").value.trim()||row.department;
-        row.resourceId=$("#mResource").value.trim();
+        row.resourceId=resourceEdit($("#mResource"),row.resourceId);
         row.progress=Math.max(0,Math.min(100,Number($("#mProg").value)||0));
-        row.status=$("#mStatus").value;
+        if($("#mStatus").value)row.status=$("#mStatus").value;
         if(!wasSummary&&nextType!=="summary")row.predecessor=encodePred(readPredRelations("mPredSel",row.predecessor));
         row.colorKey=normalizeColorKey(colorSel?.value||row.colorKey);
         if(!wasSummary||selectedType==="task")row.barShape=normalizeBarShape(shapeSel?.value||row.barShape);

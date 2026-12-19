@@ -23,6 +23,7 @@ for (const width of [390, 1440]) test('chosen branch survives the real request a
   const {context, page, external} = await visitor(browser, {width, height: 900});
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
   try {
+    const requestStart=harness.requests.length;
     await page.goto(harness.publicOrigin + '/voor-wie/installateur/?lang=de');
     const entry = page.locator('main a[href*="/demo/aanvragen/"][href*="sector=installateur"]').first();
     await expect(entry).toHaveAttribute('href', '/de/demo/aanvragen/?sector=installateur');
@@ -52,6 +53,15 @@ for (const width of [390, 1440]) test('chosen branch survives the real request a
     });
     expect(before.status).toBe(200);
     expect(before.data.session.selectedSector).toBeNull();
+    await harness.settle();
+    expect(harness.requests.slice(requestStart).filter(row=>row.activation)).toEqual([
+      {surface:'website',method:'POST',path:'/api/demo/request',status:204,activation:true,hasDemoCookie:false}
+    ]);
+    const receipt=harness.mainDb.sqlite.prepare('SELECT a.* FROM cws_demo_activations a JOIN cws_enquiries e ON e.id=a.enquiry_id WHERE e.email=?')
+      .get('branche-'+width+'@example.test');
+    const started=harness.demoDb.sqlite.prepare('SELECT created_at,expires_at FROM demo_sessions WHERE enquiry_id=?').get(receipt.enquiry_id);
+    expect(receipt).toMatchObject({activated_at:started.created_at,ends_at:started.expires_at,mail_status:'not_configured'});
+    expect(receipt.ends_at-receipt.activated_at).toBe(7*24*60*60);
     await page.screenshot({path:testInfo.outputPath('branch-selection-' + width + '.png'), fullPage:true});
     await page.locator('[data-demo-sector=installateur]').click();
     await expect(page.locator('body')).toHaveAttribute('data-cws-ready', 'true');

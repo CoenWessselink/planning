@@ -13,7 +13,7 @@ import * as gatewayMiddleware from '../../../demo/functions/_middleware.js';
 import * as exchange from '../../../demo/functions/api/demo/exchange.js';
 import * as session from '../../../demo/functions/api/demo/session.js';
 import * as sector from '../../../demo/functions/api/demo/sector.js';
-import {DEMO_COOKIE} from '../../../demo/functions/_demo_core.js';
+import {DEMO_COOKIE,DEMO_SESSION_SECONDS} from '../../../demo/functions/_demo_core.js';
 
 const ROOT=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2','.mp4':'video/mp4','.vtt':'text/vtt','.wasm':'application/wasm'};
@@ -69,9 +69,16 @@ export async function startDemoGatewayHarness(){
   const directory=await mkdtemp(path.join(os.tmpdir(),'cws-real-demo-gateway-'));
   const mainDb=new D1Sqlite(),demoDb=new D1Sqlite();
   const requests=[],failures=[],handoffs=new Map();let publicOrigin,demoOrigin,environment,websiteServer,demoServer,stopped=false;
+  const pending=new Set();
+  const waitUntil=action=>{
+    const task=Promise.resolve(action).catch(()=>failures.push({surface:'background',error:'Local demo task failed'})).finally(()=>pending.delete(task));
+    pending.add(task);
+  };
+  const settle=async()=>{while(pending.size)await Promise.all([...pending]);};
   const websiteOutput=path.join(directory,'website-build','dist-website'),demoOutput=path.join(directory,'dist-demo');
   const stop=async()=>{
     if(stopped)return;stopped=true;
+    await settle();
     await Promise.all([close(websiteServer),close(demoServer)]);
     mainDb.close();demoDb.close();handoffs.clear();await rm(directory,{recursive:true,force:true});
   };
@@ -99,6 +106,15 @@ export async function startDemoGatewayHarness(){
           records=records.filter(row=>!(row.source_kind==='demo'&&row.id==='demo:'+row.source_id&&row.recipient==='info@cws-planning.nl'&&row.status==='pending'&&
             row.claim_id===null&&row.message_id===null&&row.attempted_at===null&&row.completed_at===null&&request.get(row.source_id)));
         }
+        if(name==='cws_demo_activations'){
+          // Ignore only a completed local receipt for the exact submitted
+          // request and committed demo session. Unexpected rows or any real
+          // mail claim/delivery still fail the main-database comparison.
+          const request=mainDb.sqlite.prepare("SELECT 1 FROM cws_demo_requests d JOIN cws_enquiries e ON e.id=d.enquiry_id WHERE d.enquiry_id=? AND e.interest='demo'");
+          const session=demoDb.sqlite.prepare('SELECT 1 FROM demo_sessions WHERE enquiry_id=? AND created_at=? AND expires_at=?');
+          records=records.filter(row=>!(row.mail_status==='not_configured'&&row.activated_at>0&&row.ends_at===row.activated_at+DEMO_SESSION_SECONDS&&
+            request.get(row.enquiry_id)&&session.get(row.enquiry_id,row.activated_at,row.ends_at)));
+        }
         return [name,records];
       }));
       return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
@@ -108,7 +124,7 @@ export async function startDemoGatewayHarness(){
       const origin=surface==='website'?publicOrigin:demoOrigin;
       try{
         const request=await webRequest(nodeRequest,origin),url=new URL(request.url);
-        const context={request,env:surface==='website'?{...environment,DB:mainDb}:{...environment,DEMO_DB:demoDb},params:{},data:{},waitUntil(){}};
+        const context={request,env:surface==='website'?{...environment,DB:mainDb}:{...environment,DEMO_DB:demoDb},params:{},data:{},waitUntil};
         const next=async()=>{
           if(surface==='website'&&url.pathname==='/api/demo/request')return endpoint(demoRequest,context);
           if(surface==='demo'){
@@ -121,11 +137,12 @@ export async function startDemoGatewayHarness(){
         const response=await (surface==='website'?websiteMiddleware:gatewayMiddleware).onRequest({...context,next});
         // Observe the actual response in test memory. Chromium discards its
         // response body after this cross-origin navigation; no response changes.
-        if(surface==='website'&&url.pathname==='/api/demo/request'&&response.ok){
+        const activation=surface==='website'&&url.pathname==='/api/demo/request'&&request.headers.get('X-CWS-Demo-Activation')==='1';
+        if(surface==='website'&&url.pathname==='/api/demo/request'&&!activation&&response.ok&&response.status!==204){
           const value=await response.clone().json();if(value.handoffUrl)handoffs.set(value.id,value);
         }
         // Never record request bodies, grant fragments, cookies or contact details.
-        requests.push({surface,method:request.method,path:url.pathname,status:response.status,hasDemoCookie:(request.headers.get('cookie')||'').includes(DEMO_COOKIE+'=')});
+        requests.push({surface,method:request.method,path:url.pathname,status:response.status,activation,hasDemoCookie:(request.headers.get('cookie')||'').includes(DEMO_COOKIE+'=')});
         await send(nodeResponse,response,request.method);
       }catch(error){
         failures.push({surface,error:String(error)});
@@ -152,6 +169,7 @@ export async function startDemoGatewayHarness(){
       cp(path.join(ROOT,'functions/_website-routing.js'),path.join(buildRoot,'functions/_website-routing.js')),
       cp(path.join(ROOT,'js/core/locale.js'),path.join(buildRoot,'js/core/locale.js')),
       cp(path.join(ROOT,'website/generate.mjs'),path.join(buildRoot,'website/generate.mjs')),
+      cp(path.join(ROOT,'website/home-planning.mjs'),path.join(buildRoot,'website/home-planning.mjs')),
       cp(path.join(ROOT,'website/workweek.mjs'),path.join(buildRoot,'website/workweek.mjs')),
       cp(path.join(ROOT,'website/i18n.mjs'),path.join(buildRoot,'website/i18n.mjs')),
       cp(path.join(ROOT,'website/locale-metadata.json'),path.join(buildRoot,'website/locale-metadata.json')),
@@ -169,6 +187,6 @@ export async function startDemoGatewayHarness(){
     ]);
     const built=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:buildRoot,env:{...process.env,CWS_PUBLIC_ORIGIN:publicOrigin,CWS_APP_ORIGIN:'',CWS_APP_URL:'',CWS_DEMO_URL:demoOrigin,CWS_PUBLIC_INDEXING:'false'},encoding:'utf8'});
     if(built.status!==0)throw new Error('Temporary real website build failed: '+built.stderr+ built.stdout);
-    return {publicOrigin,demoOrigin,mainDb,demoDb,requests,failures,mainBefore,snapshotMain,handoffFor:id=>handoffs.get(id),stop};
+    return {publicOrigin,demoOrigin,mainDb,demoDb,requests,failures,mainBefore,snapshotMain,handoffFor:id=>handoffs.get(id),settle,stop};
   }catch(error){await stop();throw error;}
 }

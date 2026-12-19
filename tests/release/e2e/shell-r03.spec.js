@@ -87,7 +87,7 @@ test("R02 korte viewport houdt dialoogtitel en acties buiten het scrollende inho
   expect(layout.footerBottom).toBeLessThanOrEqual(layout.height);
   expect(layout.bodyScroll).toBeGreaterThan(layout.bodyClient);
   await expect(page.locator(".cws-modal-ftr").getByRole("button", { name:"Sluiten" })).toBeVisible();
-  await page.locator(".cws-modal-hdr button").click();
+  await page.locator('.cws-modal-hdr').getByRole('button',{name:'Sluiten',exact:true}).click();
   await expect(page.locator(".cws-modal")).toHaveCount(0);
   await expect(page.locator("#helpButton")).toBeFocused();
 });

@@ -122,7 +122,20 @@ for(const role of ['admin','viewer']){
       await expect(share.locator('.dp-share-work strong')).toHaveText(['Boeking met oorspronkelijk recht']);
       await page.keyboard.press('Escape');await expect(share).toHaveCount(0);
     }else await page.keyboard.press('Escape');
-    await target.dblclick();await details();
+    if(layout==='table'){
+      // The project and the booking now have separate double-click targets.
+      // Resolve both by identity, independent of the personal column order.
+      await row.locator('[data-project-details="P"]').dblclick();
+      const project=f.locator('.cws-modal').filter({has:f.locator('[data-project-details-id="P"]')});
+      await expect(project).toContainText('GAP-100');
+      await expect(project).toContainText('Bronproject Gap');
+      await expect(project.locator('input,textarea,select,[contenteditable=true]')).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
+      await project.getByRole('button',{name:'Sluiten',exact:true}).last().click();
+      await expect(project).toHaveCount(0);
+      await row.getByRole('cell',{name:'Boeking met oorspronkelijk recht',exact:true}).dblclick();
+    }else await target.dblclick();
+    await details();
    });
   });
  });

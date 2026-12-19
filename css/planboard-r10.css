@@ -180,7 +180,7 @@
   #cpRoot .dp-board .dp-header.dp-r10 .dp-lenses .dp-btn {flex:1 1 auto;padding:5px 3px}
   #cpRoot .dp-board .dp-header.dp-r10 .dp-lenses {width:100%;flex-wrap:nowrap}
   #cpRoot .dp-header.dp-r10:not(.more-open) .dp-subnav>button:not([data-action=more-r05]):not([data-action=add-assignment]),
-  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-primary-dates :is([data-dp=date],[data-dp=departmentId],[data-action=today],[data-dp=query],[data-action=columns]),
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-primary-dates :is([data-dp=date],[data-dp=departmentId],[data-action=today],[data-dp=query]),
   #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools :is(.dp-day-window,.dp-default-duration),
   #cpRoot .dp-header.dp-r10:not(.more-open)~.dp-groupbar {display:none!important}
   #cpRoot .dp-r10 .dp-primary-dates h2 {min-width:0;order:4;flex:0 1 100%;font-size:12px;line-height:1.35;margin:1px 3px}
@@ -291,7 +291,21 @@
 @media screen and (min-width:521px) and (max-width:767px) {
   #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools .dp-zoom-controls {flex:1 1 270px;max-width:360px;margin-left:auto}
 }
-@media screen and (max-width:430px) {
-  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-action=filters][data-cws-icon] {font-size:0!important;min-width:36px}
-  #cpRoot .dp-board .dp-header.dp-r10 .dp-primary-dates {gap:3px}
+@media screen and (max-width:520px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates :is([data-action=filters][data-cws-icon],[data-action=columns]:has(svg)) {font-size:0!important;min-width:36px;gap:0}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-action=columns] svg {margin:0}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-primary-dates {gap:3px!important}
+}
+/* Keep Filters and Columns together on narrow screens. The period names
+   stay visible; repeated calendar decorations yield to the two actions. */
+@media screen and (max-width:389px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-periods .dp-btn[data-cws-icon]::before {display:none!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-periods .dp-btn {min-width:34px;padding-inline:3px!important}
+}
+/* Keep the last visible booking under the pointer for both clicks.
+   In the fixed desktop layout the action row must not take space from
+   the timeline after the first click, even for read-only accounts. */
+@media screen and (min-width:900px) and (min-height:580px) {
+  #cpRoot .dp-board:not(.dp-monitor-mode,.dp-work-mode):has(.dp-lists-slot cws-resource-lists) .dp-selection-slot:not(:has(.dp-selectionbar)) {display:block}
+  #cpRoot .dp-board .dp-selection-slot .dp-selection-hint {display:flex;align-items:center;min-height:36px;padding:2px 6px}
 }

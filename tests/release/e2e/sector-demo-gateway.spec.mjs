@@ -22,6 +22,7 @@ async function visitor(browser,options={}){
 }
 const apiResponse=(page,origin,pathname)=>page.waitForResponse(response=>new URL(response.url()).origin===origin&&new URL(response.url()).pathname===pathname);
 async function requestAccess(page,suffix){
+  const requestStart=harness.requests.length;
   await page.getByRole('textbox',{name:'Naam *',exact:true}).fill('Gateway bezoeker '+suffix);
   await page.getByRole('textbox',{name:'Bedrijf *',exact:true}).fill('Fictieve gateway werkplaats '+suffix);
   await page.getByRole('textbox',{name:'Zakelijk e-mailadres *',exact:true}).fill('gateway-'+suffix+'@example.test');
@@ -32,6 +33,15 @@ async function requestAccess(page,suffix){
   expect(response.status()).toBe(201);expect(exchangeResponse.status()).toBe(200);
   const saved=harness.mainDb.sqlite.prepare('SELECT id FROM cws_enquiries WHERE email=?').get('gateway-'+suffix+'@example.test');
   const result=harness.handoffFor(saved.id);expect(result?.ok).toBe(true);
+  await harness.settle();
+  expect(harness.requests.slice(requestStart).filter(row=>row.activation)).toEqual([
+    {surface:'website',method:'POST',path:'/api/demo/request',status:204,activation:true,hasDemoCookie:false}
+  ]);
+  const session=harness.demoDb.sqlite.prepare('SELECT created_at,expires_at FROM demo_sessions WHERE enquiry_id=?').get(saved.id);
+  expect(session.expires_at-session.created_at).toBe(7*24*60*60);
+  expect(harness.mainDb.sqlite.prepare('SELECT * FROM cws_demo_activations WHERE enquiry_id=?').all(saved.id)).toEqual([
+    {enquiry_id:saved.id,activated_at:session.created_at,ends_at:session.expires_at,mail_status:'not_configured'}
+  ]);
   await expect(page).toHaveURL(harness.demoOrigin+'/keuze/');
   await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
   // Playwright's URL filter omits Secure cookies on http even though Chromium
@@ -96,6 +106,7 @@ test('real demo request, signed grant, secure session, app edit and replay stay 
     expect(unavailable.status()).toBe(404);expect((await unavailable.json()).code).toBe('DEMO_API_UNAVAILABLE');
 
     const sessionsBefore=harness.demoDb.sqlite.prepare('SELECT COUNT(*) AS n FROM demo_sessions').get().n;
+    const replayStart=harness.requests.length;
     replay=await visitor(browser);
     const rejected=apiResponse(replay.page,harness.demoOrigin,'/api/demo/exchange');
     await replay.page.goto(result.handoffUrl);
@@ -112,6 +123,8 @@ test('real demo request, signed grant, secure session, app edit and replay stay 
     await expect(first.page.locator('[data-demo-sector]')).toHaveCount(11);
     expect(harness.demoDb.sqlite.prepare('SELECT COUNT(*) AS n FROM demo_sessions').get().n).toBe(sessionsBefore);
     expect(harness.demoDb.sqlite.prepare('SELECT selected_sector FROM demo_sessions WHERE id=?').get(sessionRow.id).selected_sector).toBe('staalbouwer');
+    await harness.settle();
+    expect(harness.requests.slice(replayStart).filter(row=>row.activation)).toEqual([]);
     expect(harness.snapshotMain()).toBe(harness.mainBefore);
     expect(first.errors).toEqual([]);expect(replay.errors).toEqual([]);expect(first.external).toEqual([]);expect(replay.external).toEqual([]);expect(harness.failures).toEqual([]);
     await first.page.screenshot({path:testInfo.outputPath('real-demo-choice-desktop.png'),fullPage:true});
