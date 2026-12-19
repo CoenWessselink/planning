@@ -133,7 +133,12 @@ async function preR04(t) {
 test('upgrade an intact pre-R04 export through 0040–0047 without changing authorizations, history or company data', async t => {
   const db = await preR04(t);
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cws-pre-r04-'));
-  t.after(() => fs.rm(dir, {recursive:true, force:true}));
+  // Windows cannot unlink a database which still has an open handle.
+  let target;
+  t.after(async () => {
+    try { target?.close(); }
+    finally { await fs.rm(dir, {recursive:true, force:true, maxRetries:3}); }
+  });
   const f = await exportFixture(db, dir);
   const out = path.join(dir,'restored');
   const result = spawnSync(process.execPath, ['scripts/verify-backup-restore.mjs', '--sql', f.sql, '--source', root,
@@ -151,8 +156,7 @@ test('upgrade an intact pre-R04 export through 0040–0047 without changing auth
   assert.equal(report.content.filesVerified, 1);
   assert.equal(report.content.committedVersionsVerified, 3);
   assert.equal(report.activeStates.length, 2);
-  const target = new D1Sqlite({filename:path.join(out,'restored.sqlite')});
-  t.after(() => target.close());
+  target = new D1Sqlite({filename:path.join(out,'restored.sqlite')});
   const sql = target.sqlite;
   assert.equal((await verifyRequiredSchema(target)).ok, true);
   assert.equal(sql.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
