@@ -177,9 +177,15 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
-      const skip = page.path === '/' && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
+      const skip = !page.private && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
       assert.equal(source.split(asset+'?v='+expectedVersion(asset)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
       if (skip) assert.ok(!source.includes('src="'+asset));
+    }
+    for (const language of ['en','de']) {
+      const localized = await readFile(path.join(directory,language,page.file),'utf8');
+      for (const dict of ['locale-catalog','locale-dynamic']) {
+        assert.equal(localized.split('/assets/website/'+dict+'.js?v='+expectedVersion('/'+dict+'.js')+'"').length-1,1,language+page.path+' loads '+dict);
+      }
     }
     if (page.path === '/') {
       for (const language of ['nl','en','de']) {
@@ -187,9 +193,6 @@ test('locale-ready branch pages keep fixture names intact and load one interface
         assert.ok(home.includes('imagesrcset="/assets/website/planning-gantt-'+language+'-840.webp'+PRODUCT_IMAGE_VERSION+' 840w'));
         assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp 800w'));
         assert.ok(!home.includes('__CWS_'));
-        if (language !== 'nl') for(const dict of ['locale-catalog','locale-dynamic']) {
-          assert.equal(home.split('/assets/website/'+dict+'.js?v='+expectedVersion('/'+dict+'.js')+'"').length-1,1);
-        }
       }
     }
     if (['/voor-wie/','/demo/'].includes(page.path)) assert.ok(source.includes('/assets/website/branches.js?v='+version+'"'));

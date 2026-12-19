@@ -164,10 +164,11 @@ for (const page of pages) {
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON({...config,pagePath:page.path,pageLanguage:language}) + "</script>");
-  // The Dutch home uses authored strings directly. Switching language navigates
-  // to a localized document, which loads its own translation dictionaries.
+  // Public Dutch documents use authored text. Language changes navigate to
+  // a translated document. Keep both dictionaries on private routes such
+  // as checkout, which translates live while retaining unsaved form inputs.
   const localeScripts = ['js/core/locale',
-    ...(page.path === '/' && language === 'nl' ? [] : ['assets/website/locale-catalog', 'assets/website/locale-dynamic']),
+    ...(!page.private && language === 'nl' ? [] : ['assets/website/locale-catalog', 'assets/website/locale-dynamic']),
     'assets/website/locale-ui'];
   const siteTag = '<script src="/assets/website/site.js';
   content = content.replace(siteTag, localeScripts.map(file => '<script src="/' + file + '.js?v=20261216-revision-login-templates" defer></script>').join('') + siteTag);

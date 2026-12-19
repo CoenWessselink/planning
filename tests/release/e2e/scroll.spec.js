@@ -49,7 +49,11 @@ async function openGantt(page){
   await expect(page.locator("body")).toHaveAttribute("data-cws-ready", "true");
   await expect(page.locator("#appFrame")).toHaveAttribute("data-active-app", "gantt");
   await expect(page.frameLocator("#appFrame").locator("#tableRows tr[data-id]")).toHaveCount(50);
-  return page.frames().find(frame => frame.url().includes("laag4_gantt.html"));
+  await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app", "gantt");
+  const frame = page.frames().find(frame => frame.url().includes("laag4_gantt.html"));
+  await frame.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settle(frame);
+  return frame;
 }
 
 async function showAllColumns(frame){
@@ -66,6 +70,7 @@ async function positions(frame){
     const board = document.getElementById("boardWrap");
     const table = document.querySelector(".table-pane");
     const bounds = board.getBoundingClientRect();
+    const lanes = document.querySelectorAll("#lanes .lane");
     return {
       top:board.scrollTop, left:board.scrollLeft, tableLeft:table.scrollLeft,
       maxY:board.scrollHeight - board.clientHeight, maxX:board.scrollWidth - board.clientWidth,
@@ -80,7 +85,7 @@ async function positions(frame){
       timelineLeft:document.getElementById("timeline").getBoundingClientRect().left,
       lanesLeft:document.getElementById("lanes").getBoundingClientRect().left,
       rowDrift:Math.max(...Array.from(document.querySelectorAll("#tableRows tr"), (row, index) => {
-        const lane = document.querySelectorAll("#lanes .lane")[index];
+        const lane = lanes[index];
         return Math.abs(row.getBoundingClientRect().top - lane.getBoundingClientRect().top);
       }))
     };
