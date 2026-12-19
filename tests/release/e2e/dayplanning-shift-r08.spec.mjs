@@ -118,3 +118,24 @@ test('H03 personal day range survives a reload, expands for existing work and ap
   await card.focus();await card.press('Alt+ArrowRight');
   await expect.poll(async()=> (await stored()).find(r=>r.id==='N03').startTime).toBe('13:30');
 });
+
+test('P28 labels staffing warnings separately for the original booking and the rescheduled work',async({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0();
+  const task=seed.planningAssignments.find(a=>a.id==='N02');
+  Object.assign(task,{actualHours:2,remainingHours:8});
+  const {frame:f,drawer:d,edit,stored}=await open({page,context,request,baseURL},seed);
+  const before=await stored();
+  await edit('N02');
+  await d.getByRole('button',{name:'Restwerk opnieuw plannen'}).click();
+  const preview=f.getByTestId('dp-remaining-dialog');
+  await expect(preview.locator('[data-remaining-overrun]')).toContainText('+4');
+  const source=preview.locator('[data-remaining-package=original]').filter({hasText:'medewerker'});
+  const next=preview.locator('[data-remaining-package=new]').filter({hasText:'medewerker'});
+  await expect(source).toContainText(/Oorspronkelijk werkpakket · 7 dec/);
+  await expect(next).toContainText(/Nieuw werkpakket · 8 dec/);
+  await preview.locator('[name=date]').fill('2026-12-09');
+  await expect(next).toContainText(/Nieuw werkpakket · 9 dec/);
+  await expect(source).toContainText(/Oorspronkelijk werkpakket · 7 dec/);
+  await preview.getByRole('button',{name:'Annuleren'}).click();
+  expect(await stored()).toEqual(before);
+});

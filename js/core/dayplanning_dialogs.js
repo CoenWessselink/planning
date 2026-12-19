@@ -1501,8 +1501,17 @@
       try{
         const result=proposal(),check=M().validate(state(),[result.completed,result.newItem],{replacingIds:[item.id]});
         const warning=result.overrunHours>0?`<p class="dp-warning-text" data-remaining-overrun>${esc(t('Boven de oorspronkelijke werkbehoefte'))} · +${fmt(result.overrunHours)} ${esc(t('mensuren'))}</p>`:'';
+        // The same shortage may concern both bookings. Name each one even on the same day.
+        const issueRow=(issue,severity)=>{
+          const original=issue.itemId===result.completed.id;
+          const part=original?result.completed:issue.itemId===result.newItem.id?result.newItem:null;
+          const label=original?t('Oorspronkelijk werkpakket'):t('Nieuw werkpakket');
+          const when=part&&M().validDate(part.date)?new Date(part.date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'numeric',month:'short',timeZone:'UTC'}):'';
+          const prefix=part?`<strong>${esc(label)}${when?' · '+esc(when):''}</strong> — `:'';
+          return `<p class="dp-${severity}-text" data-remaining-package="${part?(original?'original':'new'):'general'}">${prefix}${esc(t(issue.message))}</p>`;
+        };
         box.innerHTML=`<p>${esc(t('Behoud op origineel + restwerk'))} · <strong>${fmt(result.completed.hours)} + ${fmt(result.newItem.hours)} = ${fmt(result.revisedHours)}</strong> ${esc(t('benodigde mensuren'))}</p>
-          ${warning}${[...check.errors,...check.warnings].map(e=>`<p class="${check.errors.includes(e)?'dp-error-text':'dp-warning-text'}">${esc(t(e.message))}</p>`).join('')}`;
+          ${warning}${check.errors.map(e=>issueRow(e,'error')).join('')}${check.warnings.map(e=>issueRow(e,'warning')).join('')}`;
       }catch(e){box.textContent=t(e.message);}
     };
     form.oninput=preview;preview();

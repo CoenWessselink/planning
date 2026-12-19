@@ -542,6 +542,8 @@
     "Projectbudget en roosteruren blijven afzonderlijke bronnen.": { en: "Project budget and scheduled availability remain separate sources.", de: "Projektbudget und verfügbare Arbeitsstunden bleiben getrennte Quellen." },
     "Resterende mensuren": { en: "Remaining person-hours", de: "Verbleibende Personenstunden" },
     "Restwerk opnieuw plannen": { en: "Reschedule remaining work", de: "Restarbeit neu einplanen" },
+    "Oorspronkelijk werkpakket": { en: "Original work package", de: "Ursprüngliches Arbeitspaket" },
+    "Nieuw werkpakket": { en: "New work package", de: "Neues Arbeitspaket" },
     "Restwerk overzetten": { en: "Transfer remaining work", de: "Restarbeit übertragen" },
     "Rijvolgorde veranderen": { en: "Change row order", de: "Zeilenreihenfolge ändern" },
     "Rooster onbekend": { en: "Work schedule unknown", de: "Arbeitszeitplan unbekannt" },

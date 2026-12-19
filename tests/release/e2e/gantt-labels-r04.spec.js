@@ -67,7 +67,7 @@ test('late font arrival remeasures the actual label bounds and reroutes without 
     // The main document and iframe may share in-flight requests. Hold every real
     // font file without requiring the browser to request each file twice.
     await expect.poll(()=>[...new Set(heldFonts.map(value=>new URL(value).pathname))]).toEqual(expect.arrayContaining([
-      '/assets/fonts/open-sans-regular.woff','/assets/fonts/open-sans-semibold.woff','/assets/fonts/open-sans-bold.woff',
+      '/assets/fonts/open-sans-regular-latin.woff2','/assets/fonts/open-sans-semibold-latin.woff2','/assets/fonts/open-sans-bold-latin.woff2',
     ]));expect(await frame.evaluate(()=>document.fonts.status)).toBe('loading');
     const before=await geometry(frame),stored=await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['LABELS-R04']));
     releaseFonts();await frame.evaluate(()=>document.fonts.ready);
