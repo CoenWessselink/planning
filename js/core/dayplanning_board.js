@@ -873,11 +873,11 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       <small class="dp-project-hours" title="${esc(description)}">${esc(summary)}</small>
     </div>`;
   }
-  function renderLeaf(row, rowIndex) {
+  function renderLeaf(row, rowIndex, defer) {
     const vertical=view.timeAxis==="left", laneWidth=view.cardSize==="small"?190:view.cardSize==="large"?280:220;
     const laneHeight=view.cardSize==='small'?36:view.cardSize==='large'?68:49;
     const stacked=projectWeek();
-    const clusters = clusterItems(row.items), lanes = [], bars = [];
+    const clusters = clusterItems(row.items), lanes = [], placements = [];
     for (const cluster of clusters) {
       let start = axisX(cluster.start, cluster.minuteStart), end = axisX(view.scale === "detail" ? cluster.end : addDays(cluster.end, 1), cluster.minuteEnd);
       const unscheduled = view.scale === "detail" && (cluster.minuteStart == null || cluster.minuteEnd == null || cluster.minuteEnd <= cluster.minuteStart);
@@ -893,7 +893,23 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       let lane = lanes.findIndex(boundary => boundary <= x+1e-10);
       if (lane < 0) lane = lanes.length;
       lanes[lane] = view.scale === "detail" ? stop + .003 : stop;
-      const item = cluster.items[0], ids = cluster.items.map(a => String(a.id)), isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
+      placements.push({cluster,x,right,lane,unscheduled,ids:cluster.items.map(a=>String(a.id))});
+    }
+    const height = Math.max(stacked?88:view.cardSize==="small"?48:58, lanes.length * laneHeight + 12);
+    const width = Math.max(1,lanes.length)*laneWidth+16;
+    const paint = () => paintLeaf(row,rowIndex,placements,{vertical,laneWidth,laneHeight,stacked,height,width});
+    if (!defer) return paint();
+    // Geometry and selection remain complete, even for an offscreen row.
+    // Avoid formatting its bars and then parsing the entire markup back.
+    const records=placements.map(({ids})=>({dataset:{
+      assignmentId:ids[0],assignmentIds:JSON.stringify(ids),rowKey:row.key
+    }}));
+    return defer({key:row.key,size:vertical?width:height+1,records},paint);
+  }
+  function paintLeaf(row,rowIndex,placements,{vertical,laneWidth,laneHeight,stacked,height,width}) {
+    const bars=[];
+    for(const {cluster,x,right,lane,unscheduled,ids} of placements) {
+      const item = cluster.items[0], isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
       const title = view.lens === "work" ? item.title || t("Los werkpakket") : `${projectName(item.projectId)} / ${item.title || t("Los werkpakket")}`;
       const hint = unscheduled ? `${t("Tijd instellen")} · ${number(item.hours)} ${t("mensuren")}` : view.scale === "detail" ? `${item.startTime}–${item.endTime} · ${employeeIds(item).map(resourceName).join(", ") || t("Geen medewerker")}${resourceIds(item).length ? ` · ${resourceIds(item).map(resourceName).join(", ")}` : ""}` : `${formatDate(cluster.start, { month: "short" })} – ${formatDate(cluster.end, { month: "short" })} · ${bookingCount(cluster.items.length)}`;
       // Project rows already name the work. On a week card, show who is
@@ -915,22 +931,22 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         ${editable ? `<span class="dp-resize start" data-resize="start" role="button" tabindex="0" aria-label="${esc(t("Begintijd wijzigen"))}"></span>` : ""}<span class="dp-block-label">${esc(label)}</span><span class="dp-block-sub">${esc(subtitle)}</span>${cardExtra(item)}<span class="dp-block-actions"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${isSelected ? "checked" : ""}><button type="button" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></span>${editable ? `<span class="dp-resize end" data-resize="end" role="button" tabindex="0" aria-label="${esc(t("Eindtijd wijzigen"))}"></span>` : ""}</div>`);
     }
     const r = row.resourceId && allResources.find(x => String(x.id) === row.resourceId), extra = r ? `${typeLabel(resourceCategory(r))}${r.quantity != null && !isPerson(r) ? ` · ${number(r.quantity)} ${r.unit || t("stuks")}` : ""}` : bookingCount(row.items.length);
-    const height = Math.max(stacked?88:view.cardSize==="small"?48:58, lanes.length * laneHeight + 12);
     let parents="";
     if(vertical){
       const ancestors=[],byKey=new Map(lastRows.map(value=>[value.key,value]));let parent=byKey.get(row.parentKey);
       while(parent){ancestors.unshift(parent);parent=byKey.get(parent.parentKey);}
       parents='<div class="dp-axis-parents">'+ancestors.map(parent=>`<button type="button" data-action="collapse" data-value="${esc(parent.key)}" data-row-drag="${esc(parent.key)}" data-row-key="${esc(parent.key)}" draggable="true" aria-expanded="true">▾ ${projectLabel(parent)}</button>`).join('')+'</div>';
     }
-    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px;--dp-column-width:${Math.max(1,lanes.length)*laneWidth+16}px;--dp-lane-width:${laneWidth}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span>${stacked ? projectWeekLabel(row) : `<div>${parents}<strong>${objectIcon(row.resourceKind==="teams"?"team":r?.type||"work")}${esc(row.name)}</strong><small>${esc(extra)}</small></div>`}${row.resourceKind==="teams"?`<button type="button" class="dp-icon-btn" data-action="team-details" data-value="${esc(row.resourceId)}" aria-label="${esc(t("Ploeg"))}">⋯</button>`:""}${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-project-id="${esc(row.projectId||"")}" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t(CP()?.canEdit?.() ? "Sleep werk hierheen of dubbelklik om in te plannen" : "Geen werk ingepland"))}</span>` : ""}</div></div>`;
+    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px;--dp-column-width:${width}px;--dp-lane-width:${laneWidth}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span>${stacked ? projectWeekLabel(row) : `<div>${parents}<strong>${objectIcon(row.resourceKind==="teams"?"team":r?.type||"work")}${esc(row.name)}</strong><small>${esc(extra)}</small></div>`}${row.resourceKind==="teams"?`<button type="button" class="dp-icon-btn" data-action="team-details" data-value="${esc(row.resourceId)}" aria-label="${esc(t("Ploeg"))}">⋯</button>`:""}${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-project-id="${esc(row.projectId||"")}" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t(CP()?.canEdit?.() ? "Sleep werk hierheen of dubbelklik om in te plannen" : "Geen werk ingepland"))}</span>` : ""}</div></div>`;
   }
-  function timeline() {
+  function timeline(allowDeferred = true) {
     gridMarkup=null;
     lastRows = buildRows();
     const empty=!lastRows.length ? `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length || !CP()?.canEdit?.() ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${CP()?.canEdit?.() ? button("+ Inplannen", "add-assignment", "", "primary") : ""}</div>`:"";
     const vertical=view.timeAxis==="left";
+    const defer=allowDeferred && lastRows.length>40 && W.CWSPlanboardViewport?.defer;
     const rowHTMLs=lastRows.map((row,i)=>{
-      if(!row.children.size)return renderLeaf(row,i);
+      if(!row.children.size)return renderLeaf(row,i,defer);
       if(vertical){
         if(!view.collapsed.includes(row.key))return "";
         return `<div class="dp-resource-row dp-axis-collapsed" data-row-key="${esc(row.key)}" style="--dp-column-width:220px"><div class="dp-row-label"><button type="button" class="dp-btn" data-action="collapse" data-value="${esc(row.key)}" data-row-drag="${esc(row.key)}" draggable="true" aria-expanded="false">▸ ${projectLabel(row)}</button></div></div>`;
@@ -1560,7 +1576,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         departmentId:pane.departmentId === "__current__" ? view.departmentId : pane.departmentId,
         groups:pane.lens === "people" ? ["people"] : pane.lens === "resources" ? ["resources"] : ["project","phase","activity"]});
       lastItems = paneItems;
-      const html = timeline();
+      // Each split pane temporarily overrides the global board context.
+      const html = timeline(false);
       splitRows[key] = lastRows;
       return html;
     } finally { view = savedView; lastItems = savedItems; lastRows = savedRows; }
@@ -2202,6 +2219,17 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         const ok = await commit(proposed, edge ? "dayplanning_resize" : "dayplanning_move",
           clock || edge ? t("Tijd aangepast") : t("Werk verplaatst"), removeIds);
         if (!ok || ids.some(id => !selected.has(String(id)))) break;
+        // A date change can move a focused booking into another lane of a tall row.
+        const active=document.activeElement?.closest('.dp-block');
+        if(active && ids.includes(active.dataset.assignmentId)){
+          const bounds=active.getBoundingClientRect(), scroll=active.closest('[data-dp-scroll]');
+          const viewport=scroll?.getBoundingClientRect(), header=scroll?.querySelector('.dp-axis-row')?.getBoundingClientRect();
+          const vertical=W.CWSPlanboardAxes?.vertical(active);
+          if(viewport && (bounds.top<(vertical?viewport.top:header?.bottom??viewport.top) || bounds.bottom>viewport.bottom ||
+            bounds.left<(vertical?header?.right??viewport.left:viewport.left) || bounds.right>viewport.right)){
+            active.scrollIntoView({block:'center',inline:'center'});
+          }
+        }
       }
     } finally { if (keyboardRun === run) keyboardRun = null; }
   }

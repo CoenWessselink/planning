@@ -5,7 +5,7 @@
   L.register?.({'Later importeren':{en:'Import later',de:'Später importieren'}});
   let finished=false;
   const observer=new MutationObserver(check);
-  function check(){
+  async function check(){
     if(finished||document.body?.dataset.cwsReady!=='true'||!W.CWS?.isStateReady?.())return;
     const context=W.CWSCompany?.get?.();if(!context?.companyId||!context.email)return;
     if(!W.CWSSmartImport?.open)return;
@@ -16,7 +16,7 @@
     // Consume before opening. Cancel, Later and reload cannot create another
     // company, add demo data or repeatedly reopen the assistant.
     try{sessionStorage.removeItem(key);}catch{finish();return;}
-    finish();W.CWSSmartImport.open();
+    finish();await W.CWSSmartImport.open();
     const dialog=document.querySelector('.cws-smart-import:not(.si-image-dialog)'),footer=dialog?.querySelector('footer');
     if(footer){const later=document.createElement('button');later.type='button';later.dataset.importStartLater='';later.textContent=L.t('Later importeren');later.onclick=()=>dialog.querySelector('[data-si-close]')?.click();footer.prepend(later);}
   }

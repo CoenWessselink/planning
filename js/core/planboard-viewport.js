@@ -4,7 +4,11 @@
  const states=new Map(),bindings=new WeakMap();let printing=false;
  const hash=value=>{let n=2166136261;for(let i=0;i<value.length;i++)n=Math.imul(n^value.charCodeAt(i),16777619);return (n>>>0).toString(36);};
  const decode=value=>value.replace(/&(quot|amp|lt|gt|#39);/g,(_,key)=>({quot:'"',amp:'&',lt:'<',gt:'>','#39':"'"}[key]));
+ // The timeline supplies cheap row descriptors. Older callers still pass HTML.
+ const defer=(info,paint)=>({info,paint});
+ const markup=rows=>rows.map(row=>typeof row==='string'?row:row.paint()).join('');
  function rowInfo(html,axis){
+  if(typeof html!=='string')return html.info;
   const key=decode(html.match(/data-row-key="([^"]*)"/)?.[1]||''),group=html.includes('class="dp-group-row"');
   const size=axis==='left'?Number(html.match(/--dp-column-width:([\d.]+)px/)?.[1]||220):group?34:Number(html.match(/min-height:([\d.]+)px/)?.[1]||58)+1;
   const records=[];for(const match of html.matchAll(/data-assignment-id="([^"]*)"\s+data-assignment-ids="([^"]*)"/g)){
@@ -18,7 +22,7 @@
   let start=0,end=prefix.length-1;while(start+1<end&&prefix[start+1]<low)start++;let to=start;while(to<end&&prefix[to]<high)to++;return {start,to,overscan};
  }
  function render(input,{axis='top',scroll,key='',zoom}={}){
-  const rows=input.filter(Boolean);if(rows.length<=40||printing||W.matchMedia?.('print')?.matches)return rows.join('');
+  const rows=input.filter(Boolean);if(rows.length<=40||printing||W.matchMedia?.('print')?.matches)return markup(rows);
   const info=rows.map(html=>rowInfo(html,axis)),prefix=[0];for(const row of info)prefix.push(prefix.at(-1)+row.size);
   const id='v'+hash(axis+'|'+key+'|'+info.map(row=>row.key+':'+row.size).join('|'));
   const timeline=scroll?.querySelector('.dp-timeline'),scale=Math.max(.25,Number(zoom)||Number(timeline&&W.getComputedStyle?.(timeline).zoom)||1);
@@ -29,7 +33,7 @@
   const state={id,axis,prefix,info,viewport,window,scale,headerSize,rows};states.delete(id);states.set(id,state);while(states.size>8)states.delete(states.keys().next().value);
   info.forEach((row,index)=>row.records.forEach(record=>{record.virtualKey=id;record.virtualIndex=index;}));
   const spacer=(size,side)=>`<div class="dp-virtual-spacer" data-virtual-${side}="" aria-hidden="true" style="${axis==='left'?`width:${size}px;flex:0 0 ${size}px`:`height:${size}px`}"></div>`;
-  return `<template data-virtual-window="${id}" data-window-start="${window.start}" data-window-to="${window.to}"></template>`+spacer(prefix[window.start],'before')+rows.slice(window.start,window.to).join('')+spacer(prefix.at(-1)-prefix[window.to],'after');
+  return `<template data-virtual-window="${id}" data-window-start="${window.start}" data-window-to="${window.to}"></template>`+spacer(prefix[window.start],'before')+markup(rows.slice(window.start,window.to))+spacer(prefix.at(-1)-prefix[window.to],'after');
  }
  function bind(root,scheduleRender,{canRender=()=>true}={}){
   for(const marker of root.querySelectorAll('template[data-virtual-window]')){
@@ -62,12 +66,12 @@
   if(next.start<start){
    const before=scroller.querySelector('[data-virtual-before]');
    size(before,prefix[next.start]);
-   before.insertAdjacentHTML('afterend',rows.slice(next.start,start).join(''));
+   before.insertAdjacentHTML('afterend',markup(rows.slice(next.start,start)));
    marker.dataset.windowStart=next.start;
   }
   if(next.to>to){
    const after=scroller.querySelector('[data-virtual-after]');
-   after.insertAdjacentHTML('beforebegin',rows.slice(to,next.to).join(''));
+   after.insertAdjacentHTML('beforebegin',markup(rows.slice(to,next.to)));
    size(after,prefix.at(-1)-prefix[next.to]);
    marker.dataset.windowTo=next.to;
   }
@@ -82,5 +86,5 @@
  }
  W.addEventListener?.('beforeprint',()=>{printing=true;W.CWS_DayPlanningBoard?.refresh?.();});
  W.addEventListener?.('afterprint',()=>{printing=false;W.CWS_DayPlanningBoard?.refresh?.();});
- W.CWSPlanboardViewport=Object.freeze({render,bind,logicalRows,reveal,extendForDrag});
+ W.CWSPlanboardViewport=Object.freeze({defer,render,bind,logicalRows,reveal,extendForDrag});
 })(globalThis);

@@ -177,6 +177,22 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return response;
   }
 
+  function fetchCompanies() {
+    return nativeFetch("/api/companies", {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  }
+  // Start this single read during script loading. Selection, support checks and
+  // all state requests still wait for initialize() to verify the response.
+  let earlyRequest;
+  if (document.currentScript?.hasAttribute("data-board-prefetch") &&
+      !window.CWSDemo && new URLSearchParams(location.search).get("app") === "capaciteit-dagplanning") {
+    earlyRequest = fetchCompanies();
+    earlyRequest.catch(() => {}); // initialize() handles the original rejection.
+  }
+
   async function initialize() {
     if (initialization) return initialization;
     initialization = (async () => {
@@ -187,11 +203,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         window.CWS.configurePublicDemo(context);
         return context;
       }
-      const response = await nativeFetch("/api/companies", {
-        headers: { Accept: "application/json" },
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await (earlyRequest || fetchCompanies());
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(payload.code)) block(payload.error, payload.code);
