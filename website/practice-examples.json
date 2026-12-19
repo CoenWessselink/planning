@@ -1,0 +1,2450 @@
+[
+  {
+    "id": "staalbouwer",
+    "slugs": {
+      "nl": "staalbouw",
+      "de": "stahlbau",
+      "en": "steel-fabrication"
+    },
+    "name": {
+      "nl": "Staalbouw",
+      "de": "Stahlbau",
+      "en": "Steel fabrication"
+    },
+    "project": {
+      "nl": "Staalconstructie voor een bedrijfshal",
+      "de": "Stahlkonstruktion einer Gewerbehalle",
+      "en": "Steel frame for a commercial building"
+    },
+    "lead": {
+      "nl": "Een hal vraagt tekenwerk, werkvoorbereiding, fabricage en montage. De planner toetst de werkplaatsbelasting naast een tweede opdracht.",
+      "de": "Eine Halle benötigt Zeichnungen, Arbeitsvorbereitung, Fertigung und Montage. Die Werkstattbelastung wird neben einem zweiten Auftrag geprüft.",
+      "en": "A building needs drawings, preparation, fabrication and installation. The planner checks workshop demand alongside another job."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Tekeningen en vrijgave",
+          "de": "Zeichnungen und Freigabe",
+          "en": "Drawings and release"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Engineering",
+          "de": "Engineering",
+          "en": "Engineering"
+        }
+      },
+      {
+        "name": {
+          "nl": "Fabricage en werkpakketten",
+          "de": "Fertigung und Arbeitspakete",
+          "en": "Fabrication and work packages"
+        },
+        "hours": 72,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afwerking en transportvoorbereiding",
+          "de": "Oberflächenbehandlung und Transportvorbereitung",
+          "en": "Finishing and transport preparation"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Montage en controle",
+          "de": "Montage und Kontrolle",
+          "en": "Installation and check"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "De tekeningen komen later beschikbaar terwijl de montageploeg al is ingepland.",
+      "de": "Zeichnungen werden später freigegeben, während die Montagekolonne bereits eingeplant ist.",
+      "en": "Drawings are released late while the installation crew is already scheduled."
+    },
+    "decision": {
+      "nl": "Onderzoek of een afzonderlijk werkpakket later kan worden geproduceerd zonder de montagevolgorde te blokkeren.",
+      "de": "Prüfen, ob ein getrenntes Arbeitspaket später gefertigt werden kann, ohne die Montagereihenfolge zu blockieren.",
+      "en": "Check whether a separate work package can be fabricated later without blocking installation sequence."
+    },
+    "control": {
+      "nl": "Controleer vrijgave, afwerking en transport opnieuw vóór een nieuwe montageafspraak.",
+      "de": "Freigabe, Oberflächenbehandlung und Transport vor einer neuen Montagezusage erneut prüfen.",
+      "en": "Recheck release, finishing and transport before agreeing a new installation date."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 40,
+    "shiftHours": 16,
+    "firstWeekHours": 88,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "aannemer",
+    "slugs": {
+      "nl": "aannemer",
+      "de": "bauunternehmen",
+      "en": "contractor"
+    },
+    "name": {
+      "nl": "Aannemers en nieuwbouw",
+      "de": "Bauunternehmen und Neubau",
+      "en": "Contractors and new construction"
+    },
+    "project": {
+      "nl": "Uitbouw van een bedrijfsruimte",
+      "de": "Anbau eines Betriebsgebäudes",
+      "en": "Extension to a commercial building"
+    },
+    "lead": {
+      "nl": "Grondwerk, draagconstructie, wind- en waterdicht maken en oplevering worden in één fasering besproken.",
+      "de": "Erdarbeiten, Tragwerk, Gebäudehülle und Übergabe werden in einem Bauablauf abgestimmt.",
+      "en": "Groundworks, structure, enclosure and handover are coordinated in one programme."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvoorbereiding en uitzetten",
+          "de": "Arbeitsvorbereitung und Absteckung",
+          "en": "Preparation and setting out"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Ruwbouw voorbereiden en uitvoeren",
+          "de": "Rohbau vorbereiten und ausführen",
+          "en": "Prepare and execute structural works"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Bouwploeg",
+          "de": "Baukolonne",
+          "en": "Site crew"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afbouw",
+          "de": "Anschlüsse und Ausbau",
+          "en": "Connections and fit-out"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Bouwploeg",
+          "de": "Baukolonne",
+          "en": "Site crew"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Inspection and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Uitvoering",
+          "de": "Bauleitung",
+          "en": "Site management"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een voorgaande partij is later gereed en het volgende werkvak kan niet worden vrijgegeven.",
+      "de": "Ein Vorgewerk wird verspätet fertig; der nächste Bauabschnitt kann nicht freigegeben werden.",
+      "en": "A preceding trade finishes late and the next work area cannot be released."
+    },
+    "decision": {
+      "nl": "Verplaats alleen werk dat niet afhankelijk is van het geblokkeerde werkvak.",
+      "de": "Nur Arbeiten verschieben, die nicht vom gesperrten Bauabschnitt abhängen.",
+      "en": "Move only work that does not depend on the blocked area."
+    },
+    "control": {
+      "nl": "Toets toegang, inzet van onderaannemers en de afgesproken overdracht.",
+      "de": "Zugang, Nachunternehmereinsatz und vereinbarte Übergabe prüfen.",
+      "en": "Review access, subcontractor assignments and the agreed handover."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 48,
+    "shiftHours": 24,
+    "firstWeekHours": 80,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "installateur",
+    "slugs": {
+      "nl": "installatie",
+      "de": "installationstechnik",
+      "en": "installation-contractor"
+    },
+    "name": {
+      "nl": "Installatiebedrijven",
+      "de": "Installationsbetriebe",
+      "en": "Installation contractors"
+    },
+    "project": {
+      "nl": "Installatie van een werkplaats",
+      "de": "Installation einer Werkstatt",
+      "en": "Workshop services installation"
+    },
+    "lead": {
+      "nl": "Een installatieteam plant voorbereiding, leidingwerk, afmontage en testen rondom de bouwkundige gereedheid.",
+      "de": "Ein Installationsteam plant Vorbereitung, Leitungsarbeiten, Endmontage und Prüfung passend zum Baufortschritt.",
+      "en": "An installation team schedules preparation, distribution, final fitting and testing around building readiness."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkopname en materiaalafstemming",
+          "de": "Aufmaß und Materialabstimmung",
+          "en": "Survey and materials coordination"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Leidingen en kabelwegen",
+          "de": "Leitungen und Kabeltrassen",
+          "en": "Pipework and cable routes"
+        },
+        "hours": 56,
+        "owner": {
+          "nl": "Monteurs",
+          "de": "Monteure",
+          "en": "Installers"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afmontage",
+          "de": "Endmontage",
+          "en": "Final installation"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Monteurs",
+          "de": "Monteure",
+          "en": "Installers"
+        }
+      },
+      {
+        "name": {
+          "nl": "Testen en overdracht",
+          "de": "Prüfung und Übergabe",
+          "en": "Testing and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Monteurs",
+          "de": "Monteure",
+          "en": "Installers"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een plafond wordt eerder gesloten dan de installatiewerkzaamheden gereed zijn.",
+      "de": "Eine Decke soll vor Abschluss der Installationsarbeiten geschlossen werden.",
+      "en": "A ceiling is due to close before installation work is complete."
+    },
+    "decision": {
+      "nl": "Stem het vrijgavemoment met de afbouw af en onderzoek welke voorbereiding elders kan plaatsvinden.",
+      "de": "Freigabe mit dem Ausbau abstimmen und prüfen, welche Vorbereitung andernorts möglich ist.",
+      "en": "Agree release with the fit-out contractor and review preparation that can happen elsewhere."
+    },
+    "control": {
+      "nl": "Controleer testtijd, bereikbaarheid en monteursinzet op andere projecten.",
+      "de": "Prüfzeit, Zugänglichkeit und Monteureinsatz anderer Projekte prüfen.",
+      "en": "Check testing time, access and installer assignments on other projects."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 16,
+    "otherHours": 40,
+    "shiftHours": 16,
+    "firstWeekHours": 72,
+    "available": 104,
+    "required": 112,
+    "balance": -8
+  },
+  {
+    "id": "projectontwikkelaar",
+    "slugs": {
+      "nl": "projectontwikkeling",
+      "de": "projektentwicklung",
+      "en": "property-development"
+    },
+    "name": {
+      "nl": "Projectontwikkeling",
+      "de": "Projektentwicklung",
+      "en": "Property development"
+    },
+    "project": {
+      "nl": "Voorbereiding van een kleinschalig bouwproject",
+      "de": "Vorbereitung eines kleinen Bauprojekts",
+      "en": "Preparation of a small development"
+    },
+    "lead": {
+      "nl": "Het team plant beslissingen, ontwerpafstemming, contractvoorbereiding en overdracht aan de uitvoering.",
+      "de": "Das Team plant Entscheidungen, Entwurfsabstimmung, Vertragsvorbereitung und Übergabe an die Ausführung.",
+      "en": "The team schedules decisions, design coordination, contract preparation and handover to construction."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Uitgangspunten en beslislijst",
+          "de": "Vorgaben und Entscheidungsliste",
+          "en": "Requirements and decision list"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Ontwerpafstemming",
+          "de": "Entwurfsabstimmung",
+          "en": "Design coordination"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiding uitvoering",
+          "de": "Ausführungsvorbereitung",
+          "en": "Execution preparation"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Overdracht en open punten",
+          "de": "Übergabe und offene Punkte",
+          "en": "Handover and outstanding items"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een beslismoment schuift op en raakt de vrijgave van het volgende ontwerppakket.",
+      "de": "Eine Entscheidung verschiebt sich und betrifft die Freigabe des nächsten Entwurfspakets.",
+      "en": "A decision moves and affects release of the next design package."
+    },
+    "decision": {
+      "nl": "Verdeel de nog niet afhankelijke afstemming over een andere periode.",
+      "de": "Noch nicht abhängige Abstimmungen auf einen anderen Zeitraum verteilen.",
+      "en": "Reschedule coordination work that does not yet depend on the decision."
+    },
+    "control": {
+      "nl": "Houd besluiten en contractuele afspraken afzonderlijk vast; de tijdlijn beoordeelt geen financiële haalbaarheid.",
+      "de": "Entscheidungen und Verträge getrennt dokumentieren; die Zeitachse bewertet keine Wirtschaftlichkeit.",
+      "en": "Keep decisions and contracts separately; a timeline does not assess financial feasibility."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "machinebouwer",
+    "slugs": {
+      "nl": "machinebouw",
+      "de": "maschinenbau",
+      "en": "machine-building"
+    },
+    "name": {
+      "nl": "Machinebouw",
+      "de": "Maschinenbau",
+      "en": "Machine building"
+    },
+    "project": {
+      "nl": "Assemblage van een productiemodule",
+      "de": "Montage eines Fertigungsmoduls",
+      "en": "Assembly of a production module"
+    },
+    "lead": {
+      "nl": "Engineering, assemblage en afname vragen verschillende afdelingen en moeten op onderdelenvrijgave aansluiten.",
+      "de": "Engineering, Montage und Abnahme benötigen verschiedene Abteilungen und freigegebene Teile.",
+      "en": "Engineering, assembly and acceptance need different departments and released components."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Engineeringvrijgave",
+          "de": "Engineering-Freigabe",
+          "en": "Engineering release"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Engineering",
+          "de": "Engineering",
+          "en": "Engineering"
+        }
+      },
+      {
+        "name": {
+          "nl": "Assemblage voorbereiden en uitvoeren",
+          "de": "Montage vorbereiten und ausführen",
+          "en": "Prepare and execute assembly"
+        },
+        "hours": 72,
+        "owner": {
+          "nl": "Assemblage",
+          "de": "Montage",
+          "en": "Assembly"
+        }
+      },
+      {
+        "name": {
+          "nl": "Testopstelling en controles",
+          "de": "Prüfaufbau und Kontrollen",
+          "en": "Test setup and checks"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Testteam",
+          "de": "Prüfteam",
+          "en": "Test team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afname en overdracht",
+          "de": "Abnahme und Übergabe",
+          "en": "Acceptance and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een onderdeel ontbreekt en een assemblagestap kan niet starten.",
+      "de": "Ein Teil fehlt und ein Montageschritt kann nicht beginnen.",
+      "en": "A component is missing and an assembly step cannot start."
+    },
+    "decision": {
+      "nl": "Plan onafhankelijke subassemblages in en leg de blokkade van het ontbrekende onderdeel vast.",
+      "de": "Unabhängige Baugruppen einplanen und die Sperre durch das fehlende Teil festhalten.",
+      "en": "Schedule independent subassemblies and record the missing-component constraint."
+    },
+    "control": {
+      "nl": "Controleer testcapaciteit na herschikken; de voorbeeldplanning stuurt geen machines of stuklijsten aan.",
+      "de": "Prüfkapazität nach Umplanung kontrollieren; das Beispiel steuert keine Maschinen oder Stücklisten.",
+      "en": "Recheck test capacity after rescheduling; the example does not control machinery or bills of materials."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 32,
+    "shiftHours": 24,
+    "firstWeekHours": 96,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "interieurbouwer",
+    "slugs": {
+      "nl": "interieurbouw",
+      "de": "innenausbau",
+      "en": "interior-fitout"
+    },
+    "name": {
+      "nl": "Interieurbouw",
+      "de": "Innenausbau",
+      "en": "Interior fit-out"
+    },
+    "project": {
+      "nl": "Werkplaats en montage van een balie",
+      "de": "Werkstatt und Montage eines Empfangstresens",
+      "en": "Fabrication and installation of a reception desk"
+    },
+    "lead": {
+      "nl": "Tekeningen, werkplaatsproductie, afwerking en plaatsing krijgen eigen taken en uren.",
+      "de": "Zeichnungen, Werkstattfertigung, Oberfläche und Einbau erhalten eigene Vorgänge und Stunden.",
+      "en": "Drawings, workshop production, finishing and installation receive separate tasks and hours."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Inmeten en tekeningen akkoord",
+          "de": "Aufmaß und Zeichnungsfreigabe",
+          "en": "Survey and drawing approval"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Werkplaatsproductie",
+          "de": "Werkstattfertigung",
+          "en": "Workshop production"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afwerking en gereedmelding",
+          "de": "Oberfläche und Fertigmeldung",
+          "en": "Finishing and readiness check"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Plaatsing en oplevering",
+          "de": "Einbau und Übergabe",
+          "en": "Installation and handover"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een kleurkeuze wordt later bevestigd en vertraagt de afwerking.",
+      "de": "Eine Farbwahl wird später bestätigt und verzögert die Oberfläche.",
+      "en": "A colour choice is confirmed late and delays finishing."
+    },
+    "decision": {
+      "nl": "Onderzoek of montagevoorbereiding en een ander werkpakket eerder kunnen plaatsvinden.",
+      "de": "Prüfen, ob Montagevorbereitung und ein anderes Arbeitspaket vorgezogen werden können.",
+      "en": "Check whether installation preparation and another work package can be brought forward."
+    },
+    "control": {
+      "nl": "Controleer maatvoering, droogtijd en toegang tot de locatie vóór plaatsing.",
+      "de": "Maße, Trocknungszeit und Baustellenzugang vor dem Einbau prüfen.",
+      "en": "Check dimensions, drying time and site access before installation."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "prefab",
+    "slugs": {
+      "nl": "prefab",
+      "de": "vorfertigung",
+      "en": "prefabrication"
+    },
+    "name": {
+      "nl": "Prefab",
+      "de": "Vorfertigung",
+      "en": "Prefabrication"
+    },
+    "project": {
+      "nl": "Voorbereiding en plaatsing van prefab elementen",
+      "de": "Vorbereitung und Montage vorgefertigter Elemente",
+      "en": "Preparation and erection of prefabricated elements"
+    },
+    "lead": {
+      "nl": "Vrijgave, productie, gereedmaken en plaatsing zijn apart zichtbaar; hoeveelheden blijven in het eigen productiesysteem.",
+      "de": "Freigabe, Fertigung, Bereitstellung und Montage sind getrennt sichtbar; Mengen bleiben im eigenen Fertigungssystem.",
+      "en": "Release, production, readiness and erection are shown separately; quantities remain in the production system."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Elementindeling en vrijgave",
+          "de": "Elementaufteilung und Freigabe",
+          "en": "Element layout and release"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Productie en gereedmelding",
+          "de": "Fertigung und Fertigmeldung",
+          "en": "Production and readiness"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Productie",
+          "de": "Fertigung",
+          "en": "Production"
+        }
+      },
+      {
+        "name": {
+          "nl": "Opslag en transportafstemming",
+          "de": "Lager- und Transportabstimmung",
+          "en": "Storage and transport coordination"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Plaatsing en aansluitcontrole",
+          "de": "Montage und Anschlusskontrolle",
+          "en": "Erection and connection checks"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Het beschikbare plaatsingsvenster wordt kleiner.",
+      "de": "Das verfügbare Montagefenster verkürzt sich.",
+      "en": "The available erection window is reduced."
+    },
+    "decision": {
+      "nl": "Herschik voorbereidend werk en bevestig het nieuwe transport- en plaatsingsmoment samen.",
+      "de": "Vorbereitung umplanen und Transport- und Montagetermin gemeinsam bestätigen.",
+      "en": "Reschedule preparation and confirm transport and erection dates together."
+    },
+    "control": {
+      "nl": "Een verschoven productietaak is pas haalbaar na controle van opslag, transport en montageploeg.",
+      "de": "Eine verschobene Fertigung ist erst nach Prüfung von Lager, Transport und Montagekolonne machbar.",
+      "en": "A moved production task is feasible only after checking storage, transport and crew availability."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 40,
+    "shiftHours": 16,
+    "firstWeekHours": 88,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "dak-gevel",
+    "slugs": {
+      "nl": "dak-en-gevel",
+      "de": "dach-und-fassade",
+      "en": "roof-and-facade"
+    },
+    "name": {
+      "nl": "Dak- en gevelbouw",
+      "de": "Dach- und Fassadenbau",
+      "en": "Roof and facade construction"
+    },
+    "project": {
+      "nl": "Dak- en geveldelen van een uitbouw",
+      "de": "Dach- und Fassadenteile eines Anbaus",
+      "en": "Roof and facade elements of an extension"
+    },
+    "lead": {
+      "nl": "Het team plant voorbereiding, montage, aansluitingen en eindcontrole per werkvak.",
+      "de": "Das Team plant Vorbereitung, Montage, Anschlüsse und Abschlusskontrolle nach Bauabschnitt.",
+      "en": "The team schedules preparation, installation, interfaces and final checks by work section."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvakken en aansluitdetails",
+          "de": "Bauabschnitte und Anschlussdetails",
+          "en": "Work sections and interface details"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Dak- en gevelmontage",
+          "de": "Dach- und Fassadenmontage",
+          "en": "Roof and facade installation"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afwerking",
+          "de": "Anschlüsse und Abschlussarbeiten",
+          "en": "Interfaces and finishing"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Uitvoering",
+          "de": "Bauleitung",
+          "en": "Site management"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "De onderconstructie is nog niet vrijgegeven voor montage.",
+      "de": "Die Unterkonstruktion ist noch nicht zur Montage freigegeben.",
+      "en": "The supporting structure has not been released for installation."
+    },
+    "decision": {
+      "nl": "Verplaats onafhankelijk voorbereidingswerk en bespreek een vrijgave per werkvak.",
+      "de": "Unabhängige Vorbereitung verschieben und abschnittsweise Freigabe abstimmen.",
+      "en": "Move independent preparation and agree release by work section."
+    },
+    "control": {
+      "nl": "Controleer bereikbaarheid en weersafspraken; dit voorbeeld is geen veiligheids- of hijsplan.",
+      "de": "Zugänglichkeit und Wetterabsprachen prüfen; dies ist kein Sicherheits- oder Hebeplan.",
+      "en": "Review access and weather arrangements; this example is not a safety or lifting plan."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 48,
+    "shiftHours": 24,
+    "firstWeekHours": 80,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "infra",
+    "slugs": {
+      "nl": "infra-en-gww",
+      "de": "tiefbau-und-infrastruktur",
+      "en": "civil-engineering"
+    },
+    "name": {
+      "nl": "Infra en GWW",
+      "de": "Tiefbau und Infrastruktur",
+      "en": "Civil engineering"
+    },
+    "project": {
+      "nl": "Werkvakken voor een terreinontsluiting",
+      "de": "Bauabschnitte einer Geländeerschließung",
+      "en": "Work sections for site access infrastructure"
+    },
+    "lead": {
+      "nl": "Werkvoorbereiding, onderbouw, aanleg en overdracht worden op ploeguren afgestemd.",
+      "de": "Arbeitsvorbereitung, Unterbau, Herstellung und Übergabe werden nach Kolonnenstunden abgestimmt.",
+      "en": "Preparation, formation, construction and handover are coordinated using crew hours."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvakvoorbereiding",
+          "de": "Bauabschnittsvorbereitung",
+          "en": "Work section preparation"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Onderbouw en aanleg",
+          "de": "Unterbau und Herstellung",
+          "en": "Formation and construction"
+        },
+        "hours": 72,
+        "owner": {
+          "nl": "Grondploeg",
+          "de": "Tiefbaukolonne",
+          "en": "Groundworks crew"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afwerken",
+          "de": "Anschlüsse und Abschlussarbeiten",
+          "en": "Connections and finishing"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Grondploeg",
+          "de": "Tiefbaukolonne",
+          "en": "Groundworks crew"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en vrijgave",
+          "de": "Kontrolle und Freigabe",
+          "en": "Check and release"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Uitvoering",
+          "de": "Bauleitung",
+          "en": "Site management"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een werkvak is later beschikbaar door werkzaamheden van een andere partij.",
+      "de": "Ein Bauabschnitt ist wegen eines anderen Gewerks später verfügbar.",
+      "en": "Another contractor delays access to a work section."
+    },
+    "decision": {
+      "nl": "Beoordeel een andere werkvakvolgorde voordat u de volledige ploeg verschuift.",
+      "de": "Eine andere Abschnittsreihenfolge prüfen, bevor die gesamte Kolonne verschoben wird.",
+      "en": "Review an alternative section sequence before moving the entire crew."
+    },
+    "control": {
+      "nl": "Stem verkeersmaatregelen, toegang en overdracht af buiten de urenberekening.",
+      "de": "Verkehrssicherung, Zugang und Übergabe zusätzlich zur Stundenrechnung abstimmen.",
+      "en": "Coordinate traffic management, access and handover separately from the hours calculation."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 40,
+    "shiftHours": 16,
+    "firstWeekHours": 88,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "engineering",
+    "slugs": {
+      "nl": "engineering",
+      "de": "engineering",
+      "en": "engineering"
+    },
+    "name": {
+      "nl": "Engineering",
+      "de": "Engineering",
+      "en": "Engineering"
+    },
+    "project": {
+      "nl": "Uitwerking van twee projectpakketten",
+      "de": "Ausarbeitung zweier Projektpakete",
+      "en": "Development of two project packages"
+    },
+    "lead": {
+      "nl": "Ontwerp, controle en vrijgave hebben eigen uren zodat dubbele inzet eerder zichtbaar wordt.",
+      "de": "Entwurf, Prüfung und Freigabe erhalten eigene Stunden, damit Doppelbelegung sichtbar wird.",
+      "en": "Design, checking and release have separate hours to reveal overlapping assignments."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Uitgangspunten vastleggen",
+          "de": "Vorgaben festlegen",
+          "en": "Define inputs"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Engineering",
+          "de": "Engineering",
+          "en": "Engineering"
+        }
+      },
+      {
+        "name": {
+          "nl": "Ontwerp en interne controle",
+          "de": "Entwurf und interne Prüfung",
+          "en": "Design and internal checking"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Engineering",
+          "de": "Engineering",
+          "en": "Engineering"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afstemming opdrachtgever",
+          "de": "Abstimmung Auftraggeber",
+          "en": "Client coordination"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Vrijgave en overdracht",
+          "de": "Freigabe und Übergabe",
+          "en": "Release and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Engineering",
+          "de": "Engineering",
+          "en": "Engineering"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een wijziging vraagt extra uitwerking terwijl het volgende pakket al start.",
+      "de": "Eine Änderung erfordert zusätzliche Bearbeitung, während das nächste Paket beginnt.",
+      "en": "A change needs additional work while the next package is starting."
+    },
+    "decision": {
+      "nl": "Verdeel niet-afhankelijke controlewerkzaamheden over een latere periode.",
+      "de": "Nicht abhängige Prüfarbeiten auf einen späteren Zeitraum verteilen.",
+      "en": "Move checking work that is not dependent on the change to a later period."
+    },
+    "control": {
+      "nl": "Bevestig de nieuwe vrijgave; CWS voert geen ontwerp- of constructieberekening uit.",
+      "de": "Neue Freigabe bestätigen; CWS führt keine Entwurfs- oder statische Berechnung durch.",
+      "en": "Confirm the new release; CWS does not perform design or structural calculations."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 16,
+    "shiftHours": 16,
+    "firstWeekHours": 72,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "onderhoud",
+    "slugs": {
+      "nl": "onderhoud",
+      "de": "instandhaltung",
+      "en": "maintenance"
+    },
+    "name": {
+      "nl": "Onderhoud",
+      "de": "Instandhaltung",
+      "en": "Maintenance"
+    },
+    "project": {
+      "nl": "Gepland onderhoud aan een bedrijfsruimte",
+      "de": "Geplante Instandhaltung eines Betriebsbereichs",
+      "en": "Planned maintenance of a workplace"
+    },
+    "lead": {
+      "nl": "Werkopname, uitvoering en terugkoppeling krijgen vaste momenten naast ander projectwerk.",
+      "de": "Aufnahme, Ausführung und Rückmeldung erhalten feste Zeiten neben anderen Projekten.",
+      "en": "Survey, execution and feedback receive defined slots alongside other project work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkopname en voorbereiding",
+          "de": "Aufnahme und Vorbereitung",
+          "en": "Survey and preparation"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Onderhoudswerk uitvoeren",
+          "de": "Instandhaltung ausführen",
+          "en": "Perform maintenance"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Onderhoudsteam",
+          "de": "Instandhaltungsteam",
+          "en": "Maintenance team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en herstelpunten",
+          "de": "Kontrolle und Nacharbeit",
+          "en": "Checks and remedial work"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Onderhoudsteam",
+          "de": "Instandhaltungsteam",
+          "en": "Maintenance team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Terugkoppeling en overdracht",
+          "de": "Rückmeldung und Übergabe",
+          "en": "Feedback and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Uitvoering",
+          "de": "Bauleitung",
+          "en": "Site management"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een spoedklus vraagt dezelfde medewerkers als het geplande onderhoud.",
+      "de": "Ein dringender Auftrag benötigt dieselben Mitarbeiter wie die geplante Instandhaltung.",
+      "en": "An urgent job needs the staff assigned to planned maintenance."
+    },
+    "decision": {
+      "nl": "Beoordeel welk voorbereid werk verplaatst kan worden en bevestig de bereikbaarheid opnieuw.",
+      "de": "Verschiebbare Vorbereitung prüfen und Zugänglichkeit erneut bestätigen.",
+      "en": "Review preparation that can move and reconfirm access."
+    },
+    "control": {
+      "nl": "Het voorbeeld plant uren; onderhoudsintervallen, inspectieregisters en veiligheid blijven afzonderlijke verantwoordelijkheden.",
+      "de": "Das Beispiel plant Stunden; Wartungsintervalle, Prüfregister und Sicherheit bleiben getrennte Aufgaben.",
+      "en": "The example schedules hours; maintenance intervals, inspection records and safety remain separate responsibilities."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 32,
+    "shiftHours": 16,
+    "firstWeekHours": 56,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "productie-montage",
+    "slugs": {
+      "nl": "productie-en-montage",
+      "de": "fertigung-und-montage",
+      "en": "production-and-installation"
+    },
+    "name": {
+      "nl": "Productie en montage",
+      "de": "Fertigung und Montage",
+      "en": "Production and installation"
+    },
+    "project": {
+      "nl": "Werkplaats en montage van een bordes",
+      "de": "Werkstatt und Montage einer Plattform",
+      "en": "Fabrication and installation of a platform"
+    },
+    "lead": {
+      "nl": "De planner verbindt voorbereiding, fabricage, gereedmaken en uitvoering met een afgesproken montageweek.",
+      "de": "Vorbereitung, Fertigung, Bereitstellung und Ausführung werden mit einer Montagewoche verknüpft.",
+      "en": "Preparation, fabrication, readiness and execution are connected to an installation week."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Voorbereiding en werkpakketten",
+          "de": "Vorbereitung und Arbeitspakete",
+          "en": "Preparation and work packages"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Productie",
+          "de": "Fertigung",
+          "en": "Production"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Gereedmaken voor uitvoering",
+          "de": "Bereitstellung zur Ausführung",
+          "en": "Prepare for execution"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Werkplaats",
+          "de": "Werkstatt",
+          "en": "Workshop"
+        }
+      },
+      {
+        "name": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Montage",
+          "de": "Montage",
+          "en": "Installation"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een gewijzigde montageweek veroorzaakt overlap met een tweede opdracht.",
+      "de": "Eine geänderte Montagewoche überschneidet sich mit einem zweiten Auftrag.",
+      "en": "A changed installation week overlaps another job."
+    },
+    "decision": {
+      "nl": "Scheid het gereedmaken van de daadwerkelijke montage en toets beide perioden.",
+      "de": "Bereitstellung und tatsächliche Montage trennen und beide Zeiträume prüfen.",
+      "en": "Separate preparation for installation from actual installation and check both periods."
+    },
+    "control": {
+      "nl": "Controleer de capaciteit van werkplaats én montage, ook wanneer de taakvolgorde klopt.",
+      "de": "Werkstatt- und Montagekapazität prüfen, auch bei korrekter Reihenfolge.",
+      "en": "Check both workshop and installation capacity even when the sequence is correct."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "renovatie",
+    "slugs": {
+      "nl": "renovatie",
+      "de": "sanierung",
+      "en": "renovation"
+    },
+    "name": {
+      "nl": "Renovatie en verbouw",
+      "de": "Sanierung und Umbau",
+      "en": "Renovation and remodelling"
+    },
+    "project": {
+      "nl": "Renovatie van een kantoorverdieping",
+      "de": "Sanierung einer Büroetage",
+      "en": "Renovation of an office floor"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt renovatie en verbouw in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Sanierung und Umbau in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional renovation and remodelling example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkopname",
+          "de": "Bestandsaufnahme",
+          "en": "Survey"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiding en renovatiewerk",
+          "de": "Vorbereitung und Sanierungsarbeiten",
+          "en": "Preparation and renovation"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afbouw",
+          "de": "Anschlüsse und Ausbau",
+          "en": "Connections and fit-out"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Oplevering",
+          "de": "Übergabe",
+          "en": "Handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "De ruimte blijft deels in gebruik.",
+      "de": "Der Bereich bleibt teilweise in Betrieb.",
+      "en": "Part of the space remains occupied."
+    },
+    "decision": {
+      "nl": "Verdeel het werk in vrijgegeven zones en overleg over werktijden.",
+      "de": "Arbeiten in freigegebene Zonen aufteilen und Arbeitszeiten abstimmen.",
+      "en": "Divide work into released zones and agree working hours."
+    },
+    "control": {
+      "nl": "Controleer hinder, toegang en de overdracht tussen zones.",
+      "de": "Beeinträchtigungen, Zugang und Übergaben zwischen Zonen prüfen.",
+      "en": "Check disruption, access and handovers between zones."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "timmer-houtbouw",
+    "slugs": {
+      "nl": "timmerwerk-en-houtbouw",
+      "de": "zimmerei-und-holzbau",
+      "en": "carpentry-and-timber"
+    },
+    "name": {
+      "nl": "Timmerwerk en houtbouw",
+      "de": "Zimmerei und Holzbau",
+      "en": "Carpentry and timber construction"
+    },
+    "project": {
+      "nl": "Houten wand- en dakelementen",
+      "de": "Holzwand- und Dachelemente",
+      "en": "Timber wall and roof elements"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt timmerwerk en houtbouw in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Zimmerei und Holzbau in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional carpentry and timber construction example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Inmeten en tekenwerk",
+          "de": "Aufmaß und Zeichnungen",
+          "en": "Survey and drawings"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Zagen en samenstellen",
+          "de": "Zuschnitt und Zusammenbau",
+          "en": "Cutting and assembly"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afwerken en gereedmaken",
+          "de": "Nachbearbeitung und Bereitstellung",
+          "en": "Finishing and readiness"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Plaatsing",
+          "de": "Einbau",
+          "en": "Installation"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een maatvoering wordt later bevestigd.",
+      "de": "Ein Maß wird später bestätigt.",
+      "en": "A dimension is confirmed late."
+    },
+    "decision": {
+      "nl": "Maak onafhankelijke onderdelen gereed en wacht met maatgevoelige delen.",
+      "de": "Unabhängige Teile vorbereiten und maßabhängige Teile zurückstellen.",
+      "en": "Prepare independent components and hold dimension-sensitive ones."
+    },
+    "control": {
+      "nl": "Controleer elementvolgorde en de aansluiting met de bouwplaats.",
+      "de": "Elementreihenfolge und Baustellenanschluss prüfen.",
+      "en": "Check element sequence and site interfaces."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "betonbouw",
+    "slugs": {
+      "nl": "betonbouw",
+      "de": "betonbau",
+      "en": "concrete"
+    },
+    "name": {
+      "nl": "Betonbouw",
+      "de": "Betonbau",
+      "en": "Concrete construction"
+    },
+    "project": {
+      "nl": "Bekisting en uitvoering van een betonvloer",
+      "de": "Schalung und Ausführung einer Betonplatte",
+      "en": "Formwork and execution of a concrete slab"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt betonbouw in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Betonbau in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional concrete construction example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvoorbereiding",
+          "de": "Arbeitsvorbereitung",
+          "en": "Preparation"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Bekisting en voorbereidend werk",
+          "de": "Schalung und vorbereitende Arbeiten",
+          "en": "Formwork and preparation"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Uitvoering en afwerking",
+          "de": "Ausführung und Nachbearbeitung",
+          "en": "Execution and finishing"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en vrijgave",
+          "de": "Kontrolle und Freigabe",
+          "en": "Check and release"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een stortmoment schuift na controle van de gereedheid.",
+      "de": "Ein Betoniertermin verschiebt sich nach der Bereitschaftsprüfung.",
+      "en": "A pour date moves after a readiness check."
+    },
+    "decision": {
+      "nl": "Herschik voorbereidingswerk en bevestig het uitvoeringsvenster met betrokken partijen.",
+      "de": "Vorbereitung umplanen und Ausführungsfenster mit Beteiligten bestätigen.",
+      "en": "Reschedule preparation and confirm the execution window with those involved."
+    },
+    "control": {
+      "nl": "Uitharding en vrijgave volgen de projectspecificaties; de voorbeelddata zijn geen betonadvies.",
+      "de": "Erhärtung und Freigabe richten sich nach Projektvorgaben; die Beispieldaten sind keine Betonberatung.",
+      "en": "Curing and release follow project requirements; the sample dates are not concrete design advice."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 40,
+    "shiftHours": 24,
+    "firstWeekHours": 88,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "metselwerk",
+    "slugs": {
+      "nl": "metselwerk",
+      "de": "mauerwerk",
+      "en": "masonry"
+    },
+    "name": {
+      "nl": "Metselwerk",
+      "de": "Mauerwerk",
+      "en": "Masonry"
+    },
+    "project": {
+      "nl": "Metselwerk van een aanbouw",
+      "de": "Mauerwerk eines Anbaus",
+      "en": "Masonry for an extension"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt metselwerk in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Mauerwerk in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional masonry example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvakken en maatvoering",
+          "de": "Bauabschnitte und Maße",
+          "en": "Sections and setting out"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Metselwerk uitvoeren",
+          "de": "Mauerwerk ausführen",
+          "en": "Execute masonry"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afwerking",
+          "de": "Anschlüsse und Nacharbeit",
+          "en": "Interfaces and finishing"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle",
+          "de": "Kontrolle",
+          "en": "Check"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een voorgaand werkvak is nog niet gereed.",
+      "de": "Ein vorheriger Bauabschnitt ist noch nicht fertig.",
+      "en": "A preceding work section is not ready."
+    },
+    "decision": {
+      "nl": "Beoordeel de volgorde van de wel vrijgegeven werkvakken.",
+      "de": "Reihenfolge der bereits freigegebenen Abschnitte prüfen.",
+      "en": "Review the sequence of released work sections."
+    },
+    "control": {
+      "nl": "Controleer bereikbaarheid en materiaalafstemming vóór herplanning.",
+      "de": "Zugang und Materialabstimmung vor Umplanung prüfen.",
+      "en": "Check access and materials coordination before rescheduling."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 48,
+    "shiftHours": 24,
+    "firstWeekHours": 80,
+    "available": 112,
+    "required": 128,
+    "balance": -16
+  },
+  {
+    "id": "afbouw",
+    "slugs": {
+      "nl": "afbouw-en-stucwerk",
+      "de": "ausbau-und-trockenbau",
+      "en": "fitout-and-drylining"
+    },
+    "name": {
+      "nl": "Afbouw, stuc- en tegelwerk",
+      "de": "Ausbau, Trockenbau und Fliesen",
+      "en": "Fit-out, plastering and tiling"
+    },
+    "project": {
+      "nl": "Afbouw van drie gebruiksruimten",
+      "de": "Ausbau von drei Nutzräumen",
+      "en": "Fit-out of three rooms"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt afbouw, stuc- en tegelwerk in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Ausbau, Trockenbau und Fliesen in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional fit-out, plastering and tiling example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkopname en vrijgave",
+          "de": "Aufnahme und Freigabe",
+          "en": "Survey and release"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Wanden en voorbereidende afbouw",
+          "de": "Wände und vorbereitender Ausbau",
+          "en": "Partitions and preparatory fit-out"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Stuc- of tegelafwerking",
+          "de": "Putz- oder Fliesenarbeiten",
+          "en": "Plaster or tile finishes"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een installatie boven het plafond is nog niet gecontroleerd.",
+      "de": "Eine Installation oberhalb der Decke ist noch nicht geprüft.",
+      "en": "An installation above the ceiling has not been checked."
+    },
+    "decision": {
+      "nl": "Werk per ruimte met een duidelijke vrijgave voordat u iets sluit.",
+      "de": "Je Raum mit klarer Freigabe vor dem Schließen arbeiten.",
+      "en": "Use a clear room-by-room release before enclosing work."
+    },
+    "control": {
+      "nl": "Plan droog- en wachttijden volgens het gekozen systeem; arbeidsuren zijn niet hetzelfde als doorlooptijd.",
+      "de": "Trocknungs- und Wartezeiten nach Systemvorgaben planen; Arbeitsstunden sind nicht gleich Durchlaufzeit.",
+      "en": "Plan drying and waiting periods for the chosen system; labour hours differ from elapsed duration."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "schilderwerk",
+    "slugs": {
+      "nl": "schilderwerk",
+      "de": "malerarbeiten",
+      "en": "painting"
+    },
+    "name": {
+      "nl": "Schilder- en afwerkingswerk",
+      "de": "Maler- und Beschichtungsarbeiten",
+      "en": "Painting and finishing"
+    },
+    "project": {
+      "nl": "Afwerking van een gerenoveerde werkruimte",
+      "de": "Beschichtung eines sanierten Arbeitsbereichs",
+      "en": "Finishes for a renovated work area"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt schilder- en afwerkingswerk in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Maler- und Beschichtungsarbeiten in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional painting and finishing example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Opname en ondergrondcontrole",
+          "de": "Aufnahme und Untergrundprüfung",
+          "en": "Survey and substrate checks"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiden en afplakken",
+          "de": "Vorbereiten und Abdecken",
+          "en": "Preparation and masking"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Schilderwerk en herstelpunten",
+          "de": "Beschichtung und Nacharbeit",
+          "en": "Painting and remedial work"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en opleveren",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "De ondergrond wordt later vrijgegeven.",
+      "de": "Der Untergrund wird später freigegeben.",
+      "en": "The substrate is released later than planned."
+    },
+    "decision": {
+      "nl": "Beoordeel voorbereid werk in een andere ruimte vóór verplaatsen van de volledige ploeg.",
+      "de": "Vorbereitungen in einem anderen Raum prüfen, bevor das ganze Team verschoben wird.",
+      "en": "Review preparation in another room before moving the full crew."
+    },
+    "control": {
+      "nl": "Controleer droogtijd, klimaatvoorwaarden en bereikbaarheid volgens de productspecificaties.",
+      "de": "Trocknung, Klimabedingungen und Zugang gemäß Produktspezifikation prüfen.",
+      "en": "Check drying time, climate requirements and access against product instructions."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 32,
+    "shiftHours": 16,
+    "firstWeekHours": 56,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "grondwerk",
+    "slugs": {
+      "nl": "grondwerk",
+      "de": "erdarbeiten",
+      "en": "groundworks"
+    },
+    "name": {
+      "nl": "Grondwerk",
+      "de": "Erdarbeiten",
+      "en": "Groundworks"
+    },
+    "project": {
+      "nl": "Grondwerk voor een klein bouwterrein",
+      "de": "Erdarbeiten für ein kleines Baufeld",
+      "en": "Groundworks for a small building site"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt grondwerk in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Erdarbeiten in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional groundworks example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Werkvoorbereiding en uitzetten",
+          "de": "Vorbereitung und Absteckung",
+          "en": "Preparation and setting out"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Grondwerk en inrichting",
+          "de": "Erdarbeiten und Einrichtung",
+          "en": "Earthworks and setup"
+        },
+        "hours": 64,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en aanvullen",
+          "de": "Anschlüsse und Verfüllung",
+          "en": "Connections and backfill"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Toegang voor transport is slechts een deel van de week beschikbaar.",
+      "de": "Transportzugang ist nur einen Teil der Woche verfügbar.",
+      "en": "Transport access is available only part of the week."
+    },
+    "decision": {
+      "nl": "Stem de werkvolgorde af op bereikbaarheid en beschikbaarheid van de ploeg.",
+      "de": "Reihenfolge mit Zugang und Kolonnenverfügbarkeit abstimmen.",
+      "en": "Align sequence with access and crew availability."
+    },
+    "control": {
+      "nl": "De planning vervangt geen onderzoek naar kabels, leidingen of bodemgesteldheid.",
+      "de": "Die Planung ersetzt keine Prüfung von Leitungen oder Bodenverhältnissen.",
+      "en": "Scheduling does not replace utility or ground condition investigations."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 16,
+    "otherHours": 48,
+    "shiftHours": 24,
+    "firstWeekHours": 80,
+    "available": 104,
+    "required": 128,
+    "balance": -24
+  },
+  {
+    "id": "sloopwerk",
+    "slugs": {
+      "nl": "selectieve-sloop",
+      "de": "selektiver-rueckbau",
+      "en": "selective-demolition"
+    },
+    "name": {
+      "nl": "Selectieve sloop",
+      "de": "Selektiver Rückbau",
+      "en": "Selective demolition"
+    },
+    "project": {
+      "nl": "Selectief vrijmaken van een verbouwzone",
+      "de": "Selektiver Rückbau einer Umbauzone",
+      "en": "Selective strip-out of a renovation zone"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt selectieve sloop in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Selektiver Rückbau in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional selective demolition example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Opname en randvoorwaarden",
+          "de": "Aufnahme und Randbedingungen",
+          "en": "Survey and constraints"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Werkzones en uitvoering",
+          "de": "Arbeitszonen und Ausführung",
+          "en": "Work zones and execution"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Afvoer en gereedmelding",
+          "de": "Abtransport und Fertigmeldung",
+          "en": "Removal and readiness"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een zone is nog niet formeel vrijgegeven.",
+      "de": "Eine Zone ist noch nicht formal freigegeben.",
+      "en": "A zone has not been formally released."
+    },
+    "decision": {
+      "nl": "Plan alleen het onafhankelijke werk in de vrijgegeven zone.",
+      "de": "Nur unabhängige Arbeiten in der freigegebenen Zone planen.",
+      "en": "Schedule only independent work in the released zone."
+    },
+    "control": {
+      "nl": "Vrijgave, eventuele gevaarlijke stoffen en werkmethoden vereisen de projectverantwoordelijke; dit is uitsluitend een urenvoorbeeld.",
+      "de": "Freigabe, Gefahrstoffe und Arbeitsmethoden erfordern die Projektverantwortlichen; dies ist nur ein Stundenbeispiel.",
+      "en": "Release, hazardous materials and methods require the project responsible person; this is only an hours example."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 16,
+    "otherHours": 48,
+    "shiftHours": 16,
+    "firstWeekHours": 72,
+    "available": 104,
+    "required": 120,
+    "balance": -16
+  },
+  {
+    "id": "restauratie",
+    "slugs": {
+      "nl": "restauratie",
+      "de": "restaurierung",
+      "en": "restoration"
+    },
+    "name": {
+      "nl": "Restauratie",
+      "de": "Restaurierung",
+      "en": "Restoration"
+    },
+    "project": {
+      "nl": "Herstelwerk aan een bestaand gebouw",
+      "de": "Instandsetzung eines Bestandsgebäudes",
+      "en": "Repair work to an existing building"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt restauratie in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Restaurierung in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional restoration example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Opname en vastleggen uitgangspunten",
+          "de": "Aufnahme und Vorgaben",
+          "en": "Survey and inputs"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiden en proefvlak",
+          "de": "Vorbereitung und Musterfläche",
+          "en": "Preparation and trial area"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Herstelwerk",
+          "de": "Instandsetzung",
+          "en": "Repair work"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een proefvlak vraagt extra beoordeling vóór vervolgen.",
+      "de": "Eine Musterfläche benötigt zusätzliche Prüfung vor Fortsetzung.",
+      "en": "A trial area needs extra review before work continues."
+    },
+    "decision": {
+      "nl": "Houd het beoordelingsmoment zichtbaar en plan alleen reeds goedgekeurd werk door.",
+      "de": "Prüftermin sichtbar halten und nur freigegebene Arbeiten fortsetzen.",
+      "en": "Keep the review date visible and progress only approved work."
+    },
+    "control": {
+      "nl": "De planning vervangt geen materiaalonderzoek of inhoudelijk restauratieadvies.",
+      "de": "Die Planung ersetzt weder Materialuntersuchung noch fachliche Restaurierungsberatung.",
+      "en": "The schedule does not replace materials investigation or specialist restoration advice."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 56,
+    "available": 72,
+    "required": 80,
+    "balance": -8
+  },
+  {
+    "id": "isolatie",
+    "slugs": {
+      "nl": "isolatie-en-verduurzaming",
+      "de": "daemmung-und-sanierung",
+      "en": "insulation-and-retrofit"
+    },
+    "name": {
+      "nl": "Isolatie en verduurzaming",
+      "de": "Dämmung und energetische Sanierung",
+      "en": "Insulation and retrofit"
+    },
+    "project": {
+      "nl": "Isolatiewerk in twee bouwdelen",
+      "de": "Dämmarbeiten in zwei Gebäudeteilen",
+      "en": "Insulation work in two building sections"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt isolatie en verduurzaming in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Dämmung und energetische Sanierung in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional insulation and retrofit example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Opname en detailafstemming",
+          "de": "Aufnahme und Detailabstimmung",
+          "en": "Survey and detail coordination"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiding en isolatiewerk",
+          "de": "Vorbereitung und Dämmarbeiten",
+          "en": "Preparation and insulation"
+        },
+        "hours": 48,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Aansluitingen en afwerken",
+          "de": "Anschlüsse und Nacharbeit",
+          "en": "Interfaces and finishing"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een aansluitdetail wordt gewijzigd nadat de ploeg is ingepland.",
+      "de": "Ein Anschlussdetail ändert sich nach der Personalplanung.",
+      "en": "An interface detail changes after the crew has been scheduled."
+    },
+    "decision": {
+      "nl": "Beoordeel onafhankelijke zones en houd gewijzigde details buiten de vrijgave.",
+      "de": "Unabhängige Zonen prüfen und geänderte Details von der Freigabe ausnehmen.",
+      "en": "Review independent zones and hold changed details out of the release."
+    },
+    "control": {
+      "nl": "Controleer de details met de projectverantwoordelijke; het voorbeeld berekent geen isolatiewaarde of energiebesparing.",
+      "de": "Details mit Projektverantwortlichen prüfen; das Beispiel berechnet weder Dämmwert noch Energieeinsparung.",
+      "en": "Check details with the project responsible person; the example calculates no thermal performance or energy savings."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 24,
+    "shiftHours": 16,
+    "firstWeekHours": 64,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "kozijnen",
+    "slugs": {
+      "nl": "kozijnen-en-beglazing",
+      "de": "fenster-und-verglasung",
+      "en": "windows-and-glazing"
+    },
+    "name": {
+      "nl": "Kozijnen en beglazing",
+      "de": "Fenster und Verglasung",
+      "en": "Windows and glazing"
+    },
+    "project": {
+      "nl": "Kozijnmontage in een bedrijfsruimte",
+      "de": "Fenstermontage in einem Betriebsraum",
+      "en": "Window installation in a commercial space"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt kozijnen en beglazing in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Fenster und Verglasung in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional windows and glazing example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Inmeten en vrijgave",
+          "de": "Aufmaß und Freigabe",
+          "en": "Survey and release"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Voorbereiding en montage",
+          "de": "Vorbereitung und Montage",
+          "en": "Preparation and installation"
+        },
+        "hours": 40,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Beglazing en aansluitingen",
+          "de": "Verglasung und Anschlüsse",
+          "en": "Glazing and interfaces"
+        },
+        "hours": 24,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en afstellen",
+          "de": "Kontrolle und Einstellung",
+          "en": "Check and adjustment"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "De levertijd wijzigt terwijl de montageploeg al is gereserveerd.",
+      "de": "Der Liefertermin ändert sich bei bereits eingeplanter Montagekolonne.",
+      "en": "Delivery changes after the installation crew is scheduled."
+    },
+    "decision": {
+      "nl": "Scheid werk dat zonder levering kan worden voorbereid van de feitelijke montage.",
+      "de": "Ohne Lieferung mögliche Vorbereitung von der eigentlichen Montage trennen.",
+      "en": "Separate preparation possible without delivery from actual installation."
+    },
+    "control": {
+      "nl": "Controleer levering, bereikbaarheid en afstelling gezamenlijk vóór oplevering.",
+      "de": "Lieferung, Zugang und Einstellung vor Übergabe gemeinsam prüfen.",
+      "en": "Check delivery, access and adjustment together before handover."
+    },
+    "staff": 2,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 8,
+    "otherHours": 32,
+    "shiftHours": 16,
+    "firstWeekHours": 56,
+    "available": 72,
+    "required": 88,
+    "balance": -16
+  },
+  {
+    "id": "bestrating-terrein",
+    "slugs": {
+      "nl": "bestrating-en-terrein",
+      "de": "pflaster-und-aussenanlagen",
+      "en": "paving-and-external-works"
+    },
+    "name": {
+      "nl": "Bestrating en terreininrichting",
+      "de": "Pflaster- und Außenanlagen",
+      "en": "Paving and external works"
+    },
+    "project": {
+      "nl": "Bestrating en afronding van een binnenterrein",
+      "de": "Pflasterung und Fertigstellung eines Innenhofs",
+      "en": "Paving and completion of a courtyard"
+    },
+    "lead": {
+      "nl": "Dit fictieve voorbeeld verdeelt bestrating en terreininrichting in voorbereiding, uitvoering en overdracht. Toets projecturen naast ander werk.",
+      "de": "Dieses fiktive Beispiel teilt Pflaster- und Außenanlagen in Vorbereitung, Ausführung und Übergabe. Projektstunden neben anderen Arbeiten prüfen.",
+      "en": "This fictional paving and external works example separates preparation, execution and handover. Review project hours alongside other work."
+    },
+    "tasks": [
+      {
+        "name": {
+          "nl": "Uitzetten en werkvakafspraak",
+          "de": "Absteckung und Abschnittsabstimmung",
+          "en": "Setting out and work section agreement"
+        },
+        "hours": 16,
+        "owner": {
+          "nl": "Voorbereiding",
+          "de": "Vorbereitung",
+          "en": "Preparation"
+        }
+      },
+      {
+        "name": {
+          "nl": "Onderbouw en voorbereiden",
+          "de": "Unterbau und Vorbereitung",
+          "en": "Formation and preparation"
+        },
+        "hours": 56,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Bestrating en afwerken",
+          "de": "Pflasterung und Nacharbeit",
+          "en": "Paving and finishing"
+        },
+        "hours": 32,
+        "owner": {
+          "nl": "Uitvoeringsteam",
+          "de": "Ausführungsteam",
+          "en": "Site team"
+        }
+      },
+      {
+        "name": {
+          "nl": "Controle en overdracht",
+          "de": "Kontrolle und Übergabe",
+          "en": "Check and handover"
+        },
+        "hours": 8,
+        "owner": {
+          "nl": "Projectteam",
+          "de": "Projektteam",
+          "en": "Project team"
+        }
+      }
+    ],
+    "constraint": {
+      "nl": "Een werkvak moet langer toegankelijk blijven voor andere partijen.",
+      "de": "Ein Abschnitt muss länger für andere Gewerke zugänglich bleiben.",
+      "en": "A section must remain accessible to other contractors for longer."
+    },
+    "decision": {
+      "nl": "Verdeel het werk in vrijgegeven vakken en bevestig de tijdelijke toegang.",
+      "de": "Arbeiten auf freigegebene Abschnitte verteilen und temporären Zugang bestätigen.",
+      "en": "Split work into released sections and confirm temporary access."
+    },
+    "control": {
+      "nl": "Controleer aansluitingen en ondergrond in het project; de planning is geen ontwerpberekening.",
+      "de": "Anschlüsse und Untergrund im Projekt prüfen; die Planung ist keine Bemessung.",
+      "en": "Check interfaces and formation within the project; the schedule is not a design calculation."
+    },
+    "staff": 3,
+    "days": 5,
+    "hoursPerDay": 8,
+    "absence": 16,
+    "otherHours": 48,
+    "shiftHours": 16,
+    "firstWeekHours": 72,
+    "available": 104,
+    "required": 120,
+    "balance": -16
+  }
+]
