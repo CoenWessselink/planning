@@ -45,6 +45,8 @@ import {addSiteShell} from './growth/site-shell.mjs';
 await addSiteShell(out);
 import {addPracticeExamples} from './growth/practice.mjs';
 await addPracticeExamples(out);
+import {refineHomepages} from './growth/home-focus.mjs';
+await refineHomepages(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';
 await addTrialNavigation(out);
 const files=[];
