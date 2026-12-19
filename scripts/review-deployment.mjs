@@ -61,6 +61,12 @@ export function expectedSitemap(renderedPages, publicOrigin, production) {
     expected.push(...calculators.map(slug => root + tools + '/' + slug + '/'),
       ...landing.map(slug => root + slug + '/'), ...articles.map(slug => root + hub + '/' + slug + '/'));
   }
+  const examples = [
+    ['nl','praktijkvoorbeelden','klantervaring-tasche-staalbouw','kiezen-en-overstappen','staalbouw','aannemer','installatie','projectontwikkeling','machinebouw','interieurbouw','prefab','dak-en-gevel','infra-en-gww','engineering','onderhoud','productie-en-montage','renovatie','timmerwerk-en-houtbouw','betonbouw','metselwerk','afbouw-en-stucwerk','schilderwerk','grondwerk','selectieve-sloop','restauratie','isolatie-en-verduurzaming','kozijnen-en-beglazing','bestrating-en-terrein'],
+    ['de','praxisbeispiele','kundenerfahrung-tasche-staalbouw','auswaehlen-und-umsteigen','stahlbau','bauunternehmen','installationstechnik','projektentwicklung','maschinenbau','innenausbau','vorfertigung','dach-und-fassade','tiefbau-und-infrastruktur','engineering','instandhaltung','fertigung-und-montage','sanierung','zimmerei-und-holzbau','betonbau','mauerwerk','ausbau-und-trockenbau','malerarbeiten','erdarbeiten','selektiver-rueckbau','restaurierung','daemmung-und-sanierung','fenster-und-verglasung','pflaster-und-aussenanlagen'],
+    ['en','worked-examples','customer-experience-tasche-staalbouw','choose-and-migrate','steel-fabrication','contractor','installation-contractor','property-development','machine-building','interior-fitout','prefabrication','roof-and-facade','civil-engineering','engineering','maintenance','production-and-installation','renovation','carpentry-and-timber','concrete','masonry','fitout-and-drylining','painting','groundworks','selective-demolition','restoration','insulation-and-retrofit','windows-and-glazing','paving-and-external-works'],
+  ];
+  for(const [language,hub,...slugs] of examples){const base=publicOrigin+localizedPath('/functies/',language)+hub+'/';expected.push(base,...slugs.map(slug=>base+slug+'/'));}
   assert.equal(new Set(expected).size, expected.length, 'Dubbele publieke sitemaproute.');
   return expected;
 }

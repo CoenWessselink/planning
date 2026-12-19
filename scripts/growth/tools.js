@@ -51,6 +51,20 @@ if($('#entries')){
  seed.forEach(add);$('#entries').oninput=render;$('#add').onclick=()=>add([]);$('#clear').onclick=()=>{$('#entries').replaceChildren();add([])}
  $('#xlsx').onclick=()=>{const bad=all('#entries input').find(a=>!a.validity.valid);if(bad){bad.reportValidity();return}const cols=all('thead th[data-type]');excel(document.body.dataset.file,[cols.map(a=>a.textContent),...rows()],cols.flatMap((a,i)=>a.dataset.type==='number'?[i]:[]))}
 }
+if($('#practice-data')){
+ const examples=JSON.parse($('#practice-data').textContent),select=$('#practice-example'),kind=Number($('.practice-picker').dataset.exampleKind)
+ const requested=new URLSearchParams(location.search).get('voorbeeld')
+ if(examples.some(c=>c.id===requested))select.value=requested
+ const selected=()=>examples.find(c=>c.id===select.value)
+ const updateLink=()=>{$('#practice-link').href=selected().href}
+ select.addEventListener('change',updateLink);updateLink()
+ $('#practice-load').onclick=()=>{
+  const c=selected()
+  if(kind===1){const f=$('#hours-net');[...f.querySelectorAll('input')].forEach((a,j)=>a.value=c.capacity[j]);calc(f)}
+  else{$('#entries').replaceChildren();c[kind===0?'gantt':kind===2?'excel':'week'].forEach(add);render()}
+  $('#practice-result').textContent=c.project+' · '+t('Fictief voorbeeld geladen.|Fictional example loaded.|Fiktives Beispiel geladen.')+' '+(kind===1?t('Netto beschikbaar|Net availability|Netto verfügbar')+' '+num(c.available)+' h · '+t('Benodigd|Required|Bedarf')+' '+num(c.required)+' h · '+t('Saldo|Balance|Saldo')+' '+num(c.balance)+' h':kind===3?t('Alleen dit project in week 1|Only this project in week 1|Nur dieses Projekt in Woche 1')+': '+num(c.firstWeekHours)+' h. '+t('Ander werk is alleen in de calculator meegenomen.|Other work is included only in the calculator.|Andere Arbeit ist nur im Rechner enthalten.'):t('Vier projecttaken van 1–12 februari 2027. Gantt-balken tellen kalenderdagen; de urenberekening gebruikt werkdagen.|Four project tasks from 1–12 February 2027. Gantt bars count calendar days; the capacity calculation uses working days.|Vier Projektvorgänge vom 1.–12. Februar 2027. Gantt-Balken zählen Kalendertage; die Kapazitätsrechnung nutzt Arbeitstage.'))
+ }
+}
 if($('#qr')){
  let draw=()=>{let value=$('#qr').value.trim(),target=$('#symbol');target.replaceChildren();$('#svg').disabled=!value;if(!value)return
  let q=qrcode(0,'M');qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];q.addData(value);q.make();target.innerHTML=q.createSvgTag(5,20)}

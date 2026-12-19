@@ -43,6 +43,8 @@ if(origin){
 growth(out,0);
 import {addSiteShell} from './growth/site-shell.mjs';
 await addSiteShell(out);
+import {addPracticeExamples} from './growth/practice.mjs';
+await addPracticeExamples(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';
 await addTrialNavigation(out);
 const files=[];
