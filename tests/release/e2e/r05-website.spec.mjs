@@ -46,7 +46,7 @@ async function selectFreshCompany(context, baseURL, label) {
 test('R05 desktop visitor can move 40 hours, see both capacity consequences and restore the example', async ({page}) => {
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
-  await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning. Grip op capaciteit.',{useInnerText:true});
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning die ruimte maakt voor goed werk.',{useInnerText:true});
   await expect(page.locator('main > .home-video-section')).toBeVisible();
   await expect(page.locator('.hero-copy .purchase-actions a[data-trial-link]')).toHaveText('14 dagen gratis proberen');
   await expect(page.locator('.hero-copy .purchase-actions a:not([data-trial-link])')).toHaveText(['Direct bestellen','Bekijk video · 30 sec','Demo aanvragen']);

@@ -45,7 +45,7 @@ test('Branch links and examples remain available without JavaScript', async ({br
     await expect(page.locator('[data-branch-tools]')).toBeHidden();
     await page.locator('[data-sector-card="infra"] h3 a').click();
     await expect(page).toHaveURL(/\/voor-wie\/infra\/$/);
-    await expect(page.locator('h1')).toContainText('infra en GWW');
+    await expect(page.locator('h1')).toHaveText('Infra- en GWW-planning met overzicht over ploegen');
     await expect(page.locator('.branch-project')).toHaveCount(3);
     await expect(page.locator('.branch-hero a[href="/demo/aanvragen/?sector=infra"]')).toBeVisible();
   } finally {await context.close();}
