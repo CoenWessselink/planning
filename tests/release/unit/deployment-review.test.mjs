@@ -77,10 +77,10 @@ const baseArgs = ['--environment=production', '--output=fixture-review.json'];
 const appOrigin = 'https://planning-cop.pages.dev';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
 const productionMethods = [{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}];
-async function authMethods(methods) {
+async function authMethods(methods, production = true) {
   const response = await getAuthMethods({
     request:new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
-    env:{CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods),CWS_SIGN_IN_CODE_ENABLED:"true"},
+    env:{CWS_PUBLIC_URL:production?'https://www.cws-planning.com':'https://preview.example.test',CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods),CWS_SIGN_IN_CODE_ENABLED:"true"},
   });
   return response.json();
 }
@@ -88,14 +88,28 @@ async function authMethods(methods) {
 test('auth review verifies the CWS password and other published production methods and an empty preview contract', async () => {
   for (const production of [true,false]) {
     const methods = production ? productionMethods : [];
-    assert.deepEqual(reviewAuthMethods(await authMethods(methods),{production,appOrigin,expectedPath:'/app/?app=gantt'}),{
+    assert.deepEqual(reviewAuthMethods(await authMethods(methods,production),{production,appOrigin,expectedPath:'/app/?app=gantt'}),{
       safeDestination:true,methods:production?['passkeys','google','cws-password']:[],
     });
   }
 });
 
+test('only production must advertise a boolean session check without session data', async () => {
+  const options = {production:true,appOrigin,expectedPath:'/app/?app=gantt'};
+  const live = await authMethods(productionMethods);
+  const preview = await authMethods([],false);
+  const {sessionCheck, ...missing} = live;
+  assert.equal(sessionCheck,true);
+  assert.throws(()=>reviewAuthMethods(missing,options));
+  for (const value of [false,null,1,'true',{},undefined]) {
+    assert.throws(()=>reviewAuthMethods({...live,sessionCheck:value},options));
+  }
+  assert.throws(()=>reviewAuthMethods({...live,sessionId:'unexpected'},options));
+  assert.throws(()=>reviewAuthMethods({...preview,sessionCheck:true},{...options,production:false}));
+});
+
 test('production requires the fixed CWS code route only on the standalone login', async () => {
-  const env = {CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:productionMethods,CWS_SIGN_IN_CODE_ENABLED:'true'};
+  const env = {CWS_PUBLIC_URL:'https://www.cws-planning.com',CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:productionMethods,CWS_SIGN_IN_CODE_ENABLED:'true'};
   const request = new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F');
   const data = await (await getAuthMethods({request,env})).json();
   const options = {production:true,appOrigin,expectedPath:'/app/'};
