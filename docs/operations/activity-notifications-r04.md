@@ -13,3 +13,11 @@ Het scherm toont maximaal 100 recente taakmeldingen, afgeleid van maximaal 1.000
 Installatie vereist migratie `0042_activity_notifications.sql` vóór publicatie van de API. Dit voegt uitsluitend regelinstellingen en leesmarkeringen toe. Het verandert geen boekingen, toegangsrechten of mailinstellingen.
 
 Bewijs: `tests/release/integration/activity-notifications-r04.test.mjs` controleert API, idempotentie, dubbele regels, versies, atomaire foutafhandeling en bedrijfs-/afdelingsgrenzen. `tests/release/e2e/activity-notifications-r04.spec.mjs` doorloopt de echte bediening in NL/EN/DE, inclusief mobiele ontvanger en het openen van een alleen-lezen taak.
+
+## Overdracht en taakmeldingen
+
+Kies bij een activiteit de volgende afdeling. Na afronding toont de werkplaatsmonitor de taak en de ontvangende afdeling. De ontvangende afdeling ziet het signaal binnen de gekozen periode en filters. De oorspronkelijke boeking blijft bij de uitvoerende afdeling en telt daar één keer mee. De planner legt voorgangers apart vast en geeft elke volgende taak zelf vrij. Bij een certificaateis controleert het signaal de geldigheid voor iedere medewerker op de geplande datum.
+
+De keuze voor een vermelding wordt na een geslaagde reactie gewist. Kies bij een volgende reactie opnieuw wie een melding krijgt. Een kijker ziet de eigen berichten en krijgt geen lijst met deelnemers of meldingsregels. Een planner kan een regel uitschakelen als een ontvanger is vertrokken. Bij opnieuw inschakelen worden de rechten opnieuw gecontroleerd.
+
+De tests `activity-handoff-r07.test.mjs` en `activity-handoff-r07.spec.mjs` doorlopen werkvoorbereiding, productie, conservering en montage met fictieve gegevens. De inspectie in deze keten is handmatig bevestigd. De afzonderlijke broncontroles gebruiken gesimuleerde externe antwoorden. Praktijkacceptatie door het team en productiecontrole staan apart.

@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import { test, expect } from '@playwright/test';
 import { dayPlanningB0 } from '../helpers/dayplanning-fixture.mjs';
 import { internalCompanyStorage } from '../helpers/internal-company.mjs';
@@ -80,6 +81,7 @@ test('alleen-lezen behoudt details en afdrukken zonder bewerkacties', async ({ b
       await frame.locator('[data-dp=layout]').selectOption('table');
       const rows = frame.locator('.dp-table tbody tr[data-assignment-id]');
       await expect(rows).toHaveCount(5);
+      await openPlanboardMore(frame);
       await frame.locator('button[data-scale="day"]').click();
       await expect(frame.locator('[data-testid=dayplanning-board]')).toHaveAttribute('data-scale', 'day');
       await expect(rows).toHaveCount(5);

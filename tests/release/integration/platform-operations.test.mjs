@@ -47,3 +47,23 @@ test('evidence and audit commit atomically; history cursors do not drop equal ti
 test('release evidence exposes the matching fixed deployment histories without implying a database rollback',async t=>{
  const db=await fixture(t),value=report({kind:'release',sourceCommit:'a'.repeat(40),summary:{checks:4,failed:0,appDeploymentId:'61304e94-095c-44ae-a869-ba2c9513da23',websiteDeploymentId:'09d3633a-5dc7-4e34-93a5-0bde2a0ea2b8',demoDeploymentId:'5b39419c-f8b2-4c6c-a96f-c92826ea4424'}}),r=await call(db,{body:value});assert.equal(r.status,201);assert.deepEqual(r.evidence.deploymentLinks.map(x=>new URL(x.href).pathname.split('/').at(-1)),['planning','cws-planning','cws-planning-demo']);assert.ok(r.evidence.deploymentLinks.every(x=>new URL(x.href).origin==='https://dash.cloudflare.com'&&x.deploymentId));
 });
+
+test('a later selective drill cannot hide a missing, stale or failed full database restore',async t=>{
+ const db=await fixture(t),now=Date.now()-10000,stamp=days=>new Date(now-days*86400000).toISOString();
+ const base=report(),company=report({checkedAt:stamp(0),summary:{...base.summary,restoreScope:'selected-company'}});
+ assert.equal((await call(db,{body:company})).status,201);
+ let x=await call(db);
+ assert.equal(x.evidence.latest.companyRestore.latest.id,company.id);
+ assert.equal(x.evidence.latest.restore.reviewStatus,'not-recorded');
+ assert.ok(x.attention.some(a=>a.kind==='evidence-restore'));
+ const old=report({checkedAt:stamp(91)});
+ assert.equal((await call(db,{body:old})).status,201);
+ x=await call(db);assert.equal(x.evidence.latest.restore.reviewStatus,'overdue');
+ assert.equal(x.evidence.latest.restore.reviewDueAt,stamp(1));
+ const failed=report({checkedAt:stamp(1),outcome:'fail',summary:{...base.summary,failed:1}});
+ assert.equal((await call(db,{body:failed})).status,201);
+ x=await call(db);assert.equal(x.evidence.latest.restore.reviewStatus,'failed');
+ assert.equal(x.evidence.latest.restore.lastSuccessful.id,old.id);
+ assert.equal(x.evidence.latest.companyRestore.reviewStatus,'recorded');
+ assert.equal(x.evidence.latest.companyRestore.reviewDueAt,null);
+});

@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -53,6 +54,7 @@ test('day print retains every booking detail and warnings, only an explicitly ex
   await expect(p.locator('[data-print-row]')).toHaveCount(1);
   await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
+  await openPlanboardMore(f);
   await f.locator('[data-scale="month"]').click();const monthBefore=await page.evaluate(()=>JSON.stringify(CWS.getState()));await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
   await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(p.locator('body')).toContainText('01-12-2026 t/m 30-11-2027');await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(monthBefore);expect(writes).toEqual([]);
@@ -146,6 +148,7 @@ test('week print uses every filtered day of the ISO week even from hourly detail
   await columns.locator('[data-heading=people]').fill('Persoonlijk opschrift');
   for(let n=0;n<4;n++)await columns.locator('[data-column-key=people] [data-column-up]').click();
   await columns.getByRole('button',{name:'Toepassen',exact:true}).click();
+  await openPlanboardMore(f);
   await f.locator('[data-action=weekend]').click();
   await current.click();
   await expectIds('mo','we','fr','sa');
@@ -162,6 +165,7 @@ test('week print uses every filtered day of the ISO week even from hourly detail
   await expect(preview.locator('thead th').nth(1)).toHaveText('Maandag');
   await expect(preview.locator('.cp-day').nth(1)).toContainText('Montage maandag');
   await close();
+  await openPlanboardMore(f);
   await f.locator('[data-scale=day]').click();
   await layout.selectOption('kanban');
   await current.click();

@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -260,6 +261,7 @@ for(const role of ['admin','viewer']){
   test('A43 free cells and column headers expose only applicable actions and participant rights for '+role,async({browser,request,baseURL})=>{
     await scenario({browser,request,baseURL},role,async({page,f,context,readBoard,writes,actor})=>{
       const before=await readBoard();
+      await openPlanboardMore(f);
       await f.locator('[data-action=company-boards]').click();
       const grid=f.getByRole('dialog',{name:'Bedrijfsplanborden'});
       const cell=grid.locator('td[data-r="1"][data-c="1"]'),menu=grid.locator('.pb-grid-menu');

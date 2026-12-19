@@ -303,7 +303,7 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await page.evaluate(()=>document.fonts.ready);
     await noHorizontalOverflow(page);
     const open=page.locator('[data-screen-link]');
-    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261218-r04-final';
+    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261219-r10';
     await expect(open).toHaveAttribute('href',fullImage);
     await open.focus();
     await page.keyboard.press('Enter');

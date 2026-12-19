@@ -3,6 +3,20 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Dagconflict": {en:"Daily conflict", de:"Tageskonflikt"},
+    "Onvolledig": {en:"Incomplete", de:"Unvollständig"},
+    "bekend": {en:"known", de:"bekannt"},
+    "Werkdruk": {en:"Workload", de:"Auslastung"},
+    "Werkdruk sluiten": {en:"Close workload", de:"Auslastung schließen"},
+    "in deze selectie": {en:"in this selection", de:"in dieser Auswahl"},
+    "Bekijk de uren per middel": {en:"View hours by resource", de:"Stunden pro Ressource anzeigen"},
+    "Projectplanning": {en:"Project planning",de:"Projektplanung"},
+    "Planningstype": {en:"Planning type",de:"Planungsart"},
+    "Inzetplanning": {en:"Resource planning",de:"Einsatzplanung"},
+    "Planning": {en:"Schedule",de:"Planung"},
+    "Volgorde": {en:"Sequence",de:"Reihenfolge"},
+    "Periode": {en:"Period",de:"Zeitraum"},
+    "Meer": {en:"More",de:"Mehr"},
     "Na middernacht worden de medewerkers los ingepland. De ploeggegevens of middelen wijken af.": {en:"After midnight the employees will be scheduled individually. The crew details or resources differ.", de:"Nach Mitternacht werden die Mitarbeiter einzeln eingeplant. Die Teamdaten oder Ressourcen weichen ab."},
     "Al gekoppeld aan dit werkpakket": {en:"Already linked to this work package", de:"Bereits mit diesem Arbeitspaket verknüpft"},
     "Deze ploeg is niet beschikbaar. Controleer de medewerkers en middelen.": {en:"This crew is unavailable. Check its employees and resources.", de:"Dieses Team ist nicht verfügbar. Prüfen Sie die Mitarbeiter und Ressourcen."},
@@ -728,6 +742,7 @@
   window.CWSLocale?.register({'Gekoppelde activiteit wordt losgemaakt; bronbehoefte blijft behouden':{en:'The linked activity is detached; source demand is preserved',de:'Die verknüpfte Aktivität wird gelöst; der Quellbedarf bleibt erhalten'}});
   window.CWSLocale?.register({'Kies een middel met hetzelfde type en dezelfde eenheid.':{en:'Choose a resource of the same type and unit.',de:'Wählen Sie ein Betriebsmittel mit gleichem Typ und gleicher Einheit.'}});
 window.CWSLocale?.register?.({
+    'Eerdere overboeking':{en:'Previous overbooking',de:'Frühere Überbuchung'},
     'Bewuste overboeking':{en:'Acknowledged overbooking',de:'Bestätigte Überbuchung'},
     'Controleer de conflicten en leg vast waarom deze inzet toch wordt gepland. Roosterblokkades en ontbrekende rechten blijven blokkeren.':{en:'Review the conflicts and record why this booking is still being planned. Calendar blocks and missing permissions continue to block it.',de:'Prüfen Sie die Konflikte und begründen Sie die Planung dieses Einsatzes. Kalendersperren und fehlende Rechte bleiben Sperren.'},
     'Reden voor overboeking':{en:'Reason for overbooking',de:'Grund der Überbuchung'},

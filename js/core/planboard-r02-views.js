@@ -264,20 +264,33 @@
       actualHours:knownHours.reduce((sum,item)=>sum+Number(item.actualHours),0),actualKnown:knownHours.length,actualMissing:rows.length-knownHours.length};
   }
   function monitor(c) {
-    const metric=monitorMetrics(c.items,c.today||localToday()),signals=c.signalsModel?.signals?.(c.state,c.items,c.today||localToday())||[];
+    const metric=monitorMetrics(c.items,c.today||localToday());
+    // A transfer is also visible at its destination. Keep the booking in its
+    // own department, including for KPIs, work lists, refreshes and prints.
+    const incoming=c.view.departmentId&&c.allItems.some(item=>item.status==="gereed"&&item.details?.workflow?.nextDepartmentId)
+      ? filterSnapshot(c,c.state,true) : [];
+    const signalRows=unique([...c.items,...incoming]);
+    const titles=new Map(signalRows.map(item=>[item.id,item.title||item.id]));
+    const signals=c.signalsModel?.signals?.(c.state,signalRows,c.today||localToday())||[];
+    const signalText=signal=>[titles.get(signal.itemId),t(signal.message),signal.kind==="handoff"?c.departmentName(signal.departmentId):""].filter(Boolean).join(" · ");
     const kpi=(key,label,value)=>`<article><span>${esc(t(label))}</span><strong data-r02-kpi="${key}">${esc(value)}</strong></article>`;
     const work=c.items.filter(item=>stage(item)!=="gereed").sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.startTime).localeCompare(String(b.startTime)));
-    return `<div class="r02-monitor"><header><h2>${esc(t("Werkplaatsmonitor"))}</h2><p>${esc(t("Alleen lezen · elke 30 seconden bijwerken"))}</p>${c.print?"":btn("Server bijwerken","monitor-refresh")+`<button type="button" class="dp-btn" data-action="view-fullscreen">${esc(t("Volledig scherm"))}</button>`}</header><div class="r02-monitor-status" role="status">${esc(t(c.remote?"Opgeslagen bedrijfsplanning":"Huidige bedrijfsplanning"))} · ${esc(t("Laatste uitlezing"))}: ${esc(new Date().toLocaleTimeString(root.CWSLocale?.locale?.()||"nl-NL"))}</div><div class="r02-kpis">${kpi("total","Werkpakketten",metric.total)+kpi("planned","Gepland",metric.planned)+kpi("active","In uitvoering",metric.active)+kpi("done","Gereed",metric.done)+kpi("late","Te laat",metric.late)+kpi("actual","Geregistreerde uren",metric.actualKnown?number(metric.actualHours):"—")}</div>${metric.actualMissing?`<p class="dp-small">${esc(t("Urenregistratie ontbreekt"))}: ${metric.actualMissing} / ${metric.total}</p>`:""}<section class="r02-signals"><h3>${esc(t("Meldingen"))}</h3>${signals.length?`<ul>${signals.map(signal=>`<li data-r02-signal="${esc(signal.kind)}"><span>${esc(t(signal.message))}</span>${c.print?"":btn("Details","open",`data-id="${esc(signal.itemId)}"`)}</li>`).join("")}</ul>`:`<p>${esc(t("Geen actieve meldingen."))}</p>`}</section><h3>${esc(t("Volgende werkzaamheden"))}</h3><div class="r02-monitor-work">${work.map(item=>card(item,c,{readonly:true})).join("")||`<p>${esc(t("Geen dagboekingen binnen deze selectie."))}</p>`}</div></div>`;
+    return `<div class="r02-monitor"><header><h2>${esc(t("Werkplaatsmonitor"))}</h2><p>${esc(t("Alleen lezen · elke 30 seconden bijwerken"))}</p>${c.print?"":btn("Server bijwerken","monitor-refresh")+`<button type="button" class="dp-btn" data-action="view-fullscreen">${esc(t("Volledig scherm"))}</button>`}</header><div class="r02-monitor-status" role="status">${esc(t(c.remote?"Opgeslagen bedrijfsplanning":"Huidige bedrijfsplanning"))} · ${esc(t("Laatste uitlezing"))}: ${esc(new Date().toLocaleTimeString(root.CWSLocale?.locale?.()||"nl-NL"))}</div><div class="r02-kpis">${kpi("total","Werkpakketten",metric.total)+kpi("planned","Gepland",metric.planned)+kpi("active","In uitvoering",metric.active)+kpi("done","Gereed",metric.done)+kpi("late","Te laat",metric.late)+kpi("actual","Geregistreerde uren",metric.actualKnown?number(metric.actualHours):"—")}</div>${metric.actualMissing?`<p class="dp-small">${esc(t("Urenregistratie ontbreekt"))}: ${metric.actualMissing} / ${metric.total}</p>`:""}<section class="r02-signals"><h3>${esc(t("Meldingen"))}</h3>${signals.length?`<ul>${signals.map(signal=>`<li data-r02-signal="${esc(signal.kind)}"><span>${esc(signalText(signal))}</span>${c.print?"":btn("Details","open",`data-id="${esc(signal.itemId)}"`)}</li>`).join("")}</ul>`:`<p>${esc(t("Geen actieve meldingen."))}</p>`}</section><h3>${esc(t("Volgende werkzaamheden"))}</h3><div class="r02-monitor-work">${work.map(item=>card(item,c,{readonly:true})).join("")||`<p>${esc(t("Geen dagboekingen binnen deze selectie."))}</p>`}</div></div>`;
   }
-  function filterSnapshot(context,state) {
-    const c=prepare({...context,state,resources:null,allItems:null,departments:null}),view=c.view,ctx=c.model.calculationContext(state,c.resources);
+  function filterSnapshot(context,state,incoming=false) {
+    const c=incoming?context:prepare({...context,state,resources:null,allItems:null,departments:null}),view=c.view,ctx=c.model.calculationContext(state,c.resources);
     const validation=view.status==="attention"?c.model.validate(state,c.allItems,{replacingIds:c.allItems.map(a=>a.id)}):null;
     const attention=new Set([...(validation?.errors||[]),...(validation?.warnings||[])].map(issue=>String(issue.itemId).replace(/^dp_(gantt_)/,"$1")));
     return c.allItems.filter(item=>{
       if(!item.date||item.date<c.range.start||item.date>c.range.end)return false;
       if(item.source==="gantt"&&item.hoursSource==="task-day-override"&&item.hours===0&&!item.startTime&&!item.endTime&&!item.employeeIds?.length&&!item.resourceBookings?.length)return false;
       if(view.weekend===false&&view.scale!=="detail"&&[0,6].includes(new Date(item.date+"T12:00:00Z").getUTCDay()))return false;
-      if(view.departmentId&&c.departmentId(item.departmentId)!==c.departmentId(view.departmentId))return false;
+      if(incoming){
+        if(item.status!=="gereed"||!item.details?.workflow?.nextDepartmentId||
+          c.departmentId(item.details.workflow.nextDepartmentId)!==c.departmentId(view.departmentId)||
+          c.departmentId(item.departmentId)===c.departmentId(view.departmentId))return false;
+      }else if(view.departmentId&&c.departmentId(item.departmentId)!==c.departmentId(view.departmentId))return false;
+      if(view.myPlanning&&!(item.employeeIds||[]).some(id=>c.getMyResourceIds?.().includes(String(id))))return false;
       if(view.projectId&&String(item.projectId)!==String(view.projectId))return false;
       const ids=resourceIds(item);
       if(view.resourceId&&!ids.includes(String(view.resourceId)))return false;

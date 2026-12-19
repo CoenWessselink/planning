@@ -6,7 +6,7 @@
   const t=s=>L.t(s),frame=document.getElementById('appFrame');
   if(!frame)return;
   let focused=false,observer=null,activeDocument=null;
-  const css='/css/workspace-presentation.css?v=20261219-r04';
+  const css='/css/workspace-presentation.css?v=20261219-r07-keyboard';
   function stylesheet(doc){if(doc.getElementById('cws-workspace-presentation'))return;const link=doc.createElement('link');link.id='cws-workspace-presentation';link.rel='stylesheet';link.href=css;doc.head.append(link);}
   stylesheet(document);
   const toggle=document.createElement('button');toggle.type='button';toggle.id='workspaceFullscreen';toggle.className='btn cws-workspace-toggle';toggle.textContent=t('Volledig scherm');toggle.setAttribute('aria-pressed','false');
@@ -61,10 +61,74 @@
       head.append(button);
     }
   }
+  // Only the top window sees a phone keyboard shrinking the visual viewport.
+  // Keep the frame mounted while its dialog temporarily uses the visible area.
+  const viewport=window.visualViewport;
+  let viewportFrame=0,editingSurface=null;
+  function fitVisibleDialog(){
+    viewportFrame=0;
+    const frameActive=document.activeElement===frame;
+    const doc=frameActive?activeDocument:document;
+    const active=doc?.activeElement;
+    const dialog=active?.closest?.('dialog[open],.modal,.cws-modal,.dp-dialog');
+    const editable=active?.matches?.('input,textarea,select,[contenteditable=true]');
+    const top=Math.max(0,Math.round(viewport?.offsetTop||0));
+    const height=Math.floor(viewport?.height||window.innerHeight);
+    const clipped=height>0&&window.innerHeight-height>64&&Math.abs((viewport?.scale||1)-1)<.02;
+    if(!clipped||!editingSurface?.isConnected||!editingSurface?.getClientRects().length)editingSurface=null;
+    if(clipped&&dialog&&editable)editingSurface=dialog;
+    for(const surface of [document,activeDocument]){
+      const root=surface?.documentElement;
+      if(!root)continue;
+      if(!editingSurface||surface!==editingSurface.ownerDocument){
+        if(root.hasAttribute('data-cws-keyboard')){
+          root.removeAttribute('data-cws-keyboard');
+          root.style.removeProperty('--cws-visible-top');
+          root.style.removeProperty('--cws-visible-height');
+        }
+        continue;
+      }
+      root.setAttribute('data-cws-keyboard','');
+      root.style.setProperty('--cws-visible-top',(surface===document?top:0)+'px');
+      root.style.setProperty('--cws-visible-height',height+'px');
+    }
+    const inFrame=!!editingSurface&&editingSurface.ownerDocument===activeDocument;
+    frame.toggleAttribute('data-cws-keyboard-frame',inFrame);
+    if(inFrame){
+      frame.style.setProperty('--cws-frame-top',top+'px');
+      frame.style.setProperty('--cws-frame-height',height+'px');
+    }else{
+      frame.style.removeProperty('--cws-frame-top');
+      frame.style.removeProperty('--cws-frame-height');
+    }
+    if(editingSurface&&editable&&dialog===editingSurface){
+      const body=active.closest('main,.modal-body,.cws-modal-body,.dp-dialog-body');
+      if(!body)return;
+      const field=active.getBoundingClientRect(),area=body.getBoundingClientRect();
+      if(field.top<area.top||field.bottom>area.bottom){
+        body.scrollTop+=field.top-area.top-Math.max(0,(area.height-field.height)/2);
+      }
+    }
+  }
+  function queueViewport(){
+    if(!viewportFrame)viewportFrame=requestAnimationFrame(fitVisibleDialog);
+  }
+  function followInput(doc){
+    doc.addEventListener('focusin',queueViewport,true);
+    doc.addEventListener('focusout',queueViewport,true);
+    doc.addEventListener('close',queueViewport,true);
+  }
+  if(viewport){
+    viewport.addEventListener('resize',queueViewport,{passive:true});
+    viewport.addEventListener('scroll',queueViewport,{passive:true});
+    window.addEventListener('resize',queueViewport,{passive:true});
+    followInput(document);
+  }
   function attach(){
     let doc;try{doc=frame.contentDocument;if(!doc?.body||!new URL(doc.URL).pathname.startsWith('/layers/'))return;}catch{return;}
     if(activeDocument===doc)return;
     observer?.disconnect();activeDocument=doc;stylesheet(doc);
+    if(viewport){editingSurface=null;followInput(doc);queueViewport();}
     doc.addEventListener('keydown',escape,true);
     const strip=doc.createElement('div');strip.className='cws-fullscreen-strip';strip.setAttribute('role','toolbar');strip.setAttribute('aria-label',t('Volledig scherm'));
     const title=doc.createElement('strong');title.textContent=document.getElementById('moduleTitle')?.textContent||'CWS Planning';

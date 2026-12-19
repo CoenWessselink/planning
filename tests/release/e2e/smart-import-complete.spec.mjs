@@ -313,3 +313,32 @@ test('reviewing numeric Werk, a completion week and a department suffix keeps th
   await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
   expect(await projects(page)).toEqual(before);
 });
+
+test('conflicting project numbers show the error on the actual source row and only the selected alternative is committed',async({page})=>{
+  const d=await open(page),before=await projects(page);
+  await paste(d,'Projectnummer\tProjectnaam\tUren\nX-109\tPrefab vloer\t48u\nX-109\tPrefab plafond\t72u');
+  await preview(d);
+  const a=d.locator('tr').filter({has:page.locator('[data-si-select]'),hasText:'Prefab vloer'});
+  const b=d.locator('tr').filter({has:page.locator('[data-si-select]'),hasText:'Prefab plafond'});
+  await expect(a).toContainText('Toevoegen');
+  await expect(a.locator('.si-badge.error')).toHaveCount(0);
+  await expect(b.locator('.si-badge.error')).toContainText('Dezelfde identiteit komt dubbel voor in de bron.');
+  await expect(b).toContainText('Overslaan');
+  await next(d);
+  await expect(d.locator('[data-si-next]')).toBeDisabled();
+  expect(await projects(page)).toEqual(before);
+  await d.locator('[data-si-back]').click();
+  await a.locator('[data-si-select]').uncheck();
+  await expect(a).toContainText('Overslaan');
+  await expect(a.locator('.si-diff')).toHaveCount(0);
+  await expect(b).toContainText('Toevoegen');
+  await expect(b.locator('.si-badge.error')).toHaveCount(0);
+  await next(d);await next(d);
+  await expect(d).toContainText('Import centraal opgeslagen.');
+  const saved=Object.values((await projects(page)).byId).filter(p=>p.nr==='X-109');
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({name:'Prefab plafond',needHours:72,importSource:{row:3}});
+  await d.locator('[data-si-undo]').click();
+  await expect(d.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
+  expect(await projects(page)).toEqual(before);
+});

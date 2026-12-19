@@ -15,17 +15,19 @@ async function probe(target,fetcher){
   const r=await fetcher(target.url,{method:'GET',redirect:'manual',signal:controller.signal,headers:{Accept:target.format==='catalog'?'application/json':'text/html'}});
   let status='fail',detail='unexpected-http';
   if(target.format==='gateway'&&[301,302,303,307,308].includes(r.status)){
-   const location=new URL(r.headers.get('Location')||'',target.url),origin=new URL(target.url);
+   const location=new URL(r.headers.get('Location')||'',target.url);
+   // The anonymous demo gateway returns to the application form. The old
+   // Access chooser and a publicly served HTML shell both require attention.
    status=target.id==='app-entry'
      ? (location.href==='https://www.cws-planning.com/inloggen/'?'pass':'fail')
-     : location.protocol==='https:'&&(location.origin===origin.origin||location.hostname==='planning-cop.pages.dev'||location.hostname.endsWith('.cloudflareaccess.com'))?'pass':'fail';
+     : (r.status===303&&location.href==='https://www.cws-planning.com/demo/aanvragen/?reason=session'?'pass':'fail');
    detail=status==='pass'?'gateway-redirect-only':'unexpected-redirect';
-  }else if(r.status===200 && target.id!=='app-entry'){
+  }else if(r.status===200 && target.format!=='gateway'){
    const declared=Number(r.headers.get('Content-Length')||0);if(declared>MAX_BYTES){await r.body?.cancel();return {id:target.id,status:'fail',httpStatus:r.status,detail:'response-too-large',durationMs:Date.now()-started};}
    const reader=r.body?.getReader(),decoder=new TextDecoder();let raw='',size=0;
    if(reader)try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw Error('response-too-large');}raw+=decoder.decode(part.value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
    if(target.format==='catalog'){try{const data=JSON.parse(raw);status=data.ok===true&&data.checkoutAvailable===true&&data.mode==='live'&&Array.isArray(data.plans)&&data.plans.length>0?'pass':'fail';detail='public-catalog-response';}catch{detail='invalid-catalog';}}
-   else{status=/<(?:!doctype\s+html|html)\b/i.test(raw)&&/CWS\s*Planning/i.test(raw)?'pass':'fail';detail=target.format==='gateway'?'public-entry-html-only':'public-website-html';}
+   else{status=/<(?:!doctype\s+html|html)\b/i.test(raw)&&/CWS\s*Planning/i.test(raw)?'pass':'fail';detail='public-website-html';}
   }else await r.body?.cancel();
   return {id:target.id,status,httpStatus:r.status,detail,durationMs:Math.max(0,Date.now()-started)};
  }catch{return {id:target.id,status:'fail',httpStatus:null,detail:'probe-failed',durationMs:Math.max(0,Date.now()-started)};}
@@ -41,7 +43,7 @@ export async function collectOperationsObservation(db,{fetcher=globalThis.fetch,
   const failures=await count(db,"SELECT (SELECT COUNT(*) FROM cws_billing_orders WHERE mode='live' AND (status='failed' OR fulfillment_status='review_required'))+(SELECT COUNT(*) FROM cws_billing_subscriptions WHERE mode='live' AND status IN('past_due','suspended')) AS n");
   const mail=await count(db,"SELECT (SELECT COUNT(*) FROM cws_service_mail WHERE status IN('failed','not_configured'))+(SELECT COUNT(*) FROM cws_billing_invoice_mail WHERE mode='live' AND status IN('failed','not_configured'))+(SELECT COUNT(*) FROM cws_invitations WHERE status='pending' AND delivery_status IN('failed','not_configured','uncertain'))+(SELECT COUNT(*) FROM cws_board_invitations WHERE status='pending' AND delivery_status IN('failed','not_configured','uncertain'))+(SELECT COUNT(*) FROM cws_revision_dispatch WHERE notify=1 AND mail_status IN('failed','not_configured'))+(SELECT COUNT(*) FROM cws_planboard_deliveries WHERE notify=1 AND mail_status IN('failed','not_configured','uncertain')) AS n");
   checks.push({id:'live-payment-attention',status:failures?'fail':'pass',count:failures},{id:'outgoing-mail-attention',status:mail?'fail':'pass',count:mail});
-  for(const [kind,days]of [['backup',7],['restore',90]]){const row=await db.prepare("SELECT checked_at,outcome FROM cws_platform_evidence WHERE kind=? ORDER BY checked_at DESC,recorded_at DESC,id DESC LIMIT 1").bind(kind).first();checks.push({id:kind+'-evidence',status:!row?'unknown':row.outcome!=='pass'||now-Date.parse(row.checked_at)>days*86400000?'fail':'pass',lastCheckedAt:row?.checked_at||null,reviewIntervalDays:days});}
+  for(const [kind,days]of [['backup',7],['restore',90]]){const row=await db.prepare("SELECT checked_at,outcome FROM cws_platform_evidence WHERE kind=? AND (kind<>'restore' OR json_extract(summary_json,'$.restoreScope')='isolated-full-database' OR (outcome<>'pass' AND json_extract(summary_json,'$.restoreScope') IS NULL)) ORDER BY checked_at DESC,recorded_at DESC,id DESC LIMIT 1").bind(kind).first();checks.push({id:kind+'-evidence',status:!row?'unknown':row.outcome!=='pass'||now-Date.parse(row.checked_at)>days*86400000?'fail':'pass',lastCheckedAt:row?.checked_at||null,reviewIntervalDays:days});}
  }
  const failed=checks.filter(c=>c.status==='fail').length,unknown=checks.filter(c=>c.status==='unknown').length;
  return {version:1,assurance:'automated-bounded-observation',checkedAt,outcome:failed?'fail':unknown?'unknown':'pass',checks:checks.length,failed,unknown,observations:checks,providerMeasurements,scope:['database-schema','d1-database-size-when-supplied','fixed-public-http','payment-and-mail-attention-counts','backup-and-restore-report-freshness'],excluded:['authenticated-app-behavior','payment-completion','recipient-inbox-delivery','backup-content-verification','provider-costs'],productionBusinessWrites:0};

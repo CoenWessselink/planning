@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import { internalCompanyStorage } from '../helpers/internal-company.mjs';
@@ -139,6 +140,7 @@ test('clean module URL matching rejects lookalike paths and wrong shared view qu
     const url=new URL(response.url());
     return response.request().method()==='PUT'&&url.pathname==='/api/preferences'&&url.searchParams.get('screen')==='dayplanning';
   });
+  await openPlanboardMore(frame);
   await frame.locator('button[data-scale="day"]').click();
   expect((await savedPreference).ok()).toBe(true);
   await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="day"]')).toBeVisible();

@@ -1,0 +1,61 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
+import {test,expect} from '@playwright/test';
+import {handoffPlanning} from '../helpers/activity-handoff-fixture.mjs';
+
+test('the four departments explicitly release and finish each task in order after the board blocks a premature start',async({page,context,request,baseURL})=>{
+ test.setTimeout(100000);
+ await page.setViewportSize({width:1600,height:1100});
+ const email='local-admin@cws.test',headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email};
+ const created=await request.post('/api/platform',{headers,data:{name:'Overdracht '+crypto.randomUUID(),ownerEmail:email,status:'active'}});
+ expect(created.status(),await created.text()).toBe(201);
+ const {id}= (await created.json()).company;
+ const scoped={...headers,'X-CWS-Company':id,Cookie:'cws_company='+id};
+ const read=()=>request.get('/api/state?payload=raw-state',{headers:scoped});
+ const stored=async()=> (await (await read()).json()).planningAssignments;
+ const state=handoffPlanning();
+ state.resources.byId.JAN.planningCertificates=[{name:'Lasbevoegdheid',validUntil:'2026-12-07'}];
+ const seeded=await request.put('/api/state',{headers:scoped,data:{state,baseVersion:Number((await read()).headers()['x-cws-version'])}});
+ expect(seeded.ok(),await seeded.text()).toBe(true);
+ expect((await context.request.post('/api/companies',{headers,data:{action:'select',companyId:id}})).ok()).toBe(true);
+ await page.goto('/index.html?app=capaciteit-dagplanning&lang=nl');
+ const frame=page.frameLocator('#appFrame'),drawer=frame.getByTestId('dp-assignment-dialog');
+ await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+ const edit=async id=>{
+  await frame.locator('.dp-block[data-assignment-id="'+id+'"]').last().dblclick({timeout:6000});
+  await expect(drawer).toBeVisible();
+ };
+ await edit('PR');
+ await drawer.locator('[name=releaseStatus]').selectOption('released');
+ await drawer.getByTestId('dp-save').click();
+ await expect(drawer.getByTestId('dp-dialog-errors')).toContainText('voorgangers');
+ expect((await stored()).find(r=>r.id==='PR').releaseStatus).toBe('concept');
+ await drawer.getByRole('button',{name:'Sluiten',exact:true}).click();
+ for(const {id,details} of state.planningAssignments){
+  await edit(id);
+  await expect(drawer.locator('[name=detail_nextDepartmentId]')).toHaveValue(details.workflow.nextDepartmentId);
+  if(id!=='PR')await drawer.locator('[name=r-status]').selectOption('ready');
+  await drawer.locator('[name=releaseStatus]').selectOption('released');
+  await drawer.locator('[name=status]').selectOption('gereed');
+  await drawer.getByTestId('dp-save').click();
+  await expect(drawer).toHaveCount(0,{timeout:6000});
+  await expect.poll(async()=> (await stored()).find(r=>r.id===id)).toMatchObject({status:'gereed',releaseStatus:'released',details:{dependencyIds:details.dependencyIds}});
+ }
+ await page.reload();
+ await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+ expect((await stored()).filter(r=>r.status==='gereed')).toHaveLength(4);
+ await frame.locator('[data-dp=layout]').selectOption('monitor');
+ const signals=frame.locator('[data-r02-signal=handoff]');
+ await expect(signals).toHaveCount(3);
+ await openPlanboardMore(frame);
+ await frame.locator('[data-department=MON]').click();
+ await expect(frame.locator('[data-r02-kpi=total]')).toHaveText('1');
+ await expect(signals).toHaveCount(1);
+ await expect(signals).toContainText('Coating aanbrengen');
+ await expect(signals).toContainText('Montage');
+ await frame.locator('[data-r02-action=monitor-refresh]').click();
+ await expect(frame.locator('.r02-monitor-status')).toContainText('Opgeslagen bedrijfsplanning');
+ await expect(signals).toHaveCount(1);
+ await signals.locator('button').click();
+ await expect(drawer.locator('[name=title]')).toHaveValue('Coating aanbrengen');
+ await expect(drawer.getByTestId('dp-save')).toHaveCount(0);
+});

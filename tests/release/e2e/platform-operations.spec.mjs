@@ -19,3 +19,17 @@ test('owner can review actual operations, read handbook and record a bounded rep
 for(const lang of ['en','de'])test(`operations and owner guide have authored ${lang} labels`,async({page})=>{
  await page.goto('/beheer/?tab=platform&lang='+lang);await expect(page.getByRole('heading',{name:lang==='en'?'Technical checks':'Technische Prüfungen',exact:true})).toBeVisible();await page.getByRole('button',{name:lang==='en'?'Owner handbook':'Betreiberhandbuch',exact:true}).click();await expect(page.locator('#portalDialog')).toContainText(lang==='en'?'Quarterly':'Vierteljährlich');
 });
+
+test('owner sees full and selective restore evidence separately across reload',async({page,baseURL})=>{
+ const response=await page.request.post('/api/platform-operations',{headers:{Origin:baseURL},data:{
+   id:crypto.randomUUID(),kind:'restore',outcome:'fail',checkedAt:new Date().toISOString(),reportName:'selective.json',reportSha256:'e'.repeat(64),reason:'Isolated company test',confirmed:true,
+   summary:{checks:1,failed:1,restoreScope:'selected-company',productionWrites:0,externalRequests:0}
+ }});
+ expect(response.status(),await response.text()).toBe(201);
+ await page.goto('/beheer/?tab=platform&lang=nl');await page.reload();
+ await expect(page.locator('[data-operation-check=companyRestore]')).toContainText('Mislukt');
+ await expect(page.locator('[data-operation-check=restore]')).toContainText('Herstelproef volledige database');
+ await expect(page.locator('[data-operation-check=restore]')).not.toContainText('Mislukt');
+ await page.getByRole('button',{name:'Beheerhandleiding',exact:true}).click();
+ await expect(page.locator('#portalDialog')).toContainText('90 dagen');
+});

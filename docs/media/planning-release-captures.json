@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "863ee6e580ecf29e3e500e44735bc363f125821c",
+  "sourceCommit": "explicit-source-package",
   "sourceWorkingTreeDirty": null,
   "servedSource": {
-    "index.html": "dbf0a76a5e56dcfb76b2f2f04b43747c84eced9cba330926c3fc8576fa0d3e1e",
-    "js/core/dayplanning_board.js": "6b92b3ddc964bfadc0c5e379f4da16b9b34c5ae456ae09c2646ebbbd97f3690d",
-    "layers/laag4_gantt.html": "4a5a487da93d18f060a4d0ad9d1717b9ed05822298fc4a1049c7c8ee60b74cfb",
+    "index.html": "83632b9a75f625425f84c6dd515b2ad9520fa7488b8f5b2f85b4c57cd11c8199",
+    "js/core/dayplanning_board.js": "266167c642125bcb3a6dcc44b4e58871d8ec8acff48aa8239d74b353eed724da",
+    "layers/laag4_gantt.html": "5e4e5cbf18be95bcc611d4a4adf15fb5610096dee70bdb56bf84d070c330a708",
     "js/core/planning-progress-summary.js": "8f85f0fa206118cb786f023c98d74a4330ef5c98492882d33c720b5292503a10",
     "js/core/planboard-viewport.js": "81e25a0e635ede13b7988f0c93ee59be0498232927af770995755ec7f4eec868",
-    "layers/laag14_afdelingsplanning.html": "159e07a048e85bffec83d63f9279b85b3b80e108dd98af929cad1ac7361ec04c"
+    "layers/laag14_afdelingsplanning.html": "d7e2a6728a4f5140fdb0d1c421743463f5cdf7342baa910732a32f29d81b960f"
   },
   "captureScriptSha256": "c9d9c411baa4edcab111be119c7e0c0b2f66818f08346583c85467eac7eba19a",
   "fictionalFixtures": [
@@ -21,7 +21,7 @@
     "smallResize": "Lanczos, 840×400",
     "smallQuality": 85
   },
-  "capturedAt": "2026-12-19T08:05:03.394Z",
+  "capturedAt": "2026-12-19T11:44:39.782Z",
   "origin": "isolated localhost only",
   "rows": [
     {
@@ -114,64 +114,64 @@
   ],
   "assets": {
     "planning-planbord-nl.png": {
-      "bytes": 150317,
-      "sha256": "1238846f4f7d53dd9ec7eb0b88ed4d0253fc378a7d982d1ed2df432de07b549a"
+      "bytes": 143874,
+      "sha256": "b1c1de405595dc255e564b39ee7346f436abcedb8ff375fcbfa1f89cace4f49a"
     },
     "planning-gantt-mobile-nl.png": {
-      "bytes": 50497,
-      "sha256": "45d9dda16f18b98be193dbfc1d8ceb0f9479fd3e9639d0ddeedd74b0bd0ff7ea"
+      "bytes": 50444,
+      "sha256": "4cc73ab7022ecb55cb00ae73aa4588fac749305025ac23536fb03258f3882454"
     },
     "planning-gantt-nl.png": {
-      "bytes": 130898,
-      "sha256": "2ade9b368807f2ff1eb73c1b1455708aa177e0b8b47ac907f9babe1a5e7377a4"
+      "bytes": 130812,
+      "sha256": "b4a132bfe7de12de60a786ea0186e003572716669e7f33002672641abe84ad1e"
     },
     "planning-gantt-nl.webp": {
-      "bytes": 58114,
-      "sha256": "edcde22dd4499d17a1b68fdc41d55263bb4055932be45927d7a6e161d292af13"
+      "bytes": 58116,
+      "sha256": "acac5a38ac4c0b67d9e9f82cdf2d7595bd273e4e9b23c236c40d258e6e480cf1"
     },
     "planning-gantt-nl-840.webp": {
-      "bytes": 29416,
-      "sha256": "0847766848e5e8f41db2de403ef06f704818dd8c8393f498a27426f6512f2064"
+      "bytes": 29566,
+      "sha256": "f400527c4d83c9c761f531400be01ff0655f90c0a1a8f2f1a16db6bbd0693f53"
     },
     "planning-planbord-en.png": {
-      "bytes": 148783,
-      "sha256": "f02831d6dae112be156062a1117876ddc36da33516b971ee37e5dfd7e51dd6da"
+      "bytes": 143503,
+      "sha256": "7fb237e07b639cf086c4ac37f3a6de99942aae2e958c92f6e2f1eedc87fde5f9"
     },
     "planning-gantt-mobile-en.png": {
-      "bytes": 50452,
-      "sha256": "13b926f5ea7e9649822f6d6e495519514ff2136dacd1d076b2654d5730b9169b"
+      "bytes": 50407,
+      "sha256": "cab01cc2920c287550da1a2b4ada8c3a85c76e6ee471a377cf30be26b784850e"
     },
     "planning-gantt-en.png": {
-      "bytes": 129305,
-      "sha256": "a92ecc9c16f0e821be216b5ecefc9242746a4549a8fe6dd602273c3506563b36"
+      "bytes": 129361,
+      "sha256": "bfb606b9427eb0679aa9119c3fdf3d26234f09a6f40864672ff4df5eba12dcfe"
     },
     "planning-gantt-en.webp": {
-      "bytes": 56434,
-      "sha256": "709dc20d8172d356503ea96f42c6c74212f40316d61070d421e727ce099c6f26"
+      "bytes": 56452,
+      "sha256": "b51ee2a522f18685e3465fe86c5aa7ec2c015a6e5f87211f5cf94c9fd13dc5c4"
     },
     "planning-gantt-en-840.webp": {
-      "bytes": 29010,
-      "sha256": "2ac19a0dfcc96d2670c4f2d835637991a05e9a02857aa4319b142b3fa30c20cf"
+      "bytes": 29104,
+      "sha256": "e49db715210699f643fcc57c57029216c4b68d4aa469316ef387e0154ea41987"
     },
     "planning-planbord-de.png": {
-      "bytes": 150250,
-      "sha256": "73fa070574df5ced6936e64fca0a6e539744cc4d1ec975586b308f5bc28a8b1e"
+      "bytes": 146613,
+      "sha256": "738dbb0762d97c523c25f9f31528e04ac228f04227357f684a6917f49b168630"
     },
     "planning-gantt-mobile-de.png": {
-      "bytes": 52843,
-      "sha256": "2a49d2b2a97b6f48ca433d445ae8c3cf0be97678ebf3c41b3fb61d0d1296273c"
+      "bytes": 52883,
+      "sha256": "ee05f76e21681f2784ed2cdd70ee07f479e063c97eca5c2fcee9f26f3dd682bc"
     },
     "planning-gantt-de.png": {
-      "bytes": 137670,
-      "sha256": "be184105c37d2d18858c972a4a2b76300c9281e0739cbfb0b69ca08741925f4c"
+      "bytes": 137702,
+      "sha256": "692a130470801bc9de5f443f65a259cea2221ae875b074cc7c7a03afc46ba5c5"
     },
     "planning-gantt-de.webp": {
-      "bytes": 61176,
-      "sha256": "c31ad4145becafdcc7c21adb2cbace71cff2221adbf7c45b2a087433413df9ea"
+      "bytes": 61250,
+      "sha256": "715897d520abef81fe6078acc2e382c5408f51341ff7fc25f335356b057beee5"
     },
     "planning-gantt-de-840.webp": {
-      "bytes": 31324,
-      "sha256": "9e9434eac6f85ccccf7a653a2930b8bc7776c5df05f2af76814e2f31a4ce605a"
+      "bytes": 31290,
+      "sha256": "fc9e65395f2ed006f06ac621b98cf44e1c75576a54ad263c6272f4178a61b586"
     }
   }
 }

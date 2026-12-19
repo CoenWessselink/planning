@@ -113,7 +113,7 @@ const welcomeCopy = Object.freeze({
   },
 });
 
-export async function sendWelcomeEmail(env, { recipient, company, url, paid=false, selectedLanguage='en' }) {
+export async function sendWelcomeEmail(env, { recipient, company, url, paid=false }) {
   const config = configuration(env);
   if (!config) return { status: 'not_configured', id: null };
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,80}$/.test(company.id)) return failed();
@@ -128,8 +128,8 @@ export async function sendWelcomeEmail(env, { recipient, company, url, paid=fals
       : config.from.raw,
     to: [recipient],
     ...planningMessage(...(paid ? [
-      'CWS Planning — '+({nl:'Betaling ontvangen',en:'Payment received',de:'Zahlung eingegangen'}[selectedLanguage]||'Payment received'),
-      [{nl:'Uw betaling is ontvangen. De factuur gaat naar het factuuradres. Log in met het onderstaande adres om uw bedrijf in te stellen.',en:'We received your payment. Your invoice goes to the billing address. Sign in with the address below to set up your company.',de:'Ihre Zahlung ist eingegangen. Die Rechnung geht an die Rechnungsadresse. Melden Sie sich mit der folgenden Adresse an, um Ihr Unternehmen einzurichten.'}[selectedLanguage],recipient,copy.open+': '+url]
+      'CWS Planning — Payment received',
+      ['We received your payment. Your invoice goes to the billing address. Sign in with the address below to set up your company.',recipient,copy.open+': '+url]
     ] : [copy.subject(name),[intro,trial || copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]])),
   });
 }
@@ -283,11 +283,17 @@ export async function sendBoardInvitationEmail(env, invite, company, url) {
   const config=configuration(env);if(!config)return {status:'not_configured',id:null};
   const recipient=String(invite.email||'').trim().toLowerCase();
   if(!EMAIL_PATTERN.test(recipient)||recipient.length>254||!/^[a-zA-Z0-9_-]{1,100}$/.test(String(invite.id||'')))return failed();
-  const lang=['nl','en','de'].includes(invite.language)?invite.language:'nl';
-  const copy={nl:['Uitnodiging voor planbord','U bent uitgenodigd voor dit specifieke planbord. Dit verleent geen extra bedrijfstoegang of projectrechten.','Rol','Link geldig tot','Bordtoegang geldig tot','Log in met','Uitnodiging openen'],en:['Planboard invitation','You are invited to this specific board. This grants no additional company or project access.','Role','Invitation link expires','Board access expires','Sign in with','Open invitation'],de:['Einladung zur Plantafel','Sie sind zu dieser bestimmten Plantafel eingeladen. Dies gewährt keinen zusätzlichen Unternehmens- oder Projektzugriff.','Rolle','Einladungslink gültig bis','Plantafelzugriff gültig bis','Anmelden mit','Einladung öffnen']}[lang];
-  const roles={viewer:{nl:'Alleen bekijken',en:'View only',de:'Nur ansehen'},planner:{nl:'Planner binnen bestaande bedrijfsrechten',en:'Planner within existing company rights',de:'Planer innerhalb bestehender Unternehmensrechte'},admin:{nl:'Bordbeheerder binnen bestaande bedrijfsrechten',en:'Board administrator within existing company rights',de:'Plantafeladministrator innerhalb bestehender Unternehmensrechte'}};
+  // Generated mail is English. The destination keeps the chosen board language.
+  const roles={viewer:'View only',planner:'Planner within existing company rights',admin:'Board administrator within existing company rights'};
   return deliverMessage(config,recipient,`cws-board-invitation-${invite.id}`,{
     from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?(config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
-    to:[recipient],...planningMessage(copy[0]+' · '+invite.boardName,[String(invite.personalMessage||''),copy[1],String(invite.boardName||'')+' · '+String(company.name||''),copy[2]+': '+roles[invite.role]?.[lang],expiry(copy[3],invite.expiresAt),expiry(copy[4],invite.accessExpiresAt),copy[5]+': '+recipient,copy[6]+': '+customerMailUrl(url)])
+    to:[recipient],...planningMessage('Planboard invitation · '+invite.boardName,[
+      String(invite.personalMessage||''),
+      'You are invited to this specific board. This grants no additional company or project access.',
+      String(invite.boardName||'')+' · '+String(company.name||''),
+      'Role: '+roles[invite.role],expiry('Invitation link expires',invite.expiresAt),
+      expiry('Board access expires',invite.accessExpiresAt),'Sign in with: '+recipient,
+      'Open invitation: '+customerMailUrl(url)
+    ])
   },{preserveUncertainty:true});
 }

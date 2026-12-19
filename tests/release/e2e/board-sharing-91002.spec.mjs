@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {existsSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {test, expect} from '@playwright/test';
@@ -60,6 +61,7 @@ test('een beheerder deelt één vrij bord met een projectgast en kan de leesrech
     await board('intern','Intern overleg','Interne bedrijfsinformatie');
     await page.goto('/index.html?app=capaciteit-dagplanning');
     const day=page.frameLocator('#appFrame');
+    await openPlanboardMore(day);
     await day.getByRole('button',{name:'Bedrijfsplanborden',exact:true}).click();
     const editor=day.getByRole('dialog',{name:'Bedrijfsplanborden'});
     await editor.getByRole('combobox',{name:'Planbord',exact:true}).selectOption('montage');

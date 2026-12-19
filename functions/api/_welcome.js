@@ -22,8 +22,12 @@ export async function deliverCompanyWelcome(db, env, companyId, ownerEmail, requ
     const origin = new URL(env.CWS_APP_URL || new URL(request.url).origin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) return result('not_configured');
     const lang = language(welcome.language);
+    // A trial has already been provisioned. The purchase-only start flag can
+    // otherwise send the sole administrator to checkout from a welcome email.
+    const entry = company.trial_enabled
+      ? {tab:'overzicht',expectedCompany:companyId,lang} : {start:'1',lang};
     const url = welcome.paid ? companySetupUrl(env.CWS_PUBLIC_URL,companyId,lang)
-      : new URL('/beheer/?' + new URLSearchParams({start:'1',lang}),origin.origin).href;
+      : new URL('/beheer/?' + new URLSearchParams(entry),origin.origin).href;
     const claimId = crypto.randomUUID();
     const claim = await db.prepare(`UPDATE cws_companies SET settings_json=json_set(settings_json,
       '$._welcomeEmail.status','sending','$._welcomeEmail.claimId',?,'$._welcomeEmail.attemptedAt',?)

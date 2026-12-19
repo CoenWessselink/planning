@@ -315,7 +315,19 @@
     const overload=document.createElement('section');overload.className='dp-form-section';overload.dataset.overbookingConfirmation='';overload.hidden=true;
     overload.innerHTML='<h3>'+esc(t('Bewuste overboeking'))+'</h3><p>'+esc(t('Controleer de conflicten en leg vast waarom deze inzet toch wordt gepland. Roosterblokkades en ontbrekende rechten blijven blokkeren.'))+'</p>'+field('Reden voor overboeking','<textarea name="overbookingReason" maxlength="500" rows="2"></textarea>');
     if(!readonly)form.append(overload);
-    if(original.overbooking){const notice=document.createElement('p');notice.className='dp-warning-text';notice.dataset.overbookingWarning='';notice.textContent=[t('Bewuste overboeking'),original.overbooking.actor,new Date(original.overbooking.at).toLocaleString(L.locale()),original.overbooking.reason].join(' · ');form.prepend(notice);}
+    const acknowledgement=original.overbooking;
+    const notice=acknowledgement ? document.createElement('p') : null;
+    if(notice)form.prepend(notice);
+    function showAcknowledgement(check){
+      if(!notice)return;
+      const active=check.warnings.some(issue=>issue.itemId===original.id && issue.overridden &&
+        issue.acknowledgedBy===acknowledgement.actor && issue.acknowledgedAt===acknowledgement.at);
+      notice.className=active?'dp-warning-text':'dp-muted';
+      notice.toggleAttribute('data-overbooking-warning',active);
+      notice.toggleAttribute('data-overbooking-history',!active);
+      notice.textContent=[active?t('Bewuste overboeking'):t('Eerdere overboeking'),acknowledgement.actor,
+        new Date(acknowledgement.at).toLocaleString(L.locale()),acknowledgement.reason].join(' · ');
+    }
     const needs=document.createElement('section');needs.className='dp-form-section';needs.dataset.resourceNeeds='';needs.innerHTML='<h3>'+esc(t('Benodigde middelen'))+'</h3><p class="dp-muted">'+esc(t('Een behoefte reserveert geen middel. Zonder apart tijdvak geldt het tijdvak van dit werkpakket.'))+'</p><div data-resource-needs-list></div>'+(!readonly?'<button type="button" class="dp-button" data-add-resource-need>'+esc(t('Middelbehoefte toevoegen'))+'</button>':'');$('[data-picker="people"]',form).closest('section').before(needs);
     function addResourceNeed(value={}){const host=$('[data-resource-needs-list]',needs),line=document.createElement('div');line.className='dp-form-grid';line.dataset.resourceNeed=value.id||uid('need');const catalogue=M().resources(state()).filter(row=>row.type!=='employee'&&(row.active!==false||row.id===value.resourceId)),types=[...new Set(['machine','equipment','tool','vehicle','workspace',...catalogue.map(row=>row.customType?'custom:'+row.customType:row.type)])];
       line.innerHTML=field('Soort middel',select('needType',types.map(type=>[type,type.startsWith('custom:')?type.slice(7):typeLabel({type})]),value.type||'machine',readonly?'disabled':''))+field('Gevraagd middel',select('needResource',[['',t('Elk passend middel')],...catalogue.map(row=>[row.id,row.name])],value.resourceId||'',readonly?'disabled':''))+field('Benodigd aantal',input('needQuantity',value.quantity??1,'number','min="0.01" max="1000000000" step="any" '+(readonly?'readonly':'')))+field('Eenheid',input('needUnit',value.unit||'','text','maxlength="40" '+(readonly?'readonly':'')))+field('Van',input('needFrom',value.startTime||'','time',readonly?'readonly':''))+field('Tot',input('needTo',value.endTime||'','time',readonly?'readonly':''))+(!readonly?'<button type="button" class="dp-button" data-remove-resource-need>'+esc(t('Verwijderen'))+'</button>':'');
@@ -433,6 +445,7 @@
         const current=collect(),series=seriesChange(current),rows=series?series.items:shiftRows(current), metrics=M().metrics(state(),rows);
         if(series){const selected=series.removeIds.length?series.removeIds.map(getAssignment):series.items;const list=$('[data-series-scope-preview]',form);list.textContent=selected.map(row=>[row.title,row.date,row.startTime+'–'+row.endTime].join(' · ')).join('\n')+(series.skipped.length?'\n'+t('Behouden inzetten')+': '+series.skipped.map(row=>row.id+' ('+t(({history:'Historie',protected:'Beschermd werk',exception:'Uitzondering'})[row.reason]||row.reason)+')').join(', '):'');}
         const check=M().validate(state(),rows,{replacingIds:[original.id]});
+        showAcknowledgement(check);
         const soft=check.errors.length>0&&check.errors.every(issue=>M().SOFT_OVERBOOKING_CODES?.includes(issue.code))&&!series?.removeIds?.length;
         overload.hidden=readonly||!soft;if(acknowledgmentButton)acknowledgmentButton.hidden=readonly||!soft;
         const release=M().validate(state(),rows.map(row=>({...row,releaseStatus:'released'})),{replacingIds:[original.id]});

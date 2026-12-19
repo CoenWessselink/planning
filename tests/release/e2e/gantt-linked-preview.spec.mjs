@@ -27,6 +27,10 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   // The initial demo render and Undo can replace the visible bar before
   // Playwright measures it. Wait for the new target before moving the mouse.
   async function measure(target) {
+    // At some font sizes the last bar has a bounding box below the visible
+    // timeline, under the footer. Scroll just as a user would before dragging.
+    await target.evaluate(node => node.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+    await target.hover({trial:true});
     let box;
     await expect.poll(async () => {
       box = await target.boundingBox();

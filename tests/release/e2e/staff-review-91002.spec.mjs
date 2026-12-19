@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -33,6 +34,7 @@ test('a planner submits a staff request, an administrator reviews it and the pla
     await otherPage.goto('/index.html?app=capaciteit-dagplanning');
     const plannerFrame=otherPage.frameLocator('#appFrame');
     const open=async frame=>{
+      await openPlanboardMore(frame);
       await frame.locator('[data-action=staff-requests]').click();
       const dlg=frame.getByTestId('dp-staff-requests');
       await dlg.locator('[data-staff-query]').fill('No such job');
@@ -65,6 +67,7 @@ test('a planner submits a staff request, an administrator reviews it and the pla
     await intake.getByRole('button',{name:'Vernieuwen',exact:true}).click();
     await expect(intake.getByRole('alert')).toContainText('gewijzigd');
     await Promise.all([otherPage.waitForEvent('domcontentloaded'),intake.getByRole('button',{name:'Planning opnieuw laden'}).click()]);
+    await openPlanboardMore(plannerFrame);
     await plannerFrame.locator('[data-action=staff-requests]').click();
     await intake.locator('[data-staff-item="N02"]').click();
     await expect(intake.locator('h3').first()).toContainText('Opnieuw indienen');

@@ -36,6 +36,16 @@ export function providerView(row){return row?{id:row.id,checkedAt:row.checked_at
 export async function latestProviderObservation(db){
  const rows=await db.prepare("WITH manual AS (SELECT * FROM cws_provider_observations WHERE actor_email<>'system:scheduled-monitor' ORDER BY checked_at DESC,recorded_at DESC,id DESC LIMIT 100), automatic AS (SELECT * FROM cws_provider_observations WHERE actor_email='system:scheduled-monitor' ORDER BY checked_at DESC,recorded_at DESC,id DESC LIMIT 1) SELECT * FROM (SELECT * FROM manual UNION ALL SELECT * FROM automatic) ORDER BY checked_at DESC,recorded_at DESC,id DESC").all();if(!rows.results?.length)return null;
  const reports=rows.results.map(providerView),seen=new Set(),services=[];
- for(const r of reports)for(const s of r.services){const key=s.service+':'+s.resource+':'+(s.measurementPeriod?s.measurementPeriod.start+'/'+s.measurementPeriod.end:'point')+(s.cost?':cost:'+s.cost.periodStart+'/'+s.cost.periodEnd:'');if(seen.has(key))continue;seen.add(key);services.push({...s,checkedAt:r.checkedAt,actorEmail:r.actorEmail,sourceKind:r.sourceKind,reportName:r.reportName,reportSha256:r.reportSha256});}
+ // The same service can have separate invoices, currency, scope and
+ // measurement sources. Collapse repeated observations only within a series.
+ for(const r of reports)for(const s of r.services){
+  const c=s.cost,m=s.measurementPeriod;
+  const key=JSON.stringify([s.service,s.resource,r.sourceKind,m?.start,m?.end,
+   Object.keys(s.metrics).sort(),c?.periodStart,c?.periodEnd,c?.scope,c?.currency,
+   c && r.sourceKind==='provider-invoice' ? r.reportSha256 : null]);
+  if(seen.has(key))continue;
+  seen.add(key);
+  services.push({...s,checkedAt:r.checkedAt,actorEmail:r.actorEmail,sourceKind:r.sourceKind,reportName:r.reportName,reportSha256:r.reportSha256});
+ }
  return {...reports[0],services,historyWindow:100};
 }

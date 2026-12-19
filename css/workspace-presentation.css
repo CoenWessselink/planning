@@ -19,3 +19,48 @@
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat
   }
 }
+
+/* Keep the actions outside the scrolling content when the keyboard is open. */
+@media screen {
+  html body.cws-r02-shell #appFrame[data-cws-keyboard-frame] {
+    position:fixed!important; inset:var(--cws-frame-top) 0 auto!important; z-index:2147483600!important;
+    width:100%!important; height:var(--cws-frame-height)!important;
+    min-height:0!important; max-height:var(--cws-frame-height)!important;
+    margin:0!important; background:var(--panel,#fff);
+  }
+  html[data-cws-keyboard] body :is(.modalback,.modal-backdrop,.cws-modal-overlay) {
+    inset:var(--cws-visible-top) 0 auto!important; padding:0!important;
+    height:var(--cws-visible-height)!important; max-height:var(--cws-visible-height)!important;
+    box-sizing:border-box!important;
+  }
+  html[data-cws-keyboard] body :is(dialog[open],.cws-expanded-dialog) {
+    position:fixed!important; inset:var(--cws-visible-top) 0 auto!important;
+    margin:0 auto!important; max-width:100%!important;
+  }
+  html[data-cws-keyboard] body :is(dialog[open],.modal,.cws-modal,.cws-expanded-dialog) {
+    min-height:0!important; max-height:var(--cws-visible-height)!important;
+    height:var(--cws-visible-height)!important; box-sizing:border-box!important;
+    overflow:auto!important; overscroll-behavior:contain;
+  }
+  html[data-cws-keyboard] body :is(.modal,.cws-modal,dialog) > :is(main,.modal-body,.cws-modal-body,.dp-dialog-body) {
+    flex:1 1 auto!important; min-height:0!important; max-height:none!important;
+    overflow:auto!important; overscroll-behavior:contain; scroll-padding:6px;
+  }
+  html[data-cws-keyboard] body :is(.modal,.cws-modal,dialog) > :is(.modal-head,.modal-foot,.np-footer,header,footer,.cws-modal-hdr,.cws-modal-ftr) {
+    flex:0 0 auto!important; padding:3px 6px!important; gap:5px!important;
+    min-height:0!important; flex-wrap:nowrap!important; align-items:center;
+  }
+  html[data-cws-keyboard] body :is(dialog,.modal,.cws-modal) :is(input,textarea,select){font-size:16px!important}
+  html[data-cws-keyboard] body :is(.modal-head,.modal-foot,.np-footer,dialog>footer,.cws-modal-ftr) button,
+  html[data-cws-keyboard] body :is(#modalBack,#npBackdrop) :is(#modalClose,#modalSave,#npSave,#npCancel) {
+    min-height:44px!important; min-width:44px; padding-inline:7px!important;
+  }
+  html[data-cws-keyboard] body .cws-smart-import > ol,
+  html[data-cws-keyboard] body #npBackdrop .np-footer>.smallmuted {display:none!important}
+  html[data-cws-keyboard] body :is(.modal,.cws-modal,dialog) > :is(header,.modal-head) :is(h2,b) {
+    min-width:0; font-size:14px!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  html[data-cws-keyboard] body :is(.modal,.cws-modal,dialog) textarea {
+    max-height:max(44px,calc(var(--cws-visible-height) - 128px))!important;
+  }
+}

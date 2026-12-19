@@ -76,3 +76,38 @@ test('rule and audit persist atomically and an audit failure cannot leave a hidd
  db.failBatchAt=1;assert.equal((await putRule(ctx(db,'/api/planning/activity-notifications',{method:'PUT',body:{...rule,active:false,version:1}}))).status,500);db.failBatchAt=null;
  const saved=await db.prepare('SELECT active,version FROM cws_activity_notification_rules WHERE id=?').bind(rule.id).first();assert.equal(saved.active,1);assert.equal(saved.version,1);
 });
+
+test('every configured event reaches the recipient once, even when a long note changes beyond the audit preview',async t=>{
+ const db=await setup(t),fields=['status','date','hours','employeeIds','resourceBookings','notes'];
+ const state=await read(db),row=state.planningAssignments.find(a=>a.id==='N01');
+ row.notes='a'.repeat(1600)+' voor';
+ assert.equal((await save(db,state,2)).status,200);
+ for(const field of fields){
+  const response=await putRule(ctx(db,'/api/planning/activity-notifications',{method:'PUT',body:{...rule,id:'rule-'+field,field}}));
+  assert.equal(response.status,200,await response.text());
+ }
+ const after=await read(db),updated=after.planningAssignments.find(a=>a.id==='N01');
+ Object.assign(updated,{status:'bezig',date:'2026-12-08',hours:2,employeeIds:['PIET'],requiredPeople:1,resourceBookings:[],notes:'a'.repeat(1600)+' na'});
+ const saved=await save(db,after,3);assert.equal(saved.status,200,await saved.text());
+ const messages=(await inbox(db)).messages;
+ assert.deepEqual(messages.map(m=>m.field).sort(),[...fields].sort());
+ assert.equal(messages.every(m=>m.assignmentId==='N01'&&m.channel==='in_app'),true);
+ assert.equal(JSON.stringify(messages).includes('a'.repeat(25)),false);
+ assert.equal((await save(db,await read(db),4)).status,200);
+ assert.deepEqual((await inbox(db)).messages,messages);
+});
+
+test('read-only participants cannot enumerate rule recipients and an exact disable works after access was withdrawn',async t=>{
+ const db=await setup(t),path='/api/planning/activity-notifications';
+ const set=body=>putRule(ctx(db,path,{method:'PUT',body}));
+ assert.equal((await set(rule)).status,200);
+ const reader=await jsonBody(await getNotifications(ctx(db,path+'?id=N01',{email:rule.recipients[0]})));
+ assert.deepEqual(reader.participants,[]);assert.deepEqual(reader.rules,[]);
+ const revoked=await putUser(ctx(db,'/api/users',{method:'PUT',body:{email:rule.recipients[0],displayName:'Reader',role:'viewer',active:false}}));
+ assert.equal(revoked.status,200,await revoked.text());
+ assert.equal((await set({...rule,active:false,version:1,field:'notes'})).status,403);
+ assert.equal((await set({...rule,active:false,version:1})).status,200);
+ assert.equal((await set({...rule,version:2})).status,403);
+ const result=await jsonBody(await getNotifications(ctx(db,path+'?id=N01')));
+ assert.equal(result.rules[0].active,false);assert.equal(result.rules[0].version,2);
+});

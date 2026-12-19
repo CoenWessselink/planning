@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -27,7 +28,16 @@ test('R05 desktop icons, original revision actions and mobile access',async ({pa
   page.on('pageerror',err=>errors.push(err.message));
   const {frame:f}=await open({page,context,request,baseURL});
   const more=f.locator('[data-action=more-r05]');
-  await expect(more).toBeHidden();
+  const secondary=f.locator('.dp-header [data-action=save-view]');
+  await expect(more).toBeVisible();
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  await expect(secondary).toBeHidden();
+  await expect(f.locator('.dp-header [data-action=print]')).toBeVisible();
+  await openPlanboardMore(f);
+  await expect(secondary).toBeVisible();
+  await more.press('Escape');
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  await expect(secondary).toBeHidden();
   await page.setViewportSize({width:390,height:844});
   await expect(more).toBeVisible();
   await expect(f.locator('[data-action=add-assignment]').first()).toBeVisible();

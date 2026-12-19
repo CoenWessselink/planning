@@ -10,7 +10,7 @@ import {loadWebsiteTranslations,translateAuthoredHTML} from '../../../website/i1
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
 const APP = 'https://planning-cop.pages.dev';
-const PRODUCT_IMAGE_VERSION = '?v=20261218-r04-final';
+const PRODUCT_IMAGE_VERSION = '?v=20261219-r10';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
 async function generated(t, {videoUploadDate = ''} = {}) {

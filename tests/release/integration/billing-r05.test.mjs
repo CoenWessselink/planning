@@ -1282,3 +1282,24 @@ test('public iDEAL retry recovers an existing payment after a rejected checkout 
   assert.equal(f.provider.calls.filter(c=>c.method==='POST'&&c.path==='/v2/payments').length,1);
   assert.equal((await f.db.prepare('SELECT status FROM cws_billing_orders').first()).status,'open');
 });
+
+test('production account checkout returns through CWS sign-in without exposing order details on the public URL',async t=>{
+  const f=await fixture(t);
+  f.env.CWS_PUBLIC_URL='https://www.cws-planning.com';
+  f.env.CWS_APP_URL='https://planning-cop.pages.dev';
+  const first=await f.begin({language:'de'});
+  assert.equal(first.response.status,200);
+  const payment=f.provider.payments.values().next().value;
+  const redirect=new URL(payment.redirectUrl);
+  assert.equal(redirect.origin+redirect.pathname+redirect.search,'https://www.cws-planning.com/inloggen/');
+  assert.ok(redirect.hash.startsWith('#cws-open?'));
+  const route=new URLSearchParams(redirect.hash.slice('#cws-open?'.length)).get('next');
+  assert.equal(route,'/betalen/status/?orderId='+first.data.orderId+'&company=company_a&lang=de');
+  const webhook=new URL(payment.webhookUrl);
+  assert.equal(webhook.origin+webhook.pathname,'https://www.cws-planning.com/api/billing/webhook');
+  assert.ok(webhook.searchParams.get('token'));
+  assert.ok(!payment.redirectUrl.includes(webhook.searchParams.get('token')));
+  const replay=await f.begin({language:'de'});
+  assert.equal(replay.data.orderId,first.data.orderId);
+  assert.equal(f.provider.payments.size,1);
+});

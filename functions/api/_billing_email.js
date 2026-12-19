@@ -33,7 +33,7 @@ function messageFor(row, env) {
     `${labels.company}: ${String(data.billing?.name || '')}`, `${labels.plan}: ${String(data.planName || 'CWS Planning')}`,
     data.accessFrom && data.accessUntil ? `${labels.period}: ${date(data.accessFrom)} – ${date(data.accessUntil)}` : '',
     `${labels.net}: ${money(row.amount_cents)}\n${labels.tax}: ${money(row.tax_cents)}\n${labels.total}: ${money(row.total_cents)}`,
-    setup?({nl:'Log in met dit e-mailadres om uw bedrijf in te stellen.',en:'Sign in with this email address to set up your company.',de:'Melden Sie sich mit dieser E-Mail-Adresse an, um Ihr Unternehmen einzurichten.'}[lang]):labels.access,
+    setup?'Sign in with this email address to set up your company.':labels.access,
     labels.questions, setup?'Open your company workspace: '+setup:`${labels.open}: ${customerMailUrl(url.href)}`].filter(Boolean).join('\n\n');
   const bytes = invoicePdf(row); let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 16384) binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));

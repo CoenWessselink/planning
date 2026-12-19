@@ -49,7 +49,9 @@ for (const [lang, width, label] of cases) {
     expect(await page.evaluate(() => CWSCompany.get().companyId)).toBe(company.id);
     await page.goto('/beheer/?trial=1&lang=' + lang);
     await expect(page).toHaveURL(/\/app\//);
-    await page.goto('/beheer/?tab=overzicht&lang=' + lang);
+    // Reopen the trial welcome destination as a sole administrator.
+    await page.goto('/beheer/?'+new URLSearchParams({tab:'overzicht',expectedCompany:company.id,lang}));
+    await expect(page.locator('#companyLabel')).toHaveText(company.name);
     await expect(page.locator('.stats .stat').last().locator('strong')).toHaveText('4');
     expect(payments).toEqual([]);
     expect(errors).toEqual([]);

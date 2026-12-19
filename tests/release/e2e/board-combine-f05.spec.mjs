@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -29,6 +30,7 @@ async function runPlanners({browser,request,baseURL},run){
     const page=await context.newPage();
     await page.goto('/index.html?app=capaciteit-dagplanning');
     const frame=page.frameLocator('#appFrame');
+    await openPlanboardMore(frame);
     await frame.getByRole('button',{name:'Bedrijfsplanborden',exact:true}).click();
     const d=frame.getByRole('dialog',{name:'Bedrijfsplanborden'});
     const action=name=>d.locator('[data-act="'+name+'"]');

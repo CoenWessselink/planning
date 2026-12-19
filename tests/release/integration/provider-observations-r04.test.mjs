@@ -48,3 +48,23 @@ test('date precision leaves timestamp history and unknown costs unchanged',async
  const db=createMigratedDb();t.after(()=>db.close());const exact=body();exact.sourceKind='provider-invoice';exact.services=[{service:'Workers',resource:'timestamp-history',metrics:{},cost:{minorUnits:500,currency:'USD',scope:'account',periodStart:'2026-11-01T00:00:00Z',periodEnd:'2026-12-01T00:00:00Z'}}];const saved=await call(db,{value:exact});assert.equal(saved.status,201);assert.equal(Object.hasOwn(saved.observation.services[0].cost,'periodPrecision'),false);assert.equal(saved.observation.services[0].cost.periodStart,'2026-11-01T00:00:00.000Z');
  assert.equal((await call(db,{value:body()})).status,201);assert.equal((await call(db)).observation.services.find(s=>s.service==='D1').cost,null);
 });
+
+test('same provider resource retains limits, usage and distinct invoiced scopes and sources',async t=>{
+ const db=createMigratedDb();t.after(()=>db.close());
+ const providerRow=async(metrics,cost=null,hash='a')=>{
+   const value=body();value.services[0].metrics=metrics;value.services[0].cost=cost;
+   value.reportSha256=hash.repeat(64);if(cost)value.sourceKind='provider-invoice';
+   assert.equal((await call(db,{value})).status,201);
+ };
+ const invoice={minorUnits:500,currency:'USD',scope:'account',periodStart:'2026-12-11',periodEnd:'2027-01-10',periodPrecision:'date'};
+ await providerRow({storageBytes:42});await providerRow({storageLimitBytes:1000});
+ await providerRow({},invoice);await providerRow({},invoice);
+ await providerRow({},{...invoice,scope:'resource',minorUnits:0});
+ await providerRow({},{...invoice,currency:'EUR'});
+ await providerRow({},{...invoice,minorUnits:99},'b');
+ const services=(await call(db)).observation.services;
+ assert.equal(services.length,6);assert.ok(services.some(s=>s.metrics.storageLimitBytes===1000));
+ assert.ok(services.some(s=>s.metrics.storageBytes===42));
+ assert.equal(services.filter(s=>s.cost?.scope==='account').length,3);
+ assert.ok(services.some(s=>s.cost?.scope==='resource'&&s.cost.minorUnits===0));
+});

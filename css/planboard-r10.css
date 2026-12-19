@@ -1,0 +1,107 @@
+/* Compact Planbord navigation. Extra time scales and management commands share a disclosure. */
+.dp-board .dp-header.dp-r10 {padding:6px 9px;border:1px solid var(--dp-border);border-radius:8px;background:#fff;margin:0 0 5px}
+.dp-board[data-dp-theme=dark] .dp-header.dp-r10 {background:var(--dp-bg)}
+.dp-board .dp-r10 .dp-toolbar {gap:5px;margin:0;padding:3px 0;align-items:center}
+.dp-board .dp-r10 .dp-subnav {padding-bottom:6px;margin-bottom:3px}
+.dp-board .dp-r10 [data-action=more-r05] {display:inline-flex!important;align-items:center}
+.dp-r10 [data-action=more-r05][aria-expanded=true] span {transform:rotate(180deg)}
+.dp-r10 .dp-mode,.dp-r10 .dp-periods,.dp-r10 .dp-lenses {display:inline-flex;align-items:center;gap:2px!important;flex-wrap:wrap}
+.dp-r10 .dp-mode,.dp-r10 .dp-periods {padding:2px;background:#f0f5fb;border-radius:6px}
+.dp-r10 :is(.dp-mode,.dp-periods) .dp-btn {background:transparent;border-color:transparent;padding:4px 9px}
+.dp-r10 :is(.dp-mode,.dp-periods) .dp-btn[aria-pressed=true] {color:#1454a1;background:white;border-color:#cddced;box-shadow:0 1px 2px #122e4715;font-weight:700}
+.dp-r10 .dp-lenses .dp-btn[aria-pressed=true] {background:#1566d6;color:white;border-color:#145ac0;font-weight:650}
+.dp-board .dp-r10 .dp-primary-dates h2 {font-size:13px;margin:0 5px}
+.dp-r10 .dp-view-tools .dp-presentation-controls {margin-left:auto;flex-wrap:wrap;gap:7px}
+.dp-r10 .dp-select[data-dp=layout] {max-width:180px}
+.dp-r10 .dp-department-quick {max-width:145px}
+.dp-r10 .dp-axis-direction {font-size:11px;padding-left:4px;border-left:1px solid var(--dp-border);margin-left:3px}
+.dp-r10 .dp-more-tools {border-top:1px solid var(--dp-border);padding-top:4px;margin-top:3px}
+.dp-r10 .dp-more-tools .dp-departments {flex-wrap:wrap}
+.dp-board .dp-r10 .dp-toolbar .dp-search {width:clamp(140px,14vw,245px)}
+.dp-board .dp-r10 .dp-view-tools [data-action=mobile-presentation] {display:none}
+.dp-r10 .dp-toolbar > * {max-width:100%}
+.dp-board .dp-r10 .dp-btn,.dp-board .dp-r10 .dp-input,.dp-board .dp-r10 .dp-select {border-radius:5px}
+.dp-board .dp-selection-slot .dp-selection-hint {height:auto;min-height:0;padding:2px 6px 4px;color:var(--dp-muted)}
+@media screen and (min-width:768px) {
+  .dp-board .dp-header.dp-r10:not(.more-open) .dp-more-tools {display:none}
+  .dp-board .dp-header.dp-r10 :is(.dp-btn,.dp-input,.dp-select) {min-height:30px;font-size:12px;padding:4px 7px;line-height:1.35}
+  .dp-board .dp-header.dp-r10 .dp-periods .dp-btn {min-height:26px}
+  .dp-board .dp-r10 .dp-saved-actions .dp-select {max-width:180px}
+  .dp-board:has(.dp-lists-slot cws-resource-lists)>.dp-header.dp-r10 {min-height:0;flex:none;max-height:42dvh;overflow:auto}
+  .dp-board .dp-r10 .dp-admin-actions {align-items:center}
+  .dp-board .dp-groupbar {padding:3px 6px;min-height:32px;margin:0 0 4px;gap:5px}
+  .dp-board .dp-groupbar :is(.dp-select,.dp-btn){min-height:28px;padding-block:4px}
+  .dp-board .dp-groupbar .dp-group-chip {padding:3px 6px}
+  .dp-board .dp-header.dp-r10.more-open .dp-subnav {position:sticky;top:-6px;background:inherit;z-index:5}
+  .dp-board .dp-header.dp-r10.more-open {scroll-padding-top:42px}
+}
+@media screen and (min-width:768px) and (max-height:820px) {
+  .dp-board .dp-selection-slot .dp-selection-hint,.dp-board .dp-footer {display:none}
+  .dp-board .dp-header.dp-r10 {padding:3px 6px}
+  .dp-board .dp-header.dp-r10 .dp-toolbar {padding-block:2px;margin-block:0}
+  .dp-board .dp-r10 .dp-primary-dates h2 {font-size:12px}
+}
+@media screen and (max-width:767px) {
+  .dp-board .dp-header.dp-r10 {padding:3px 4px;max-width:100%}
+  .dp-board .dp-header.dp-r10 .dp-subnav,.dp-board .dp-r10 .dp-view-tools {display:flex;flex-wrap:wrap}
+  .dp-board .dp-r10 .dp-subnav [data-action=more-r05] {margin-left:auto}
+  .dp-board .dp-r10 .dp-view-tools .dp-presentation-controls {margin-left:0}
+  .dp-board .dp-r10 .dp-lenses .dp-btn {min-width:0;padding-inline:5px}
+  .dp-board .dp-r10 .dp-toolbar .dp-btn {white-space:normal}
+  .dp-board .dp-r10 .dp-more-tools .dp-toolbar {flex-wrap:wrap}
+  .dp-board .dp-r10 .dp-admin-actions .dp-departments {flex-wrap:nowrap;overflow-x:auto}
+  .dp-board .dp-r10:not(.more-open) :is(.dp-admin-actions,.dp-saved-actions,.dp-extra-actions,.dp-default-duration) {display:none!important}
+  .dp-board .dp-r10 .dp-view-tools .dp-axis-direction {display:none}
+  .dp-board .dp-r10 .dp-periods {flex-wrap:nowrap}
+  .dp-board .dp-r10 .dp-toolbar h2 {flex-basis:auto;white-space:normal}
+  .dp-board[data-time-axis=left]>.dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-dp=query] {display:none}
+  .dp-board[data-time-axis=left]>.dp-header.dp-r10:not(.more-open)>.dp-toolbar.dp-view-tools {display:flex!important}
+}
+@media screen and (max-width:700px) {
+  .dp-board[data-time-axis=top] .dp-r10 .dp-view-tools [data-action=mobile-presentation] {display:inline-flex}
+}
+@media screen and (max-width:767px){
+  .dp-board .dp-header.dp-r10 .dp-toolbar {display:flex;flex-wrap:wrap;gap:4px}
+  .dp-board .dp-header.dp-r10 .dp-toolbar .dp-btn {min-width:0;width:auto;flex:0 0 auto;white-space:normal;min-height:37px;line-height:1.3}
+  .dp-board .dp-header.dp-r10 .dp-toolbar .dp-input.dp-search {width:140px;min-width:120px;flex:1 0 135px}
+  .dp-board .dp-header.dp-r10 .dp-toolbar .dp-periods {width:auto;flex:0 0 auto}
+  .dp-board .dp-header.dp-r10 .dp-toolbar .dp-lenses {width:100%;display:flex;flex-wrap:wrap}
+  .dp-board .dp-header.dp-r10 .dp-toolbar .dp-lenses .dp-btn {flex:1 1 85px}
+  .dp-board .dp-header.dp-r10 .dp-toolbar.dp-view-tools .dp-zoom-controls {max-width:100%;flex-wrap:wrap}
+  .dp-board .dp-header.dp-r10:not(.more-open) .dp-more-tools {display:none!important}
+  .dp-board .dp-r10 .dp-subnav [data-action=more-r05] {order:-1}
+  .dp-board .dp-r10 .dp-subnav .dp-lenses {order:-2}
+  .dp-board .dp-r10 .dp-subnav .dp-mode {order:-1}
+  .dp-board .dp-r10.more-open .dp-more-tools {display:flex;flex-direction:column}
+  .dp-board .dp-r10.more-open .dp-more-tools .dp-admin-actions {order:-1}
+}
+/* The old six-column day picker may not constrain search, filters or the
+   period control. On short screens the header has its own scroll region. */
+@media screen and (max-width:767px){
+  #cpRoot .dp-r10 .dp-toolbar.dp-primary-dates {display:flex!important;flex-wrap:wrap;align-items:center}
+  #cpRoot .dp-r10 .dp-primary-dates [data-dp=date]{width:138px!important;flex:0 1 138px;min-width:125px}
+  #cpRoot .dp-r10 .dp-primary-dates [data-action=prev],#cpRoot .dp-r10 .dp-primary-dates [data-action=next]{width:34px!important}
+  #cpRoot .dp-r10 .dp-primary-dates .dp-department-quick {min-width:116px;flex:1 1 120px}
+  #cpRoot .dp-r10 .dp-primary-dates .dp-search {flex:1 1 144px!important;min-width:120px!important}
+  #cpRoot .dp-r10 .dp-primary-dates h2 {min-width:120px;flex:1 1 auto}
+  #cpRoot .dp-r10.more-open {display:flex;flex-direction:column}
+  #cpRoot .dp-r10.more-open .dp-subnav {order:-2}
+  #cpRoot .dp-r10.more-open .dp-more-tools {order:-1}
+}
+@media screen and (min-width:768px) and (max-height:820px) {
+  #cpRoot .dp-board:has(.dp-lists-slot cws-resource-lists)>.dp-header.dp-r10 {max-height:24dvh;overflow:auto;scrollbar-width:thin}
+  #cpRoot .dp-board:has(.dp-lists-slot cws-resource-lists)>.dp-header.dp-r10.more-open {max-height:29dvh}
+  #cpRoot .dp-board .dp-r10 .dp-toolbar {margin-block:0!important}
+  #cpRoot .dp-board .dp-groupbar {min-height:37px;flex-shrink:0}
+}
+@media screen and (min-width:900px){
+  #cpRoot .dp-board .dp-selection-slot {flex:0 0 36px;min-height:36px;margin-bottom:3px}
+  #cpRoot .dp-board .dp-selection-slot .dp-selection-hint {display:flex;align-items:center;height:36px}
+}
+@media screen and (max-width:767px){
+  #cpRoot .dp-board .dp-selection-slot:not(:has(.dp-selectionbar)) {display:none}
+  #cpRoot .dp-board .dp-selection-slot:has(.dp-selectionbar) {min-height:0}
+}
+@media screen and (max-width:760px) {
+  #cpRoot .dp-board[data-time-axis=left] .dp-header.dp-r10:not(.more-open) .dp-toolbar.dp-primary-dates{display:none!important}
+}

@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {readFile} from "node:fs/promises";
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -154,6 +155,7 @@ test('monitor CSV uses the refreshed state and ignores the invisible selection f
   await f.locator('[data-r02-action=monitor-refresh]').click();
   await expect(f.locator('.r02-monitor-work')).toContainText('Nieuwe maattest');
   const download=page.waitForEvent('download');
+  await openPlanboardMore(f);
   await f.locator('[data-action=export-csv]').click();
   const csv=await readFile(await (await download).path(),'utf8');
   expect(csv).toContain('Nieuwe maattest');
@@ -165,6 +167,7 @@ test('monitor CSV uses the refreshed state and ignores the invisible selection f
 test('heatmap pages, toggles weekends, and opens the exact workweek on the timeline',async({page,context,request,baseURL})=>{
   const {f,layout,assignments}=await setup({page,context,request,baseURL});
   await layout.selectOption('heatmap');
+  await openPlanboardMore(f);
   await f.locator('button[data-scale=week]').click();
   const cells=f.locator('[data-r02-action=heatmap-open][data-id=JAN]');
   await expect(cells).toHaveCount(16);
@@ -173,6 +176,7 @@ test('heatmap pages, toggles weekends, and opens the exact workweek on the timel
   await f.locator('[data-r02-action=heatmap-next]').click();
   await expect(cells.first()).toHaveAttribute('data-start','2027-01-07');
   await f.locator('[data-r02-action=heatmap-prev]').click();
+  await openPlanboardMore(f);
   await f.locator('[data-action=weekend]').click();
   await f.locator('[data-r02=heatmapScale]').selectOption('week');
   await expect(cells.first()).toHaveAttribute('data-start','2026-12-07');

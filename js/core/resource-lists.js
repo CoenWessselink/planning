@@ -2,6 +2,9 @@
 (() => {
   if(typeof customElements==="undefined" || customElements.get("cws-resource-lists"))return;
   const keys=["people","resources","machines","projects"];
+  const sourceKeys=["projects","people","teams","machines","resources","free"];
+  const iconTypes={projects:"project",people:"employee",teams:"team",machines:"machine",resources:"equipment",free:"work"};
+  const icon=key=>window.CWSPlanboardIcons?.object(iconTypes[key])||"";
   class ResourceLists extends HTMLElement {
     constructor(){
       super();
@@ -41,7 +44,52 @@
           [role=option] [data-actions]{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0}
           dialog button{min-height:44px}
         }
-      </style><details open><summary></summary><details class="settings"><summary></summary><div class="choices"></div></details><div class="deck"></div></details><dialog></dialog>`;
+        .sources{position:relative;--bar:34px;--blue:var(--dp-blue,#176be8)}
+        .sources>summary{box-sizing:border-box;width:max-content;height:var(--bar);line-height:var(--bar);padding:0 6px}
+        .tabs{position:absolute;inset:0 auto auto 6rem;right:12rem;height:var(--bar);display:flex;align-items:stretch;gap:3px;overflow-x:auto;scrollbar-width:thin}
+        .tabs button{flex:none;display:inline-flex;align-items:center;gap:5px;font:inherit;font-weight:500;cursor:pointer;border:none;border-bottom:2px solid transparent;background:transparent;color:inherit;padding:0 8px;white-space:nowrap}
+        .tabs svg,[role=option] svg{vertical-align:middle;flex-shrink:0;pointer-events:none}
+        .tabs button[aria-selected=true]{font-weight:700;color:#124c88;border-color:var(--blue);background:#e5f1ff}
+        .tabs button:focus-visible{outline-offset:-2px}
+        .sources>.settings summary{position:absolute;right:0;top:0;padding:0 6px;max-width:11.5rem;line-height:var(--bar);height:var(--bar);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+        .sources>.settings summary svg{display:none}.sources>.settings .choices{margin:0;padding:4px 6px}
+        .empty{color:inherit;margin:5px;font-size:.95em}
+        .sources .deck{height:9.5rem;min-height:6.5rem;max-height:45vh}
+        .sources section{border-radius:5px}
+        .sources .deck[data-focused]{min-height:4.3rem;max-height:32vh}
+        .sources .deck[data-focused]:not([style*="height"]){height:4.5rem}
+        .deck[data-focused] :is(section,.extra){width:100%!important;min-width:0;resize:none;flex:1;display:flex;flex-direction:row;align-items:stretch;gap:8px;padding:4px 6px;box-sizing:border-box;background:var(--dp-panel,white);border:1px solid var(--dp-border,#c9d6e0);border-radius:5px}
+        .deck[data-focused] strong{display:none}
+        .deck[data-focused] .filters{flex:0 0 min(13rem,35%);flex-direction:column;justify-content:center;min-width:0}
+        .deck[data-focused] .filters select{max-width:none}
+        .deck[data-focused] [role=listbox]{margin:0;display:flex;min-width:0;gap:5px;align-items:center;overscroll-behavior:contain;scrollbar-width:thin}
+        .deck[data-focused] [role=option]{position:relative;flex:none;width:auto;max-width:25rem;min-height:44px;background:#f5f9fe;border:1px solid var(--dp-border,#c9d6e0);border-radius:5px;padding:5px 35px 5px 31px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+        .deck[data-focused] [role=option] svg{position:absolute;top:50%;left:7px;transform:translateY(-50%);height:18px;width:18px;color:var(--blue)}
+        .deck:not([data-focused]) [role=option] svg{margin-right:5px}
+        .deck[data-focused] [data-actions]{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;min-width:26px;padding:0}
+        .deck[data-focused] small{overflow:hidden;text-overflow:ellipsis}
+        .deck[data-focused] [role=option][aria-selected=true]{background:#dfedff}
+        :host([data-dp-dark]) .tabs button[aria-selected=true],:host([data-dp-dark]) .deck[data-focused] [role=option][aria-selected=true]{background:var(--dp-active);color:var(--dp-ink)}
+        :host([data-dp-dark]) .deck[data-focused] [role=option]{background:var(--dp-panel);color:var(--dp-ink)}
+        @media(max-height:740px){.sources .deck{height:7rem}.sources{--bar:30px}}
+        @media(max-height:540px){.sources .deck{height:6.5rem}.sources .deck[data-focused]{min-height:4.25rem}}
+        @media(max-width:1050px){.tabs{right:3.2rem}.sources>.settings summary{width:3rem;display:grid;place-items:center;box-sizing:border-box}.sources>.settings summary svg+span{display:none}.sources>.settings summary svg{display:inline-block}.tabs button{padding:0 6px}}
+        @media(max-width:899px){
+          .sources .deck{height:9rem}
+          .sources .deck[data-focused]{min-height:6rem;max-height:36vh}
+          .deck[data-focused] :is(section,.extra){flex-direction:column;gap:4px;padding:4px}
+          .deck[data-focused] .filters{flex:auto;flex-direction:row;flex-shrink:0;max-height:32px}
+          .deck[data-focused] .filters select{max-width:44%}
+          .deck[data-focused] [role=option]{max-width:85vw}
+          .tabs{left:5rem}
+          .tabs button{padding:0 8px}
+        }
+        @media(pointer:coarse){
+          .sources{--bar:44px}
+          .deck[data-focused] [data-actions]{min-width:44px}
+          .deck[data-focused] [role=option]{padding-right:46px;min-height:46px}
+        }
+      </style><details open><summary></summary><div class="tabs" role="tablist" hidden></div><details class="settings"><summary></summary><div class="choices"></div></details><div class="deck" id="source-panel"></div></details><dialog></dialog>`;
       this.menu=this.shadowRoot.querySelector("dialog");
       this.menu.onclick=e=>{if(e.target===this.menu)this.menu.close();};
       this.menu.onkeydown=e=>{
@@ -53,6 +101,26 @@
       this.panels=new Map();
       this.container=this.shadowRoot.querySelector("details");
       this.deck=this.shadowRoot.querySelector(".deck");
+      this.tabs=this.shadowRoot.querySelector(".tabs");
+      this.source="all";
+      this.tabs.onclick=e=>{
+        const tab=e.target.closest("[data-source]");
+        if(tab)this.choose(tab.dataset.source);
+      };
+      this.tabs.onkeydown=e=>{
+        if(e.key==="Escape"){
+          e.preventDefault();this.updateLayout({open:false});this.container.querySelector("summary").focus();return;
+        }
+        const tab=e.target.closest("[data-source]");if(!tab)return;
+        if(e.key==="ArrowDown"){
+          e.preventDefault();this.panels.get(this.source==="all"?this.layout.visible[0]:this.source)?.input.focus();
+          return;
+        }
+        const buttons=[...this.tabs.children],at=buttons.indexOf(tab);
+        const next={Home:0,End:buttons.length-1,ArrowRight:(at+1)%buttons.length,ArrowLeft:(at+buttons.length-1)%buttons.length}[e.key];
+        if(next===undefined)return;
+        e.preventDefault();this.choose(buttons[next].dataset.source);buttons[next].focus();
+      };
       this.choices=this.shadowRoot.querySelector(".choices");
       this.container.ontoggle=()=>{
         if(this.config&&this.container.open!==this.layout.open)this.updateLayout({open:this.container.open});
@@ -69,24 +137,33 @@
       watchResize(this.deck,"height",height=>{
         if(this.layout.height!==height)this.saveResize({height});
       });
-      for(const key of keys){
-        const section=document.createElement("section");
+      for(const key of [...keys,"teams","free"]){
+        const extra=!keys.includes(key);
+        const section=document.createElement(extra?"div":"section");
+        if(extra)section.className="extra";
         section.innerHTML='<strong></strong><div class="filters"><input type="search"><select></select></div><div role="listbox" aria-multiselectable="true"></div>';
-        this.shadowRoot.querySelector(".deck").append(section);
-        const panel={section,input:section.querySelector("input"),filter:section.querySelector("select"),list:section.querySelector("[role=listbox]"),items:[],selection:new Set(),anchor:""};
+        section.dataset.sourcePanel=key;
+        if(!extra)this.deck.append(section);
+        const empty=document.createElement("p");empty.className="empty";empty.setAttribute("role","status");empty.hidden=true;
+        section.append(empty);
+        const panel={section,empty,input:section.querySelector("input"),filter:section.querySelector("select"),list:section.querySelector("[role=listbox]"),items:[],selection:new Set(),anchor:""};
         this.panels.set(key,panel);
-        watchResize(section,"width",width=>{
+        if(!extra)watchResize(section,"width",width=>{
           if(this.layout.widths[key]!==width)this.saveResize({widths:{...this.layout.widths,[key]:width}});
         });
         const label=document.createElement("label");
         panel.toggle=document.createElement("input");panel.toggle.type="checkbox";panel.toggle.dataset.list=key;
-        label.append(panel.toggle,document.createTextNode(""));this.choices.append(label);
+        label.append(panel.toggle,document.createTextNode(""));if(!extra)this.choices.append(label);
         panel.toggle.onchange=()=>this.updateLayout({visible:keys.filter(k=>this.panels.get(k).toggle.checked)});
         panel.input.onkeydown=e=>{
           if(e.key==="ArrowDown"){e.preventDefault();panel.list.firstElementChild?.focus();}
-          if(e.key==="Escape"){e.preventDefault();panel.input.value="";this.draw(key);}
+          if(e.key==="Escape"){
+            e.preventDefault();
+            if(panel.input.value){panel.input.value="";this.draw(key);}
+            else this.tabs.querySelector('[aria-selected="true"]')?.focus();
+          }
         };
-        panel.input.oninput=panel.filter.onchange=()=>{panel.anchor="";this.draw(key);};
+        panel.input.oninput=panel.filter.onchange=()=>{panel.anchor="";this.draw(key);panel.list.scrollLeft=0;panel.list.scrollTop=0;};
         panel.list.onclick=e=>{
           const row=e.target.closest("[data-id]");if(!row)return;
           if(e.target.closest("[data-actions]"))return this.showActions(key,row);
@@ -125,7 +202,8 @@
           if(e.key===" "){
             e.preventDefault();row.dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:!e.shiftKey||e.ctrlKey||e.metaKey,shiftKey:e.shiftKey}));return;
           }
-          const target=({ArrowDown:row.nextElementSibling,ArrowUp:row.previousElementSibling,Home:panel.list.firstElementChild,End:panel.list.lastElementChild})[e.key];
+          const move=this.source!=="all"&&({ArrowRight:"ArrowDown",ArrowLeft:"ArrowUp"})[e.key]||e.key;
+          const target=({ArrowDown:row.nextElementSibling,ArrowUp:row.previousElementSibling,Home:panel.list.firstElementChild,End:panel.list.lastElementChild})[move];
           if(target instanceof HTMLElement){
             e.preventDefault();target.focus();
             if(e.shiftKey){
@@ -145,8 +223,40 @@
         };
       }
       this.reset=document.createElement("button");this.reset.type="button";this.choices.append(this.reset);
-      this.reset.onclick=()=>this.updateLayout({visible:keys,widths:{},height:0});
+      this.reset.onclick=()=>{this.choose("all");this.updateLayout({visible:keys,widths:{},height:0});};
       this.shadowRoot.addEventListener("keydown",event=>event.stopPropagation());
+    }
+    buildTabs(config){
+      const drawer=config.drawer;
+      this.tabs.hidden=!drawer;this.container.classList.toggle("sources",!!drawer);
+      if(!drawer){this.source="all";return;}
+      this.tabs.setAttribute("aria-label",drawer.title);
+      this.deck.setAttribute("role","tabpanel");
+      this.tabs.replaceChildren(...["all",...sourceKeys].map(key=>{
+        const button=document.createElement("button");
+        button.type="button";button.id="tab-"+key;button.dataset.source=key;
+        button.setAttribute("role","tab");button.setAttribute("aria-controls",this.deck.id);
+        if(key!=="all")button.innerHTML=icon(key);
+        button.append(document.createTextNode(drawer.labels[key]));return button;
+      }));
+    }
+    choose(key){
+      this.source=key;
+      this.deck.scrollLeft=0;
+      this.deck.toggleAttribute("data-focused",key!=="all");
+      this.toggleAttribute("data-source-focus",key!=="all");
+      if(this.config.drawer)this.deck.setAttribute("aria-labelledby","tab-"+key);
+      for(const tab of this.tabs.children){
+        const active=tab.dataset.source===key;
+        tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
+      }
+      for(const [id,p] of this.panels){
+        const show=key==="all"?this.layout.visible.includes(id):key===id;
+        if(!keys.includes(id)){
+          if(show)this.deck.append(p.section);else p.section.remove();
+        }
+        p.section.hidden=!show;
+      }
     }
     saveResize(patch){
       const size=patch.widths?Object.values(patch.widths):[patch.height];
@@ -182,6 +292,7 @@
         p.section.hidden=!show;
         p.section.style.width=widths[key]?widths[key]+"px":"";
       }
+      this.choose(this.source);
     }
     showActions(key,row,event){
       const actions=this.config.actions?.(key,row.dataset.id);
@@ -206,26 +317,34 @@
       this.config=config;
       // Period/axis changes often leave all four lists unchanged. Keep their
       // actual nodes, search, selection and scroll state instead of rebuilding.
-      const signature=JSON.stringify([groups,config.layout,config.heading,config.chooseLists,config.resetLists,config.all,config.filter,config.search,config.actionLabel,!!config.writable,!!config.actions]);
+      const signature=JSON.stringify([groups,config.layout,config.heading,config.drawer,config.chooseLists,config.resetLists,config.all,config.filter,config.search,config.actionLabel,!!config.writable,!!config.actions]);
       if(signature===this.renderSignature)return;
       const scrolls=new Map([...this.panels].map(([key,p])=>[key,p.list.scrollTop]));
       this.renderSignature=signature;
       this.reset.textContent=config.resetLists;
-      this.shadowRoot.querySelector(".settings summary").textContent=config.chooseLists;
+      const settings=this.shadowRoot.querySelector(".settings summary");
+      settings.setAttribute("aria-label",config.chooseLists);settings.title=config.chooseLists;
+      settings.innerHTML=window.CWSPlanboardIcons?.action("manage-views")||"";
+      const caption=document.createElement("span");caption.textContent=config.chooseLists;settings.append(caption);
+      this.buildTabs(config);
       this.applyLayout(config.layout);
-      this.shadowRoot.querySelector("summary").textContent=config.heading;
-      for(const key of keys){
+      const summary=this.shadowRoot.querySelector("summary");
+      summary.textContent=config.drawer?.title||config.heading;
+      summary.title=config.heading;
+      for(const key of config.drawer?sourceKeys:keys){
         const p=this.panels.get(key),group=groups[key],label=group.label;
         p.toggle.nextSibling.textContent=label;
         p.items=group.items;
+        p.empty.textContent=group.empty||config.drawer?.empty||"";
         const count=document.createElement("span");
         p.section.querySelector("strong").replaceChildren(label,count);
         p.input.placeholder=config.search;p.input.setAttribute("aria-label",label+" · "+config.search);
         p.list.setAttribute("aria-label",label);
         const prev=p.filter.value;
-        p.filter.replaceChildren(new Option(config.all,""),...Array.from(new Set(p.items.map(x=>x.filter).filter(Boolean))).sort().map(v=>new Option(v,v)));
+        p.filter.replaceChildren(new Option(config.all,""),...Array.from(new Set(p.items.flatMap(x=>x.filters||[x.filter]).filter(Boolean))).sort().map(v=>new Option(v,v)));
         p.filter.value=Array.from(p.filter.options,o=>o.value).includes(prev)?prev:"";
-        p.filter.setAttribute("aria-label",label+" · "+config.filter);
+        p.filter.setAttribute("aria-label",label+" · "+(group.filterLabel||config.filter));
+        p.filter.hidden=key==="free";
         this.draw(key,{scroll:scrolls.get(key),restore:false});
       }
       // Finish the writes for every panel before restoring any layout position.
@@ -233,21 +352,24 @@
     }
     draw(key,options={}){
       const p=this.panels.get(key),needle=p.input.value.trim().toLocaleLowerCase();
-      const items=p.items.filter(x=>(!p.filter.value||x.filter===p.filter.value)&&(!needle||(x.label+" "+x.detail).toLocaleLowerCase().includes(needle)));
+      const items=p.items.filter(x=>(!p.filter.value||x.filter===p.filter.value||x.filters?.includes(p.filter.value))&&(!needle||(x.label+" "+x.detail).toLocaleLowerCase().includes(needle)));
       // Only visible options participate in range selection and dragging,
       // including after type-to-search or a change to the board filters.
       const ids=new Set(items.map(item=>item.id));
       p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
       if(!ids.has(p.anchor))p.anchor="";
       p.section.querySelector("strong span").textContent=items.length+" / "+p.items.length;
+      p.empty.hidden=!!items.length||!p.empty.textContent;
       const scroll=options.scroll??p.list.scrollTop;
       p.list.replaceChildren(...items.map(item=>{
         const row=document.createElement("button");row.type="button";row.dataset.id=item.id;
         row.setAttribute("role","option");row.setAttribute("aria-selected",String(p.selection.has(item.id)));
-        if(this.config.actions){
+        if(this.config.drawer)row.innerHTML=icon(key);
+        if(this.config.actions&&(key!=="free"||this.config.writable)){
           const trigger=document.createElement("span");trigger.textContent="⋯";trigger.dataset.actions="";trigger.setAttribute("aria-hidden","true");trigger.title=this.config.actionLabel;
           row.setAttribute("aria-haspopup","dialog");row.setAttribute("aria-keyshortcuts","Shift+F10");row.append(trigger);
         }
+        row.title=[item.label,item.detail].filter(Boolean).join(" · ");
         row.draggable=this.config.writable;row.append(document.createTextNode(item.label));
         if(item.detail){const small=document.createElement("small");small.textContent=item.detail;row.append(small);}
         return row;

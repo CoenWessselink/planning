@@ -14,7 +14,10 @@ export function activityVisible(user,row,state){
 }
 export function notificationChanges(changes,assignmentId,field){
  const prefix='planningAssignments.'+assignmentId+'.',fields=field==='status'?['status','releaseStatus','workStatus']:[field];
- return (changes||[]).filter(change=>fields.some(key=>change.path===prefix+key)&&JSON.stringify(change.oldValue)!==JSON.stringify(change.newValue));
+ // The state diff is calculated before audit values are shortened. A change
+ // after the truncation point may have identical visible prefixes.
+ return (changes||[]).filter(change=>fields.some(key=>change.path===prefix+key)&&
+   (change.valueTruncated||JSON.stringify(change.oldValue)!==JSON.stringify(change.newValue)));
 }
 export async function notificationScope(context,assignmentId='',write=false,requireExpected=write){
  const scope=await requireCompanyContext(context,{requireExpectedCompany:requireExpected});

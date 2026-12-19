@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -180,6 +181,7 @@ test('untimed work moves by date and both calendar edges resize without opening 
   const task = () => frame.locator(`.dp-block[data-assignment-ids*='"N03"']`).last();
   const day = '2026-12-08';
   const bookings = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(a => a.ganttTaskId === 'T-N03');
+  await openPlanboardMore(frame);
   await frame.locator('button[data-scale="day"]').click();
   const firstDay=frame.locator('.dp-axis-lower .dp-axis-cell').first();
   await expect(firstDay).toBeVisible();
@@ -226,6 +228,7 @@ for (const [scale, daysPerCell] of [['week',7], ['month',31]]) {
     const {frame,company} = await open({page,context,request,baseURL});
     const task = () => frame.locator(`.dp-block[data-assignment-ids*='"N03"']`).last();
     const dates = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(a => a.ganttTaskId==='T-N03').map(a=>a.date).sort();
+    await openPlanboardMore(frame);
     await frame.locator(`button[data-scale="${scale}"]`).click();
     const day = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width / daysPerCell;
     await drag(page,task(),{dx:day});
@@ -321,6 +324,7 @@ test('a calendar drag over the year boundary moves the single package exactly fo
     value.planningAssignments.push({id:'year-end',projectId:'P-26041',departmentId:'PR',title:'Jaarwisseling',date:'2026-12-31',hours:0.8,startTime:'',endTime:'',employeeIds:[],resourceBookings:[],requiredPeople:1,source:'manual',hoursSource:'manual-assignment',releaseStatus:'concept'});
     return value;
   });
+  await openPlanboardMore(frame);
   await frame.locator('button[data-scale="month"]').click();
   const cell=await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox();
   await drag(page,packageAt(frame,'year-end'),{dx:cell.width * 4 / 31});
@@ -344,14 +348,17 @@ test('unassigned filter includes a staffed task with outstanding hours', async (
 
 test('named day planning view survives reload and stays within the selected company', async ({page,context,request,baseURL}) => {
   const {frame} = await open({page,context,request,baseURL});
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="week"]').click();
   await frame.locator('[data-lens="people"]').click();
+  await openPlanboardMore(frame);
   await frame.locator('[data-action="save-view"]').click();
   await frame.getByRole('textbox',{name:'Naam van deze weergave'}).fill('Productie per persoon');
   await frame.getByRole('button',{name:'Opslaan',exact:true}).click();
   const presets = frame.locator('[data-dp="preset"]');
   await expect(presets.locator('option')).toHaveCount(2);
   await page.reload({waitUntil:'domcontentloaded'});
+  await openPlanboardMore(frame);
   await presets.selectOption({label:'Productie per persoon'});
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','week');
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-view','people');
@@ -367,6 +374,7 @@ test('mouse drags from a narrow bar action and from its painted outer borders on
     value.planningAssignments = value.planningAssignments.filter(item => item.id !== 'N03');
     return value;
   });
+  await openPlanboardMore(frame);
   await frame.locator('button[data-scale="day"]').click();
   await frame.locator('[data-action="backlog"]').click();
   const bar = () => frame.locator('.dp-block').filter({has:frame.locator('.dp-block-label',{hasText:'Maatcontrole'})}).first();

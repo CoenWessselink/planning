@@ -1,4 +1,4 @@
-import {assertSameOrigin,errorResponse,httpError,json,optionsResponse} from '../_shared.js';
+import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse} from '../_shared.js';
 import {readJsonBody} from '../_validation.js';
 import {notificationScope,activityParticipants,validateRecipients,activityInbox,NOTIFICATION_FIELDS,parseNotificationJson} from '../_activity_notifications.js';
 const idValid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(id);
@@ -6,16 +6,22 @@ const view=row=>({id:row.id,assignmentId:row.assignment_id,field:row.field,recip
 export async function onRequestGet(context){try{
  const id=new URL(context.request.url).searchParams.get('id')||'',scope=await notificationScope(context,id);
  if(!id)return json({ok:true,channel:'in_app',messages:await activityInbox(scope),limited:true});
+ if(!canWriteState(scope.user)&&scope.user.role!=='afdelingsplanner')
+   return json({ok:true,channel:'in_app',participants:[],rules:[]});
  const participants=await activityParticipants(scope),rules=(await scope.db.prepare('SELECT * FROM cws_activity_notification_rules WHERE company_id=? AND assignment_id=? ORDER BY created_at,id').bind(scope.tenantId,id).all()).results||[];
  return json({ok:true,channel:'in_app',participants,rules:rules.map(view)});
 }catch(error){return errorResponse(error);}}
 export async function onRequestPut(context){try{
  assertSameOrigin(context.request,context.env||{});const body=await readJsonBody(context.request,16000);
  if(!idValid(body.id)||!idValid(body.assignmentId)||!NOTIFICATION_FIELDS.includes(body.field)||body.channel!=='in_app'||typeof body.active!=='boolean')throw httpError('Controleer de gebeurtenis, deelnemers en het kanaal.',400,'ACTIVITY_RULE_INVALID');
- const scope=await notificationScope(context,body.assignmentId,true),recipients=await validateRecipients(scope,body.recipients);
- if(!recipients.length)throw httpError('Kies minimaal één deelnemer.',400,'ACTIVITY_RECIPIENT_REQUIRED');
+ const scope=await notificationScope(context,body.assignmentId,true);
  const old=await scope.db.prepare('SELECT * FROM cws_activity_notification_rules WHERE id=? AND company_id=?').bind(body.id,scope.tenantId).first();
  if(old&&old.assignment_id!==body.assignmentId)throw httpError('De meldingsregel hoort bij een ander werkpakket.',409,'ACTIVITY_RULE_CONFLICT');
+ // An exact disable must still work when a recipient has left the company.
+ // Any edit or reactivation always validates the current task permissions.
+ const disabling=old&&old.active===1&&!body.active&&old.field===body.field&&old.recipients_json===JSON.stringify(body.recipients);
+ const recipients=disabling?body.recipients:await validateRecipients(scope,body.recipients);
+ if(!recipients.length)throw httpError('Kies minimaal één deelnemer.',400,'ACTIVITY_RECIPIENT_REQUIRED');
  const lastSql='(SELECT COALESCE(MAX(id),0) FROM audit_log WHERE tenant_id=?)';let command;
  if(old){
   if(body.version!==old.version)throw httpError('Deze meldingsregel is elders gewijzigd. Open de actuele instellingen opnieuw.',409,'ACTIVITY_RULE_VERSION_CONFLICT');

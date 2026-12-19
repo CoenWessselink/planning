@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -20,7 +21,10 @@ test('a linked day assignment survives reopening and unlinking without duplicate
   const before=(await json(await raw())).planningAssignments;
   await page.goto('/index.html?app=capaciteit-dagplanning');
   const f=page.frameLocator('#appFrame');
-  const open=()=>f.getByRole('button',{name:'Bedrijfsplanborden',exact:true}).click();
+  const open=async()=>{
+    await openPlanboardMore(f);
+    await f.getByRole('button',{name:'Bedrijfsplanborden',exact:true}).click();
+  };
   const dialog=f.getByRole('dialog',{name:'Bedrijfsplanborden'});
   const action=key=>dialog.locator('[data-act="'+key+'"]');
   const choose=async expected=>{

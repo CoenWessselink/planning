@@ -287,11 +287,20 @@ export async function startCheckout(scope,env,body) {
     if(scope.receipt)redirect.hash='receipt='+scope.receipt;
     else {redirect.searchParams.set('orderId',order.id);redirect.searchParams.set('company',tenantId);}
     if(body.language!==undefined||parseJson(order.plan_snapshot_json).language)redirect.searchParams.set('lang',checkoutLanguage);
+    // A customer can return after their Access session expired. Enter through
+    // the CWS chooser, keeping order and company IDs out of the public query.
+    // Anonymous checkout has a separate receipt flow.
+    let returnTarget=redirect;
+    if(!scope.receipt && runtime.publicOrigin==='https://www.cws-planning.com'
+      && ['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(runtime.appOrigin)){
+      returnTarget=new URL('/inloggen/',runtime.publicOrigin);
+      returnTarget.hash='cws-open?'+new URLSearchParams({next:redirect.pathname+redirect.search});
+    }
     const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
     const plan=parseJson(order.plan_snapshot_json);
     const claimed=await db.prepare("UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(now(),keyHash,order.id,tenantId,Number(order.attempt_no)||1).run();
     if(!Number(claimed.meta?.changes??claimed.changes))return currentResult();
-    try{payment=await mollie(env,'payments',{method:'POST',idempotencyKey:'cws-checkout-'+order.id+(Number(order.attempt_no)>1?'-a'+order.attempt_no:''),body:{amount:{currency:order.currency,value:money(order.total_cents)},description:`CWS ${plan.name.replace(/^CWS\s+/i,'')} ${order.id.slice(0,8)}`,method:order.method,customerId,sequenceType:order.sequence_type,redirectUrl:redirect.href,webhookUrl:webhook.href,locale:{nl:'nl_NL',de:'de_DE',en:'en_US'}[checkoutLanguage],billingAddress:{organizationName:billing.name,streetAndNumber:billing.addressLine,postalCode:billing.postalCode,city:billing.city,country:billing.country,email:billing.email},metadata:{cwsOrderId:order.id,cwsCompanyId:tenantId,cwsAttemptNo:Number(order.attempt_no)||1}}});}
+    try{payment=await mollie(env,'payments',{method:'POST',idempotencyKey:'cws-checkout-'+order.id+(Number(order.attempt_no)>1?'-a'+order.attempt_no:''),body:{amount:{currency:order.currency,value:money(order.total_cents)},description:`CWS ${plan.name.replace(/^CWS\s+/i,'')} ${order.id.slice(0,8)}`,method:order.method,customerId,sequenceType:order.sequence_type,redirectUrl:returnTarget.href,webhookUrl:webhook.href,locale:{nl:'nl_NL',de:'de_DE',en:'en_US'}[checkoutLanguage],billingAddress:{organizationName:billing.name,streetAndNumber:billing.addressLine,postalCode:billing.postalCode,city:billing.city,country:billing.country,email:billing.email},metadata:{cwsOrderId:order.id,cwsCompanyId:tenantId,cwsAttemptNo:Number(order.attempt_no)||1}}});}
     catch(error){await db.prepare("UPDATE cws_billing_orders SET last_error_code=?,updated_at=? WHERE id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(error.code||'PAYMENT_PROVIDER_UNAVAILABLE',now(),order.id,Number(order.attempt_no)||1).run();throw error;}
   }
   validProviderId(payment.id,'tr');

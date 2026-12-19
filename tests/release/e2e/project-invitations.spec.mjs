@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
@@ -164,11 +165,15 @@ test('a full company viewer retains normal navigation and read-only daily planni
     expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-A','P-B']);
     await frame.locator('[data-action="filters"]').click();
     expect(await frame.locator('[data-dp="projectId"] option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['','P-A','P-B']);
+    const more=await openPlanboardMore(frame);
     await expect(frame.getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toBeVisible();
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded','false');
     await expect(frame.locator('[data-action="add-assignment"]')).toBeHidden();
     const boardPath=info.outputPath('company-viewer-daily-planning-board-en.png');await page.screenshot({path:boardPath});await info.attach('company-viewer-daily-planning-board-en',{path:boardPath,contentType:'image/png'});
     await frame.locator('.dp-block').first().dblclick({position:{x:35,y:18}});
     const detail=frame.getByTestId('dp-assignment-dialog');await expect(detail).toBeVisible();await expect(detail.locator('[name="title"]')).toHaveAttribute('readonly','');await expect(detail.getByTestId('dp-save')).toHaveCount(0);await detail.locator('.dp-dialog-close').click();
+    await openPlanboardMore(frame);
     await frame.locator('button[data-scale="detail"]').click();
     await frame.locator('[data-dp="date"]').fill('2026-12-11');
     await frame.locator('button[data-lens="people"]').click();
@@ -352,6 +357,7 @@ test('board and Gantt share period presets and deduplicate active crew members, 
   await expect(gantt.locator('#revEnd')).toHaveValue('2028-02-01');
   await gantt.locator('#modalClose').click();
   const b=await app(page,'capaciteit-dagplanning');
+  await openPlanboardMore(b);
   await b.getByRole('button',{name:'Bedrijfsplanborden'}).click();
   const board=b.getByRole('dialog',{name:'Bedrijfsplanborden'});
   await board.getByRole('combobox',{name:'Planbord',exact:true}).selectOption(boardId);

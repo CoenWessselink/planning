@@ -17,6 +17,11 @@ for(const labels of [
  await page.goto('/index.html?app=capaciteit-dagplanning&lang='+labels.lang);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
  await frame.locator('.dp-block[data-assignment-id="N03"]').last().dblclick();const drawer=frame.getByTestId('dp-assignment-dialog');await drawer.locator('[data-activity-tab=comments]').click();
  await drawer.getByRole('listbox',{name:labels.mention,exact:true}).selectOption(reader);await drawer.locator('[data-activity-comment-input]').fill('Controleer de maatvoering vóór montage.');await drawer.locator('[data-activity-comment-post]').click();await expect(drawer.locator('[data-activity-comments]')).toContainText('@'+reader);
+ await expect(drawer.getByRole('listbox',{name:labels.mention,exact:true})).toHaveValues([]);
+ await drawer.locator('[data-activity-comment-input]').fill('Tweede reactie zonder gerichte vermelding.');
+ await drawer.locator('[data-activity-comment-post]').click();
+ await expect(drawer.locator('[data-activity-comments]')).toContainText('Tweede reactie zonder gerichte vermelding.');
+ await expect(drawer.locator('[data-activity-comments]').getByText('@'+reader,{exact:true})).toHaveCount(1);
  await drawer.getByRole('combobox',{name:labels.event,exact:true}).selectOption('hours');await drawer.getByRole('listbox',{name:labels.recipients,exact:true}).selectOption(reader);await drawer.getByRole('button',{name:labels.save,exact:true}).click();await expect(drawer.locator('[data-activity-notifications]')).toContainText(labels.saved);await expect(drawer.getByRole('button',{name:labels.disable,exact:true})).toHaveCount(1);
  await drawer.locator('[data-activity-tab=general]').click();await drawer.locator('[name=hours]').fill('2');await drawer.getByTestId('dp-save').click();await expect(drawer).toHaveCount(0);
  const recipient=await browser.newContext({viewport:{width:390,height:844},extraHTTPHeaders:{'X-CWS-Local-User-Email':reader}});

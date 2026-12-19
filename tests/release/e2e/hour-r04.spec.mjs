@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -42,6 +43,7 @@ test('R04 shared hourly planning',async ({page,context,request,baseURL})=>{
     await f.locator('[data-hour-r04]:visible').first().click({timeout:5000});
     await expect(f.locator('dialog[open] .grid')).toBeVisible({timeout:3000});
   };
+  await openPlanboardMore(f);
   await show();
   const bar=id=>f.locator('[data-hour-item="'+id+'"]').first();
   await expect(bar('N01')).toBeVisible();
@@ -76,6 +78,7 @@ test('R04 shared hourly planning',async ({page,context,request,baseURL})=>{
 });
 test('R04 machine, equipment, shift edges and day print',async ({page,context,request,baseURL})=>{
   const {frame:f}=await open({page,context,request,baseURL});
+  await openPlanboardMore(f);
   await f.locator('[data-hour-r04]:visible').first().click();
   const mode=f.locator('dialog header select').last();
   await mode.selectOption('machine');

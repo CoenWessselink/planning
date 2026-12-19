@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -81,7 +82,10 @@ test('an ordinary company planner can discover daily planning and retains existi
     await page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]').click();
     await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
     const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    const more=await openPlanboardMore(frame);
     await expect(frame.getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toBeVisible();
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded','false');
     await expect(frame.locator('[data-action="add-assignment"]')).toBeEnabled();
     await capture(page,info,'company-planner-daily-planning-board');
     await frame.locator('.dp-block[data-assignment-id="N03"]').dblclick({position:{x:35,y:18}});

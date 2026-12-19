@@ -80,6 +80,14 @@ test('self-service trial has one dated welcome and one reminder at the end, neve
   assert.equal(messages.length,1);
   signupClock.mock.restore();
   assert.match(messages[0].text,/Your free trial ends:/);
+  const chooser=new URL(messages[0].text.match(/https:\/\/\S+/)[0]);
+  assert.equal(chooser.origin+chooser.pathname+chooser.search,'https://www.cws-planning.com/inloggen/');
+  assert.ok(messages[0].html.includes('href="'+chooser.href+'"'));
+  const next=new URL(new URLSearchParams(chooser.hash.slice('#cws-open?'.length)).get('next'),bindings);
+  assert.equal(next.pathname,'/beheer/');
+  assert.equal(next.searchParams.has('start'),false,'a trial welcome is not a purchase request');
+  assert.equal(next.searchParams.get('tab'),'overzicht');
+  assert.equal(next.searchParams.get('expectedCompany'),mailRows(db)[0].company_id);
   assert.doesNotMatch(messages[0].text,/becomes available once/);
   const [notice]=mailRows(db);
   assert.equal(notice.recipient,owner);

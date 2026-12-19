@@ -37,6 +37,11 @@
     }
     return '';
   }
+  function activeDepartments(state){
+    const rows=state.settings?.tables?.departments;
+    const source=Array.isArray(rows)?rows:Object.entries(state.departments?.byId||{}).map(([id,row])=>({id,...row}));
+    return new Set(source.filter(d=>d&&d.active!==false&&!d.deleted&&!d.deletedAt&&!d.isDeleted).map(d=>d.id||d.name));
+  }
   function validate(state,proposed,existing){
     const changed=new Map(list(proposed).map(row=>[row.id,row]));
     const rows=new Map(list(existing).filter(row=>!changed.has(row.id)).concat(list(proposed)).map(row=>[row.id,row]));
@@ -79,17 +84,28 @@
   }
   function signals(state,items,today){
     const rows=list(items),all=new Map(list(root.CWS_DayPlanningModel?.list(state)||state.planningAssignments).concat(rows).map(row=>[row.id,row])),out=[];
+    const model=root.CWS_DayPlanningModel,departments=activeDepartments(state);
+    let employees;
+    function missingRequirement(row,req){
+      if(req.critical===false)return false;
+      if(req.type!=='certificate')return req.status!=='ready';
+      // The release check uses each person's certificate on the scheduled date,
+      // independently of the manual status of this requirement.
+      if(!model?.missingCertificate||!list(row.employeeIds).length)return true;
+      employees??=new Map(model.resources(state).map(person=>[person.id,person]));
+      return model.missingCertificate(row,req.label,employees).length>0;
+    }
     const add=(row,kind,message,departmentId=row.departmentId)=>out.push({id:row.id+':'+kind,itemId:row.id,kind,message,departmentId});
     for(const row of rows){
       const d=row.details||{},w=d.workflow||{};
       if(row.status==='geannuleerd')continue;
       const done=row.status==='gereed';
       if(!done&&w.notifyDeadline&&date(d.deadline)&&date(today)&&d.deadline<today)add(row,'deadline','Deadline verstreken');
-      const missing=list(row.requirements).some(req=>req.status!=='ready'&&req.critical!==false)||row.requiredPeople>list(row.employeeIds).length;
+      const missing=list(row.requirements).some(req=>missingRequirement(row,req))||row.requiredPeople>list(row.employeeIds).length;
       if(!done&&w.notifyShortage&&missing)add(row,'shortage','Mensen of benodigdheden ontbreken');
       const ready=!missing&&list(d.dependencyIds).every(id=>all.get(id)?.status==='gereed')&&list(d.checklist).every(item=>item.done);
       if(!done&&w.notifyReady&&ready)add(row,'ready','Voorwaarden compleet; controleer de vrijgave');
-      if(done&&w.nextDepartmentId)add(row,'handoff','Gereed voor de volgende afdeling',w.nextDepartmentId);
+      if(done&&w.nextDepartmentId&&departments.has(w.nextDepartmentId))add(row,'handoff','Gereed voor de volgende afdeling',w.nextDepartmentId);
     }
     return out;
   }

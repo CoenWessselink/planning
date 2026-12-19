@@ -21,7 +21,7 @@ test('growth website publishes 207 searchable pages with localized resources and
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
-  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261218-r04-final','Growth Planning screenshots use the refreshed immutable asset version');
+  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261219-r10','Growth Planning screenshots use the refreshed immutable asset version');
   if(!html.includes('/assets/cws-growth/style.css'))continue;
   assert.match(html,/<header class="site-header">/);
   assert.match(html,/<footer class="site-footer">/);

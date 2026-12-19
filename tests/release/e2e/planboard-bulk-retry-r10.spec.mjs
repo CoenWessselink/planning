@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 const ADMIN='local-admin@cws.test',originalIds=['N01','N02','N03','Z01','Z02'];
@@ -32,6 +33,7 @@ test('A09 ordinary three-booking Ctrl-copy keeps its candidate IDs after a confi
  });
  try{
   for(const id of ['N01','N02','N03'])await f.locator('[data-select-id="'+id+'"]:visible').last().check({timeout:6000});
+  await openPlanboardMore(f);
   await f.locator('[data-scale=week]').click();
   await expect(f.locator('.dp-selectionbar')).toContainText('3 dagboekingen geselecteerd');
   const source=f.locator('.dp-block[data-assignment-id=N01]').last();await source.scrollIntoViewIfNeeded();const a=await source.boundingBox(),week=await f.locator('.dp-axis-cell[data-slot-date="'+DAYPLANNING_DATE+'"]').last().boundingBox();expect(a).toBeTruthy();expect(week).toBeTruthy();

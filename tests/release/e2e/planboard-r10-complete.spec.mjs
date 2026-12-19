@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {cwsPdfText} from '../helpers/pdf-text.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -15,43 +16,64 @@ async function open({page,context,request,baseURL},adjust=state=>state){
   await page.waitForFunction(()=>CWS.getState().meta.v78PostBootIntegrityReason==='after-app-ready');
   return {f,company};
 }
+// A successful transfer reloads the main document via CWS.reconnect(), even
+// when the URL is unchanged. Read selection and assignments in the new board.
+async function transferAndReopen(page,f,action){
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/dayplanning-command'),
+    page.waitForEvent('domcontentloaded'),
+    action()
+  ]);
+  expect(response.ok()).toBe(true);
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+}
 const business=page=>page.evaluate(()=>JSON.stringify({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2,bookings:CWS.getState().planningAssignments}));
 const set=(f,value)=>f.locator('#cpRoot').evaluate((_,patch)=>CWS_DayPlanningBoard.setState(patch),value);
 const view=f=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getState());
 async function saveView(f,name,dateMode){
+  await openPlanboardMore(f);
   await f.locator('[data-action=save-view]').click();await f.getByRole('textbox',{name:'Naam van deze weergave'}).fill(name);
   await f.locator('[name=viewDateMode]').selectOption(dateMode);await f.getByRole('button',{name:'Opslaan',exact:true}).click();
   await expect(f.locator('.cws-modal')).toHaveCount(0);
 }
 async function manage(f,action,name){
+  await openPlanboardMore(f);
   await f.locator('[data-action=manage-views]').click();if(name)await f.locator('[name=viewName]').fill(name);
   await f.getByRole('button',{name:action,exact:true}).click();await expect(f.locator('.cws-modal')).toHaveCount(0);
 }
 test('A36 personal starting layouts and named relative or fixed views can be renamed, updated and removed without changing planning',async({page,context,request,baseURL})=>{
   await page.clock.setFixedTime(new Date('2027-01-05T12:00:00Z'));const {f}=await open({page,context,request,baseURL}),before=await business(page);
   for(const [key,layout,lens] of [['engineering','work-stock','work'],['workshop','work-sequence','people'],['installation','board','work']]){
+    await openPlanboardMore(f);
     await f.locator('[data-dp=start-view]').selectOption(key);expect(await view(f)).toMatchObject({layout,lens});
   }
   await set(f,{date:DAYPLANNING_DATE,timeAxis:'left',projectId:'P-26041',query:'Samenstellen',contentZoom:125});
   await saveView(f,'Montage deze week','week');await saveView(f,'Vaste controledatum','fixed');
   await page.clock.setFixedTime(new Date('2027-01-12T12:00:00Z'));
+  await openPlanboardMore(f);
   await f.locator('[data-dp=preset]').selectOption({label:'Montage deze week'});
   expect(await view(f)).toMatchObject({date:'2027-01-11',periodDays:7,projectId:'P-26041',query:'Samenstellen',timeAxis:'left',contentZoom:125});
+  await openPlanboardMore(f);
   await f.locator('[data-dp=preset]').selectOption({label:'Vaste controledatum'});expect((await view(f)).date).toBe(DAYPLANNING_DATE);
   await manage(f,'Naam wijzigen','Montage januari');
   await expect(f.locator('[data-dp=preset] option')).toHaveText(['Opgeslagen weergaven','Montage januari','Vaste controledatum']);
   await set(f,{contentZoom:150});await manage(f,'Huidige indeling bewaren');
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await openPlanboardMore(f);
   await f.locator('[data-dp=preset]').selectOption({label:'Montage januari'});expect((await view(f)).contentZoom).toBe(150);
   await manage(f,'Weergave verwijderen');await expect(f.locator('[data-dp=preset] option')).toHaveText(['Opgeslagen weergaven','Vaste controledatum']);
   expect(await business(page)).toBe(before);
 });
 test('A38 My planning uses the authenticated employee email and shows an explicit empty state for an unlinked account',async({page,context,request,baseURL})=>{
   const {f}=await open({page,context,request,baseURL},state=>{state.settings.tables.employees.find(row=>row.id==='JAN').email=ADMIN;state.resources.byId.JAN.email=ADMIN;state.resources.byId.AHMED.name='local-admin';return state;});
-  const before=await business(page);await f.locator('[data-action=my-planning]').click();expect((await view(f)).myPlanning).toBe(true);
+  const before=await business(page);await openPlanboardMore(f);
+  await f.locator('[data-action=my-planning]').click();expect((await view(f)).myPlanning).toBe(true);
   expect(await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getFilteredAssignments().map(row=>row.id).sort())).toEqual(['N01','N02','N03']);
+  await openPlanboardMore(f);
   await f.locator('[data-action=my-planning]').click();expect(await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getFilteredAssignments().length)).toBe(5);expect(await business(page)).toBe(before);
-  const other=await open({page,context,request,baseURL});await other.f.locator('[data-action=my-planning]').click();
+  const other=await open({page,context,request,baseURL});await openPlanboardMore(other.f);
+  await other.f.locator('[data-action=my-planning]').click();
   await expect(other.f.locator('.dp-notice')).toContainText('Je account is nog niet gekoppeld');
   expect(await other.f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getFilteredAssignments())).toEqual([]);
 });
@@ -148,6 +170,7 @@ test('A47 phone and tablet zoom, fit and rotation retain the selected booking an
 });
 test('A21 board rename, archive, restore and layout duplication preserve future canonical assignments',async({page,context,request,baseURL})=>{
   const {f,company}=await open({page,context,request,baseURL}),before=await business(page);
+  await openPlanboardMore(f);
   await f.locator('[data-action=company-boards]').click();const board=f.getByRole('dialog',{name:'Bedrijfsplanborden'}),act=id=>board.locator('[data-act="'+id+'"]');
   await act('new').click();await board.locator('[name=name]').fill('Montage origineel');await board.locator('[name=template]').selectOption('Montage');await board.getByRole('button',{name:'Aanmaken',exact:true}).click();
   await act('row').click();let cell=board.getByRole('gridcell').first();await cell.dblclick();await cell.locator('textarea').fill('Bewaren bij bron');await cell.locator('textarea').press('Enter');await act('save').click();await expect(board.getByRole('status')).toContainText('v2');
@@ -197,7 +220,7 @@ test('A07 explicit project transfer previews the detached task and preserves the
   const {f}=await open({page,context,request,baseURL});const before=await page.evaluate(()=>CWS.getState().planningAssignments);
   await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningDialogs.openTransfer(['N03'],'P-26042'));const d=f.getByTestId('dp-transfer');
   await expect(d).toContainText('De oorspronkelijke behoefte blijft behouden');await expect(d.locator('[data-transfer-preview]')).toContainText('Hal Zuid');
-  await d.getByTestId('dp-transfer-save').click();await expect(d).toHaveCount(0);
+  await transferAndReopen(page,f,()=>d.getByTestId('dp-transfer-save').click());await expect(d).toHaveCount(0);
   const after=await page.evaluate(()=>CWS.getState().planningAssignments),moved=after.find(row=>row.id==='N03');expect(moved).toMatchObject({projectId:'P-26042',ganttTaskId:'',demandMode:'reservation',hours:1,employeeIds:['JAN'],startTime:'13:00'});
   for(const record of before.filter(row=>row.id!=='N03'))expect(after.find(row=>row.id===record.id)).toEqual(record);
   const kept=after.find(row=>row.id!=='N03'&&row.sourceAssignmentId===before.find(row=>row.id==='N03').sourceAssignmentId);expect(kept).toMatchObject({projectId:'P-26041',hours:1,employeeIds:[],startTime:'',endTime:''});
@@ -285,7 +308,7 @@ test('A06 project-axis drag moves only the chosen employee occurrence and preser
   await page.setViewportSize({width:1680,height:1400});const {f}=await open({page,context,request,baseURL}),before=await page.evaluate(()=>CWS.getState().planningAssignments);
   await set(f,{groups:['project','people','activity'],layout:'board',lens:'work'});
   const source=f.locator('.dp-block[data-assignment-id=N01][data-source-resource=JAN]').last(),target=f.locator('.dp-track[data-project-id="P-26042"]').first();
-  await physicalMove(page,source,target);await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN')).length)).toBe(1);
+  await transferAndReopen(page,f,()=>physicalMove(page,source,target));await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN')).length)).toBe(1);
   const after=await page.evaluate(()=>CWS.getState().planningAssignments),original=after.find(row=>row.id==='N01'),moved=after.find(row=>row.projectId==='P-26042'&&row.employeeIds.includes('JAN'));
   expect(original).toMatchObject({projectId:'P-26041',employeeIds:['PIET'],hours:4});expect(original.resourceBookings).toEqual(before.find(row=>row.id==='N01').resourceBookings);
   expect(moved).toMatchObject({employeeIds:['JAN'],resourceBookings:[],hours:2,demandMode:'reservation',ganttTaskId:''});expect(moved.id).not.toBe('N01');await expect.poll(()=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual([moved.id]);
@@ -344,6 +367,7 @@ test('A33 semantic resource and new action SVG icons retain accessible translate
       await set(f,{layout:'board',date:DAYPLANNING_DATE,lens:'resources',resourceType:type,groups,mobilePresentation:'planning'});const symbol=f.locator('.dp-row-label [data-planboard-icon="'+type+'"]').first();await expect(symbol).toBeVisible();await expect(symbol).toHaveAttribute('aria-hidden','true');const markup=await symbol.innerHTML();if(shapes[type])expect(markup).toBe(shapes[type]);else shapes[type]=markup;
       if(type==='team')await expect(f.locator('.dp-row-label')).toContainText('Opslaan');
     }
+    await openPlanboardMore(f);
     for(const action of ['manage-views','save-view','publish-board','my-planning','smart-import','print']){const button=f.locator('.dp-header [data-action="'+action+'"]').first();await expect(button).toBeVisible();await expect(button.locator('svg')).toHaveAttribute('aria-hidden','true');expect((await button.getAttribute('aria-label'))||await button.innerText()).toMatch(/[A-Za-zÀ-ž]{2}/);}
     for(const layout of ['table','classic','calendar','work-stock','work-sequence']){await set(f,{layout,lens:'work',resourceType:'',groups:['project','activity']});await expect(f.locator('[data-planboard-icon=print]').first()).toBeVisible();}
     expect(await f.locator('body').evaluate(()=>CWSLocale.missing())).toEqual([]);
@@ -379,8 +403,8 @@ test('A37 one work item keeps its identity through stock, resource sequence, a d
 });
 test('A06 a project-axis team occurrence moves its captured people and machine together while independent equipment and source demand stay behind',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:1680,height:1200});const {f}=await open({page,context,request,baseURL},state=>{state.settings.datasets.teams={order:['CREW'],byId:{CREW:{id:'CREW',name:'Ploeg Noord',active:true,employeeIds:['JAN','PIET'],resourceBookings:[{resourceId:'LB1',quantity:1}]}}};const row=state.planningAssignments.find(row=>row.id==='N01');row.teamIds=['CREW'];row.teamSnapshots=[{version:1,teamId:'CREW',name:'Ploeg Noord',employeeIds:['JAN','PIET'],resourceBookings:[{resourceId:'LB1',quantity:1}]}];return state;}),before=await page.evaluate(()=>CWS.getState().planningAssignments);
-  await set(f,{groups:['project','teams'],layout:'board',lens:'work',resourceType:'',resourceId:''});const source=f.locator('.dp-block[data-assignment-id=N01][data-source-kind=teams]').last(),target=f.locator('.dp-track[data-project-id="P-26042"]').first();await physicalMove(page,source,target);
-  await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.teamIds?.includes('CREW')).length).catch(()=>0)).toBe(1);
+  await set(f,{groups:['project','teams'],layout:'board',lens:'work',resourceType:'',resourceId:''});const source=f.locator('.dp-block[data-assignment-id=N01][data-source-kind=teams]').last(),target=f.locator('.dp-track[data-project-id="P-26042"]').first();await transferAndReopen(page,f,()=>physicalMove(page,source,target));
+  await expect.poll(()=>page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.projectId==='P-26042'&&row.teamIds?.includes('CREW')).length)).toBe(1);
   const after=await page.evaluate(()=>CWS.getState().planningAssignments),original=after.find(row=>row.id==='N01'),moved=after.find(row=>row.projectId==='P-26042'&&row.teamIds?.includes('CREW'));expect(original.employeeIds).toEqual([]);expect(original.teamIds).toEqual([]);expect(original.resourceBookings).toEqual([{resourceId:'KLEMMEN',quantity:4}]);expect(original.hours).toBe(4);expect(original.teamSnapshots).toEqual(before.find(row=>row.id==='N01').teamSnapshots);
   expect(moved).toMatchObject({employeeIds:['JAN','PIET'],resourceBookings:[{resourceId:'LB1',quantity:1}],hours:4,demandMode:'reservation',ganttTaskId:'',teamIds:['CREW']});expect(moved.teamSnapshots).toEqual(original.teamSnapshots);await expect.poll(()=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual([moved.id]);for(const record of before.filter(row=>row.id!=='N01'))expect(after.find(row=>row.id===record.id)).toEqual(record);
 });

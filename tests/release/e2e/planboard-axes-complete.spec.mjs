@@ -74,6 +74,11 @@ test('vertical pointer move, conflict rejection, Escape and keyboard resize use 
   await page.mouse.move(box.x+25,box.y+20);await page.mouse.down();await page.mouse.move(box.x+25,box.y+20+interval.height/2,{steps:10});await page.mouse.up();
   await expect.poll(async()=>(await persisted(request,baseURL,company.id)).planningAssignments.find(row=>row.id==='Z01').startTime).toBe('08:00');
   let saved=await persisted(request,baseURL,company.id);expect(saved.planningAssignments.map(physical)).toEqual(before.planningAssignments.map(physical));
+  // A read from the database can finish before the first PUT reaches the browser.
+  // Wait for the board to accept gestures again and use the newly rendered handles.
+  const moved=f.locator('.dp-notice:not(.is-error)');
+  await expect(moved).toBeVisible();
+  await expect(moved).toContainText('Werk en gekoppelde inzet verplaatst');
   await bar(f,'N01').scrollIntoViewIfNeeded();const handle=bar(f,'N01').locator('[data-resize=end]');box=await handle.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+interval.height/2,{steps:10});await page.mouse.up();
   await expect(f.locator('.dp-notice.is-error')).toBeVisible();expect((await persisted(request,baseURL,company.id)).planningAssignments).toEqual(saved.planningAssignments);

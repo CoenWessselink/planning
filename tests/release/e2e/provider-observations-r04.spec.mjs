@@ -28,3 +28,26 @@ for(const [lang,record,inclusive]of [['nl','Providergegevens vastleggen','Inclus
  const raw='PRIVATE_INVOICE_FIXTURE_NOT_UPLOADED';await page.locator('#providerReportFile').setInputFiles({name:'date-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(raw)});await page.locator('input[name=confirmed]').check();const saving=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/platform-provider'&&r.request().method()==='POST');await page.locator('#dialogSubmit').click();const response=await saving;expect(response.status(),await response.text()).toBe(201);const sent=response.request().postDataJSON();expect(sent.services[0].cost).toEqual({minorUnits:500,currency:'USD',scope:'account',periodStart:'2026-12-11',periodEnd:'2027-01-10',periodPrecision:'date'});expect(response.request().postData()).not.toContain(raw);
  await expect(page.locator('#portalDialog')).not.toBeVisible();await page.reload();const row=page.locator('#portalMain tr').filter({hasText:'Invoice dates '+lang});await expect(row).toContainText(inclusive);await expect(row).not.toContainText('00:00:00');expect(errors).toEqual([]);
 });
+
+test('owner can reconcile a zero-cost resource and an account invoice without exporting private report details',async({page,baseURL})=>{
+ const resource='billing-fixture-'+crypto.randomUUID();
+ for(const [scope,minorUnits] of [['resource',0],['account',500]]){
+  const res=await page.request.post('/api/platform-provider',{headers:{Origin:baseURL},data:{
+   id:crypto.randomUUID(),sourceKind:'provider-invoice',checkedAt:'2026-12-17T10:00:00Z',reportName:'internal-name.pdf',reportSha256:'c'.repeat(64),reason:'PRIVATE NOTE',confirmed:true,
+   services:[{service:'Workers',resource,metrics:{},cost:{minorUnits,currency:'USD',scope,periodPrecision:'date',periodStart:'2026-12-11',periodEnd:'2027-01-10'}}]
+  }});
+  expect(res.status(),await res.text()).toBe(201);
+ }
+ await page.goto('/beheer/?tab=platform&lang=nl');
+ await expect(page.getByRole('row').filter({hasText:resource})).toHaveCount(2);
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Provideroverzicht downloaden',exact:true}).click();
+ const {readFile}=await import('node:fs/promises');
+ const raw=await readFile(await (await download).path(),'utf8');
+ expect(raw).not.toMatch(/PRIVATE NOTE|internal-name|actorEmail|reportName/);
+ const exported=JSON.parse(raw).services.filter(s=>s.resource===resource);
+ expect(exported).toHaveLength(2);
+ expect(exported.find(x=>x.cost.scope==='resource').cost.minorUnits).toBe(0);
+ expect(exported.find(x=>x.cost.scope==='account').cost).toMatchObject({currency:'USD',minorUnits:500,periodPrecision:'date',periodEnd:'2027-01-10'});
+ expect(exported.every(x=>x.reportSha256==='c'.repeat(64))).toBe(true);
+});

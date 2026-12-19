@@ -149,7 +149,11 @@
       input.oninput=()=>{commentId=null;};
       const post=button('Reactie plaatsen',async()=>{
         if(!input.value.trim())return input.focus();post.disabled=true;commentId ||= crypto.randomUUID();
-        try{await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:getOriginal().id,text:input.value,requestId:commentId,mentions:mentionEmails})});input.value='';commentId=null;await loadLog();}
+        try{await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:getOriginal().id,text:input.value,requestId:commentId,mentions:mentionEmails})});
+          input.value='';commentId=null;mentionEmails=[];
+          const mentions=panels.get('comments').querySelector('[data-activity-mentions]');
+          if(mentions)mentions.selectedIndex=-1;
+          await loadLog();}
         catch(error){if(active())logStatus.textContent=error.message;}finally{post.disabled=false;}
       });post.dataset.activityCommentPost='';panels.get('comments').append(input,post);
     }

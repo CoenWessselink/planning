@@ -2,7 +2,7 @@ import {companySetupUrl,customerMailUrl} from '../../../functions/api/_mail_layo
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../../workers/mail-relay/index.mjs';
-import {sendInvitationEmail,sendPlanningShareEmail,sendRevisionEmail,sendWelcomeEmail,sendBillingInvoiceEmail} from '../../../functions/api/_mail.js';
+import {sendBoardInvitationEmail,sendInvitationEmail,sendPlanningShareEmail,sendRevisionEmail,sendWelcomeEmail,sendBillingInvoiceEmail} from '../../../functions/api/_mail.js';
 import {productTextMail,productEventMail} from '../../../functions/api/_product_mail.js';
 
 const recipient='reader@example.test';
@@ -102,10 +102,39 @@ test('paid setup mail opens the chooser without putting company data in public q
     const url=companySetupUrl('https://www.cws-planning.com','company1',lang);
     await sendWelcomeEmail(env,{recipient,company,url,paid:true,selectedLanguage:lang});
     assert.equal(messages.length,1);
+    assert.equal(messages[0].subject,'CWS Planning — Payment received');
+    assert.match(messages[0].text,/We received your payment/);
     const chooser=new URL(url);
     assert.equal(chooser.origin+chooser.pathname+chooser.search,'https://www.cws-planning.com/inloggen/');
     assert.equal(new URLSearchParams(chooser.hash.slice('#cws-open?'.length)).get('next'),
       '/beheer/?tab=instellingen&expectedCompany=company1&lang='+lang);
     assert.ok(messages[0].html.includes('href="'+url+'"'));
+  }
+});
+
+test('board invitations have one usable English action with images blocked, never the revision-reader action',async()=>{
+  for(const [language,previousLabel] of [['nl','Uitnodiging openen'],['en','Open invitation'],['de','Einladung öffnen']]){
+    const {env,messages}=fixture();
+    const token='ac'.repeat(32),label='Open invitation';
+    const url=legacy+'/revisie/?kind=board-invitation&token='+token+'&lang='+language;
+    const delivery=await sendBoardInvitationEmail(env,{id:'invite',email:recipient,language,role:'viewer',
+      personalMessage:'Untrusted <b>name</b>\n\nOpen invitation: '+official+'/uitnodiging/?token=decoy',
+      boardName:'Board <test>',expiresAt,accessExpiresAt:'2026-12-24T11:30:00Z'},company,url);
+    assert.equal(delivery.status,'sent');
+    assert.equal(messages.length,1);
+    const {text,html}=messages[0];
+    const visible=html.replace(/<img\b[^>]*>/gi,'');
+    assert.equal((visible.match(/<a href="https:/g)||[]).length,1);
+    assert.ok(visible.includes('href="'+customerMailUrl(url)+'"'));
+    assert.ok(visible.includes('>'+label+'</a>'));
+    assert.ok(visible.includes('Board &lt;test&gt;'));
+    assert.ok(text.endsWith(label+': '+customerMailUrl(url)));
+    assert.match(text,/Role: View only/);
+    const queued=productTextMail('planning','Board','Intro\n\n'+previousLabel+': '+customerMailUrl(url));
+    assert.ok(queued.includes('>'+previousLabel+'</a>'));
+    for(const bad of [url.replace('board-invitation','planboard'),url.replace(token,'short'),url+'&token='+token]){
+      const mail=productTextMail('planning','Board','Intro\n\n'+label+': '+customerMailUrl(bad));
+      assert.doesNotMatch(mail,/<a href="https:/);
+    }
   }
 });

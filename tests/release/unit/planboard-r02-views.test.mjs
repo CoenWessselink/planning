@@ -84,3 +84,25 @@ test('remote monitor filtering retains date, department, project and search boun
   c.state.planningAssignments.find(a=>a.id==='Z01').releaseStatus='released';
   assert.deepEqual(views.filterSnapshot(c,c.state).map(a=>a.id),['Z01']);
 });
+
+test('incoming handoff respects project, period, search and personal filters without booking the source twice',async()=>{
+  await import('../../../js/core/activity-details-model.js');
+  const state=dayPlanningB0(),source=state.planningAssignments.find(row=>row.id==='N01');
+  source.status='gereed';source.title='Test <bron>';source.details={workflow:{nextDepartmentId:'ENG'}};
+  const before=structuredClone(state);
+  const render=(filters={},range={start:date,end:date})=>views.render('monitor',context(state,{
+    items:[],view:{date,scale:'detail',departmentId:'ENG',...filters},range,
+    getMyResourceIds:()=>['LISA'],signalsModel:globalThis.CWS_ActivityDetailsModel
+  }));
+  const incoming=render();
+  assert.match(incoming,/Test &lt;bron&gt; · Gereed voor de volgende afdeling · Werkvoorbereiding/);
+  assert.match(incoming,/data-r02-kpi="total">0</);
+  assert.doesNotMatch(incoming,/<bron>/);
+  for(const filter of [{projectId:'P-26042'},{query:'onbekend'},{resourceId:'LISA'},{myPlanning:true}]){
+    assert.doesNotMatch(render(filter),/data-r02-signal="handoff"/);
+  }
+  assert.doesNotMatch(render({},{start:'2026-12-08',end:'2026-12-09'}),/data-r02-signal="handoff"/);
+  assert.deepEqual(state,before);
+  state.settings.tables.departments.find(row=>row.id==='ENG').active=false;
+  assert.doesNotMatch(render(),/data-r02-signal="handoff"/);
+});

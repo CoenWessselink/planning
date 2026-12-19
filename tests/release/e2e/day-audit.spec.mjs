@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -396,6 +397,7 @@ test('named views restore only the active row and weekday order and never revert
   const dayKeys=()=>weekdays.evaluateAll(els=>els.filter(el=>el.closest('[data-board-day]').dataset.boardDay>='2026-12-07'&&el.closest('[data-board-day]').dataset.boardDay<='2026-12-11')
     .sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x).map(el=>el.dataset.weekday));
   const save=async name=>{
+    await openPlanboardMore(f);
     await f.locator('[data-action=save-view]').click();
     await f.getByRole('textbox',{name:'Naam van deze weergave'}).fill(name);
     await f.getByRole('button',{name:'Opslaan',exact:true}).click();
@@ -418,6 +420,7 @@ test('named views restore only the active row and weekday order and never revert
   await monday.locator('[data-weekday]').press('Alt+Shift+ArrowRight');
   const altered=await dayKeys();
   expect(altered).not.toEqual(reordered);
+  await openPlanboardMore(f);
   await preset.selectOption({label:'Montageploeg'});
   await expect.poll(rowIds).toEqual(ordered);
   await expect(cell).toContainText('Later toegevoegd');
@@ -425,8 +428,10 @@ test('named views restore only the active row and weekday order and never revert
   await expect.poll(dayKeys).toEqual(altered);
   await page.reload();
   await expect(preset.locator('option')).toHaveCount(3);
+  await openPlanboardMore(f);
   await preset.selectOption({label:'Kalenderploeg'});
   await expect.poll(dayKeys).toEqual(reordered);
+  await openPlanboardMore(f);
   await preset.selectOption({label:'Montageploeg'});
   await expect.poll(rowIds).toEqual(ordered);
   await expect(cell).toContainText('Later toegevoegd');

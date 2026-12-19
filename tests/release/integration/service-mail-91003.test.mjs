@@ -64,7 +64,8 @@ test('verified trial owner receives one English message and one reminder three d
   assert.match(f.out[0].subject,/Your trial/);
   assert.match(f.out[0].html,/A &amp; B Team/);
   assert.match(f.out[0].html,/href="https:\/\/www.cws-planning.com\/inloggen\/#cws-open\?next=%2Fbeheer%2F%3Ftab%3Dabonnement%26expectedCompany%3Dtrial"/);
-  assert.match(f.out[0].html,/cws-logo-mail.png/);
+  assert.doesNotMatch(f.out[0].html,/<img\b|\bsrc=|width="560"/i);
+  assert.match(f.out[0].html,/>CWS<\/td>/);
   assert.doesNotMatch(f.out[0].html,/pages\.dev|external@/);
   const history=await f.read('trial');
   assert.equal(history[0].kind,'reminder');

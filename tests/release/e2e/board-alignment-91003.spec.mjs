@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -22,6 +23,7 @@ test('R03 preserves focus through cell cancellation, undo and redo with the R05 
   await fixture(request,context,baseURL);
   await page.goto('/index.html?app=capaciteit-dagplanning');
   const f=page.frameLocator('#appFrame');
+  await openPlanboardMore(f);
   await f.getByRole('button',{name:'Bedrijfsplanborden',exact:true}).click();
   const dialog=f.getByRole('dialog',{name:'Bedrijfsplanborden'});
   const action=key=>dialog.locator('[data-act="'+key+'"]');

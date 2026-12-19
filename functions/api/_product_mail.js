@@ -8,7 +8,9 @@ function brandFor(product){
 
 export function productMailShell(product,title,body){
   const brand=brandFor(product);
-  return contract.shell.replace(/\{\{([a-z]+)\}\}/g,(_,key)=>key==='body'?body:escape(key==='title'?title:brand[key]));
+  // The text mark and fluid table remain visible in image-blocking Word clients.
+  const shell=product==='planning'?contract.planningShell:contract.shell;
+  return shell.replace(/\{\{([a-z]+)\}\}/g,(_,key)=>key==='body'?body:escape(key==='title'?title:brand[key]));
 }
 
 function officialUrl(product,value){
@@ -19,15 +21,26 @@ function officialUrl(product,value){
 }
 
 function button(brand,url,label){
+  if(brand===contract.brands.planning){
+    return '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">'+
+      '<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;border-collapse:collapse"><tr>'+
+      '<td align="center" bgcolor="'+brand.accent+'" style="border-radius:7px;mso-padding-alt:11px 12px">'+
+      '<a href="'+escape(url.href)+'" style="display:block;padding:11px 12px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;line-height:20px;text-decoration:none">'+
+      escape(label)+'</a></td></tr></table></td></tr></table>';
+  }
   return '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:20px auto 0"><tr>'+
     '<td bgcolor="'+brand.accent+'" align="center" style="border-radius:8px;mso-padding-alt:13px 22px">'+
     '<a href="'+escape(url.href)+'" style="display:inline-block;padding:13px 22px;color:#ffffff;font:700 16px/1.35 Open Sans,Arial,Liberation Sans,sans-serif;text-decoration:none">'+
     escape(label)+'</a></td></tr></table>';
 }
 
-export function productMailCode(code){
+export function productMailCode(code,product){
   code=String(code);
   if(!/^\d{4,10}$/.test(code))throw new TypeError('Invalid code');
+  if(product==='planning'){
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt">'+
+      '<tr><td dir="ltr" align="center" bgcolor="#eff3f6" style="padding:10px 0;color:#102338;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:bold;line-height:30px;letter-spacing:2px">'+code+'</td></tr></table>';
+  }
   return '<p dir="ltr" style="text-align:center;background:#eff3f6;color:#102338;padding:14px 6px;border-radius:8px;font:700 28px/1.4 DejaVu Sans Mono,Courier New,monospace;letter-spacing:3px">'+code+'</p>';
 }
 
@@ -54,6 +67,20 @@ const planningActions={
   '/revisie/':'View saved revision',
   '/betalen/status/':'Open payment and invoice',
 };
+function planningAction(target,label){
+  if(target?.pathname==='/revisie/' && target.searchParams.get('kind')==='board-invitation'){
+    // A board invitation and a revision share a reader but have different actions.
+    const params=target.searchParams;
+    if(['kind','token','lang'].some(key=>params.getAll(key).length!==1)
+      || !/^[a-f0-9]{64}$/.test(params.get('token')))return null;
+    // Older queued invitations may still carry a localized final line.
+    const lang=params.get('lang');
+    if(!['nl','en','de'].includes(lang))return null;
+    if((lang==='nl' && label==='Uitnodiging openen') || (lang==='de' && label==='Einladung öffnen'))return label;
+    return 'Open invitation';
+  }
+  return planningActions[target?.pathname];
+}
 export function productTextMail(product,title,text){
   const brand=brandFor(product);
   const parts=String(text).replace(/\r\n?/g,'\n').trim().split(/\n{2,}/);
@@ -61,16 +88,16 @@ export function productTextMail(product,title,text){
   let cta='';
   if(product==='planning'&&action&&parts.length>1){
     const url=officialUrl(product,action[2]);
-    let path=url?.pathname;
-    if(url?.origin==='https://www.cws-planning.com' && path==='/inloggen/' && url.hash.startsWith('#cws-open?')){
+    let destination=url;
+    if(url?.origin==='https://www.cws-planning.com' && url.pathname==='/inloggen/' && url.hash.startsWith('#cws-open?')){
       const fields=new URLSearchParams(url.hash.slice('#cws-open?'.length));
       const next=fields.get('next');
       if(fields.getAll('next').length===1 && next?.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f]/.test(next)){
         const target=new URL(next,url.origin);
-        if(target.origin===url.origin)path=target.pathname;
+        if(target.origin===url.origin)destination=target;
       }
     }
-    if(url&&planningActions[path]===action[1]){
+    if(url&&planningAction(destination,action[1])===action[1]){
       cta=button(brand,url,action[1]);
       parts.pop();
     }
@@ -97,7 +124,7 @@ export function productEventMail(product,event,options={}){
   const html=productMailShell(product,subject,
     '<p style="margin:0 0 16px">'+escape(intro)+'</p>'+
     (rows?'<table class="details" width="100%" bgcolor="#eff3f6" cellpadding="0" cellspacing="0" style="table-layout:fixed;border-radius:8px">'+rows+'</table>':'')+
-    (code?productMailCode(code):'')+
+    (code?productMailCode(code,product):'')+
     (validity?'<p>'+escape(validity)+'</p>':'')+
     (warning?'<p>'+warning+'</p>':'')+
     (url&&action?button(brand,url,action):''));

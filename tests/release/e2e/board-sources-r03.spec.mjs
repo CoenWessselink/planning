@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -21,7 +22,10 @@ test('four board layouts retain searchable source lists and keyboard, pointer an
   const lists=f.locator('cws-resource-lists'),jan=lists.locator('[data-id="JAN"]');
   const snapshot=async name=>page.screenshot({path:testInfo.outputPath(name+'.png')});
   await snapshot('day');
+  const dayMenu=await openPlanboardMore(f);
   await f.locator('[data-scale="day"]').click();
+  await dayMenu.click();
+  await expect(dayMenu).toHaveAttribute('aria-expanded','false');
   for(const name of ['board','classic','table','calendar']){
     await f.locator('[data-dp="layout"]').selectOption(name);
     await expect(lists.locator('[role="listbox"]')).toHaveCount(4);
@@ -58,7 +62,10 @@ test('four board layouts retain searchable source lists and keyboard, pointer an
     await copy.close();
   }
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+  const detailMenu=await openPlanboardMore(f);
   await f.locator('[data-scale="detail"]').click();
+  await detailMenu.click();
+  await expect(detailMenu).toHaveAttribute('aria-expanded','false');
   await lists.getByRole('searchbox').first().fill('Jan');
   await expect(lists.locator('[role=listbox]').first().getByRole('option')).toHaveCount(1);
   await jan.press('Shift+F10');await expect(lists.getByRole('dialog')).toBeVisible();

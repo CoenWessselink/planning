@@ -4,10 +4,13 @@ import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {collectOperationsObservation,runOperationsMonitor,MONITOR_TARGETS} from '../../../functions/api/_operations_monitor.js';
 import {onRequestGet} from '../../../functions/api/platform-operations.js';
 import {makeContext,makeRequest,jsonBody} from '../helpers/context.mjs';
+import {onRequest as demoGateway} from '../../../demo/functions/_middleware.js';
 import worker from '../../../workers/mail-relay/index.mjs';
 const now=Date.parse('2026-12-18T10:00:00Z');
-async function fixture(t){const db=createMigratedDb();t.after(()=>db.close());for(const kind of ['backup','restore'])await db.prepare('INSERT INTO cws_platform_evidence(id,kind,outcome,checked_at,actor_email,report_name,report_sha256,summary_json,reason,request_fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(kind,kind,'pass',new Date(now-60000).toISOString(),'operator@example.test',kind+'.json','a'.repeat(64),'{"checks":1,"failed":0}','isolated fixture','b'.repeat(64)).run();return db;}
-function probes(seen=[]){return async(url,init)=>{seen.push({url,init});if(url.includes('/api/billing/'))return Response.json({ok:true,mode:'live',checkoutAvailable:true,plans:[{id:'standard-month'}]});if(url.includes('/app/'))return new Response(null,{status:302,headers:{Location:url.startsWith('https://app.cws-planning.com/')?'https://www.cws-planning.com/inloggen/':'https://example.cloudflareaccess.com/cdn-cgi/access/login'}});return new Response('<!doctype html><title>CWS Planning</title>');};}
+async function fixture(t){const db=createMigratedDb();t.after(()=>db.close());for(const kind of ['backup','restore'])await db.prepare('INSERT INTO cws_platform_evidence(id,kind,outcome,checked_at,actor_email,report_name,report_sha256,summary_json,reason,request_fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(kind,kind,'pass',new Date(now-60000).toISOString(),'operator@example.test',kind+'.json','a'.repeat(64),JSON.stringify({checks:1,failed:0,...(kind==='restore'?{restoreScope:'isolated-full-database',productionWrites:0,externalRequests:0}:{})}),'isolated fixture','b'.repeat(64)).run();return db;}
+function probes(seen=[]){return async(url,init)=>{seen.push({url,init});if(url.includes('/api/billing/'))return Response.json({ok:true,mode:'live',checkoutAvailable:true,plans:[{id:'standard-month'}]});if(url.startsWith('https://app.cws-planning.com/'))return Response.redirect('https://www.cws-planning.com/inloggen/',302);
+ if(url.includes('/app/'))return demoGateway({request:new Request(url,init),env:{CWS_DEMO_URL:'https://cws-planning-demo.pages.dev',CWS_PUBLIC_URL:'https://www.cws-planning.com',CWS_DEMO_SIGNING_SECRET:'isolated-test-fixture-only'.repeat(2)}});
+ return new Response('<!doctype html><title>CWS Planning</title>');};}
 test('monitor runs fixed anonymous bounded probes and reports its actual assurance without business writes or mail',async t=>{
  const db=await fixture(t),seen=[],before=await db.prepare('SELECT COUNT(*) AS n FROM app_state').first();
  const result=await runOperationsMonitor(db,{now,fetcher:probes(seen)});assert.equal(result.status,'recorded');assert.equal(result.outcome,'pass');assert.equal(seen.length,4);
@@ -46,4 +49,25 @@ test('failed named board invitations appear in automatic and operator mail atten
  await db.prepare("INSERT INTO cws_board_invitations(id,company_id,board_id,first_version,email,display_name,role,scope_json,token_hash,expires_at,access_expires_at,status,delivery_status,created_by,created_at,request_id,request_hash) VALUES('invite','internal','board',1,'reader@example.test','Fixture','viewer','{}','fixture',?,?,'pending','failed','owner@example.test',?,'fixture','fixture')").bind(new Date(now+86400000).toISOString(),new Date(now+86400000).toISOString(),new Date(now).toISOString()).run();
  const result=await collectOperationsObservation(db,{now,fetcher:probes()});assert.equal(result.observations.find(x=>x.id==='outgoing-mail-attention').count,1);assert.equal(result.observations.find(x=>x.id==='outgoing-mail-attention').status,'fail');
  const response=await onRequestGet(makeContext(db,makeRequest('http://127.0.0.1/api/platform-operations',{email:'platform@example.test'}),{CWS_PLATFORM_ADMIN_EMAILS:'platform@example.test'}));const data=await jsonBody(response);assert.equal(response.status,200);assert.ok(data.attention.some(x=>x.kind==='mail-board-invitation'));
+});
+
+test('monitor does not accept a recent single company exercise as full database recovery evidence',async t=>{
+ const db=createMigratedDb();t.after(()=>db.close());
+ const insert=(id,scope,days)=>db.prepare("INSERT INTO cws_platform_evidence(id,kind,outcome,checked_at,actor_email,report_name,report_sha256,summary_json,reason,request_fingerprint) VALUES(?,'restore','pass',?,'op@example.test','test.json',?,?,?,?)").bind(id,new Date(now-days*86400000).toISOString(),'a'.repeat(64),JSON.stringify({checks:1,failed:0,restoreScope:scope,productionWrites:0,externalRequests:0}),'fixture','b'.repeat(64)).run();
+ const check=async()=> (await collectOperationsObservation(db,{now,fetcher:probes()})).observations.find(c=>c.id==='restore-evidence').status;
+ await insert('one','selected-company',1);assert.equal(await check(),'unknown');
+ await insert('two','isolated-full-database',91);assert.equal(await check(),'fail');
+ await insert('three','isolated-full-database',5);assert.equal(await check(),'pass');
+});
+
+test('monitor accepts the anonymous demo gateway and rejects the old Access screen or an HTML shell',async t=>{
+ const db=await fixture(t),normal=probes(),target=MONITOR_TARGETS.find(x=>x.id==='demo-entry');
+ const status=async replacement=>{
+  const result=await collectOperationsObservation(db,{now,fetcher:(url,init)=>url===target.url&&replacement?replacement:normal(url,init)});
+  return result.observations.find(row=>row.id===target.id).status;
+ };
+ assert.equal(await status(),'pass');
+ assert.equal(await status(Response.redirect('https://example.cloudflareaccess.com/cdn-cgi/access/login',302)),'fail');
+ assert.equal(await status(Response.redirect('https://www.cws-planning.com/demo/aanvragen/?reason=session&extra=1',303)),'fail');
+ assert.equal(await status(new Response('<!doctype html><title>CWS Planning</title>')),'fail');
 });

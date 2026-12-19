@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -132,6 +133,7 @@ test('heatmap moves whole rows and dates with matching loads, map groups and spl
   const company=await fixture(request,baseURL,data),f=await open(page,context,baseURL,company);
   const old=await serverState(request,baseURL,company),layout=f.locator('[data-dp=layout]');
   await layout.selectOption('heatmap');
+  await openPlanboardMore(f);
   await f.locator('button[data-scale=day]').click();
   const dates=f.locator('[data-r02-order=periods]'),people=f.locator('[data-r02-order=people]');
   const first=await dates.first().getAttribute('data-order-id');
@@ -143,6 +145,7 @@ test('heatmap moves whole rows and dates with matching loads, map groups and spl
   await expect(loads.nth(1)).toHaveAttribute('data-start',first);
   await expect(loads.nth(1)).toHaveAttribute('data-id','JAN');
   await expect(f.locator('[data-r02-action=heatmap-open][data-id=JAN][data-start="'+DAYPLANNING_DATE+'"]')).toHaveText('6 / 8');
+  await openPlanboardMore(f);
   await f.locator('button[data-scale=detail]').click();
   await layout.selectOption('map');
   const groups=f.locator('.r02-location-group'),cards=groups.first().locator('.r02-workcard');

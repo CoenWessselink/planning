@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import { test, expect } from '@playwright/test';
 import { dayPlanningB0 } from '../helpers/dayplanning-fixture.mjs';
 
@@ -39,6 +40,7 @@ test('planning master tables create, edit, refresh and retain both kinds of reco
     ['employee','employee-manager','+ Werknemer','people','Monteur test','Monteur gewijzigd'],
     ['resource','resource-manager','+ Middel','resources','Werkbus test','Werkbus gewijzigd']
   ]) {
+    await openPlanboardMore(frame);
     await frame.locator('[data-action="'+button+'"]').first().click();
     const manager = frame.getByTestId('dp-'+kind+'-manager'), editor = frame.getByTestId('dp-'+kind+'-dialog');
     await expect(manager.getByRole('columnheader',{name:'Afdeling'})).toBeVisible();
@@ -81,6 +83,7 @@ test('viewers open each table and read records with editing disabled', async ({b
   try {
     const frame = await openBoard(await context.newPage(),baseURL,id,email);
     for(const [kind,id,add] of [['employee','JAN','+ Werknemer'],['resource','BUS','+ Middel']]) {
+      await openPlanboardMore(frame);
       await frame.locator('[data-action="'+kind+'-manager"]').first().click();
       const manager = frame.getByTestId('dp-'+kind+'-manager');
       await expect(manager.getByRole('button',{name:add,exact:true})).toHaveCount(0);

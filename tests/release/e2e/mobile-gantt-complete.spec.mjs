@@ -144,3 +144,99 @@ test('translated view labels, zoom controls and import symbol fit narrow phones'
     }
   }
 });
+
+// The overlay is simulated at the browser API, not by resizing the layout viewport.
+// Real iOS and Android keyboards remain a separate device acceptance check.
+async function visualArea(page,height,top=0,scale=1){
+  await page.evaluate(({height,top,scale})=>{
+    if(height===null){
+      for(const key of ['height','offsetTop','scale'])delete visualViewport[key];
+    }else{
+      for(const [key,value] of Object.entries({height,offsetTop:top,scale}))
+        Object.defineProperty(visualViewport,key,{configurable:true,value});
+    }
+    visualViewport.dispatchEvent(new Event('resize'));
+    visualViewport.dispatchEvent(new Event('scroll'));
+  },{height,top,scale});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+}
+async function hitVisible(locator,top,height,min=0){
+  await expect.poll(async()=>{
+    const r=await locator.boundingBox();
+    if(!r)return false;
+    const hit=await locator.evaluate(node=>{
+      const b=node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+    });
+    return {hit,visible:r.y>=top-1&&r.y+r.height<=top+height+1,size:Math.min(r.height,r.width)>=min};
+  },{message:'Focused control and actions must fit above the simulated keyboard',timeout:3000}).toEqual({hit:true,visible:true,size:true});
+}
+test('phone keyboard in a task dialog keeps the note and actions reachable and cancel discards the draft',async({page})=>{
+  const frame=await open(page),before=await business(page);
+  await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
+  const note=frame.locator('#mNotes');
+  await note.fill('Testnotitie, nog niet opgeslagen');
+  await visualArea(page,390,32);
+  await hitVisible(note,32,390);
+  await hitVisible(frame.locator('#modalClose'),32,390,44);
+  await hitVisible(frame.locator('#modalSave'),32,390,44);
+  await frame.locator('#modalClose').tap();
+  await visualArea(page,null);
+  await expect(frame.locator('#modalBack')).toBeHidden();
+  await expect(page.locator('#appFrame')).not.toHaveAttribute('data-cws-keyboard-frame','');
+  expect(await business(page)).toBe(before);
+  await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
+  await expect(note).toHaveValue('');
+  await note.fill('Montage voor 08.00 uur.');
+  await visualArea(page,366);
+  await hitVisible(note,0,366);
+  await frame.locator('#modalSave').tap();
+  await visualArea(page,null);
+  await expect(frame.locator('#modalBack')).toBeHidden();
+  expect(await page.evaluate(()=>CWS.persistNow('keyboard-save'))).toBe(true);
+  const reopened=await open(page);
+  const saved=await reopened.evaluate(()=>CWS_GanttFrameAPI.getModel());
+  expect(saved.rows.find(row=>row.id==='T0').notes).toBe('Montage voor 08.00 uur.');
+  expect(saved.sched).toEqual(JSON.parse(before).gantt.byProject[pid].sched);
+});
+
+test('project cancellation and paste cancellation with a phone keyboard preserve all business data and native zoom',async({page})=>{
+  const frame=await open(page),before=await business(page);
+  await frame.locator('#mobileNewProject').tap();
+  const name=frame.locator('#npName');
+  await name.fill('Geen echte klant');
+  await visualArea(page,405,0,2);
+  await expect(page.locator('#appFrame')).not.toHaveAttribute('data-cws-keyboard-frame','');
+  await visualArea(page,320,20);
+  await hitVisible(name,20,320);
+  await hitVisible(frame.locator('#npCancel'),20,320,44);
+  await hitVisible(frame.locator('#npSave'),20,320,44);
+  await frame.locator('#npCancel').tap();await visualArea(page,null);
+  await expect(frame.locator('#npBackdrop')).toBeHidden();
+  await page.locator('#workspaceImport').tap();
+  const importer=page.locator('.cws-smart-import'),paste=importer.locator('[data-si-paste]');
+  await paste.fill('Projectnummer\tProjectnaam\n123\tVoorbeeld');
+  await visualArea(page,322,24);
+  await hitVisible(paste,24,322);
+  await hitVisible(importer.locator('footer [data-si-close]'),24,322,44);
+  await hitVisible(importer.locator('footer [data-si-next]'),24,322,44);
+  await importer.locator('footer [data-si-close]').tap();await visualArea(page,null);
+  await expect(importer).toBeHidden();expect(await business(page)).toBe(before);
+});
+
+test('touch plus and minus use whole days, keep the same anchor and never change task data',async({page})=>{
+  const frame=await open(page),before=await business(page),first=await geometry(frame);
+  const plus=frame.locator('[data-mobile-step="1"]'),minus=frame.locator('[data-mobile-step="-1"]');
+  for(const [button,days]of [[plus,4],[minus,7],[minus,14],[plus,7]]){
+    await hitVisible(button,0,844,44);await button.tap();
+    await expect.poll(async()=>Math.abs((await geometry(frame)).days-days)).toBeLessThan(.4);
+    expect(Math.abs((await geometry(frame)).left-first.left)/86400000).toBeLessThan(1.1);
+  }
+  await expect(frame.locator('[data-mobile-zoom=week]')).toHaveAttribute('aria-pressed','true');
+  await frame.locator('#mobileGanttFit').tap();
+  await expect.poll(async()=>Math.abs((await geometry(frame)).days-5)).toBeLessThan(.4);
+  await frame.locator('#mobileGanttNormal').tap();
+  await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  await frame.locator('#mobileGanttToday').tap();
+  expect(await business(page)).toBe(before);
+});

@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -86,8 +87,10 @@ for (const [language, one, many, selected] of [
   await expect(total).toHaveText('1 '+one);
   await expect(frame.locator('.dp-row-label small').first()).toHaveText('1 '+one);
   const block=frame.locator('.dp-block[data-assignment-id="Z02"]').last();
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="day"]').click();
   await expect(block).toHaveAttribute('title',new RegExp('1 '+one+'(?![a-z])'));
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="detail"]').click();
   await block.click({button:'right',position:{x:35,y:18}});
   await expect(frame.locator('.dp-context-menu strong')).toHaveText('1 '+one);
@@ -124,10 +127,14 @@ test('ISO scales, search, columns and printed selection use the canonical work p
   await page.setViewportSize({width:1600,height:1000});const company=await fixture(request,baseURL),logo=await readFile(new URL('../../../assets/tasche-logo.png',import.meta.url));
   const uploaded=await request.post('/api/files?name=company-b0-logo.png',{headers:{...headers(baseURL,company.id),'Content-Type':'image/png'},data:logo});expect(uploaded.ok(),await uploaded.text()).toBe(true);const fileId=(await uploaded.json()).file.id;
   const branding=await request.patch('/api/company',{headers:headers(baseURL,company.id),data:{settings:{logoFileId:fileId}}});expect(branding.ok(),await branding.text()).toBe(true);const frame=await openBoard(page,context,baseURL,company);
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="day"]').click();await expect(frame.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(28);
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="week"]').click();await expect(frame.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(16);await expect(frame.locator('.dp-axis-cell[data-slot-date="2026-12-28"]')).toContainText('W53');await expect(frame.locator('.dp-axis-cell[data-slot-date="2027-01-04"]')).toContainText('W01');
+  await openPlanboardMore(frame);
   await frame.locator('[data-scale="month"]').click();await expect(frame.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(12);await frame.locator('[data-scale="detail"]').click();await expect(frame.locator('[data-dp="date"]')).toHaveValue(DAYPLANNING_DATE);
-  await frame.getByTestId('dp-search').fill('Nabewerken');await expect(frame.getByTestId('dp-metric-required')).toHaveText('2');const downloadWait=page.waitForEvent('download');await frame.locator('[data-action="export-csv"]').click();const download=await downloadWait,csv=await readFile(await download.path(),'utf8');expect(csv).toContain('Nabewerken B2');expect(csv).not.toContain('Lassen liggers');
+  await frame.getByTestId('dp-search').fill('Nabewerken');await expect(frame.getByTestId('dp-metric-required')).toHaveText('2');const downloadWait=page.waitForEvent('download');await openPlanboardMore(frame);
+  await frame.locator('[data-action="export-csv"]').click();const download=await downloadWait,csv=await readFile(await download.path(),'utf8');expect(csv).toContain('Nabewerken B2');expect(csv).not.toContain('Lassen liggers');
   await frame.getByTestId('dp-search').fill('');await frame.locator('[data-dp="layout"]').selectOption('table');await frame.locator('[data-column="activity"]').focus();await page.keyboard.press('Alt+ArrowLeft');expect(await frame.locator('th[data-column]').evaluateAll(nodes=>nodes.slice(0,2).map(n=>n.dataset.column))).toEqual(['activity','project']);
   await frame.locator('[data-dp="layout"]').selectOption('board');await frame.locator('.dp-block[data-assignment-id="N03"]').last().click({position:{x:35,y:18}});await frame.locator('[data-action="print-selection"]').click();await expect(frame.locator('#cwsPrintConfirm')).toBeEnabled();const printed=frame.frameLocator('#cwsPrintPreview');await expect(printed.locator('body')).toContainText('Maatcontrole');await expect(printed.locator('body')).not.toContainText('Lassen liggers');await expect(printed.locator('img.print-logo')).toHaveAttribute('src','data:image/png;base64,'+logo.toString('base64'));expect(await printed.locator('img.print-logo').evaluate(img=>img.complete&&img.naturalWidth>100)).toBe(true);
 });
@@ -402,6 +409,7 @@ test('adding means from stock keeps a staffed booking at its original time acros
   await dropStockAt(page, card, track('BUS'), 9.5);
   const booked = ['LB1','BUS'];
   for (const [scale, days, id] of [['day',28,'AFWERK'],['week',112,'GAS']]) {
+    await openPlanboardMore(frame);
     await frame.locator(`[data-scale="${scale}"]`).click();
     const target = track(id);
     await expect(target).toBeVisible();
@@ -475,6 +483,7 @@ test('CSV follows the intersection of checked work packages and the current boar
   const frame = await openBoard(page, context, baseURL, company);
   async function exportedRows() {
     const download = page.waitForEvent('download');
+    await openPlanboardMore(frame);
     await frame.locator('[data-action="export-csv"]').click();
     const file = await download;
     const csv = await readFile(await file.path(), 'utf8');
@@ -734,8 +743,10 @@ test('91002 classic and calendar use the same assignments, project IDs and hours
     await expect(day.locator('[data-assignment-id]')).toHaveCount(5);
     await expect(day).toContainText('Maatcontrole');
     await expect(f.locator('[data-board-day="2026-12-12"]')).toHaveCount(0);
+    await openPlanboardMore(f);
     await f.locator('[data-action="weekend"]').click();
     await expect(f.locator('[data-board-day="2026-12-12"]')).toBeVisible();
+    await openPlanboardMore(f);
     await f.locator('[data-action="weekend"]').click();
     await capture(page,info,'91002-'+name);
   }
@@ -1232,6 +1243,7 @@ test('read-only selection and context menu keep printing without a rejected shar
 
 test('free day range and weekend choice follow the planner across all four layouts',async({page,context,request,baseURL})=>{
   const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  await openPlanboardMore(f);
   await f.locator('[data-action="custom-range"]').click();
   await f.locator('[name=rangeStart]').fill('2026-12-04');
   await f.locator('[name=rangeEnd]').fill('2026-12-08');
@@ -1244,10 +1256,13 @@ test('free day range and weekend choice follow the planner across all four layou
     await expect(f.locator('.dp-toolbar h2')).toContainText('2026');
     if(name==='classic'||name==='calendar')await expect(f.locator('[data-board-day]')).toHaveCount(3);
   }
+  await openPlanboardMore(f);
   await f.locator('[data-action="weekend"]').click();
   await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(5);
+  await openPlanboardMore(f);
   await f.locator('button[data-scale="day"]').click();
   await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(28);
+  await openPlanboardMore(f);
   await f.locator('[data-scale="detail"]').click();
   await expect(f.locator('[data-dp="date"]')).toHaveValue('2026-12-04');
 });
@@ -1420,6 +1435,7 @@ test('extended day report renders two weeks on A4, A3 and A2 in both orientation
 test('los werkpakket zonder werk of afdeling blijft na herladen leeg en kan later worden aangevuld',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:1600,height:1000});
   const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company,'nl');
+  await openPlanboardMore(frame);
   await frame.locator('[data-department=""]').first().click();
   await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
   const draft=frame.getByTestId('dp-assignment-dialog');
@@ -1449,6 +1465,7 @@ test('los werkpakket zonder werk of afdeling blijft na herladen leeg en kan late
   const updated=await records();
   expect(updated).toHaveLength(6);
   expect(updated.find(row=>row.id===job.id)).toMatchObject({title:'Aanvullend werk',departmentId:'ENG',hours:1});
+  await openPlanboardMore(frame);
   await frame.locator('[data-department="PR"]').first().click();
   await expectTotals(frame);
 });
@@ -1465,6 +1482,7 @@ test('een gekoppeld werkpakket houdt een leeggemaakte afdeling ook na herladen l
   await saveDialog(dialog);
   await page.reload();
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await openPlanboardMore(frame);
   await frame.locator('[data-department=""]').first().click();
   await expectTotals(frame);
   const reopened=await editWork(frame,source.id);

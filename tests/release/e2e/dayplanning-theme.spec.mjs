@@ -1,3 +1,4 @@
+import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -15,6 +16,7 @@ test('dark mode is a personal, screen-only option on all nine views and the four
   await page.goto('/index.html?app=capaciteit-dagplanning&lang=nl',{waitUntil:'domcontentloaded'});
   const f=page.frameLocator('#appFrame'),board=f.getByTestId('dayplanning-board');
   const theme=f.locator('[data-action=dark-mode]'),layout=f.locator('[data-dp=layout]');
+  await openPlanboardMore(f);
   await expect(theme).toHaveAttribute('aria-pressed','false');
   await expect(theme).toHaveAccessibleName('Donkere modus');
   await theme.click();
@@ -48,12 +50,14 @@ test('dark mode is a personal, screen-only option on all nine views and the four
   await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
   await expect(f.frameLocator('#cwsPrintPreview').locator('body')).toHaveCSS('background-color','rgb(255, 255, 255)');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+  await openPlanboardMore(f);
   await theme.click();
   await expect(board).toHaveCSS('background-color','rgb(255, 255, 255)');
   await expect(panels.first()).toHaveCSS('background-color','rgb(255, 255, 255)');
   await page.setViewportSize({width:390,height:844});
   for(const [lang,name] of [['en','Dark mode'],['de','Dunkler Modus']]){
     await page.goto('/index.html?app=capaciteit-dagplanning&lang='+lang,{waitUntil:'domcontentloaded'});
+    await openPlanboardMore(f);
     await expect(theme).toHaveAccessibleName(name);
     await expect(theme).toHaveAttribute('aria-pressed','false');
     await expect(theme).toBeInViewport();
