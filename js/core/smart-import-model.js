@@ -100,6 +100,9 @@
     const key=norm(label);if(!key)return {field:'',confidence:0,reason:'EMPTY_HEADER'};
     if(['gereed','klaar','done','fertig'].includes(key)){
       const nonblank=samples.filter(nonempty),dated=nonblank.filter(v=>date(v).value).length;
+      // A completion week is not a yes/no status or proof that work is finished.
+      if(nonblank.length&&nonblank.every(v=>{const parsed=date(v);return parsed.week||parsed.error==='YEAR_REQUIRED';}))
+        return {field:'end',confidence:.65,reason:'FINISH_WEEK_REVIEW'};
       return dated&&dated>=nonblank.length*.7?{field:'actualEnd',confidence:.85,reason:'DATE_CONTENT'}:{field:'status',confidence:.7,reason:'STATUS_CONTENT'};
     }
     if(/^(?:week|weeknummer|kw|kalenderweek|calendar week)$/.test(key))return {field:'start',confidence:.8,reason:'WEEK_COLUMN'};
@@ -129,12 +132,26 @@
       if(!best||score>best.score)best={headerRow:row.rowNo,proposals,score};
     }
     best ||= {headerRow:rows[0]?.rowNo||1,proposals:[],score:0};
+    if(best.proposals.some(p=>p.field==='name')&&!best.proposals.some(p=>p.field==='nr'||p.field==='projectId')){
+      const work=best.proposals.find(p=>norm(p.label)==='werk');
+      if(work){
+        const samples=rows.filter(r=>r.rowNo>best.headerRow).map(r=>r.values[work.column]).filter(nonempty);
+        if(samples.length&&samples.every(v=>/^\d+$/.test(text(v))))Object.assign(work,{field:'nr',confidence:.65,reason:'WORK_NUMBER_REVIEW'});
+      }
+    }
     const used=new Set();for(const p of best.proposals){if(p.field&&used.has(p.field)){p.reason='DUPLICATE_MAPPING';p.confidence=.3;p.field='';}else if(p.field)used.add(p.field);}
     best.signature=hash(stable(best.proposals.map(p=>norm(p.label))));
     best.mapping=Object.fromEntries(best.proposals.map(p=>[p.column,p.field]));return best;
   }
+  function departmentSplit(name){
+    const parts=text(name).split(/\s+·\s+/);
+    return parts.length===2&&parts.every(nonempty)?{name:parts[0],department:parts[1]}:null;
+  }
   function records(sheet,recognition,options={}){
     const mapping=options.mapping||recognition.mapping,issues=[],groups=[],result=[];
+    const review=options.sourceReview||{},projectList=options.target==='projects'||!options.target;
+    const projectDescription=projectList&&recognition.proposals.some(p=>norm(p.label)==='omschrijving'&&mapping[p.column]==='name');
+    const workNumber=recognition.proposals.some(p=>p.reason==='WORK_NUMBER_REVIEW'&&mapping[p.column]==='nr');
     const seen=new Set();let group=null;
     const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
     const value=(row,id)=>row.values[Object.keys(mapping).find(col=>mapping[col]===id)]??'';
@@ -156,15 +173,31 @@
         record.source.cells||={};record.source.cells[field]=clone(row.sourceCellRefs?.[column]||{file:record.source.file,sheet:sheet.originalName||sheet.name,row:row.rowNo,column});
         if(row.sourceBoxes?.[column])record.source.regions[field]={...row.sourceBoxes[column],confidence:row.ocrConfidence?.[column]??null,reviewed:row.ocrReviewed?.includes(column)||false};
         if(nonempty(v)&&(row.ocrConfidence?.[column]<75||row.ocrReviewRequired?.includes(column))&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
+        if(field==='nr'&&workNumber&&nonempty(v)&&options.target!=='board'&&!review.workNumber)
+          record.issues.push({code:'WORK_NUMBER_REVIEW',field});
         if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
           const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
+          if(parsed.week&&proposal?.reason==='FINISH_WEEK_REVIEW'&&options.target!=='board'){
+            const day=Number(review.weekday);
+            if(!Number.isInteger(day)||day<1||day>7){
+              record.values[field]=null;
+              record.issues.push({code:'FINISH_WEEK_REVIEW',field});
+            }else{
+              record.values[field]=iso(Date.parse(parsed.value+'T00:00:00Z')+(day-1)*86400000);
+              if(projectList&&review.replaceDates!==true)record.keepExistingDate=field;
+            }
+          }
         }else if(field==='hours'||weekdayHours.some(([id])=>id===field)){
           const parsed=hours(v);record.values[field]=parsed.value;if(field!=='hours'&&parsed.value>24)record.issues.push({code:'RESOURCE_DAY_HOURS_INVALID',field});
           if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
           if(parsed.error)record.issues.push({code:parsed.error,field});
         }else if(field==='customFields')record.values[field]=clone(v);
         else record.values[field]=text(v);
+      }
+      if(projectDescription&&review.splitDepartments){
+        const split=departmentSplit(record.values.name);
+        if(split)record.projectSplit=split;
       }
       if(options.target==='hierarchy'){
         const labelColumn=Object.keys(mapping).find(column=>['task','name'].includes(mapping[column])&&nonempty(row.values[Number(column)])),label=String(row.values[labelColumn]??'');
@@ -379,6 +412,24 @@
     }
     return output;
   }
+  // A project total is derived from its department rows. Never add a second
+  // total or replace an existing allocation across multiple departments.
+  function projectAllocation(draft,id,row,selected){
+    const split=row.projectSplit;
+    if(!split)return null;
+    const hours=row.values.hours;
+    if(!['hours','name','department'].every(selected)||!Number.isFinite(hours)||hours<0)throw Error('PROJECT_DEPARTMENT_REVIEW');
+    const ids=(draft.departments?.order||[]).filter(key=>{
+      const department=draft.departments.byId?.[key];
+      return department&&department.active!==false&&text(department.name||key).toLowerCase()===split.department.toLowerCase();
+    });
+    const all=draft.projects.deptHours||[],prior=all.filter(r=>(r.projectId||r.project)===id);
+    if(ids.length!==1||prior.length>1)throw Error('PROJECT_DEPARTMENT_REVIEW');
+    const dept=ids[0],previous=prior[0];
+    if(previous&&![dept,split.department].includes(previous.deptId||previous.department||previous.dept))throw Error('PROJECT_DEPARTMENT_REVIEW');
+    const entry=previous?{...previous,hours}:{projectId:id,deptId:dept,dept,hours};
+    return {dept,hours,changed:!previous||stable(previous)!==stable(entry),rows:previous?all.map(r=>r===previous?entry:r):[...all,entry]};
+  }
   function buildPlan(state,rows,options={}){
     if(options.target==='hierarchy')rows=hierarchyRows(state,rows,options);
     const vanished=missingSourceRows(state,rows);
@@ -417,14 +468,21 @@
           if(options.mode==='add'&&old)continue;
           if(options.mode==='update'&&!old)continue;
           if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
-          const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
+          const values={...v},allocation=projectAllocation(draft,id,row,selected);
+          if(row.keepExistingDate&&nonempty(old?.[row.keepExistingDate]))delete values[row.keepExistingDate];
+          if(allocation)values.name=row.projectSplit.name;
+          const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},values,['nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
+          if(row.keepExistingDate&&next.start&&next.end&&next.start>next.end)throw Error('END_BEFORE_START');
+          if(allocation)next.deptHours={...next.deptHours,[allocation.dept]:allocation.hours};
           if(v.hierarchyType==='subproject'&&(!old||selected('hierarchyType')||selected('parentProject'))){if(!draft.projects?.byId?.[v.parentProjectId]||v.parentProjectId===id)throw Error('HIERARCHY_PARENT_REQUIRED');next.parentProjectId=v.parentProjectId;next.projectKind='subproject';}
           if(v.hierarchyType==='project'&&(!old||selected('hierarchyType'))){next.parentProjectId='';next.projectKind='project';}
           if(incoming('status')&&nonempty(v.status)){
             const status=projectStatus(v.status);if(!status)throw Error('STATUS_UNKNOWN');
             if(done(old?.status)&&status!=='Gereed'&&!options.reopenCompleted)throw Error('COMPLETED_STATUS_REVIEW');next.status=status;
           }
-          if(!old||stable(old)!==stable(next)){
+          const allocationChanged=allocation?.changed;
+          if(!old||stable(old)!==stable(next)||allocationChanged){
+            if(allocationChanged)change(['projects','deptHours'],allocation.rows);
             next.importSource={...row.source,key:row.key};change(['projects','byId',id],next);
             if(!old)change(['projects','order'],[...(draft.projects?.order||[]),id]);
             item.action=old?'update':'add';item.id=id;item.diff=Object.keys(next).filter(k=>k!=='importSource'&&stable(old?.[k])!==stable(next[k])).map(field=>({field,before:old?.[field]??null,after:next[field]}));
@@ -556,5 +614,5 @@
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
     const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
   }
-  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,records,gridProposal,gridRecords,hierarchyProposal,buildPlan,apply});
+  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,departmentSplit,records,gridProposal,gridRecords,hierarchyProposal,buildPlan,apply});
 })(typeof window==='undefined'?globalThis:window);

@@ -59,7 +59,7 @@ location.replace(target.href);
 export async function handleRequest(request, originFetch = fetch) {
   const source = new URL(request.url);
   if (!['http:', 'https:'].includes(source.protocol)
-      || source.hostname !== SOURCE_HOST || source.port || source.username || source.password) {
+      || ![SOURCE_HOST, 'app.cws-planning.nl'].includes(source.hostname) || source.port || source.username || source.password) {
     return new Response('Not found.', {status:404, headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
   }
   if (!['GET', 'HEAD'].includes(request.method) || !isRecoveryDocumentPath(source.pathname)) {

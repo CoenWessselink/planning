@@ -1,0 +1,15 @@
+# Activation config. Use only after the Pages-origin recovery is published
+# and the exact existing route inventory has been checked and recorded.
+name = "cws-planning-login-nl"
+account_id = "f58fe559d1b5def15e9c5f964629bfe5"
+main = "worker.mjs"
+compatibility_date = "2026-08-12"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "app.cws-planning.nl/*"
+zone_name = "cws-planning.nl"
+
+[observability]
+enabled = false

@@ -2,6 +2,16 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+"Controleer of Werk het projectnummer is.":{"en": "Confirm whether Werk contains the project number.", "de": "Bestätigen Sie, ob Werk die Projektnummer enthält."},
+"Kies de dag die de week van gereedmelding bedoelt.":{"en": "Choose the day represented by the completion week.", "de": "Wählen Sie den Tag der angegebenen Fertigstellungswoche."},
+"Controleer de afdelingsnaam, uren en bestaande verdeling of zet splitsen uit.":{"en": "Check the department name, hours and existing allocation or turn off splitting.", "de": "Prüfen Sie Abteilung, Stunden und bestehende Verteilung oder deaktivieren Sie die Aufteilung."},
+"Werk bevat de projectnummers":{"en": "Werk contains the project numbers", "de": "Werk enthält die Projektnummern"},
+"Welke dag bedoelt de bron met de week van gereedmelding?":{"en": "Which day does the source mean by completion week?", "de": "Welcher Tag ist mit der Fertigstellungswoche gemeint?"},
+"Kies een weekdag":{"en": "Choose a weekday", "de": "Wochentag auswählen"},
+"Bestaande datums ook vervangen door de gekozen weekdag":{"en": "Also replace existing dates with the selected weekday", "de": "Vorhandene Daten ebenfalls durch den gewählten Wochentag ersetzen"},
+"Splits de omschrijving bij · en wijs de uren toe aan de genoemde bestaande afdeling":{"en": "Split the description at · and assign the hours to the named existing department", "de": "Beschreibung bei · teilen und die Stunden der genannten vorhandenen Abteilung zuweisen"},
+"Voorstellen controleren":{"en": "Review suggestions", "de": "Vorschläge prüfen"},
+
 "Een gekoppeld veld past niet bij dit importdoel. Kies een ander doel, Eigen veld of Overslaan.":{"en": "A mapped field is not supported by this import destination. Choose another destination, a custom field or Skip.", "de": "Ein zugeordnetes Feld wird von diesem Importziel nicht unterstützt. Wählen Sie ein anderes Ziel, ein eigenes Feld oder Überspringen."},
 "Deze wijziging zou gereed werk heropenen. Bevestig dit bewust of sla status en voortgang over.":{"en": "This change would reopen completed work. Confirm this explicitly or skip status and progress.", "de": "Diese Änderung würde abgeschlossene Arbeit wieder öffnen. Bestätigen Sie dies bewusst oder überspringen Sie Status und Fortschritt."},
 "Een mijlpaal kan geen positieve werkuren bevatten. Splits het werk of corrigeer de bron.":{"en": "A milestone cannot contain positive work hours. Split the work or correct the source.", "de": "Ein Meilenstein kann keine positiven Arbeitsstunden enthalten. Teilen Sie die Arbeit auf oder korrigieren Sie die Quelle."},

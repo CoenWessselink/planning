@@ -5,7 +5,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const nativeFetch = window.fetch.bind(window);
   let context = null;
   let initialization = null;
-  let blocked = false;
+  let blocked = null;
   let supportWatch = null;
   CWSL.register?.({"Support leest mee":{"en":"Support is viewing","de":"Support liest mit"},"Huidige CWS-toegang":{"en":"Current CWS access","de":"Aktueller CWS-Zugriff"},"Aparte CWS-weergave; geen schermspiegeling.":{"en":"Separate CWS view; no screen mirroring.","de":"Separate CWS-Ansicht; keine Bildschirmspiegelung."},"Meekijken nu stoppen":{"en":"Stop support access now","de":"Supportzugriff jetzt beenden"},"Meekijken stoppen mislukt.":{"en":"Stopping support access failed.","de":"Supportzugriff konnte nicht beendet werden."},"De supportsessie is beëindigd of verlopen.":{"en":"The support session has ended or expired.","de":"Die Supportsitzung ist beendet oder abgelaufen."}});
   const maxLogoBytes = 2 * 1024 * 1024;
@@ -38,7 +38,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 
   function block(message, code = '') {
     if (blocked) return;
-    blocked = true;
+    // A background refresh can receive the revocation before the next user action.
+    // Keep that denial distinct from a company switch, without another network call.
+    blocked = code === "PROJECT_ACCESS_REVOKED"
+      ? { status: 403, code, error: "Uw projecttoegang is verlopen of ingetrokken." }
+      : { status: 409, code: "COMPANY_CONTEXT_CHANGED", error: "Open de bedrijfsomgeving opnieuw." };
     document.body.dataset.companyBlocked = "true";
     const frame = document.getElementById("appFrame");
     if (frame) { frame.hidden = true; frame.style.display = "none"; }
@@ -92,10 +96,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       return new Response(
         JSON.stringify({
           ok: false,
-          code: "COMPANY_CONTEXT_CHANGED",
-          error: "Open de bedrijfsomgeving opnieuw.",
+          code: blocked.code,
+          error: blocked.error,
         }),
-        { status: 409, headers: { "Content-Type": "application/json" } },
+        { status: blocked.status, headers: { "Content-Type": "application/json" } },
       );
     const headers = new Headers(
       input && typeof input === "object" && "headers" in input ? input.headers : undefined,

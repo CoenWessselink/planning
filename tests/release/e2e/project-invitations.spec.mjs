@@ -443,8 +443,16 @@ test('guest moves between two companies with the same project ID and loses only 
     await reader.reload();
     await expect(reader.getByRole('status')).toContainText('unavailable');
     await expect(reader.getByRole('link')).toHaveCount(0);
+    const denied=await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,first.id)});
+    expect(denied.status()).toBe(403);
+    expect((await denied.json()).code).toBe('PROJECT_ACCESS_REVOKED');
     expect(await page.evaluate(()=>fetch('/api/state?payload=raw-state').then(r=>r.status))).toBe(403);
     await expect(page.locator('body')).toHaveAttribute('data-company-blocked','true');
+    const retry=await page.evaluate(async()=>{
+      const response=await fetch('/api/state?payload=raw-state');
+      return {status:response.status,code:(await response.json()).code};
+    });
+    expect(retry).toEqual({status:403,code:'PROJECT_ACCESS_REVOKED'});
     expect((await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,second.id)})).ok()).toBe(true);
   }finally{await guest.close();}
 });

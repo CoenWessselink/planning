@@ -93,9 +93,14 @@ async function positions(frame){
 }
 
 async function pointAtBoard(page, area="chart"){
-  const box = await page.frameLocator("#appFrame").locator("#boardWrap").boundingBox();
+  // A row count alone does not guarantee that the iframe is painted and receives
+  // pointer events. Hit-test the intended pane before sending the single wheel.
+  const board = page.frameLocator("#appFrame").locator("#boardWrap");
+  const box = await board.boundingBox();
   expect(box).not.toBeNull();
-  await page.mouse.move(area === "table" ? box.x + 150 : box.x + box.width - 130, box.y + 150);
+  await board.hover({ position:{ x:area === "table" ? 150 : box.width - 130, y:150 } });
+  await expect.poll(() => board.evaluate(el => [el.matches(":hover"),el.querySelector(".table-pane").matches(":hover")]))
+    .toEqual([true,area === "table"]);
 }
 
 async function settle(frame){

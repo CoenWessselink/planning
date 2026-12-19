@@ -145,3 +145,29 @@ test('preparation has no route and activation is restricted to the specified exi
     assert.doesNotMatch(configuration, /^\s*(?:\[\[?(?:vars|env|d1_databases|r2_buckets|kv_namespaces|services)|binding\s*=|custom_domain\s*=)/m);
   }
 });
+
+test('Dutch alias uses the fixed CWS login and preserves protection of APIs and Access routes', async () => {
+  const nl = 'https://app.cws-planning.nl';
+  for (const path of ['/', '/app/', '/inloggen/', '/beheer/', '/revisie/', '/uitnodiging/?token=private']) {
+    const response = await handleRequest(new Request(nl + path), unexpectedFetch);
+    assert.equal(response.status, 302);
+    const target = new URL(response.headers.get('Location'));
+    assert.equal(target.origin + target.pathname, chooser);
+    assert.ok(!target.search.includes('private'));
+    assert.equal(response.headers.get('Set-Cookie'),null);
+  }
+  for(const path of ['/cdn-cgi/access/callback','/api/companies','/assets/logo.svg']) {
+    const original = new Request(nl + path);
+    const result = await handleRequest(original, request => {
+      assert.equal(request,original);
+      return new Response(null,{status:401});
+    });
+    assert.equal(result.status,401);
+  }
+  const config = await readFile(new URL('../../../recovery/access-origin-20261204/wrangler.nl.toml', import.meta.url), 'utf8');
+  assert.ok(config.includes('pattern = "app.cws-planning.nl/*"'));
+  assert.ok(config.includes('zone_name = "cws-planning.nl"'));
+  assert.ok(config.includes('workers_dev = false'));
+  assert.ok(config.includes('preview_urls = false'));
+  assert.equal((config.match(/^pattern = /gm) || []).length,1);
+});

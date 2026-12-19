@@ -274,3 +274,42 @@ test('grouped week numbers and a daily Excel band keep the original mapping and 
   await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(1);
   expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();expect(writes).toEqual([]);
 });
+
+test('reviewing numeric Werk, a completion week and a department suffix keeps the original project date and counts its hours once',async({page})=>{
+  const dialog=await open(page);
+  await dialog.locator('[data-si-close]').last().click();
+  expect(await page.evaluate(async()=>{
+    const result=CWS.mutate('import-fixture',{},draft=>{
+      draft.settings.tables.departments=[{id:'m',name:'Montage',active:true},{id:'p',name:'Productie',active:true}];
+      Object.assign(draft.projects.byId.KEEP,{nr:'18906',name:'Morskieft',status:'In te plannen',end:'2027-04-20',needHours:100});
+      draft.projects.deptHours=[{projectId:'KEEP',deptId:'p',dept:'p',hours:100}];
+    });
+    return result.ok&&await CWS.persistNow();
+  })).toBe(true);
+  await page.locator('#workspaceImport').click();
+  const before=await projects(page);
+  await paste(dialog,'Werk\tOmschrijving\tGereed\tUren\n19158\tZernike · Montage\tW12\t80u\n18906\tMorskieft · Productie\tW13\t120,0');
+  await next(dialog);
+  await expect(dialog.locator('[data-si-map][data-column="0"]')).toHaveValue('nr');
+  await expect(dialog.locator('[data-si-map][data-column="2"]')).toHaveValue('end');
+  await dialog.locator('[data-si-option=year]').fill('2027');
+  await dialog.locator('[data-si-option=yearConfirmed]').check();
+  await next(dialog);await next(dialog);await next(dialog);
+  await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-back]').click();
+  await dialog.locator('[data-si-review=workNumber]').check();
+  await dialog.locator('[data-si-review=weekday]').selectOption('5');
+  await dialog.locator('[data-si-review=splitDepartments]').check();
+  await next(dialog);
+  await expect(dialog).toContainText('1 toevoegen · 1 bijwerken');
+  expect(await projects(page)).toEqual(before);
+  await next(dialog);await next(dialog);
+  await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const saved=await projects(page);
+  expect(saved.byId.KEEP).toMatchObject({name:'Morskieft',end:'2027-04-20',needHours:120});
+  expect(Object.values(saved.byId).find(p=>p.nr==='19158')).toMatchObject({name:'Zernike',end:'2027-03-26',needHours:80});
+  expect(saved.deptHours.reduce((sum,r)=>sum+r.hours,0)).toBe(200);
+  await dialog.locator('[data-si-undo]').click();
+  await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
+  expect(await projects(page)).toEqual(before);
+});

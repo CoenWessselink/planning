@@ -1,3 +1,15 @@
+# CWS Planning inlogroutes van 19 december 2026
+
+De vaste publieksingang is https://www.cws-planning.com/inloggen/. De app op planning-cop.pages.dev blijft achter Access. De bestaande .com-route gebruikt wrangler.route.toml. Het afzonderlijke wrangler.nl.toml geldt uitsluitend voor de oude .nl-appalias, na controle van bestaande routes. De configuratie op schijf bewijst geen activatie.
+
+Alleen bekende documentpaden met GET of HEAD gaan naar het inlogscherm. Dit omvat nu ook revisies, planning delen en materiaalplanning. Vaste paden mogen in next. Privéparameters gaan in het fragment. Bij een browseraanvraag met parameters combineert een vaste pagina met CSP en no-store de query en het bestaande fragment. Alle overige verzoeken, API, Access-callbacks en mutaties houden hun eigen beschermde oorsprong. Er is geen sessie-uitgifte of API-proxy.
+
+Controleer vóór en na uitrol beide domeinen, alle methoden en de uiteindelijke bestemming. Waar Access vóór de Worker antwoordt, blijft de Access-configuratie beslissend. Verwijder hiervoor geen beveiliging. Herstel per Worker via de vooraf vastgelegde versie of maak uitsluitend de toegevoegde route ongedaan.
+
+## Historische herstelprocedure van 4 december 2026
+
+Onderstaande directe documentredirect naar Pages en het beschreven querygedrag zijn vervangen. Gebruik de oude verwachte uitkomsten alleen bij terugzetten van die oudere versie.
+
 # Tijdelijke herstelroute voor CWS Planning
 
 Deze map bevat de bron, configuratie en herstelprocedure. Een broncommit legt

@@ -222,6 +222,29 @@ test('server account/access revocation blocks the app while an ordinary role den
   });
 });
 
+test('a background project revocation keeps its 403 on later reads and writes without contacting the server', async () => {
+  const b = browser(); await b.api.initialize();
+  const code = 'PROJECT_ACCESS_REVOKED';
+  b.setHandler(async () => response({ ok: false, code, error: 'Project revoked' }, 403));
+  const refresh = await b.window.fetch('/api/state');
+  assert.equal(refresh.status, 403);
+  assert.equal((await refresh.json()).code, code);
+  assert.equal(b.body.dataset.companyBlocked, 'true');
+  assert.equal(b.frame.hidden, true);
+  const requests = b.calls.length;
+  for (const options of [{ method: 'GET' }, { method: 'PUT', body: '{}' }]) {
+    const result = await b.window.fetch('/api/state?payload=raw-state', options);
+    assert.equal(result.status, 403);
+    const body = await result.json();
+    assert.equal(body.code, code);
+    assert.equal(body.ok, false);
+    assert.equal(body.state, undefined);
+  }
+  assert.equal(b.calls.length, requests);
+  assert.equal(b.overlays().length, 1);
+  assert.equal((await b.window.fetch('/api/companies')).status, 200);
+});
+
 test('cross-tab notices block a changed account or company and ignore unrelated/malformed notices', async t => {
   for (const changed of [{ companyId: 'company-b', email: 'alice@example.test' },
     { companyId: 'company-a', email: 'bob@example.test' }]) await t.test(JSON.stringify(changed), async () => {

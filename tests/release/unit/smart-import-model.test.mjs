@@ -254,3 +254,62 @@ test('the daily header proposal never skips a data row, uncertain dates, hidden 
   assert.equal(M.gridProposal(adjacent).dateRow,11);
   adjacent.rows[2].values[2]='Eerste taak';assert.equal(M.gridProposal(adjacent).dateRow,10);
 });
+
+const exampleRows='Werk\tOmschrijving\tGereed\tUren\n19158\tZernike · Montage\tW12\t80u\n18906\tMorskieft · Productie\tW13\t120,0';
+const sourceReview={workNumber:true,weekday:5,splitDepartments:true};
+const reviewedRows=(choices=sourceReview)=>source(exampleRows,'projects',{year:2027,yearConfirmed:true,sourceReview:choices});
+function projectExample(){
+  const state=empty();
+  state.departments={order:['M','P'],byId:{M:{name:'Montage'},P:{name:'Productie'}}};
+  state.projects={order:['p2'],byId:{p2:{id:'p2',nr:'18906',name:'Morskieft',status:'In te plannen',needHours:100,end:'2027-04-20'}},deptHours:[{projectId:'p2',deptId:'P',dept:'P',hours:100}]};
+  return state;
+}
+test('completion weeks in the sample are proposals requiring project number, year and weekday confirmation',()=>{
+  const sheet=M.paste(exampleRows),a=M.recognize(sheet);
+  assert.deepEqual(a.mapping,{0:'nr',1:'name',2:'end',3:'hours'});
+  assert.equal(M.recognize(M.paste('Werk\tOmschrijving\nLaswerk\tHal')).mapping[0],'');
+  const missing=M.buildPlan(empty(),source(exampleRows));
+  assert.equal(missing.ok,false);
+  for(const code of ['WORK_NUMBER_REVIEW','YEAR_REQUIRED'])assert.ok(missing.errors.some(e=>e.code===code));
+  for(const weekday of [undefined,0,8,'invalid']){
+    const rows=reviewedRows({...sourceReview,weekday});
+    assert.equal(rows[0].values.end,null);
+    assert.ok(rows[0].issues.some(i=>i.code==='FINISH_WEEK_REVIEW'));
+  }
+  assert.ok(reviewedRows({weekday:5})[0].issues.some(i=>i.code==='WORK_NUMBER_REVIEW'));
+  const noSplit=reviewedRows({workNumber:true,weekday:1});
+  assert.equal(noSplit[0].values.end,'2027-03-22');
+  assert.equal(noSplit[0].values.name,'Zernike · Montage');
+  assert.equal(noSplit[0].projectSplit,undefined);
+});
+test('confirmed examples preserve Friday, existing dates, departmental totals, repetition and rollback',()=>{
+  const state=projectExample(),rows=reviewedRows(),plan=M.buildPlan(state,rows);
+  assert.deepEqual(rows.map(r=>r.values.end),['2027-03-26','2027-04-02']);
+  assert.deepEqual(plan.counts,{add:1,update:1,skip:0});
+  const after=M.apply(state,plan),projects=after.projects;
+  assert.equal(projects.byId.p2.end,'2027-04-20');
+  assert.equal(projects.byId.p2.needHours,120);
+  assert.equal(Object.values(projects.byId).find(p=>p.nr==='19158').name,'Zernike');
+  assert.deepEqual(projects.deptHours.map(r=>[r.deptId,r.hours]),[['P',120],['M',80]]);
+  assert.equal(M.buildPlan(after,rows).operations.length,0);
+  assert.deepEqual(M.apply(after,plan,{undo:true}),state);
+  const replace=M.buildPlan(state,reviewedRows({...sourceReview,replaceDates:true}));
+  assert.equal(M.apply(state,replace).projects.byId.p2.end,'2027-04-02');
+  after.projects.deptHours[0].hours=121;
+  assert.throws(()=>M.apply(after,plan,{undo:true}),/IMPORT_CONFLICT/);
+});
+test('an ambiguous or conflicting allocation, missing department or restricted field choice blocks a split',()=>{
+  for(const alter of [
+    s=>{s.departments.order=['P'];},
+    s=>{s.departments.order.push('P2');s.departments.byId.P2={name:'Productie'};},
+    s=>{s.projects.deptHours.push({projectId:'p2',deptId:'M',hours:5});},
+    s=>{s.projects.deptHours[0].deptId='M';},
+    s=>{s.departments.byId.P.active=false;}
+  ]){
+    const state=projectExample();alter(state);const before=structuredClone(state);
+    const plan=M.buildPlan(state,reviewedRows());
+    assert.ok(plan.errors.some(e=>e.code==='PROJECT_DEPARTMENT_REVIEW'));
+    assert.throws(()=>M.apply(state,plan),/PLAN_INVALID/);assert.deepEqual(state,before);
+  }
+  assert.equal(M.buildPlan(projectExample(),reviewedRows(),{updateFields:['name']}).ok,false);
+});
