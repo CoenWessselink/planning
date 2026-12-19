@@ -3,6 +3,18 @@ import {safeAppPath} from './_navigation.js';
 export const planningMail=(title,body)=>productMailShell('planning',title,body);
 export const plainPlanningMail=(title,text)=>productTextMail('planning',title,text);
 
+export function companySetupUrl(publicOrigin,companyId,lang) {
+  const login = new URL('/inloggen/',publicOrigin);
+  const next = '/beheer/?' + new URLSearchParams({tab:'instellingen',expectedCompany:companyId,lang});
+  if (['https://www.cws-planning.com','https://www.cws-planning.nl'].includes(login.origin)) {
+    login.hash = 'cws-open?' + new URLSearchParams({next});
+  } else {
+    login.searchParams.set('next',next);
+    login.searchParams.set('lang',lang);
+  }
+  return login.href;
+}
+
 export function customerMailUrl(raw) {
   const url = new URL(raw);
   const production = ['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(url.origin);

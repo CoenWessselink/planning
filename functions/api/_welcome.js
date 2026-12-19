@@ -1,5 +1,6 @@
 import { invitationMailConfigured, sendWelcomeEmail } from './_mail.js';
 import { language } from './_navigation.js';
+import { companySetupUrl } from './_mail_layout.js';
 
 const result = status => ({ status, accepted: status === 'sent', deliveryConfirmed: false });
 const knownStatuses = new Set(['pending', 'sending', 'sent', 'failed', 'not_configured']);
@@ -20,10 +21,9 @@ export async function deliverCompanyWelcome(db, env, companyId, ownerEmail, requ
     if (!invitationMailConfigured(env)) return result('not_configured');
     const origin = new URL(env.CWS_APP_URL || new URL(request.url).origin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) return result('not_configured');
-    const url = welcome.paid ? new URL('/inloggen/',env.CWS_PUBLIC_URL) : new URL('/beheer/', origin.origin);
-    if(welcome.paid)url.searchParams.set('next','/beheer/?tab=instellingen&expectedCompany='+companyId);
-    else url.searchParams.set('start', '1');
-    url.searchParams.set('lang', language(welcome.language));
+    const lang = language(welcome.language);
+    const url = welcome.paid ? companySetupUrl(env.CWS_PUBLIC_URL,companyId,lang)
+      : new URL('/beheer/?' + new URLSearchParams({start:'1',lang}),origin.origin).href;
     const claimId = crypto.randomUUID();
     const claim = await db.prepare(`UPDATE cws_companies SET settings_json=json_set(settings_json,
       '$._welcomeEmail.status','sending','$._welcomeEmail.claimId',?,'$._welcomeEmail.attemptedAt',?)
@@ -36,7 +36,7 @@ export async function deliverCompanyWelcome(db, env, companyId, ownerEmail, requ
       return result(knownStatuses.has(current?.status) ? current.status : 'sending');
     }
     const delivery = await sendWelcomeEmail(env, { recipient: welcome.recipient, company,
-      selectedLanguage: welcome.language, paid:welcome.paid===true, url: url.href });
+      selectedLanguage: welcome.language, paid:welcome.paid===true, url });
     await db.prepare(`UPDATE cws_companies SET settings_json=json_set(settings_json,
       '$._welcomeEmail.status',?,'$._welcomeEmail.messageId',?,'$._welcomeEmail.completedAt',?)
       WHERE id=? AND json_extract(settings_json,'$._welcomeEmail.status')='sending'

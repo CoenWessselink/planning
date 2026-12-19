@@ -129,7 +129,7 @@ export async function sendWelcomeEmail(env, { recipient, company, url, paid=fals
     to: [recipient],
     ...planningMessage(...(paid ? [
       'CWS Planning — '+({nl:'Betaling ontvangen',en:'Payment received',de:'Zahlung eingegangen'}[selectedLanguage]||'Payment received'),
-      [{nl:'Uw betaling is ontvangen. De factuur gaat naar het factuuradres. Log in met het onderstaande adres om uw bedrijf in te stellen.',en:'We received your payment. Your invoice goes to the billing address. Sign in with the address below to set up your company.',de:'Ihre Zahlung ist eingegangen. Die Rechnung geht an die Rechnungsadresse. Melden Sie sich mit der folgenden Adresse an, um Ihr Unternehmen einzurichten.'}[selectedLanguage],recipient,'CWS Planning: '+url]
+      [{nl:'Uw betaling is ontvangen. De factuur gaat naar het factuuradres. Log in met het onderstaande adres om uw bedrijf in te stellen.',en:'We received your payment. Your invoice goes to the billing address. Sign in with the address below to set up your company.',de:'Ihre Zahlung ist eingegangen. Die Rechnung geht an die Rechnungsadresse. Melden Sie sich mit der folgenden Adresse an, um Ihr Unternehmen einzurichten.'}[selectedLanguage],recipient,copy.open+': '+url]
     ] : [copy.subject(name),[intro,trial || copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]])),
   });
 }

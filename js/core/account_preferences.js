@@ -29,7 +29,12 @@
     const fields={},add=(name,label,kind,options)=>{const box=document.createElement('label'),input=document.createElement(options?'select':'input');box.textContent=label;box.style.cssText='display:grid;gap:5px';input.dataset.accountPreference=name;input.className='input';input.setAttribute('aria-label',label);if(options)for(const [v,t]of options)input.add(new Option(t,v));else input.type=kind||'text';box.append(input);content.append(box);fields[name]=input;return input;};
     const description=document.createElement('p');description.textContent=w(20);content.append(description);
     if(kind==='security'){
-      description.textContent=w(15);const link=document.createElement('a');link.href=window.CWSLocale?.url?.('/inloggen/')||'/inloggen/';link.textContent=w(16);link.target='_blank';link.rel='noopener';content.append(link);
+      description.textContent=w(15);
+      const link=document.createElement('a');
+      const production=['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(location.origin);
+      const login=production?'https://www.cws-planning.com/inloggen/':'/inloggen/';
+      link.href=window.CWSLocale?.url?.(login)||login;
+      link.textContent=w(16);link.target='_blank';link.rel='noopener noreferrer';content.append(link);
     }else if(kind==='profile'){
       add('displayName',w(4)).value=String(value.displayName||'');fields.displayName.maxLength=100;
       add('email',w(5),'email').value=current().email;fields.email.readOnly=true;

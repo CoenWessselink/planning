@@ -1,5 +1,5 @@
 import { invoiceNumber, invoicePdf } from './_billing_pdf.js';
-import { customerMailUrl } from './_mail_layout.js';
+import { companySetupUrl, customerMailUrl } from './_mail_layout.js';
 import { language } from './_navigation.js';
 import { sendBillingInvoiceEmail } from './_mail.js';
 
@@ -27,15 +27,14 @@ function messageFor(row, env) {
   const number = invoiceNumber(row), credit = row.kind === 'credit';
   const money = value => new Intl.NumberFormat({nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang], {style:'currency',currency:data.currency || 'EUR'}).format(Number(value) / 100);
   const date = value => new Intl.DateTimeFormat('en-GB', {dateStyle:'long',timeZone:'UTC'}).format(new Date(value));
-  const setup=data.setup && !credit && row.mode==='live' ? new URL('/inloggen/',env.CWS_PUBLIC_URL) : null;
-  if(setup)setup.searchParams.set('next','/beheer/?tab=instellingen&expectedCompany='+row.company_id);
+  const setup=data.setup && !credit && row.mode==='live' ? companySetupUrl(env.CWS_PUBLIC_URL,row.company_id,lang) : null;
   const text = [row.mode === 'test' ? labels.test : '', credit ? labels.refunded : labels.paid,
     `${credit ? labels.credit : labels.invoice}: ${number}`,
     `${labels.company}: ${String(data.billing?.name || '')}`, `${labels.plan}: ${String(data.planName || 'CWS Planning')}`,
     data.accessFrom && data.accessUntil ? `${labels.period}: ${date(data.accessFrom)} – ${date(data.accessUntil)}` : '',
     `${labels.net}: ${money(row.amount_cents)}\n${labels.tax}: ${money(row.tax_cents)}\n${labels.total}: ${money(row.total_cents)}`,
     setup?({nl:'Log in met dit e-mailadres om uw bedrijf in te stellen.',en:'Sign in with this email address to set up your company.',de:'Melden Sie sich mit dieser E-Mail-Adresse an, um Ihr Unternehmen einzurichten.'}[lang]):labels.access,
-    labels.questions, setup?'CWS Planning: '+setup.href:`${labels.open}: ${customerMailUrl(url.href)}`].filter(Boolean).join('\n\n');
+    labels.questions, setup?'Open your company workspace: '+setup:`${labels.open}: ${customerMailUrl(url.href)}`].filter(Boolean).join('\n\n');
   const bytes = invoicePdf(row); let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 16384) binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
   return {recipient, subject:`${row.mode === 'test' ? 'TEST — ' : ''}CWS Planning — ${credit ? labels.credit : labels.invoice} ${number}`, text,

@@ -502,6 +502,22 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
+    if([productionApp,"https://app.cws-planning.com","https://app.cws-planning.nl"].includes(location.origin)){
+      // Existing bookmarks inside an already authenticated Pages session can
+      // still reach the legacy app copy of /inloggen/. Keep it presentation-only.
+      primary.hidden=true;
+      primary.removeAttribute("href");
+      const login=new URL((L.get()==="nl"?"":"/"+L.get())+"/inloggen/","https://www.cws-planning.com");
+      const legacy=new URLSearchParams(location.search);
+      if(/^#cws-(?:invite|open|order)[?]/.test(location.hash))login.hash=location.hash;
+      else if(legacy.has("next") || location.hash || validPlanId(requestedPlan)){
+        const route=legacy.get("next") || (validPlanId(requestedPlan)?signupPath:"/app/");
+        const next=location.hash?route.split("#")[0]+location.hash:route;
+        login.hash="cws-open?"+new URLSearchParams({next});
+      }
+      location.replace(login.href);
+      return;
+    }
     const unavailable=()=>{
       primary.hidden=true;
       primary.removeAttribute("href");
@@ -1081,7 +1097,8 @@
           if(result.status==="paid"){
             messageText.textContent=tr("Betaling ontvangen","Payment received","Zahlung eingegangen");
             note.textContent=tr("Uw abonnement is actief. Log in met het e-mailadres van uw bestelling om uw bedrijf in te stellen.","Your subscription is active. Sign in with your order email to set up your company.","Ihr Abonnement ist aktiv. Melden Sie sich mit der E-Mail-Adresse Ihrer Bestellung an.");
-            action.href="/inloggen/?"+new URLSearchParams({next:"/beheer/?tab=instellingen&expectedCompany="+result.companyId,lang:L.get()});
+            const next="/beheer/?"+new URLSearchParams({tab:"instellingen",expectedCompany:result.companyId,lang:L.get()});
+            action.href=productWebsite?appLink(next):"/inloggen/?"+new URLSearchParams({next,lang:L.get()});
             action.textContent=tr("Inloggen en bedrijf instellen","Sign in and set up company","Anmelden und Unternehmen einrichten");action.hidden=false;return;
           }
           if(result.status==="stopped"){

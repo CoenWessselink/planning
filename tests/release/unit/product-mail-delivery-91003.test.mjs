@@ -1,4 +1,4 @@
-import {customerMailUrl} from '../../../functions/api/_mail_layout.js';
+import {companySetupUrl,customerMailUrl} from '../../../functions/api/_mail_layout.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../../workers/mail-relay/index.mjs';
@@ -94,4 +94,18 @@ test('the official Planning mail logo maps to an actual source PNG',async()=>{
   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
   assert.equal(bytes.readUInt32BE(16),128);
   assert.equal(bytes.readUInt32BE(20),128);
+});
+
+test('paid setup mail opens the chooser without putting company data in public queries',async()=>{
+  for (const lang of ['nl','en','de']){
+    const {env,messages}=fixture();
+    const url=companySetupUrl('https://www.cws-planning.com','company1',lang);
+    await sendWelcomeEmail(env,{recipient,company,url,paid:true,selectedLanguage:lang});
+    assert.equal(messages.length,1);
+    const chooser=new URL(url);
+    assert.equal(chooser.origin+chooser.pathname+chooser.search,'https://www.cws-planning.com/inloggen/');
+    assert.equal(new URLSearchParams(chooser.hash.slice('#cws-open?'.length)).get('next'),
+      '/beheer/?tab=instellingen&expectedCompany=company1&lang='+lang);
+    assert.ok(messages[0].html.includes('href="'+url+'"'));
+  }
 });

@@ -35,7 +35,7 @@ async function install(context,baseURL,{missingMetadata=false,appOrigin=protecte
       }
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     }
-    if(url.origin===website && /^\/(?:de\/|en\/)?inloggen\/$/.test(url.pathname))
+    if([website,protectedOrigin].includes(url.origin) && /^\/(?:de\/|en\/)?inloggen\/$/.test(url.pathname))
       return route.fulfill({contentType:'text/html',body:html});
     if(url.origin===website && url.pathname==='/api/auth-methods'){
       if(missingMetadata)return route.fulfill({status:503,json:{ok:false}});
@@ -45,13 +45,17 @@ async function install(context,baseURL,{missingMetadata=false,appOrigin=protecte
       }});
       return route.fulfill({status:response.status,json:await response.json()});
     }
-    if(url.origin===website && /^\/(assets|js)\//.test(url.pathname))
+    if([website,protectedOrigin].includes(url.origin) && /^\/(assets|js|css)\//.test(url.pathname))
       return route.fulfill({response:await context.request.get(baseURL+url.pathname+url.search)});
     if(url.origin===account && url.pathname==='/account/start'){
       const state=url.searchParams.get('state');
       expect(state).toMatch(/^[a-f0-9]{32}$/);
       return route.fulfill({contentType:'text/html',body:'<script>location.replace("'+chooser+'?resume='+state+'")</script>'});
     }
+    if(url.origin===protectedOrigin && url.pathname==='/materiaalplanning/' && url.searchParams.has('fixture'))
+      return route.fulfill({response:await context.request.get(baseURL+'/materiaalplanning/')});
+    if(url.origin===protectedOrigin && url.pathname==='/api/material-planning')
+      return route.fulfill({status:401,json:{error:'Sign in again'}});
     if(url.origin===protectedOrigin)
       return route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'});
     return route.abort('blockedbyclient');
@@ -123,3 +127,41 @@ for(const mode of ['unavailable metadata','stale app alias']){
     expect(visits.some(v=>[app,account,protectedOrigin].includes(v.url.origin))).toBe(false);
   });
 }
+
+test('the legacy login copy inside a protected session no longer shows a second chooser',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL);
+  await page.goto(protectedOrigin+'/inloggen/?next='+encodeURIComponent('/beheer/?company=id-private')+'#detail',{waitUntil:'commit'});
+  await expect(page.locator('[data-login-method]')).toHaveCount(4);
+  expect(new URL(page.url()).origin).toBe(website);
+  await page.locator('[data-login-method]').first().click();
+  await expect(page).toHaveURL(protectedOrigin+'/beheer/?company=id-private#detail');
+  expect(visits.filter(v=>v.url.origin===account)).toHaveLength(1);
+  expect(visits.filter(v=>v.url.origin===website).some(v=>v.url.href.includes('id-private'))).toBe(false);
+});
+
+test('expired material sessions return to the selected project after sign-in',async({page,context,baseURL})=>{
+  await install(context,baseURL);
+  await page.goto(protectedOrigin+'/materiaalplanning/?fixture=1&planningProjectId=project-private&lang=de#item');
+  const login=page.locator('a.mpl-button');
+  await expect(login).toBeVisible();
+  expect(new URL(await login.getAttribute('href')).search).toBe('');
+  await login.click();
+  await page.locator('[data-login-method]').first().click();
+  await expect(page).toHaveURL(protectedOrigin+'/materiaalplanning/?lang=de&planningProjectId=project-private#item');
+});
+
+test('security settings open the public Planning sign-in methods in an isolated tab',async({page,context,baseURL})=>{
+  await install(context,baseURL);
+  await page.goto(protectedOrigin+'/app/');
+  await page.evaluate(()=>{
+    window.CWSCompany={get:()=>({companyId:'test',email:'local@example.test'}),
+      fetch:async()=>new Response(JSON.stringify({version:1,settings:{}}))};
+    window.UI={openModal:({contentEl})=>document.body.append(contentEl)};
+  });
+  await page.addScriptTag({url:'/js/core/account_preferences.js'});
+  await page.evaluate(()=>window.CWSAccountPreferences.show('security'));
+  const login=page.locator('.r02-account-preferences a');
+  await expect(login).toHaveAttribute('href',chooser);
+  await expect(login).toHaveAttribute('rel','noopener noreferrer');
+  await expect(login).toHaveAttribute('target','_blank');
+});

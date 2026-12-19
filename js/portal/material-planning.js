@@ -15,6 +15,13 @@
   const local=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):'';};
   let state=null,catalogue=null,settings=false,filter='',projectFilter='',statusFilter='',busy=false;
   let requestedProject=new URL(location.href).searchParams.get('planningProjectId');
+  function signInUrl(){
+    if(!['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(location.origin))
+      return '/inloggen/?lang='+lang;
+    const query=new URLSearchParams({lang,...(requestedProject?{planningProjectId:requestedProject}:{})});
+    const next='/materiaalplanning/?'+query+location.hash;
+    return 'https://www.cws-planning.com/inloggen/#cws-open?'+new URLSearchParams({next});
+  }
   const canEdit=()=>state?.permissions?.canEdit===true;
   const label=(type,id)=>state?.[type]?.find(x=>x.id===id)?.name||id||'—';
   const errorText=e=>t[({SOURCE_TASK_INVALID:'invalidSource',VERSION_CONFLICT:'stale',ROLE_REQUIRED:'invalidRole',MATERIAL_LINK_ROLE_REQUIRED:'invalidRole',ADMIN_REQUIRED:'invalidRole',COMPANY_FORBIDDEN:'invalidRole',PLANNING_LINK_CODE_INVALID:'wrongCode',PLANNING_LINK_CODE_USED:'wrongCode',MATERIAL_LINK_CODE_INVALID:'wrongCode',MATERIAL_LINK_UNCONFIGURED:'unconfigured',PLANNING_LINK_UNCONFIGURED:'unconfigured',MATERIAL_LINK_UNREACHABLE:'cannotReach',PLANNING_LINK_MEMBER_REQUIRED:'member',PLANNING_LINK_MAPPING_REQUIRED:'needMapping',STOCK_INSUFFICIENT:'insufficient',INSUFFICIENT_STOCK:'insufficient',RESERVATION_CONFLICT:'blocked',ASSET_NOT_AVAILABLE:'blocked',ASSET_NOT_RELEASED:'blocked',MATERIAL_LINK_LOCAL_BOOKINGS:'futureLocal'})[e.code]]||(lang==='nl'?e.message:t.failed)||t.failed;
@@ -30,7 +37,7 @@
       projectFilter=linked?.id||'__unmapped__';
       if(linked)requestedProject=null;
     }if(settings&&state.link&&state.user?.role==='admin')catalogue=await api(null,'catalogue');render();if(message)notice(message);}
-    catch(e){if(state){notice(errorText(e),true);return;}root.innerHTML=`<section class="mpl-card"><h1>${esc(t.title)}</h1><p class="mpl-error" role="alert">${esc(errorText(e))}</p><div class="mpl-actions">${btn(t.refresh,'refresh')}${e.status===401?`<a class="mpl-button" href="/inloggen/?lang=${lang}">${esc(t.login)}</a>`:''}</div></section>`;}
+    catch(e){if(state){notice(errorText(e),true);return;}root.innerHTML=`<section class="mpl-card"><h1>${esc(t.title)}</h1><p class="mpl-error" role="alert">${esc(errorText(e))}</p><div class="mpl-actions">${btn(t.refresh,'refresh')}${e.status===401?`<a class="mpl-button" href="${esc(signInUrl())}" referrerpolicy="no-referrer">${esc(t.login)}</a>`:''}</div></section>`;}
   }
   function mappingSection(){
     if(!settings||!catalogue)return '';
