@@ -277,3 +277,21 @@
 @media screen and (min-width:1220px) and (max-width:1499px) {
   #cpRoot .dp-header.dp-week-tools:not(.more-open) .dp-axis-direction {display:none}
 }
+/* Prevent a second, nested scroll area from hiding the zoom controls on a
+   landscape tablet. The expanded menu still scrolls independently. */
+@media screen and (min-width:768px) and (max-width:1219px) {
+  #cpRoot .dp-board:has(.dp-lists-slot cws-resource-lists)>.dp-header.dp-r10:not(.more-open) {max-height:34dvh}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav :is([data-action=manual-save],[data-action=undo],[data-action=redo],[data-action=print],[data-action=publish-board]):is(:has(svg),[data-cws-icon]) {font-size:0!important;min-width:34px;gap:0}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav>button svg {margin:0}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools .dp-zoom-controls button {min-width:40px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools .dp-default-duration {max-width:160px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools .dp-default-duration select {min-width:80px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav [data-dp=layout] {max-width:102px}
+}
+@media screen and (min-width:521px) and (max-width:767px) {
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-view-tools .dp-zoom-controls {flex:1 1 270px;max-width:360px;margin-left:auto}
+}
+@media screen and (max-width:430px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-action=filters][data-cws-icon] {font-size:0!important;min-width:36px}
+  #cpRoot .dp-board .dp-header.dp-r10 .dp-primary-dates {gap:3px}
+}

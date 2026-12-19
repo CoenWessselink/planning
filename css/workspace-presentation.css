@@ -108,3 +108,7 @@
   body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar :is(.left,.right) {column-gap:6px}
   body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .headerbar .company-switch {max-width:136px}
 }
+@media screen and (min-width:768px) and (max-width:865px) {
+  body.cws-r02-shell .headerbar .company-switch {max-width:clamp(72px,calc(100vw - 676px),132px)}
+  body.cws-r02-shell .headerbar .right {gap:3px}
+}
