@@ -14,5 +14,8 @@
 @media(max-width:600px){
   .r02-module-actions #workspaceFullscreen,.r02-module-actions #workspaceImport{font-size:0!important;min-width:38px;width:38px;padding:5px!important}
   .r02-module-actions #workspaceFullscreen::before{content:'⛶';font-size:22px}
-  .r02-module-actions #workspaceImport::before{content:'↥';font-size:22px}
+  .r02-module-actions #workspaceImport::before{
+    content:"";display:inline-block;width:19px;height:19px;margin:0;background:currentColor;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat
+  }
 }

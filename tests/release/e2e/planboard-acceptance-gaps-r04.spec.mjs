@@ -56,3 +56,164 @@ test('A41 split impact protects started and historical bookings, keeps the new p
  f=await switchApp(page,'capaciteit');await expect(f.locator('body')).toHaveAttribute('data-capacity-ready','true');await f.locator('#statusSel').selectOption('Ingepland');await expect(f.locator('[data-row-id="project:'+child.id+'"]')).toHaveCount(0);await f.locator('#statusSel').selectOption('In te plannen');await expect(f.locator('[data-row-id="project:'+child.id+'"]')).toBeVisible();await expect(f.locator('[data-row-id="project:'+child.id+'"] [data-summary-available]')).toHaveText('40');expect((await read(request,baseURL,c.id)).state.planningAssignments).toEqual(bookings);
  f=await switchApp(page,'gantt');await f.locator('#projectSearch').fill(child.nr);await f.locator('#projectResults [data-project-id="'+child.id+'"]').click();await expect(f.locator('#tableRows')).toContainText('Open overdraagbaar werk');expect((await read(request,baseURL,c.id)).state.projects.byId[child.id].status).toBe('In te plannen');await f.locator('.r02-menu>summary').filter({hasText:'Taken & fasen'}).click();await f.locator('[data-trigger=addPhaseBtn]').click();await expect.poll(async()=>(await read(request,baseURL,c.id)).state.projects.byId[child.id].status).toBe('Ingepland');await settle(page);f=await switchApp(page,'capaciteit');await expect(f.locator('body')).toHaveAttribute('data-capacity-ready','true');await f.locator('#statusSel').selectOption('Ingepland');await expect(f.locator('[data-row-id="project:'+child.id+'"]')).toBeVisible();result=await read(request,baseURL,c.id);expect(result.state.planningAssignments).toEqual(bookings);expect(result.state.projects.byId.P.needHours+result.state.projects.byId[child.id].needHours).toBe(100);await info.attach('A41-protected-split-capacity-status',{body:JSON.stringify({source:'P',child:child.id,originalBookingIds:bookings.map(row=>row.id),before:100,sourceHours:60,childHours:40,childInitialStatus:'In te plannen',officialOnlyAfterSavedPhase:true}),contentType:'application/json'});
 });
+
+const set=(f,layout,options={})=>f.locator('#cpRoot').evaluate((_,patch)=>CWS_DayPlanningBoard.setState(patch),{layout,date:DAY,scale:'detail',lens:'work',groups:['project','activity'],departmentId:'D',...options});
+
+async function session({browser,request,baseURL},role,exercise){
+ const c=await company(request,baseURL,state=>{
+   state.projects.byId.Q={id:'Q',nr:'Z-200',name:'Doelproject',needHours:20,status:'In te plannen',deptHours:{D:20}};
+   state.projects.order.push('Q');state.projects.deptHours.push({id:'budget-Q',projectId:'Q',deptId:'D',hours:20});
+   state.ganttV2.byProject.Q={rows:[],sched:{}};
+   state.planningAssignments[0].endTime='11:00';state.planningAssignments[0].hours=3;
+   state.planningAssignments.push({...state.planningAssignments[0],id:'OTHER',title:'Ander werkpakket',employeeIds:['PIET'],startTime:'11:00',endTime:'14:00'});
+   return state;
+ });
+ const email=role==='admin'?ADMIN:role+'-'+crypto.randomUUID()+'@example.test';
+ if(role!=='admin')await member(request,baseURL,c.id,email,role);
+ const context=await browser.newContext({baseURL,hasTouch:true,extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
+ try{
+   const page=await context.newPage(),errors=[],writes=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   const f=await open(page,context,baseURL,c,email);
+   const before=await read(request,baseURL,c.id);
+   page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/^\/api\/(state|planboard-revisions|project-split|dayplanning|work-packages|assignments)/.test(new URL(req.url()).pathname))writes.push(req.url());});
+   await exercise({page,f,editable:role==='admin'});
+   const after=await read(request,baseURL,c.id);
+   expect(after.version).toBe(before.version);
+   expect(after.state.projects).toEqual(before.state.projects);
+   expect(after.state.planningAssignments).toEqual(before.state.planningAssignments);
+   expect(writes).toEqual([]);expect(errors).toEqual([]);
+ }finally{await context.close();}
+}
+
+for(const role of ['admin','viewer']){
+ test('A42/A43 '+role+' — booking menu, keyboard, touch and details keep the selected work and permissions across layouts',async({browser,request,baseURL})=>{
+  await session({browser,request,baseURL},role,async({page,f,editable})=>{
+   for(const layout of ['board','table','classic','calendar','split'])await test.step(layout,async()=>{
+    await set(f,layout);
+    const row=f.locator('[data-assignment-id="BOOK"]:visible').last(),dialog=f.getByTestId('dp-assignment-dialog'),menu=f.locator('.dp-context-menu');
+    const action=key=>menu.locator('[data-context-action='+key+']');
+    const check=async()=>{
+      await expect(action('details')).toBeVisible();
+      for(const key of ['edit','transfer','share','remove','split','people','resources','release'])await expect(action(key)).toHaveCount(editable?1:0);
+      if(!editable)await expect(menu.getByRole('menuitem')).toHaveCount(1);
+      expect(await row.evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual(['BOOK']);
+    };
+    const details=async()=>{
+      await expect(dialog.locator('[name=projectId]')).toHaveValue('P');
+      await expect(dialog.locator('[name=title]')).toHaveValue('Boeking met oorspronkelijk recht');
+      await expect(dialog.locator('[name=title]')).toBeEditable({editable});
+      await expect(dialog.getByTestId('dp-save')).toHaveCount(editable?1:0);
+      await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+    };
+    const target=layout==='table'?row.locator('td').nth(1):layout==='calendar'?row.locator('small'):layout==='classic'?row.locator('td').nth(1):row;
+    await target.click({button:'right'});await check();await action('details').click();await details();
+    await row.press('Shift+F10');await check();
+    if(editable){
+      await action('transfer').click();
+      const transfer=f.getByTestId('dp-transfer');
+      await expect(transfer.locator('[name=targetProjectId]')).toHaveValue('Q');
+      await page.keyboard.press('Escape');await expect(transfer).toHaveCount(0);
+    }else await page.keyboard.press('Escape');
+    await row.locator('[data-action=block-menu]').tap();await check();
+    if(editable){
+      await action('share').click();
+      const share=f.getByTestId('dp-share-dialog');
+      await expect(share.locator('.dp-share-work strong')).toHaveText(['Boeking met oorspronkelijk recht']);
+      await page.keyboard.press('Escape');await expect(share).toHaveCount(0);
+    }else await page.keyboard.press('Escape');
+    await target.dblclick();await details();
+   });
+  });
+ });
+ for(const layout of ['work-stock','work-sequence'])test('A42/A43 '+role+' — '+layout+' context menu, project identity, work label and custom value',async({browser,request,baseURL})=>{
+   await session({browser,request,baseURL},role,async({page,f,editable})=>{
+    await set(f,layout);
+    const row=f.locator('[data-work-row="W:ONE"]'),menu=f.locator('.pw-menu'),dialog=f.locator('dialog.dp-dialog');
+    const check=async()=>{
+      await expect(menu.getByRole('menuitem',{name:'Gegevens',exact:true})).toBeVisible();
+      await expect(menu.getByRole('menuitem',{name:'Project openen',exact:true})).toBeVisible();
+      for(const label of ['Naam wijzigen','Inplannen','Project splitsen'])await expect(menu.getByRole('menuitem',{name:label,exact:true})).toHaveCount(editable?1:0);
+    };
+    const details=async()=>{
+      for(const [key,value] of [['projectName','Bronproject Gap'],['title','Zichtbaar werk één'],['custom-shared','REF-ONE']]){
+        await expect(dialog.locator('[name='+key+']')).toHaveValue(value);
+        await expect(dialog.locator('[name='+key+']')).toBeEditable({editable});
+      }
+      await expect(dialog.locator('[data-save]')).toBeVisible({visible:editable});
+      await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+    };
+    await row.locator('strong').dblclick();await details();
+    await row.click({button:'right'});await check();await menu.getByRole('menuitem',{name:'Gegevens',exact:true}).click();await details();
+    await row.focus();await expect(row).toBeFocused({timeout:1500});await page.keyboard.press('Shift+F10');await check();await page.keyboard.press('Escape');
+    await expect(row).toBeFocused();await row.locator('[data-work-act=menu]').tap();await check();await page.keyboard.press('Escape');
+    if(layout==='work-stock'){
+      const column=f.locator('th[data-work-column="field:shared"]');
+      await column.press('Shift+F10');await expect(menu.getByRole('menuitem',{name:'Kolom verbergen',exact:true})).toBeVisible();
+      await expect(menu.getByRole('menuitem',{name:'Kolom links invoegen',exact:true})).toHaveCount(editable?1:0);
+      await page.keyboard.press('Escape');
+    }
+   });
+ });
+}
+for(const role of ['admin','viewer'])test('A42/A43 extra '+role+' — Kanban, map, monitor and capacity drill-down respect details and action permissions',async({browser,request,baseURL})=>{
+ await session({browser,request,baseURL},role,async({page,f,editable})=>{
+  const details=async edit=>{
+   const dialog=f.getByTestId('dp-assignment-dialog');
+   await expect(dialog.locator('[name=projectId]')).toHaveValue('P');
+   await expect(dialog.locator('[name=title]')).toHaveValue('Boeking met oorspronkelijk recht');
+   await expect(dialog.locator('[name=title]')).toBeEditable({editable:edit});
+   await expect(dialog.getByTestId('dp-save')).toHaveCount(edit?1:0);
+   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  };
+  for(const layout of ['kanban','map'])await test.step(layout,async()=>{
+   await set(f,layout);
+   const item=f.locator('.r02-workcard[data-assignment-id="BOOK"]'),menu=f.locator('.dp-context-menu');
+   const check=async()=>{
+    await expect(menu.locator('[data-context-action=details]')).toBeVisible();
+    for(const action of ['transfer','share','edit','remove'])await expect(menu.locator('[data-context-action='+action+']')).toHaveCount(editable?1:0);
+    if(!editable)await expect(menu.getByRole('menuitem')).toHaveCount(1);
+    expect(await item.evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual(['BOOK']);
+    await page.keyboard.press('Escape');await expect(menu).toHaveCount(0);
+   };
+   await item.locator('header strong').click({button:'right'});await check();await item.press('Shift+F10');await check();
+   if(editable){await item.locator('[data-action=block-menu]').tap();await check();}
+   else await expect(item.locator('[data-action=block-menu],[data-r02-status]')).toHaveCount(0);
+   await item.locator('[data-r02-action=open]').tap();await details(editable);
+   await item.locator('header strong').dblclick();await details(editable);
+  });
+  await set(f,'monitor');
+  const monitor=f.locator('.r02-monitor-work [data-r02-item="BOOK"]');
+  await expect(monitor.locator('[data-action=block-menu],[data-select-id]')).toHaveCount(0);
+  await monitor.locator('[data-r02-action=open]').tap();await details(false);
+  await set(f,'heatmap');
+  await f.locator('[data-r02-action=heatmap-open][data-id=JAN]').first().tap();
+  await expect(f.locator('[data-dp=layout]')).toHaveValue('board');
+  const linked=f.locator('.dp-block[data-assignment-id="BOOK"]:visible').last();
+  await linked.press('Enter');await details(editable);
+ });
+});
+for(const role of ['admin','viewer'])test('A42/A43 project route '+role+' — sequence opens the canonical project and applies project rights by right click and double click',async({browser,request,baseURL})=>{
+ await session({browser,request,baseURL},role,async({page,f,editable})=>{
+  await set(f,'work-sequence');
+  await f.locator('[data-work-row="W:ONE"] [data-work-act=menu]').tap();
+  await f.getByRole('menuitem',{name:'Project openen',exact:true}).click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
+  const row=f.locator('#rows tr[data-cws-row-key=P]');
+  const check=async()=>{
+   await expect(f.locator('#npName')).toHaveValue('Bronproject Gap');
+   await expect(f.locator('#npNr')).toHaveValue('GAP-100');
+   await expect(f.locator('#npName')).toBeEditable({editable});
+   await expect(f.locator('#npSave')).toBeVisible({visible:editable});
+   await expect(f.locator('#npDestinations').getByRole('button',{name:'Project splitsen',exact:true})).toHaveCount(editable?1:0);
+   await f.locator('#npClose').click();
+  };
+  await expect(row).toBeVisible();
+  await row.click({button:'right'});
+  await expect(f.getByRole('menuitem',{name:'Project splitsen',exact:true})).toHaveCount(editable?1:0);
+  await f.getByRole('menuitem',{name:editable?'Project openen / bewerken':'Projectgegevens',exact:true}).click();
+  await check();
+  await row.locator('td[data-key=nr]').dblclick({position:{x:3,y:5}});
+  await check();
+ });
+});

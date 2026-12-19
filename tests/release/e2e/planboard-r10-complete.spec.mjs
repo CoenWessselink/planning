@@ -55,7 +55,7 @@ test('A38 My planning uses the authenticated employee email and shows an explici
   await expect(other.f.locator('.dp-notice')).toContainText('Je account is nog niet gekoppeld');
   expect(await other.f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getFilteredAssignments())).toEqual([]);
 });
-test('A45 all Planbord presentations support fullscreen fallback and Escape without losing a detail draft',async({page,context,request,baseURL})=>{
+test('A45 six core Planbord presentations support fullscreen fallback and Escape without losing a detail draft',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:390,height:844});
   await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined;});
   const {f}=await open({page,context,request,baseURL}),before=await business(page);
@@ -69,6 +69,67 @@ test('A45 all Planbord presentations support fullscreen fallback and Escape with
   await d.locator('[data-cws-dialog-expand]').click();await page.keyboard.press('Escape');
   await expect(d).toBeVisible();await expect(d.locator('[name=title]')).toHaveValue('Concept behouden');await expect(d).not.toHaveClass(/cws-expanded-dialog/);
   await d.locator('.dp-dialog-close').click();expect(await business(page)).toBe(before);
+});
+test('A45 phone fullscreen and both exit paths preserve booking and filters in all five advanced Planbord layouts',async({page,context,request,baseURL})=>{
+  const phone={width:390,height:844};
+  await page.setViewportSize(phone);
+  await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined;});
+  const {f,company}=await open({page,context,request,baseURL},state=>{
+    Object.assign(state.planningAssignments.find(row=>row.id==='N03'),{location:'Montage A45',details:{latitude:52.0907,longitude:5.1214}});
+    return state;
+  });
+  const persisted=async()=>{
+    const response=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)});
+    expect(response.ok()).toBe(true);
+    return {version:Number(response.headers()['x-cws-version']),state:await response.json()};
+  };
+  const writes=[],initial=await persisted(),before=await business(page);
+  page.on('request',req=>{
+    const {pathname}=new URL(req.url());
+    // Saving a personal display preference must not write company data.
+    if(pathname.startsWith('/api/') && pathname!=='/api/preferences' && !['GET','HEAD','OPTIONS'].includes(req.method())) writes.push([req.method(),pathname]);
+  });
+  const filters={projectId:'P-26041',departmentId:'PR',date:DAYPLANNING_DATE,contentZoom:125};
+  await set(f,filters);
+  const frame=page.locator('#appFrame'),selector=f.locator('[data-dp=layout]');
+  const strip=f.locator('.cws-fullscreen-strip'),toggle=f.locator('.dp-presentation-controls [data-action=view-fullscreen]');
+  const selected=()=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds());
+  for(const layout of ['kanban','heatmap','map','split','monitor'])await test.step(layout,async()=>{
+    await selector.selectOption(layout);
+    const panel=f.locator('[data-r02-view="'+layout+'"]');
+    await expect(panel).toBeVisible();
+    if(layout==='kanban')await panel.locator('[data-select-id=N03]').check();
+    if(layout==='heatmap')await expect(panel.locator('[data-r02-action=heatmap-open][data-id=JAN]')).toHaveText('6 / 8');
+    if(layout==='map')await expect(panel.locator('.r02-map-pin')).toHaveCount(1);
+    if(layout==='split')await expect(panel.locator('[data-r02-pane]')).toHaveCount(2);
+    if(layout==='monitor'){
+      await expect(panel.locator('[data-r02-item=N03]')).toContainText('Maatcontrole');
+      await expect(panel.locator('[data-select-id],[data-r02-status]')).toHaveCount(0);
+    }
+    expect(await selected()).toEqual(['N03']);
+    const normal=await frame.boundingBox();
+    for(const exit of ['Escape','button']){
+      const enter=layout==='monitor' && exit==='button'?panel.locator('[data-action=view-fullscreen]'):toggle;
+      await enter.click();
+      await expect(strip).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-pressed','true');
+      await expect.poll(()=>frame.boundingBox()).toEqual({x:0,y:0,...phone});
+      await expect(panel).toBeVisible();
+      expect(await selected()).toEqual(['N03']);
+      if(exit==='Escape')await page.keyboard.press('Escape');
+      else await strip.getByRole('button',{name:'Terug naar normaal'}).click();
+      await expect(strip).toBeHidden();
+      await expect(toggle).toHaveAttribute('aria-pressed','false');
+      await expect.poll(()=>frame.boundingBox()).toEqual(normal);
+      expect(await view(f)).toMatchObject({layout,...filters});
+      expect(await selected()).toEqual(['N03']);
+      expect(await business(page)).toBe(before);
+    }
+  });
+  await selector.selectOption('kanban');
+  await expect(f.locator('.r02-kanban [data-select-id=N03]')).toBeChecked();
+  expect(await persisted()).toEqual(initial);
+  expect(writes).toEqual([]);
 });
 test('A47 phone and tablet zoom, fit and rotation retain the selected booking and source hours on dated and undated boards',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:390,height:844});const {f}=await open({page,context,request,baseURL}),before=await business(page);

@@ -57,4 +57,17 @@
 @media screen and (max-width:760px){
   html body.r02-gantt:not(.printing):not(.project-reader-mode) .gantt-shell{overflow-y:auto!important}
   html body.r02-gantt:not(.printing):not(.project-reader-mode) #ganttExecutionSummary{flex:none;max-height:clamp(100px,18dvh,200px);overflow:auto}
+  html body.r02-gantt:not(.printing) #ganttExecutionSummary .pps-heading label{flex-direction:row;align-items:center}
+  html body.r02-gantt:not(.printing) #ganttExecutionSummary .pps-heading select{flex:1;min-width:0}
+  html body.r02-gantt:not(.printing) #ganttExecutionSummary .pps-distribution{flex-wrap:nowrap;overflow-x:auto;gap:6px;white-space:nowrap;scrollbar-width:thin}
+  html body.r02-gantt:not(.printing) #ganttExecutionSummary .pps-distribution>*{flex:none}
+}
+/* Keep the translated timeline name inside its own hit target. The two
+   symbol-only zoom controls need less width than the adjacent text actions. */
+@media screen and (min-width:361px) and (max-width:499px){
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-workbar{grid-template-columns: minmax(144px,.86fr) minmax(0,1.14fr)!important}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-view{flex-wrap:nowrap!important}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-view button{flex:1 0 auto;padding-inline:3px!important;font-size:11px!important}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-zoom [data-mobile-step]{flex:0 0 32px}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-zoom button{padding-inline:2px}
 }

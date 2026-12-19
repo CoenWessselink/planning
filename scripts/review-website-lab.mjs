@@ -137,6 +137,21 @@ function sanitizeTiming(timing) {
 async function imageAudit(page) {
   // This phase starts AFTER initial-viewport LCP/CLS are frozen. It deliberately
   // scrolls to exercise lazy images and reports its network/CLS totals separately.
+  // Scrolling alone never reveals the full-size image inside the closed dialog.
+  // Open the same-origin planning preview and verify its actual download, keeping
+  // the existing image and network checks in force even after it closes.
+  const preview=page.locator('a[data-screen-link][href^="/assets/website/planning-gantt-"]');
+  if(await preview.count()){
+    const dialog=page.locator('dialog.screen-dialog');
+    await preview.press('Enter');
+    await dialog.waitFor({state:'visible'});
+    await page.waitForFunction(()=>{
+      const image=document.querySelector('dialog.screen-dialog[open] img');
+      return image?.complete && image.naturalWidth>0;
+    },null,{timeout:15000});
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+  }
   let reachedEnd=false;
   for(let step=0;step<80;step++){
     reachedEnd=await page.evaluate(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-2);

@@ -120,3 +120,27 @@ test('short landscape phone retains the project action, schedule and translated 
   await expect(frame.locator('#npBackdrop')).toBeHidden();
   expect(await business(page)).toBe(before);
 });
+
+test('translated view labels, zoom controls and import symbol fit narrow phones',async({page})=>{
+  for(const lang of ['nl','de','en']){
+    await page.goto('/index.html?app=gantt&lang='+lang);
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    const chart=page.frameLocator('#appFrame');
+    await expect(chart.locator('#tableRows tr[data-id]')).toHaveCount(18);
+    await expect.poll(()=>page.locator('#workspaceImport').evaluate(node=>getComputedStyle(node,'::before').maskImage)).toContain('image/svg+xml');
+    for(const width of [361,390]){
+      await page.setViewportSize({width,height:844});
+      await expect.poll(()=>chart.locator('.mobile-gantt-view button,.mobile-gantt-zoom button').evaluateAll(buttons=>{
+        const boxes=buttons.map(button=>button.getBoundingClientRect());
+        return buttons.length===6 && buttons.every((button,i)=>{
+          const r=boxes[i];
+          return r.width>0 && r.height>0 && button.scrollWidth<=button.clientWidth+1 &&
+            r.left>=0 && r.right<=innerWidth+1 &&
+            boxes.every((other,j)=>i===j || other.right<=r.left+1 || other.left>=r.right-1 ||
+              other.bottom<=r.top+1 || other.top>=r.bottom-1) &&
+            button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        });
+      }),{message:lang+' '+width+'px has six distinct undivided controls'}).toBe(true);
+    }
+  }
+});

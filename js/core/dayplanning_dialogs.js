@@ -1205,7 +1205,12 @@
     const company=window.parent.CWSCompany,identity={...company.get()};
     const active=()=>company.get()?.companyId===identity.companyId&&company.get()?.email===identity.email;
     try{
-      if(!await C().persistNow("dayplanning_transfer_prepare")||C().hasPendingChanges?.())throw Error(t("Sla de bestaande wijzigingen eerst centraal op."));
+      // A preview alone must not create another version of the company state.
+      const store=C();
+      const ready=!store.storageStatus?.projectAccessChanged &&
+        (!store.hasPendingChanges() || await store.persistNow("dayplanning_transfer_prepare"));
+      if(!ready || store.storageStatus?.projectAccessChanged || store.hasPendingChanges())
+        throw Error(t("Sla de bestaande wijzigingen eerst centraal op."));
       if(!active())return;
       const assignmentIds=[...new Set(ids.map(String))],items=assignmentIds.map(getAssignment);
       if(!items.length||items.some(item=>!item||!canEdit(item.departmentId)))throw Error(t("Selecteer een bewerkbaar werkpakket met een tijdvak."));
@@ -1214,7 +1219,7 @@
       const d=dialog('Naar ander project','<p>'+esc(t('Alleen de gekozen inzetten gaan naar het doelproject. De oorspronkelijke behoefte blijft behouden; een gekoppelde activiteit wordt losgemaakt.'))+'</p><form class="dp-form-grid">'+field('Project',select('targetProjectId',choices,targetProjectId||choices[0]?.[0]))+'</form><div data-transfer-preview role="status"></div>',{testid:'dp-transfer'}),form=$('form',d.el),preview=$('[data-transfer-preview]',d.el);
       let proposed;
       const confirm=d.action('Verplaatsen',async()=>{
-        if(!active()||!proposed||C().getRemoteVersion()!==baseVersion||C().hasPendingChanges?.())throw Error(t('De planning is gewijzigd. Open de verplaatsing opnieuw.'));
+        if(!active()||!proposed||C().storageStatus?.projectAccessChanged||C().getRemoteVersion()!==baseVersion||C().hasPendingChanges?.())throw Error(t('De planning is gewijzigd. Open de verplaatsing opnieuw.'));
         const body={type:'transfer',operationId,baseVersion,assignmentIds,targetProjectId:form.elements.targetProjectId.value,detachTask:true};
         const response=await company.fetch('/api/dayplanning-command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),result=await response.json();
         if(!response.ok)throw Error(result.error||t('De aanvraag is niet gelukt.'));

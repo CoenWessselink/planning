@@ -6,7 +6,7 @@
   const t=s=>L.t(s),frame=document.getElementById('appFrame');
   if(!frame)return;
   let focused=false,observer=null,activeDocument=null;
-  const css='/css/workspace-presentation.css?v=20261217-complete-r04';
+  const css='/css/workspace-presentation.css?v=20261219-r04';
   function stylesheet(doc){if(doc.getElementById('cws-workspace-presentation'))return;const link=doc.createElement('link');link.id='cws-workspace-presentation';link.rel='stylesheet';link.href=css;doc.head.append(link);}
   stylesheet(document);
   const toggle=document.createElement('button');toggle.type='button';toggle.id='workspaceFullscreen';toggle.className='btn cws-workspace-toggle';toggle.textContent=t('Volledig scherm');toggle.setAttribute('aria-pressed','false');
