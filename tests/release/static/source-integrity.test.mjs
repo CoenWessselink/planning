@@ -144,7 +144,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth")).sort(), [
     "LICENSE.txt", "articles.json", "collaboration.mjs", "comparison.js", "content.mjs", "growth.mjs", "home-focus.mjs", "library.mjs",
-    "planning-guides.json", "planning-tools.mjs", "practice.css", "practice.mjs", "questions.json", "reading.css", "site-shell.js", "site-shell.mjs", "sources.json", "style.css", "tools.js", "trial-navigation.mjs", "zip.js"
+    "planning-guides.json", "planning-tools.mjs", "practice.css", "practice.mjs", "questions.json", "reading.css", "site-shell.js", "site-shell.mjs", "sources.json", "style.css", "tools.js", "trial-navigation.mjs", "workflow.css", "workflow.mjs", "zip.js"
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",
