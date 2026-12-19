@@ -144,8 +144,20 @@ test('filtered publication shares either the exact selected cell or the visible 
   const app=page.frameLocator('#appFrame');
   await app.getByRole('button',{name:'Bedrijfsplanborden'}).click();
   const board=app.getByRole('dialog',{name:'Bedrijfsplanborden'});
-  await board.getByRole('combobox',{name:'Planbord',exact:true}).selectOption(boardId);
-  await board.getByRole('searchbox',{name:'Planbord doorzoeken'}).fill('Noord');
+  const chooser=board.getByRole('combobox',{name:'Planbord',exact:true});
+  const search=board.getByRole('searchbox',{name:'Planbord doorzoeken'});
+  await expect(chooser).toBeEnabled();
+  // Hold the real server response so a fast local API cannot hide a lost filter.
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route(url=>url.pathname==='/api/planboards'&&url.searchParams.get('id')===boardId,
+    async route=>{await gate;await route.continue();},{times:1});
+  try{
+    await chooser.selectOption(boardId);
+    await expect(search).toBeDisabled();
+  }finally{release();}
+  await expect(search).toBeEnabled();
+  await search.fill('Noord');
   await expect(board.getByRole('gridcell')).toHaveCount(2);
   await board.getByRole('gridcell').first().click();
   await board.locator('[data-act=revisions]').click();

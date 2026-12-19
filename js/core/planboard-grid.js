@@ -629,6 +629,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         toggle.title=mode[Number(!projectOnly)];toolbar.prepend(toggle);
       }
       syncMonitor();
+      // Adopting another board clears its predecessor's filter. Accept input only
+      // once the rows and the board used for sharing refer to the same snapshot.
+      search.disabled=busy||!board;
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
     function render(){
