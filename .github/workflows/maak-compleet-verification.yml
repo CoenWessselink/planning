@@ -5,6 +5,7 @@ on:
     branches:
       - codex/maak-compleet-r05-20261219
       - codex/maak-compleet-r05-excel-20261219
+      - codex/maak-compleet-r06-login-20261219
     paths-ignore:
       - docs/**
       - "**.md"
@@ -35,6 +36,11 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
+      - name: Install independent PDF checks for Planbord A18
+        run: |
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          pdfinfo -v
+          pdftotext -v
       - name: Run full verification and build app, website and demo without deploying
         shell: bash
         env:

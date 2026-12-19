@@ -43,10 +43,11 @@ test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test('filtered project cells use the department colour in week and day views, including after a direct edit and after clearing to zero',async({page},testInfo)=>{
   const f=await open(page),project=cell(f,0),department=cell(f,0,`projectDept:${PID}|PR`);
-  await expect(project).toHaveText('10,68');expect(await project.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(223, 240, 216)');expect(await project.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await department.evaluate(el=>getComputedStyle(el).backgroundColor));
-  await f.locator('#deptSel').selectOption('MO');await expect(project).toHaveText('10');expect(await project.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(219, 234, 254)');
-  await edit(f,project,'12');await expect(project).toHaveText('12');await expect(project).toHaveClass(/over-budget/);expect(await project.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(219, 234, 254)');
-  await f.locator('[data-cap-view="day"]').click();await expect(project).toHaveText('12');await expect(cell(f,5)).toHaveClass(/nonworking/);expect(await cell(f,5).evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(229, 232, 236)');await page.screenshot({path:testInfo.outputPath('project-row-department-colour.png')});
+  // A refresh can replace a cell between resolving the locator and reading its computed style. Re-resolve the live cell for each CSS assertion.
+  await expect(project).toHaveText('10,68');await expect(project).toHaveCSS('background-color','rgb(223, 240, 216)');await expect(department).toHaveCSS('background-color','rgb(223, 240, 216)');
+  await f.locator('#deptSel').selectOption('MO');await expect(project).toHaveText('10');await expect(project).toHaveCSS('background-color','rgb(219, 234, 254)');
+  await edit(f,project,'12');await expect(project).toHaveText('12');await expect(project).toHaveClass(/over-budget/);await expect(project).toHaveCSS('background-color','rgb(219, 234, 254)');
+  await f.locator('[data-cap-view="day"]').click();await expect(project).toHaveText('12');await expect(cell(f,5)).toHaveClass(/nonworking/);await expect(cell(f,5)).toHaveCSS('background-color','rgb(229, 232, 236)');await page.screenshot({path:testInfo.outputPath('project-row-department-colour.png')});
   await edit(f,project,'0');await expect(project).toHaveText('');await expect(project).not.toHaveClass(/has-hours/);expect(await project.evaluate(el=>el.style.getPropertyValue('--department-color'))).toBe('');await expect(row(f).locator('[data-summary-remaining]')).toHaveText('10');
 });
 
