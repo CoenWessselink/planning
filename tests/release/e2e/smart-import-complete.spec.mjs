@@ -78,7 +78,8 @@ test('a real local OCR worker reads a photo, keeps the source visible and saves 
   await dialog.locator('[data-si-file]').setInputFiles({name:'bron-planning.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   const image=page.locator('.si-image-dialog');await expect(image).toBeVisible();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();
   await image.locator('[data-image-recognize]').click();
-  await expect.poll(async()=>await image.count()===0?'closed':await image.locator('[data-image-error]').textContent()||'recognizing',{timeout:150000}).toBe('closed');
+  // The dialog can disappear between count() and textContent(). Read both in one browser turn.
+  await expect.poll(()=>image.evaluateAll(nodes=>nodes.length===0?'closed':nodes[0].querySelector('[data-image-error]')?.textContent||'recognizing'),{timeout:150000}).toBe('closed');
   await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(1);
   await next(dialog);await expect(dialog.locator('[data-si-map][data-column="0"]')).toHaveValue('nr');await expect(dialog.locator('[data-si-map][data-column="1"]')).toHaveValue('name');await expect(dialog.locator('[data-si-map][data-column="2"]')).toHaveValue('hours');
   const source=dialog.locator('[data-source-sheet]');await source.locator('summary').click();await expect(source.locator('[data-si-image-source] img')).toBeVisible();

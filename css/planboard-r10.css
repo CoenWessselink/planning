@@ -309,3 +309,24 @@
   #cpRoot .dp-board:not(.dp-monitor-mode,.dp-work-mode):has(.dp-lists-slot cws-resource-lists) .dp-selection-slot:not(:has(.dp-selectionbar)) {display:block}
   #cpRoot .dp-board .dp-selection-slot .dp-selection-hint {display:flex;align-items:center;min-height:36px;padding:2px 6px}
 }
+/* A landscape tablet should leave room for the first dated row, also for
+   users who kept a detailed project, phase and activity hierarchy. */
+@media screen and (min-width:940px) and (max-width:1219px) and (max-height:820px) {
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav {gap:4px!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-subnav .dp-btn {padding-inline:5px}
+  #cpRoot .dp-board .dp-load-values {gap:6px}
+  #cpRoot .dp-board .dp-load-values>div+div {padding-inline-start:6px}
+  #cpRoot .dp-board .dp-load .dp-load-meta {flex-basis:164px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-periods .dp-btn[data-cws-icon]::before {display:none!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates {gap:4px!important}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates :is([data-action=filters][data-cws-icon],[data-action=columns]:has(svg)) {font-size:0!important;min-width:40px;gap:0}
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-action=columns] svg {margin:0}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-dp=date]:not(:focus) {width:40px;min-width:40px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-dp=date]:not(:focus)::-webkit-datetime-edit {display:none}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates [data-dp=departmentId] {max-width:107px}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-primary-dates .dp-search {flex:1 1 98px!important;min-width:98px!important;max-width:230px}
+  #cpRoot .dp-board .dp-load-demand {text-wrap:balance}
+  #cpRoot .dp-board .dp-header.dp-r10:not(.more-open) .dp-view-tools [data-dp=layout] {max-width:107px}
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools :is([data-action=view-fullscreen] span,.dp-axis-direction) {display:none}
+  #cpRoot .dp-header.dp-r10:not(.more-open) .dp-view-tools [data-action=view-fullscreen] svg {margin:0}
+}

@@ -8,6 +8,9 @@ import {WEBSITE_LANGUAGES, LANGUAGE_REGIONS, SOCIAL_LOCALES, LANGUAGE_NAMES, loc
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(root, "public");
 const pages = JSON.parse(await readFile(path.join(root, "pages.json"), "utf8"));
+// Authored per-language search intent: one useful landing page per workflow,
+// rather than generated keyword variants or client-side-only search copy.
+const searchIntents = JSON.parse(await readFile(path.join(root, "search-intent.json"), "utf8"));
 const branches = JSON.parse(await readFile(path.join(root, "branches.json"), "utf8"));
 const video = JSON.parse(await readFile(path.join(root, "product-video.json"), "utf8"));
 const providerFooter = await readFile(path.join(root, "partials", "provider-footer.html"), "utf8");
@@ -54,7 +57,7 @@ function organization() {
     legalName:"CWS Projectmanagement & Engineering", url:publicOrigin + "/",
     logo:publicOrigin + "/assets/website/cws-logo.svg", email:"info@cws-planning.nl",
     vatID:"NL004439803B26", identifier:{"@type":"PropertyValue",propertyID:"KvK",value:"98090097"},
-    contactPoint:{"@type":"ContactPoint",contactType:"customer service",email:"info@cws-planning.nl",availableLanguage:"nl"}
+    contactPoint:{"@type":"ContactPoint",contactType:"customer service",email:"info@cws-planning.nl",availableLanguage:WEBSITE_LANGUAGES}
   };
 }
 await rm(out, { recursive:true, force:true });
@@ -66,8 +69,9 @@ let generatedCount = 0;
 for (const page of pages) {
   if (!/^\/(?:[a-z0-9-]+\/)*$/.test(page.path) || !page.file.endsWith("index.html") || page.file.includes("..")) throw new Error("Invalid website route: " + page.path);
   for (const language of WEBSITE_LANGUAGES) {
-  const title = translate(page.title, language);
-  const description = translate(page.description, language);
+  const searchIntent = searchIntents[page.path]?.[language];
+  const title = searchIntent?.title || translate(page.title, language);
+  const description = searchIntent?.description || translate(page.description, language);
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
@@ -98,7 +102,7 @@ for (const page of pages) {
   // The manifest owns page metadata: template copy cannot silently drift from
   // the title, social preview and sitemap used by a release.
   for (const [pattern, replacement, name] of [
-    [/<title\b[^>]*>[^<]*<\/title>/g, '<title data-cws-i18n="' + html(page.title) + '">' + html(title) + "</title>", "title"],
+    [/<title\b[^>]*>[^<]*<\/title>/g, '<title' + (searchIntent ? '' : ' data-cws-i18n="' + html(page.title) + '"') + '>' + html(title) + "</title>", "title"],
     [/<meta name="description" content="[^"]*">/g, '<meta name="description" content="' + html(description) + '">', "description"]
   ]) {
     if ([...content.matchAll(pattern)].length !== 1) throw new Error("Exactly one " + name + " is required: " + page.file);
@@ -190,6 +194,19 @@ for (const page of pages) {
     content = translateAuthoredHTML(content,language,translate);
     if(page.path==='/')content=homePlanning(content, language, productImageVersion);
     content = renderWorkweek(content, {page, language, branches, translate});
+    if (searchIntent) {
+      const relatedHeading = {nl:'Verder met uw planning',de:'Passende Planungsschritte',en:'Continue planning'}[language];
+      const scopeHeading = {nl:'Wat deze werkwijze ondersteunt',de:'Was dieser Ablauf unterstützt',en:'What this workflow supports'}[language];
+      const links = searchIntent.links.map(route => {
+        const linkedPage = byPath.get(route);
+        if (!linkedPage || linkedPage.private) throw new Error('Invalid search-intent link: ' + route);
+        return '<li><a href="' + html(route) + '">' + html(translate(labels(linkedPage),language)) + '</a></li>';
+      }).join('');
+      content = content.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/, () => '<h1>' + html(searchIntent.h1) + '</h1>');
+      const section = '<section class="section" data-cws-search-intent="20261219-r01" aria-labelledby="search-workflow-title"><div class="container"><div class="section-head"><div><h2 id="search-workflow-title">' + html(searchIntent.scenario) + '</h2><p class="lead">' + html(searchIntent.description) + '</p></div></div><div class="seo-content-grid"><article class="seo-article"><ol class="seo-checklist">' + searchIntent.steps.map(step => '<li>' + html(step) + '</li>').join('') + '</ol></article><article class="seo-article"><h3>' + scopeHeading + '</h3><p>' + html(searchIntent.boundary) + '</p><h3>' + relatedHeading + '</h3><ul class="seo-related-links">' + links + '</ul></article></div></div></section>';
+      if (content.split('</main>').length !== 2) throw new Error('Missing search-intent anchor: ' + page.file);
+      content = content.replace('</main>', section + '</main>');
+    }
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
     if (publicOrigin === 'https://www.cws-planning.com' && appOrigin === 'https://planning-cop.pages.dev') {
       // Safe even before deferred JavaScript runs, on long press and in the footer.
@@ -264,7 +281,8 @@ const robots = "User-agent: *\nAllow: /\nDisallow: /api/\n" + (indexable ? "Site
 await writeFile(path.join(out, "robots.txt"), robots, "utf8");
 const urls = indexable ? pages.filter(page => !page.private).flatMap(page => WEBSITE_LANGUAGES.map(language => {
   const alternates = WEBSITE_LANGUAGES.map(code => '<xhtml:link rel="alternate" hreflang="' + code + '" href="' + html(publicOrigin + localizedPath(page.path,code)) + '"/>').join('');
-  return '  <url><loc>' + html(publicOrigin + localizedPath(page.path,language)) + '</loc>' + alternates + '<xhtml:link rel="alternate" hreflang="x-default" href="' + html(publicOrigin + page.path) + '"/></url>';
+  const updated = searchIntents[page.path] ? '<lastmod>2026-12-19</lastmod>' : '';
+  return '  <url><loc>' + html(publicOrigin + localizedPath(page.path,language)) + '</loc>' + updated + alternates + '<xhtml:link rel="alternate" hreflang="x-default" href="' + html(publicOrigin + page.path) + '"/></url>';
 })).join("\n") : "";
 await writeFile(path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + urls + "\n</urlset>\n", "utf8");
 console.log("CWS marketing build: " + generatedCount + " pages; indexing " + (indexable ? "enabled" : "disabled") + "; output " + out);
