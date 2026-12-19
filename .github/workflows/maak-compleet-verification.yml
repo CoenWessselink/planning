@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/maak-compleet-r05-20261219
+      - codex/maak-compleet-r05-excel-20261219
     paths-ignore:
       - docs/**
       - "**.md"
@@ -42,6 +43,31 @@ jobs:
           set -o pipefail
           git rev-parse HEAD HEAD^{tree}
           npm run build:release -- --environment=production --commit="$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/cws-release.log"
+      - name: Recheck all output hashes and compile the private mail worker locally
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          node --input-type=module - "$GITHUB_SHA" <<'JS'
+          import {validateRelease} from './scripts/deploy-release.mjs';
+          import {MAIL_PACKAGE_FILES,assertMailPackage} from './scripts/deploy-mail-relay.mjs';
+          import {runWrangler} from './scripts/build-release.mjs';
+          import {mkdir,copyFile,writeFile} from 'node:fs/promises';
+          import path from 'node:path';
+          const opts={environment:'production',commit:process.argv[2]};
+          const m=await validateRelease(opts);
+          const dir=path.resolve('.release/mail-relay');
+          for(const f of MAIL_PACKAGE_FILES){
+           await mkdir(path.dirname(path.join(dir,f)), {recursive:true});
+           await copyFile(f,path.join(dir,f));
+          }
+          await assertMailPackage(dir,m.source);
+          await runWrangler(['deploy','--dry-run','--config=workers/mail-relay/wrangler.toml','--outdir='+path.resolve('.release/.checks/mail-relay')],{cwd:dir,logPath:path.resolve('.release/compile-mail-relay.log')});
+          await assertMailPackage(dir,m.source);await validateRelease(opts);
+          const receipt={commit:m.commit,source:m.source.fingerprint,verified:m.verification.status,packages:Object.fromEntries(Object.entries(m.targets).map(([k,v])=>[k,{sha:v.fingerprint,files:Object.keys(v.files).length}])),privateMailDryRun:true,mailFiles:MAIL_PACKAGE_FILES};
+          await writeFile('.release/verified-packages.json', JSON.stringify(receipt,null,2));
+          console.log(JSON.stringify({...receipt,mailFiles:MAIL_PACKAGE_FILES.length},null,2));
+          JS
       - name: Keep verification output
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -52,6 +78,7 @@ jobs:
             .release/verification.log
             .release/verification.json
             .release/release-manifest.json
+            .release/verified-packages.json
             .release/compile-*.log
           include-hidden-files: true
           if-no-files-found: warn

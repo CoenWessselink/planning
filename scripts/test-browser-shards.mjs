@@ -19,7 +19,7 @@ async function main() {
   if (!/^[1-4]$/.test(requested)) throw Error('PLAYWRIGHT_SHARDS must be an integer from 1 through 4.');
   const count = Number(requested);
   const basePort = Number(process.env.PLAYWRIGHT_LOCAL_PORT || 8788);
-  const lastPort = count === 1 ? basePort : basePort + count + 1;
+  const lastPort = count === 1 ? basePort : basePort + count + 2;
   if (!Number.isInteger(basePort) || basePort < 1024 || lastPort > 65535) throw Error('PLAYWRIGHT_LOCAL_PORT must leave room for every non-privileged shard port.');
   if (count > 1) {
     if (args.some(arg => /^--(?:shard|workers|retries|output|test-list(?:-invert)?)(?:=|$)/.test(arg))) throw Error('The shard runner owns shard, workers, retries, output and test lists when PLAYWRIGHT_SHARDS is greater than one.');
@@ -28,11 +28,11 @@ async function main() {
     const verified = spawnSync(process.execPath, ['scripts/verify-dist.mjs'], { cwd:root, stdio:'inherit' });
     if (verified.error || verified.status !== 0) throw Error('Parallel browser checks require an existing verified dist. Run npm run build first.');
   }
-  let files = [], performance = [];
+  let files = [], templates = [], performance = [];
   if (count > 1) {
     // Ask the pinned Playwright CLI for its actual selected file inventory.
-    // The performance suite is scheduled after the other shards, not omitted
-    // or repeated, so its frame budget is measured without competing browsers.
+    // The 73-project template journey retains one long trace. Give it a fresh
+    // process without competing renderers, then isolate the frame-time suite.
     const listed = spawnSync(process.execPath, [cli, 'test', ...args, '--list', '--reporter=json'], {
       cwd:root, env:{...process.env, PLAYWRIGHT_LOCAL_PORT:String(basePort), PLAYWRIGHT_PREBUILT:'true'},
       encoding:'utf8', maxBuffer:32*1024*1024,
@@ -51,8 +51,10 @@ async function main() {
     files = [...paths].sort();
     if (!files.length) throw Error('Playwright did not collect any test files.');
     performance = files.filter(file => /(?:^|\/)gantt-performance-r03\.spec\.js$/.test(file));
-    files = files.filter(file => !performance.includes(file));
-    console.log('[browser-shards] '+paths.size+' collected files; '+performance.length+' performance file runs separately after the parallel shards.');
+    templates = files.filter(file => /(?:^|\/)all-templates-91002\.spec\.mjs$/.test(file));
+    files = files.filter(file => !performance.includes(file) && !templates.includes(file));
+    if (files.length + templates.length + performance.length !== paths.size) throw Error('Overlapping Playwright file lists.');
+    console.log('[browser-shards] '+paths.size+' collected files; '+files.length+' parallel, '+templates.length+' template and '+performance.length+' performance files.');
   }
   const listDirectory = count > 1 ? await mkdtemp(path.join(tmpdir(), 'cws-browser-shards-')) : null;
   const children = new Set();
@@ -68,7 +70,9 @@ async function main() {
   try {
     const parallelList = listDirectory && files.length ? path.join(listDirectory,'parallel.txt') : null;
     const performanceList = listDirectory && performance.length ? path.join(listDirectory,'performance.txt') : null;
+    const templateList = listDirectory && templates.length ? path.join(listDirectory,'templates.txt') : null;
     if (parallelList) await writeFile(parallelList,files.join('\n')+'\n');
+    if (templateList) await writeFile(templateList,templates.join('\n')+'\n');
     if (performanceList) await writeFile(performanceList,performance.join('\n')+'\n');
     if (interrupted) { process.exitCode = 1; return; }
     const run = (label, port, shardArgs, testList) => {
@@ -98,7 +102,8 @@ async function main() {
     const results = count === 1 ? [await run('1/1',basePort,[],null)] :
       await Promise.all(files.length ? Array.from({length:count}, (_, index) =>
         run((index+1)+'/'+count,basePort+index+1,['--shard='+(index+1)+'/'+count,'--workers=1','--retries=0'],parallelList)) : []);
-    if (!interrupted && performance.length) results.push(await run('performance (serial)',basePort+count+1,['--workers=1','--retries=0'],performanceList));
+    if (!interrupted && templates.length) results.push(await run('templates (serial)',basePort+count+1,['--workers=1','--retries=0'],templateList));
+    if (!interrupted && performance.length) results.push(await run('performance (serial)',basePort+count+2,['--workers=1','--retries=0'],performanceList));
     if (interrupted || results.some(code => code !== 0)) process.exitCode = 1;
   } finally {
     process.off('SIGINT', onInterrupt);
