@@ -55,6 +55,8 @@ import {improveSearchJourneys} from './growth/search-journeys.mjs';
 await improveSearchJourneys(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';
 await addTrialNavigation(out);
+import {addAnalytics} from './growth/analytics.mjs';
+await addAnalytics(out);
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}
 await walk(out);
