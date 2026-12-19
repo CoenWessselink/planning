@@ -319,7 +319,6 @@ export async function loadVerification(filename, commit, source) {
 async function verify(work, releaseRoot, environment, commit, source) {
   const logPath = path.join(releaseRoot, 'verification.log'), startedAt = new Date().toISOString();
   const env = safeBuildEnvironment(environment, { verification: true });
-  await runNpm(['ci', '--ignore-scripts'], { cwd: work, env });
   // Static tests inspect dist, so create its clean default version first.
   await run(process.execPath, ['scripts/build-static.mjs'], { cwd: work, env });
   await runNpm(['run', 'verify'], { cwd: work, env, logPath });
@@ -398,6 +397,11 @@ export async function buildRelease(options, root = ROOT) {
   try {
     await rm(path.join(releaseRoot, 'release-manifest.json'), { force: true });
     await copySource(root, work, source);
+    // Both paths start with a clean copy. Even with verified evidence,
+    // the PDF and import bundles still need the lockfile-pinned packages.
+    await runNpm(['ci', '--ignore-scripts'], {
+      cwd: work, env: safeBuildEnvironment(options.environment, { verification: true }),
+    });
     const verified = evidence || await verify(work, releaseRoot, options.environment, commit.sha, source);
     await writeFile(path.join(releaseRoot, 'verification.log'), verified.log);
     const report = { ...verified.report, logFile: 'verification.log' };
