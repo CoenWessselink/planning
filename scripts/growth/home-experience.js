@@ -33,14 +33,24 @@
  if(form&&data){
   const choices=JSON.parse(data.textContent),result=document.querySelector('[data-hx-recommendation]');
   const goals={schedule:{path:'functies/projectplanning/',label:t('Begin met projectplanning|Mit Projektplanung beginnen|Start with project scheduling'),copy:t('Zet eerst de taken en hun volgorde op de tijdlijn. Controleer daarna de capaciteit en verdeel de inzet.|Zuerst Vorgänge und Reihenfolge auf der Zeitachse festlegen. Danach Kapazität prüfen und Einsatz verteilen.|First put tasks and their sequence on the timeline. Then check capacity and allocate people.')},capacity:{path:'functies/capaciteitsplanning/',label:t('Begin met capaciteit|Mit Kapazität beginnen|Start with capacity'),copy:t('Vergelijk de benodigde uren met de beschikbare uren. Neem ook ander werk en afwezigheid mee.|Benötigte und verfügbare Stunden vergleichen. Andere Arbeit und Abwesenheiten mit einbeziehen.|Compare required and available hours. Include other work and absences.')},board:{path:'functies/modules/planbord/',label:t('Begin met het planbord|Mit der Plantafel beginnen|Start with the planning board'),copy:t('Bekijk welke taken gereed zijn voor uitvoering en verdeel ze over de beschikbare mensen en middelen.|Ausführbare Vorgänge prüfen und auf verfügbare Menschen und Betriebsmittel verteilen.|Review tasks ready for delivery and allocate them to available people and equipment.')}};
+  const publishChoice=()=>{
+   const choice=choices.find(c=>c.id===form.elements.branch.value);
+   document.dispatchEvent(new CustomEvent('cws:trial-sector',{detail:{sector:choice?.id||null}}));
+   return choice;
+  };
+  form.elements.branch.addEventListener('change',publishChoice);
+  let remembered=null;try{const saved=JSON.parse(sessionStorage.getItem('cws.trial-sector.v1')||'null');if(saved?.version===1)remembered=saved.sector;}catch{}
+  const initialSector=new URLSearchParams(location.search).get('sector')||remembered;
+  if(choices.some(choice=>choice.id===initialSector))form.elements.branch.value=initialSector;
   form.hidden=false;
   form.addEventListener('submit',event=>{
-   event.preventDefault();const choice=choices.find(c=>c.id===form.elements.branch.value),goal=goals[form.elements.goal.value]||goals.schedule;
+   event.preventDefault();const choice=publishChoice(),goal=goals[form.elements.goal.value]||goals.schedule;
    result.querySelector('h3').textContent=choice?choice.name+' · '+goal.label:goal.label;
    result.querySelector('[data-hx-description]').textContent=(choice?choice.project+'. ':'')+goal.copy;
-   result.querySelector('[data-hx-example]').href=choice?.example||prefix+'voor-wie/';
-   result.querySelector('[data-hx-demo]').href=choice?.demo||prefix+'demo/';
-   const feature=result.querySelector('[data-hx-feature]');feature.href=prefix+goal.path;feature.textContent=goal.label;
+   const withChoice=href=>{const target=new URL(href,location.href);if(choice)target.searchParams.set('sector',choice.id);return target.pathname+target.search+target.hash;};
+   result.querySelector('[data-hx-example]').href=withChoice(choice?.example||prefix+'voor-wie/');
+   result.querySelector('[data-hx-demo]').href=withChoice(choice?.demo||prefix+'demo/');
+   const feature=result.querySelector('[data-hx-feature]');feature.href=withChoice(prefix+goal.path);feature.textContent=goal.label;
    result.hidden=false;result.querySelector('h3').focus({preventScroll:true});
    result.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
    send('guide_recommendation',{branch:choice?.id||'all',goal:Object.keys(goals).find(k=>goals[k]===goal)});

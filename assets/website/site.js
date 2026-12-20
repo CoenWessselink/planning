@@ -26,6 +26,37 @@
   const documentPath = config.pagePath || location.pathname.replace(/^\/(?:de|en)(?=\/)/, "");
   const requestedPlan = new URLSearchParams(location.search).get("plan");
   const signupPath = "/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})});
+  // Only an authored industry hint crosses the public/account/company route.
+  const trialParams=new URLSearchParams(location.search);
+  const trialBranch=/^\/voor-wie\/([a-z0-9-]+)\/$/.exec(documentPath)?.[1];
+  const trialDestination=(()=>{try{return new URL(trialParams.get('next')||'/app/',appOrigin);}catch{return null;}})();
+  const trialSectorValue=trialParams.get('sector')||trialBranch||trialDestination?.searchParams.get('sector');
+  const validTrialSector=value=>window.CWSTrialStart?.validSector(value)||(Array.isArray(config.demoSectors)?config.demoSectors:[]).find(choice=>choice.id===value)?.id||null;
+  let savedTrialSector=null;try{const saved=JSON.parse(sessionStorage.getItem('cws.trial-sector.v1')||'null');if(saved?.version===1)savedTrialSector=validTrialSector(saved.sector);}catch{}
+  let trialSector=validTrialSector(trialSectorValue)||(!trialSectorValue?savedTrialSector:null);
+  const trialLinkDefaults=new WeakMap();
+  if(validTrialSector(trialSectorValue))try{sessionStorage.setItem('cws.trial-sector.v1',JSON.stringify({version:1,sector:trialSector}));}catch{}
+  function updateTrialLinks(){
+    $$('a[href]').forEach(link=>{
+      try{
+        const target=new URL(link.href,location.href),next=new URL(target.searchParams.get('next')||'/app/',appOrigin);
+        if(target.origin!==location.origin||target.pathname.replace(/^\/(?:de|en)(?=\/)/,'')!=='/inloggen/'||next.origin!==appOrigin||next.pathname!=='/beheer/'||next.searchParams.get('trial')!=='1')return;
+        if(!trialLinkDefaults.has(link))trialLinkDefaults.set(link,validTrialSector(next.searchParams.get('sector')));
+        next.searchParams.set('guided','1');
+        const selected=trialSector||trialLinkDefaults.get(link);
+        if(selected)next.searchParams.set('sector',selected);else next.searchParams.delete('sector');
+        target.searchParams.set('next',next.pathname+next.search);link.href=target.href;
+      }catch{ /* Ignore unrelated navigation. */ }
+    });
+  }
+  updateTrialLinks();
+  // The chosen industry is a functional, tab-scoped preference. It contains no
+  // account data, tracking identifier or analytics consent, and changes no access.
+  document.addEventListener('cws:trial-sector',event=>{
+    const selected=validTrialSector(event.detail?.sector);if(!selected&&event.detail?.sector!==null)return;
+    trialSector=selected;try{if(selected)sessionStorage.setItem('cws.trial-sector.v1',JSON.stringify({version:1,sector:selected}));else sessionStorage.removeItem('cws.trial-sector.v1');}catch{}
+    updateTrialLinks();
+  });
   function publicOrderLink(planId) {
     const origin = location.origin === appOrigin && publicOrigin ? publicOrigin : location.origin;
     const target = new URL("/betalen/", origin);
@@ -502,6 +533,15 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
+    const entry=new URLSearchParams(location.search),openEntry=location.hash.startsWith('#cws-open?')?new URLSearchParams(location.hash.slice('#cws-open?'.length)):null;
+    let trialNext;try{trialNext=new URL(openEntry?.get('next')||entry.get('next')||'/app/',appOrigin);}catch{}
+    if(trialNext?.origin===appOrigin&&trialNext.pathname==='/beheer/'&&trialNext.searchParams.get('trial')==='1'&&window.CWSTrialStart){
+      const journey=document.createElement('div');journey.className='trial-login-progress';journey.dataset.guidedTrial='account';
+      journey.innerHTML=window.CWSTrialStart.progressMarkup(0,window.CWSTrialStart.validSector(trialNext.searchParams.get('sector')));
+      const next=document.createElement('p');next.className='trial-next-step';next.textContent=({en:'Next: choose a sign-in method. After verification, set up your company and open your first schedule.',de:'Weiter: Wählen Sie eine Anmeldemethode. Nach der Bestätigung richten Sie Ihr Unternehmen ein und öffnen Ihren ersten Plan.'})[L.get()]||'Volgende stap: kies een inlogmethode. Na bevestiging stel je je bedrijf in en open je je eerste planning.';
+      journey.append(next);panel.before(journey);
+    }
+
     if([productionApp,"https://app.cws-planning.com","https://app.cws-planning.nl"].includes(location.origin)){
       // Existing bookmarks inside an already authenticated Pages session can
       // still reach the legacy app copy of /inloggen/. Keep it presentation-only.

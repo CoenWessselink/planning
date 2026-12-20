@@ -1,5 +1,6 @@
 import { DEFAULT_STATE_JSON } from './_shared.js';
 import { language } from './_navigation.js';
+import { TRIAL_SECTORS,trialSector } from './_trial_sectors.js';
 
 // Small, fictional starting data for a newly created company. These use the
 // same persisted shapes as the published sector demos, never real accounts.
@@ -27,17 +28,17 @@ function weekOf(date) {
   const year=thursday.getUTCFullYear(),first=new Date(Date.UTC(year,0,4,12));
   return {year,week:1+Math.round(((thursday-first)/86400000-3+((first.getUTCDay()+6)%7))/7)};
 }
-export function createStarterDemo({locale='nl',now=new Date()}={}) {
-  const lang=language(locale),text=labels[lang],anchor=currentMonday(now),state=JSON.parse(DEFAULT_STATE_JSON);
-  const metadata={version:1,language:lang,createdAt:now.toISOString(),anchor:iso(anchor),fictitious:true};
-  const mark={isDemo:true,demoVersion:1},projectId='CWS-DEMO-P1',durations=[2,3,2],hours=[16,24,16];
+export function createStarterDemo({locale='nl',sector=null,now=new Date()}={}) {
+  const lang=language(locale),industry=TRIAL_SECTORS[trialSector(sector)],text=industry?{...labels[lang],...industry.locales[lang]}:labels[lang],anchor=currentMonday(now),state=JSON.parse(DEFAULT_STATE_JSON);
+  const metadata={version:1,language:lang,...(industry?{sector}:{}),createdAt:now.toISOString(),anchor:iso(anchor),fictitious:true};
+  const mark={isDemo:true,demoVersion:1},projectId='CWS-DEMO-P1',durations=industry?.durations||[2,3,2],hours=industry?.hours||[16,24,16];
   // Match syncDepartments' canonical master shape. A missing code would become
   // code:'' in the browser and look like a protected Settings edit when a
   // company with only Projecten saves an unrelated project.
-  const departments=text.departments.map((name,i)=>({id:`CWS-DEMO-D${i+1}`,name,code:'',active:true,color:['#2563eb','#0f947e','#e58a18'][i],...mark}));
+  const departments=text.departments.map((name,i)=>({id:`CWS-DEMO-D${i+1}`,name,code:'',active:true,color:['#2563eb','#0f947e','#e58a18','#7c3aed'][i],...mark}));
   const calendar={daily:8,ma:8,di:8,wo:8,do:8,vr:8,za:0,zo:0};
   const employees=departments.map((d,i)=>({id:`CWS-DEMO-E${i+1}`,name:`${text.employee} ${i+1}`,email:'',departmentId:d.id,dept:d.id,type:'employee',active:true,planningMode:'unique',...calendar,...mark}));
-  const equipment=[{id:'CWS-DEMO-M1',name:text.machine,type:'machine',dept:departments[1].id},{id:'CWS-DEMO-V1',name:text.vehicle,type:'vehicle',dept:departments[2].id}].map(r=>({...r,active:true,planningMode:'unique',quantity:1,unit:'stuks',...calendar,...mark}));
+  const equipment=[{id:'CWS-DEMO-M1',name:text.machine,type:'machine',dept:departments[Math.min(1,departments.length-1)].id},{id:'CWS-DEMO-V1',name:text.vehicle,type:'vehicle',dept:departments.at(-1).id}].map(r=>({...r,active:true,planningMode:'unique',quantity:1,unit:'stuks',...calendar,...mark}));
   const resources=[...employees,...equipment];
   state.meta.starterDemo=metadata;
   state.ui={...state.ui,week:weekOf(anchor),departmentPlanningDate:iso(anchor),selectedProjectId:projectId};
@@ -45,16 +46,18 @@ export function createStarterDemo({locale='nl',now=new Date()}={}) {
   state.settings.calendar={workweek:{1:true,2:true,3:true,4:true,5:true,6:false,0:false},overrides:{}};
   state.departments={order:departments.map(d=>d.id),byId:Object.fromEntries(departments.map(d=>[d.id,d]))};
   state.resources={order:resources.map(r=>r.id),byId:Object.fromEntries(resources.map(r=>[r.id,r]))};
-  const budgets=Object.fromEntries(departments.map((d,i)=>[d.id,hours[i]]));
-  state.projects={order:[projectId],byId:{[projectId]:{id:projectId,nr:'DEMO-001',name:text.project,client:text.client,status:'Ingepland',start:iso(anchor).split('-').reverse().join('-'),needHours:56,deptHours:budgets,...mark}},deptHours:departments.map((d,i)=>({id:`${projectId}-${d.id}`,projectId,deptId:d.id,hours:hours[i],...mark}))};
+  const taskDepartments=industry?.departmentIndexes||departments.map((_,i)=>i);
+  const budgets=Object.fromEntries(departments.map((d,i)=>[d.id,hours.reduce((sum,n,t)=>sum+(taskDepartments[t]===i?n:0),0)]));
+  state.projects={order:[projectId],byId:{[projectId]:{id:projectId,nr:'DEMO-001',name:(industry?({nl:'Voorbeeld · ',en:'Example · ',de:'Beispiel · '})[lang]:'')+text.project,client:text.client,status:'Ingepland',start:iso(anchor).split('-').reverse().join('-'),needHours:hours.reduce((sum,n)=>sum+n,0),deptHours:budgets,...mark}},deptHours:departments.map((d,i)=>({id:`${projectId}-${d.id}`,projectId,deptId:d.id,hours:budgets[d.id],...mark}))};
   const rows=[],sched={};let offset=0,previous='';
-  departments.forEach((department,i)=>{
+  text.tasks.forEach((taskName,i)=>{
+    const departmentIndex=taskDepartments[i],department=departments[departmentIndex];
     const phase=`CWS-DEMO-F${i+1}`,task=`CWS-DEMO-T${i+1}`;
     rows.push({id:phase,type:'summary',name:department.name,level:0,department:department.id,...mark});
-    rows.push({id:task,type:'task',name:text.tasks[i],parent:phase,parentId:phase,level:1,indent:1,department:department.id,resourceId:employees[i].id,hoursMode:'manual',hoursSource:'manual',manualHours:hours[i],hours:hours[i],duration:durations[i],predecessor:previous?previous+'FS':'',progress:0,...mark});
+    rows.push({id:task,type:'task',name:taskName,parent:phase,parentId:phase,level:1,indent:1,department:department.id,resourceId:employees[departmentIndex].id,hoursMode:'manual',hoursSource:'manual',manualHours:hours[i],hours:hours[i],duration:durations[i],predecessor:previous?previous+'FS':'',progress:0,...mark});
     sched[task]={start:workday(anchor,offset),end:workday(anchor,offset+durations[i]-1),workdays:durations[i],explicitRange:true};offset+=durations[i];previous=task;
   });
-  rows.push({id:'CWS-DEMO-MILESTONE',type:'task',milestone:true,name:text.milestone,level:0,department:departments[2].id,hoursMode:'manual',hoursSource:'manual',manualHours:0,hours:0,duration:0,predecessor:previous+'FS',...mark});
+  rows.push({id:'CWS-DEMO-MILESTONE',type:'task',milestone:true,name:text.milestone,level:0,department:departments.at(-1).id,hoursMode:'manual',hoursSource:'manual',manualHours:0,hours:0,duration:0,predecessor:previous+'FS',...mark});
   sched['CWS-DEMO-MILESTONE']={start:workday(anchor,offset),end:workday(anchor,offset),workdays:0,explicitRange:true};
   state.ganttV2.byProject[projectId]={rows,sched,revisions:[]};state.ganttV2.ui.projectId=projectId;
   // No email addresses, invitations, reminders, billing records or external

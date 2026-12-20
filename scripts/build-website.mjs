@@ -51,6 +51,8 @@ import {addWorkflow} from './growth/workflow.mjs';
 await addWorkflow(out);
 import {addHomeExperience} from './growth/home-experience.mjs';
 await addHomeExperience(out);
+import {addCustomerProof} from './growth/customer-proof.mjs';
+await addCustomerProof(out);
 import {improveSearchJourneys} from './growth/search-journeys.mjs';
 await improveSearchJourneys(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';

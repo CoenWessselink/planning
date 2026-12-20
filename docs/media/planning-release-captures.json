@@ -1,18 +1,20 @@
 {
-  "sourceCommit": "40836c8f08b824384f47124335829a2bb6cba24e",
-  "sourceWorkingTreeDirty": null,
+  "sourceCommit": "574443923ce8dcfb1b42f1090d27fb8390e6435b",
+  "sourceWorkingTreeDirty": true,
   "servedSource": {
-    "index.html": "af67a24761308c0c4756059fcb0a5b88df938a00b1938c72a6bd9b68b9fc4fc7",
-    "js/core/dayplanning_board.js": "e3a9bd8fcee39ba5301f392ffa0448cfc74687ae6f03acfd588c19342b10d135",
-    "layers/laag4_gantt.html": "7e55fb09c120a6da4fc23b51328c5a00a589419c5cc04200dc2ee7ce98154f66",
+    "index.html": "cfa97e2b032b15d0e76275477ffa8889bd65f001bfeda045fe247f0e6731315b",
+    "js/core/dayplanning_board.js": "a4da3d2e68b646742d229b0743cda0c2231e82851c046d9b6e9127f78e0b35b4",
+    "layers/laag4_gantt.html": "7bfacc55e726b4505033bacb6b4e3d764300ef890b6c0ffe323015b44a3bcbcb",
     "js/core/planning-progress-summary.js": "8f85f0fa206118cb786f023c98d74a4330ef5c98492882d33c720b5292503a10",
-    "js/core/planboard-viewport.js": "66989da9833d0b4b611e32d5d6082614724608f12ac119a22c23ec25c7d6efef",
-    "layers/laag14_afdelingsplanning.html": "22d5518bdd1179dcff112d00ebb59862488d9c172e50122d62db2978859daa84"
+    "js/core/planboard-viewport.js": "969eea66e8739eb993b00a900187ad29d8547c5eb444ef94d26570a0f8824c84",
+    "layers/laag14_afdelingsplanning.html": "6ea697c86050e95ac4c78158b621058946ea0ac1d0f74d06afc1f698b04edcd0"
   },
-  "captureScriptSha256": "ebb35044c13f360da76975a2494743475e50d38d7379daef725d39081d00c74c",
+  "caseSourceSha256": "e24211bff87d6cb10e1a2795de2d24366f2fb3071daced87b2cb9f17a479af2a",
+  "stateAdapterSha256": "c8edeb5dd68f83432cbd8ae59203f7e1ca14c103291a851789452c3ce3e501b9",
+  "captureScriptSha256": "060c5035eb3009572000e51144b4b9d91cd4e4b2b347fe58f80adaef55a87e44",
   "fictionalFixtures": [
-    "dayPlanningB0",
-    "built-in starter demo"
+    "website/example-project.mjs",
+    "dayPlanningB0 adapter"
   ],
   "webpEncoding": {
     "source": "actual desktop PNG",
@@ -21,16 +23,21 @@
     "smallResize": "Lanczos, 840×400",
     "smallQuality": 85
   },
-  "capturedAt": "2026-12-19T13:50:41.588Z",
+  "capturedAt": "2026-12-20T06:13:20.035Z",
   "origin": "isolated localhost only",
   "rows": [
     {
       "language": "nl",
+      "projects": "planning-projecten-nl.png",
       "board": "planning-planbord-nl.png",
       "mobile": "planning-gantt-mobile-nl.png",
       "hero": "planning-gantt-nl.png",
       "heroWebp": "planning-gantt-nl.webp",
       "heroSmall": "planning-gantt-nl-840.webp",
+      "projectsViewport": {
+        "width": 1680,
+        "height": 800
+      },
       "boardViewport": {
         "width": 1440,
         "height": 1360
@@ -43,13 +50,35 @@
         "width": 1680,
         "height": 800
       },
+      "case": {
+        "id": "halls-example",
+        "name": "Hal Noord en Hal Zuid",
+        "date": "2026-12-07",
+        "capacity": {
+          "available": 32,
+          "required": 16,
+          "assigned": 13,
+          "unassigned": 3
+        }
+      },
       "heroView": {
         "toolbar": "focus",
         "scale": "day",
         "people": [
-          "Nora",
-          "Daan",
-          "Lina"
+          "Jan",
+          "Piet",
+          "Ahmed",
+          "Lisa"
+        ],
+        "project": "Hal Noord",
+        "projects": [
+          "Hal Noord",
+          "Hal Zuid"
+        ],
+        "jobs": [
+          "Samenstellen",
+          "Lassen liggers",
+          "Maatcontrole"
         ]
       },
       "boardView": {
@@ -74,11 +103,16 @@
     },
     {
       "language": "en",
+      "projects": "planning-projecten-en.png",
       "board": "planning-planbord-en.png",
       "mobile": "planning-gantt-mobile-en.png",
       "hero": "planning-gantt-en.png",
       "heroWebp": "planning-gantt-en.webp",
       "heroSmall": "planning-gantt-en-840.webp",
+      "projectsViewport": {
+        "width": 1680,
+        "height": 800
+      },
       "boardViewport": {
         "width": 1440,
         "height": 1360
@@ -91,13 +125,35 @@
         "width": 1680,
         "height": 800
       },
+      "case": {
+        "id": "halls-example",
+        "name": "North Hall and South Hall",
+        "date": "2026-12-07",
+        "capacity": {
+          "available": 32,
+          "required": 16,
+          "assigned": 13,
+          "unassigned": 3
+        }
+      },
       "heroView": {
         "toolbar": "focus",
         "scale": "day",
         "people": [
-          "Nora",
-          "Daan",
-          "Lina"
+          "Jan",
+          "Piet",
+          "Ahmed",
+          "Lisa"
+        ],
+        "project": "North Hall",
+        "projects": [
+          "North Hall",
+          "South Hall"
+        ],
+        "jobs": [
+          "Fit steelwork",
+          "Weld beams",
+          "Check dimensions"
         ]
       },
       "boardView": {
@@ -122,11 +178,16 @@
     },
     {
       "language": "de",
+      "projects": "planning-projecten-de.png",
       "board": "planning-planbord-de.png",
       "mobile": "planning-gantt-mobile-de.png",
       "hero": "planning-gantt-de.png",
       "heroWebp": "planning-gantt-de.webp",
       "heroSmall": "planning-gantt-de-840.webp",
+      "projectsViewport": {
+        "width": 1680,
+        "height": 800
+      },
       "boardViewport": {
         "width": 1440,
         "height": 1360
@@ -139,13 +200,35 @@
         "width": 1680,
         "height": 800
       },
+      "case": {
+        "id": "halls-example",
+        "name": "Halle Nord und Halle Süd",
+        "date": "2026-12-07",
+        "capacity": {
+          "available": 32,
+          "required": 16,
+          "assigned": 13,
+          "unassigned": 3
+        }
+      },
       "heroView": {
         "toolbar": "focus",
         "scale": "day",
         "people": [
-          "Nora",
-          "Daan",
-          "Lina"
+          "Jan",
+          "Piet",
+          "Ahmed",
+          "Lisa"
+        ],
+        "project": "Halle Nord",
+        "projects": [
+          "Halle Nord",
+          "Halle Süd"
+        ],
+        "jobs": [
+          "Teile fügen",
+          "Träger schweißen",
+          "Maßkontrolle"
         ]
       },
       "boardView": {
@@ -170,6 +253,10 @@
     }
   ],
   "assets": {
+    "planning-projecten-nl.png": {
+      "bytes": 80524,
+      "sha256": "c91c118e9f784b185157eb2547aa6e9ac6e5176568d87344840f3a6ce6b75867"
+    },
     "planning-planbord-nl.png": {
       "bytes": 143884,
       "sha256": "5a1385dff7ea9f2fa451f2858353484d75b71c1c8c956c1bbefd5a02cfb288e3"
@@ -179,16 +266,20 @@
       "sha256": "31046ed30c57ae0cf1fd18313640fbe1163fc29244f193cef6158eea35bbf541"
     },
     "planning-gantt-nl.png": {
-      "bytes": 133756,
-      "sha256": "2cc6df20d10a8cce3cfb019338e5e6c25d37957021764be8692158dca5bafd66"
+      "bytes": 120676,
+      "sha256": "28d6159946b50f1a9df5c226fd4e39bec6879e7dec1fcfea70bc3ce0854b5956"
     },
     "planning-gantt-nl.webp": {
-      "bytes": 58742,
-      "sha256": "a4e3daff0863b34b53e4a0cba480a9343cb5a4879c59f082ba42d46b70293064"
+      "bytes": 56634,
+      "sha256": "7bbc19d0a50605764a42d51ebc2bbba0a016e629450e652fab6e74c4d11c0b69"
     },
     "planning-gantt-nl-840.webp": {
-      "bytes": 30362,
-      "sha256": "0ac2abe28fd3891f1301f27fb516af71d8a94a6a94e02f4930a8764937f0d801"
+      "bytes": 27952,
+      "sha256": "a864ab18e4a74e58fb562c082f76bd0c30b30b2b91b3808e8517fc037194e34a"
+    },
+    "planning-projecten-en.png": {
+      "bytes": 76429,
+      "sha256": "50e0b4498d32ce46ec052f3bff62be276bc7015a3b7e668ad617f3d8dc1e41d7"
     },
     "planning-planbord-en.png": {
       "bytes": 146572,
@@ -199,16 +290,20 @@
       "sha256": "51609dc0b988dbecdb92d6937068d42a2374e3fd91a601d8940c6160de858d37"
     },
     "planning-gantt-en.png": {
-      "bytes": 132305,
-      "sha256": "262444f42fad6e397320234508b8df675e4163205678af44ba95c0a9e8e49f45"
+      "bytes": 119598,
+      "sha256": "c75b0187f9fc74328a38182889f91b939f507819fd392ef8682df59337b91762"
     },
     "planning-gantt-en.webp": {
-      "bytes": 56948,
-      "sha256": "769b9c7b94aa38755c2def4be1a8e9feb837b4dbea9470fbfd5aa184909bd59e"
+      "bytes": 55076,
+      "sha256": "49b87713cee933dac00b51ab908474b1bba7c489535dc135214c475c22e01e7a"
     },
     "planning-gantt-en-840.webp": {
-      "bytes": 29770,
-      "sha256": "d2d80a78d6884eefba0eceabe9414df779c84270906258d9cfcad10c387fffb6"
+      "bytes": 27170,
+      "sha256": "624bbf5030db9587b4c4fde40d68a93efef2ba2110a2a34a09c3982ecd0c1d1a"
+    },
+    "planning-projecten-de.png": {
+      "bytes": 80575,
+      "sha256": "f891e705aeace5ca33ec33e09464dcad1985d34aa1f96e849df2f8dbdcd19926"
     },
     "planning-planbord-de.png": {
       "bytes": 149253,
@@ -219,16 +314,16 @@
       "sha256": "745639d35dd4f555596fd004476b38357172632b0c52c0f4a7feb38708f06a6e"
     },
     "planning-gantt-de.png": {
-      "bytes": 140451,
-      "sha256": "54a07031d369ade39fcddcfc97b1414ffebc24f4e1d034ccb5098907a5fe35fb"
+      "bytes": 128340,
+      "sha256": "30144fe57bde62d53d902e27d76947fe70ba4b86d245c01f6ceb2d2d13436c34"
     },
     "planning-gantt-de.webp": {
-      "bytes": 61748,
-      "sha256": "4f6b9f02ad9a598c53b1cd3bfedc3e7f6323044f1fe3a4007ed492d053f61c64"
+      "bytes": 59800,
+      "sha256": "5a27468a56250d1a32b297f01eda13324232cc6197f4f505c9672a1578bea8f7"
     },
     "planning-gantt-de-840.webp": {
-      "bytes": 31936,
-      "sha256": "8ee5f18a7b4263dff6fb96aacf63a631e69731edb0bc0f2877f350f770de5085"
+      "bytes": 29776,
+      "sha256": "71047defd911935bf53cfd68739bcbd7ab067c895e3157baa3a62ecba17ce405"
     }
   }
 }

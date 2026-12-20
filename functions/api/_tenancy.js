@@ -4,6 +4,7 @@ import { language } from './_navigation.js';
 import { readProject, readUserProjectGrants } from './_project_members.js';
 import { effectiveCompanyModules, requireModule } from './_module_scope.js';
 import { createStarterDemo } from './_starter_demo.js';
+import { trialSector } from './_trial_sectors.js';
 
 export const COMPANY_COOKIE = 'cws_company';
 export const COMPANY_ROLES = ['admin','planner','viewer','afdelingsplanner'];
@@ -72,11 +73,13 @@ export function companyView(row) {
   if (!row) return null;
   if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
   const settings=parseJson(row.settings_json);
-  const starterDemo=settings?._starterDemo||null;
+  const starterDemo=settings?._starterDemo||null,trialStart=settings?._trialStart||null;
   if(settings&&typeof settings==='object')delete settings._welcomeEmail;
   if(settings&&typeof settings==='object')delete settings._starterDemo;
+  if(settings&&typeof settings==='object')delete settings._trialStart;
+  if(settings&&typeof settings==='object')delete settings._starterSector;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
-    settings, starterDemo, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
+    settings, starterDemo, trialStart, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
     accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
@@ -215,22 +218,23 @@ export function memberError(error) {
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }
-export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',startTrial=false,maxAdminCompanies=null,welcomeLanguage=null,starterDemo=false,starterLanguage='nl'}={}) {
+export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',startTrial=false,maxAdminCompanies=null,welcomeLanguage=null,starterDemo=false,starterLanguage='nl',starterSector=null}={}) {
   const companyId=id ? cleanString(id,{max:80,field:'Bedrijfs-ID',allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/}) : `co_${crypto.randomUUID().replace(/-/g,'')}`;
   const companyName=cleanString(name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
   const email=normalizeEmail(ownerEmail);
   const displayName=cleanString(ownerName||email.split('@')[0],{max:100,field:'Naam',allowEmpty:false});
   const contact=contactEmail ? normalizeEmail(contactEmail) : email;
   if(typeof starterDemo!=='boolean')throw httpError('Kies geldige startgegevens.',400,'STARTER_DEMO_INVALID');
-  const demo=starterDemo?createStarterDemo({locale:starterLanguage}):null;
-  const settings={...(startTrial?{_signupTrial:true}:{}),...(welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}}),...(demo?{_starterDemo:demo.metadata}:{})};
+  if(starterSector!==null&&!trialSector(starterSector))throw httpError('Kies een geldige branche.',400,'STARTER_SECTOR_INVALID');
+  const demo=starterDemo?createStarterDemo({locale:starterLanguage,sector:starterSector}):null;
+  const settings={...(starterSector?{_starterSector:starterSector}:{}),...(startTrial?{_signupTrial:true,_trialStart:{version:1,sector:starterSector}}:{}),...(welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}}),...(demo?{_starterDemo:demo.metadata}:{})};
   if (!COMPANY_STATUSES.includes(status)) throw httpError('Ongeldige bedrijfsstatus.',400,'COMPANY_STATUS_INVALID');
   if(maxAdminCompanies!==null&&(!Number.isSafeInteger(maxAdminCompanies)||maxAdminCompanies<1))throw new TypeError('maxAdminCompanies moet een positief geheel getal zijn.');
   const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
   if (existing) {
     const owner=await db.prepare("SELECT email FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND role='admin' AND active=1").bind(companyId,email).first();
     if (!owner) throw httpError('Deze bedrijfs-ID is al in gebruik.',409,'COMPANY_EXISTS');
-    if(existing.name!==companyName||existing.contact_email!==contact||Boolean(parseJson(existing.settings_json,{})._signupTrial)!==startTrial)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
+    if(existing.name!==companyName||existing.contact_email!==contact||Boolean(parseJson(existing.settings_json,{})._signupTrial)!==startTrial||((parseJson(existing.settings_json,{})._starterSector||parseJson(existing.settings_json,{})._trialStart?.sector||null)!==starterSector))throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
     return existing;
   }
   const slug=companyName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)+'-'+companyId.slice(-8);
@@ -252,7 +256,7 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
   } catch(error) {
     const retry=await db.prepare("SELECT c.* FROM cws_companies c JOIN cws_memberships m ON m.company_id=c.id WHERE c.id=? AND lower(m.email)=lower(?) AND m.role='admin' AND m.active=1").bind(companyId,email).first();
     if(retry) {
-      if(retry.name===companyName && retry.contact_email===contact && Boolean(parseJson(retry.settings_json,{})._signupTrial)===startTrial)return retry;
+      if(retry.name===companyName && retry.contact_email===contact && Boolean(parseJson(retry.settings_json,{})._signupTrial)===startTrial&&((parseJson(retry.settings_json,{})._starterSector||parseJson(retry.settings_json,{})._trialStart?.sector||null)===starterSector))return retry;
       throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
     }
     throw error;

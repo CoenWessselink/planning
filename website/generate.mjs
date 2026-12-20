@@ -1,3 +1,6 @@
+import {consistentExampleViews} from './example-views.mjs';
+import {customerReview} from './customer-review.mjs';
+import {EXAMPLE_ASSET_VERSION} from './example-project.mjs';
 import {homePlanning} from './home-planning.mjs';
 import {renderWorkweek} from './workweek.mjs';
 import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
@@ -75,7 +78,7 @@ for (const page of pages) {
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
-  const productImageVersion = '?v=20261219-r11';
+  const productImageVersion = EXAMPLE_ASSET_VERSION;
   const screenshot = capture + '.png' + productImageVersion;
   content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp' + productImageVersion)
     .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');
@@ -187,11 +190,12 @@ for (const page of pages) {
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
   content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261218-r04-final");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (file.endsWith("/site.js") ? "?v=20261219-unified-login" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (file.endsWith("/site.js") ? "?v=20261220-guided-trial-r01" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
     content = translateAuthoredHTML(content,language,translate);
+    content = consistentExampleViews(content,page.path,language);
     if(page.path==='/')content=homePlanning(content, language, productImageVersion);
     content = renderWorkweek(content, {page, language, branches, translate});
     if (searchIntent) {
@@ -257,11 +261,8 @@ for (const page of pages) {
   // Customer-approved Dutch testimonial, translated for the localized pages.
   // No star rating, individual spokesperson or performance figure was supplied.
   if (page.path === '/' || page.path === '/voor-wie/staalbouwer/') {
-    const [heading, quote, note] = {
-      nl: ['Ervaring uit de staalbouw', 'CWS Planning sluit goed aan bij de dagelijkse praktijk van een staalbouwbedrijf. De combinatie van projectplanning, capaciteitsplanning en het delen van planningen geeft ons overzicht over werkvoorbereiding, productie en montage. Een helder en praktisch pakket waarmee we onze werkzaamheden kunnen organiseren.', ''],
-      en: ['Experience from a steel construction company', 'CWS Planning fits well with the day-to-day work of a steel construction company. Combining project scheduling, capacity planning and sharing schedules gives us an overview of work preparation, production and installation. A clear, practical tool that helps us organise our work.', 'Translated from Dutch'],
-      de: ['Erfahrung aus dem Stahlbau', 'CWS Planning passt gut zum Arbeitsalltag eines Stahlbauunternehmens. Die Kombination aus Projektplanung, Kapazitätsplanung und dem Teilen von Terminplänen verschafft uns einen Überblick über Arbeitsvorbereitung, Fertigung und Montage. Eine übersichtliche und praxisnahe Software, mit der wir unsere Arbeit organisieren können.', 'Aus dem Niederländischen übersetzt']
-    }[language];
+    const heading = {nl:'Ervaring uit de staalbouw', de:'Erfahrung aus dem Stahlbau', en:'Experience from a steel construction company'}[language];
+    const {quote, note} = customerReview[language];
     const review = '<section class="section surface" data-customer-review="tasche-staalbouw" aria-labelledby="tasche-review-title"><div class="container"><div class="section-head"><div><h2 id="tasche-review-title">' + html(heading) + '</h2></div></div><div class="feature-card"><blockquote><p>' + html(quote) + '</p></blockquote><p><strong>Tasche Staalbouw</strong>' + (note ? ' <span class="muted">· ' + html(note) + '</span>' : '') + '</p></div></div></section>';
     const homeAnchor = '<section class="section home-video-section">';
     const reviewAnchor = page.path === '/' && content.includes(homeAnchor) ? homeAnchor : '</main>';

@@ -12,7 +12,7 @@ const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
 test('growth website publishes 288 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
- for(const f of ['website','assets','js/core/locale.js','scripts/build-website.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
+ for(const f of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
  }
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
@@ -36,7 +36,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.deepEqual([...html.matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   if(html.includes('cws-wf-full'))fullWorkflows++;else compactWorkflows++;
   for(const path of ['functies/modules/projecten/','functies/projectplanning/','functies/capaciteitsplanning/','functies/modules/planbord/'])assert.ok(html.includes('href="'+prefix+path+'"'));
-  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261219-r11'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261219-r11'));}
+  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261220-case-r01'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261220-case-r01'));}
  }
  assert.equal(fullWorkflows,24);assert.equal(compactWorkflows,132);
 
@@ -44,7 +44,7 @@ test('growth website publishes 288 searchable pages with localized resources and
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
-  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261219-r11','Growth Planning screenshots use the refreshed immutable asset version');
+  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261220-case-r01','Growth Planning screenshots use the refreshed immutable asset version');
   if(!html.includes('/assets/cws-growth/style.css'))continue;
   assert.match(html,/<header class="site-header">/);
   assert.match(html,/<footer class="site-footer">/);
@@ -84,6 +84,8 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(homeSections[1].includes('data-cws-workflow='),'Workflow directly follows the hero');
   assert.deepEqual([...homeSections[1].matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   assert.ok(homepage.includes('data-home-experience="20261219-r02"'));
+  assert.ok(homeSections[0].includes('data-customer-proof="tasche-staalbouw"'),'Customer statement accompanies the opening');
+  assert.ok(homeSections[0].indexOf('data-customer-proof=')<homeSections[0].indexOf('data-home-actions'),'Customer evidence precedes the opening trial action');
   assert.equal((homeSections[0].match(/role="tab"/g)||[]).length,4);
   assert.equal((homeSections[0].match(/role="tabpanel"/g)||[]).length,4);
   assert.ok(homeSections[0].includes('max="32" value="16"'));
@@ -97,7 +99,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   const prices=await get(prefix+'tarieven/index.html');
   for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[5].includes(price));}
   for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
-   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261219-r11';
+   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261220-case-r01';
    assert.equal(homeSections[0].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
    assert.ok(homeSections[0].includes('href="'+href+'"')&&homeSections[0].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }
@@ -106,8 +108,8 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(example,'The combined example survives homepage simplification');
   assert.equal((example.match(/data-example-project=/g)||[]).length,2);
   assert.equal((example.match(/class="case-track"/g)||[]).length,5);
-  for(const label of {nl:['Hal Noord','Hal Zuid','Productie','Controle','Afwerking','Fictieve projecten'],en:['North Hall','South Hall','Production','Inspection','Finishing','Fictional projects'],de:['Halle Nord','Halle Süd','Produktion','Prüfung','Nachbearbeitung','Fiktive Projekte']}[language])assert.ok(example.includes(label),label);
-  assert.ok(example.includes('href="/'+prefix+'inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+language)+'"'));
+  for(const label of {nl:['Hal Noord','Hal Zuid','Productie','Maatcontrole','Nabewerken','Fictieve projecten'],en:['North Hall','South Hall','Production','Check dimensions','Finish plates','Fictional projects'],de:['Halle Nord','Halle Süd','Produktion','Maßkontrolle','Nacharbeiten','Fiktive Projekte']}[language])assert.ok(example.includes(label),label);
+  assert.ok(example.includes('href="/'+prefix+'inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+language+'&guided=1')+'"'));
   assert.ok(example.includes('href="/'+prefix+'demo/"'));
   const primary=homepage.match(/<div class="actions purchase-actions" data-home-actions>([\s\S]*?)<\/div>/)[1];
   assert.equal([...primary.matchAll(/<a\b/g)].length,2);

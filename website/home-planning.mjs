@@ -1,3 +1,4 @@
+import {exampleProject} from './example-project.mjs';
 // Home-page product images use the same localised files as the module pages.
 // Each screenshot is a direct image link, including without JavaScript.
 const copy={
@@ -57,30 +58,17 @@ export function homePlanning(content,language,version){
 export function projectOverview(language,workflow=false){
   const t=words=>words.split('|')[{nl:0,en:1,de:2}[language]];
   const title=t('Twee projecten en hun fasen op één tijdlijn|Two projects and their phases on one timeline|Zwei Projekte und ihre Phasen auf einer Zeitachse');
-  const date=t('7 december 2026|7 December 2026|7. Dezember 2026');
-  const projects=[
-    [t('Hal Noord|North Hall|Halle Nord'),[
-      [t('Samenstellen|Fit steelwork|Teile fügen'),'Jan &amp; Piet','07:00','09:00'],
-      [t('Lassen liggers|Weld beams|Träger schweißen'),'Jan','09:00','12:00'],
-      [t('Maatcontrole|Check dimensions|Maßkontrolle'),'Jan','13:00','15:00']
-    ]],
-    [t('Hal Zuid|South Hall|Halle Süd'),[
-      [t('Platen boren|Drill plates|Platten bohren'),'Ahmed','07:30','09:30'],
-      [t('Nabewerken|Finish plates|Nacharbeiten'),'Lisa','13:00','15:00']
-    ]]
-  ];
+  const example=exampleProject(language),date=example.dateLabel;
+  const projects=example.projects.map(project=>[project.name,example.tasks.filter(task=>task.projectId===project.id)]);
   const slot=time=>(Number(time.slice(0,2))-7)*2+Number(time.slice(3))/30+1;
   const prefix=workflow&&language!=='nl'?'/'+language:'';
   const trial=prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+language);
   const rows=projects.map(([name,jobs],i)=>`<span class="case-hall hall-${i}" data-example-project="${i+1}">
     <strong>${name}</strong>
-    ${jobs.map(([job,person,start,end],index)=>{
-      const phase=index===jobs.length-1?(i?t('Afwerking|Finishing|Nachbearbeitung'):t('Controle|Inspection|Prüfung')):t('Productie|Production|Produktion');
-      return `<span class="case-line"><span class="case-task"><small>${phase}</small><b>${job}</b></span><span class="case-who">${person} <small>${start}–${end}</small></span><span class="case-track" aria-hidden="true"><i style="grid-column:${slot(start)}/${slot(end)}"></i></span></span>`;
-    }).join('')}
+    ${jobs.map(job=>`<span class="case-line"><span class="case-task"><small>${job.phase}</small><b>${job.title}</b></span><span class="case-who">${job.people.join(' &amp; ')} <small>${job.startTime}–${job.endTime}</small></span><span class="case-track" aria-hidden="true"><i style="grid-column:${slot(job.startTime)}/${slot(job.endTime)}"></i></span></span>`).join('')}
   </span>`).join('');
   return `<div class="case-plan" data-example-schedule>
-    <div class="case-heading"><b>${title}</b><span>${copy[language].example} · ${date}</span></div>
+    <div class="case-heading"><b>${example.name}</b><span>${copy[language].example} · ${date}</span></div>
     <button type="button" class="case-zoom" aria-haspopup="dialog" aria-label="${copy[language].enlarge} · ${title}">
       <span class="case-grid">
         <span class="case-line case-scale"><span>${t('Fase en taak|Phase and task|Phase und Vorgang')}</span><span>${t('Wie en wanneer|Who and when|Wer und wann')}</span><span aria-hidden="true">${Array.from({length:9},(_,i)=>'<span>'+String(i+7).padStart(2,'0')+':00</span>').join('')}</span></span>

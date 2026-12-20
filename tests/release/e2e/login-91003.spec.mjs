@@ -67,7 +67,7 @@ test('each method sends only a nonce and consumes its validated original destina
   const origin=await configure(page,baseURL);
   await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
   const seen=new Set();
-  for(const [index,destination] of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture','/revisie/?id=frozen&kind=planboard&lang=de','/planning-delen/?token=shared'].entries()){
+  for(const [index,destination] of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture','/revisie/?id=frozen&kind=planboard&lang=de','/planning-delen/?token=shared','/beheer/?trial=1&guided=1&sector=staalbouwer&lang=nl','/beheer/?trial=1&guided=1&sector=afbouw&lang=en','/beheer/?trial=1&guided=1&sector=projectontwikkelaar&lang=de','/beheer/?trial=1&guided=1&sector=renovatie&lang=nl'].entries()){
     const target=origin+destination;
     await page.route(target.split('#')[0],route=>route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'}));
     await page.goto('/inloggen/?next='+encodeURIComponent(destination));
