@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { copyFile, cp, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,6 +130,29 @@ test('release source inventory includes the recovery Worker and its exact deploy
     const relative = 'recovery/access-origin-20261204/' + filename;
     assert.equal(snapshot.files[relative], digest(await readFile(path.join(ROOT, relative))), relative + ' must reach the isolated verification copy');
   }
+});
+
+test('release verification collects standalone website cases on their own server and retains the app trial cases', async () => {
+  const cli=createRequire(import.meta.url).resolve('@playwright/test/cli');
+  const inventory=config=>{
+    const result=spawnSync(process.execPath,[cli,'test',...(config?['--config='+config]:[]),'--list','--reporter=json'],{cwd:ROOT,encoding:'utf8',maxBuffer:32*1024*1024});
+    assert.equal(result.status,0,result.stderr||result.stdout);
+    const report=JSON.parse(result.stdout);assert.deepEqual(report.errors,[]);
+    const files=new Set();
+    const walk=suites=>{for(const suite of suites||[]){if(suite.specs?.length)files.add(path.basename(suite.file));walk(suite.suites);}};
+    walk(report.suites);return files;
+  };
+  const websiteCases=['website-customer-proof.spec.mjs','website-example-project.spec.mjs'];
+  const app=inventory();
+  assert.ok(app.has('guided-trial.spec.mjs'),'The actual trial/company browser journey remains in the app suite');
+  for(const name of websiteCases)assert.ok(!app.has(name),name+' needs the public website server');
+  assert.deepEqual([...inventory('playwright.website-examples.config.mjs')].sort(),websiteCases);
+  const pkg=JSON.parse(await readFile(path.join(ROOT,'package.json'),'utf8'));
+  assert.ok(pkg.scripts.verify.split(' && ').includes('npm run test:e2e'));
+  assert.ok(pkg.scripts.verify.split(' && ').includes('npm run test:e2e:website'));
+  assert.equal(pkg.scripts['test:e2e:website'],'playwright test --config=playwright.website-examples.config.mjs');
+  const snapshot=await sourceSnapshot(),config='playwright.website-examples.config.mjs';
+  assert.equal(snapshot.files[config],digest(await readFile(path.join(ROOT,config))),'The dedicated server configuration must reach the isolated release copy');
 });
 
 test('release source retains current acceptance documents, inbound gzip and every R04 migration privately', async () => {

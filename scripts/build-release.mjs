@@ -57,7 +57,7 @@ export const RELEASE_DOCUMENTS = Object.freeze([
   'docs/operations/planboard-performance.md',
 ]);
 const INPUTS = [...RELEASE_DOCUMENTS, 'index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'workers', 'migrations', 'portal', 'website', 'demo', 'recovery',
-  'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
+  'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'playwright.website-examples.config.mjs', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
 const fail = message => { throw new Error(message); };

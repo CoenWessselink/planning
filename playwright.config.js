@@ -13,6 +13,9 @@ process.env.CWS_TEST_BASE_URL = baseURL;
 
 export default defineConfig({
   testDir: "./tests/release/e2e",
+  // These cases need the complete public website build and its own server.
+  // npm run verify runs them through the dedicated website configuration.
+  testIgnore: ["**/website-example-project.spec.mjs", "**/website-customer-proof.spec.mjs"],
   timeout: 60_000,
   expect: { timeout: 12_000 },
   fullyParallel: false,
