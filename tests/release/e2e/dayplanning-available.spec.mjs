@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -44,7 +45,7 @@ test('availability is optional, uses all bookings, and follows resource rows int
   await expect(badge).toContainText('Alleen beschikbaar in onderlijsten');
   await expect(f.locator('.dp-classic tr[data-assignment-id]')).toHaveCount(5);
   await layout.selectOption('board');
-  await f.locator('[data-lens="resources"]').click();
+  await selectPlanningLens(f,"resources");
   await expect(row('LB1')).toHaveCount(0);
   await expect(row('LB2')).toHaveCount(1);
   await expect(row('KLEMMEN').locator('[data-assignment-id="N01"]')).toHaveCount(1);

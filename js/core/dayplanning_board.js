@@ -465,7 +465,12 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const materialPlanning = !st.meta?.fictitious && user.accessScope === "company" && !user.supportReadOnly && !company?.supportSession && ["admin", "planner", "viewer"].includes(user.role);
     const departmentTabs = `<button type="button" class="dp-btn dp-department ${!view.departmentId ? "active" : ""}" data-department="">${esc(t("Alle afdelingen"))}</button>` + departments.map(d => `<button type="button" class="dp-btn dp-department ${deptId(d.id) === deptId(view.departmentId) ? "active" : ""}" data-department="${esc(d.id)}">${esc(d.name || d.label || d.id)}</button>`).join("");
     const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key && !view.datedPeriod && !view.periodDays ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key && !view.datedPeriod && !view.periodDays}">${esc(t(label))}</button>`).join("");
-    const lenses = [["work", "Projectplanning"], ["people", "Inzetplanning"], ["resources", "Middelen"]].map(([key, label]) => `<button type="button" class="dp-btn ${view.lens === key ? "active" : ""}" data-lens="${key}" aria-pressed="${view.lens === key}">${key==="resources"?"":objectIcon(key==="work"?"project":"team")}${esc(t(label))}</button>`).join("");
+    // Resources and people are categories within the same Inzetplanning.
+    // Keep saved resource lenses compatible while exposing two viewpoints.
+    const lenses = [["work", "Projectplanning"], ["people", "Inzetplanning"]].map(([key, label]) => {
+      const active=key==="work"?view.lens==="work":view.lens!=="work";
+      return `<button type="button" class="dp-btn ${active ? "active" : ""}" data-lens="${key}" aria-pressed="${active}">${objectIcon(key==="work"?"project":"team")}${esc(t(label))}</button>`;
+    }).join("");
     const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
     const types = [...new Set([...allResources.map(resourceCategory),...(teamCatalogue().length?["team"]:[])])].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
     const themeLabel=esc(t("Donkere modus"));
@@ -2651,6 +2656,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       dragging.barIds = new Set(getIds(block));
       dragging.captureNode = datedLink || blockControl || edge || block;
       dragging.touchMenu = event.pointerType === "touch" && blockControl?.dataset.action === "block-menu" ? blockControl : null;
+      dragging.touchSelect = event.pointerType === "touch" && !blockControl && !datedLink;
     } else return;
     dragging.captureNode ||= dragging.node;
     try { dragging.captureNode.setPointerCapture(event.pointerId); } catch (_) {}
@@ -2972,6 +2978,12 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         } else {
           select(getIds(drag.node), event);
         }
+      } else if (drag.touchSelect) {
+        // Pointer capture plus preventDefault can suppress the synthesized
+        // click on touchscreens. Complete the same ordinary bar selection.
+        // Native checkbox, menu and details controls keep their own actions.
+        suppressClick = true;
+        select(getIds(drag.node), event);
       }
       return;
     }

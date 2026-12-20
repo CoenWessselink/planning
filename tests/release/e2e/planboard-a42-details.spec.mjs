@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 // Copy to tests/release/e2e/ in the isolated release snapshot.
 // All edits use visible controls. The API seeds separate companies and verifies resulting storage.
 import {test, expect} from '@playwright/test';
@@ -229,7 +230,7 @@ for(const role of ['admin','viewer']){
       await assignmentDetails(f,f.locator('.dp-block[data-assignment-id=N01]'),role,true);
       await f.locator('button[data-lens=people]').click();
       await test.step('Employee row and assignment',()=>resourceDetails(f,'JAN',role));
-      await f.locator('button[data-lens=resources]').click();
+      await selectPlanningLens(f,"resources");
       await test.step('Machine row and assignment',()=>resourceDetails(f,'LB1',role));
       await test.step('Pool row and assignment',()=>resourceDetails(f,'KLEMMEN',role));
       await f.locator('[data-action=filters]').click();

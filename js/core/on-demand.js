@@ -47,7 +47,12 @@
     return pending;
   }
   const proxy = { open: (...args) => launch('open',args) };
-  if (name === 'CWSSmartImport') proxy.undo = (...args) => launch('undo',args);
+  if (name === 'CWSSmartImport') {
+    proxy.undo = (...args) => launch('undo',args);
+    // The legacy Excel dialog uses the same deterministic hour parser. Load
+    // its model before showing that dialog, without opening the new wizard.
+    proxy.prepare = () => Promise.all(scripts.map(load));
+  }
   window[name] = proxy;
   if (button) button.addEventListener('click',proxy.open);
 })();

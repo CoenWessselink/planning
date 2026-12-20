@@ -41,5 +41,11 @@ for(const example of document.querySelectorAll('[data-example-schedule]')){
     panel.showModal();
     scroller.scrollTo(0,0);
   });
+  panel.addEventListener('click',event=>{
+    if(event.target===panel){
+      const bounds=panel.getBoundingClientRect();
+      if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)panel.close();
+    }
+  });
   panel.addEventListener('close',()=>opener.focus({preventScroll:true}));
 }

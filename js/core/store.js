@@ -1425,7 +1425,7 @@ window.CWS = window.CWS || {};
         storageStatus.identityPresent = true;
         storageStatus.identityEmail = data.email || null;
         storageStatus.accessMissing = false;
-        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[], accessScope:data.accessScope || "company", projectGrants:Array.isArray(data.projectGrants)?deepClone(data.projectGrants):[] };
+        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[], accessScope:data.accessScope || "company", projectGrants:Array.isArray(data.projectGrants)?deepClone(data.projectGrants):[], active:data.active!==false&&data.active!==0, supportSessionId:data.supportSession?.id||null, supportReadOnly:Boolean(data.supportSession) };
         if(!storageStatus.bootReady) markBootPhase("identity-ready");
         notify();
         return data;
@@ -1446,7 +1446,11 @@ window.CWS = window.CWS || {};
       if(!background) markBootPhase("remote-state-loading");
       const bootTest = runtimeInfo().isLocal ? String(new URLSearchParams(location?.search || "").get("bootTest") || "") : "";
       const stateUrl = `${API_STATE}?payload=raw-state${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
-      const response = await fetchWithTimeout(stateUrl, {
+      // Reuse a one-use body only after the normal fresh identity request has
+      // verified the same current authority. Scoped/support sessions never use it.
+      const prefetched = !background && !bootTest && storageStatus.identityPresent
+        ? await window.CWSBootReadCache?.takeState?.(currentUser) : null;
+      const response = prefetched || await fetchWithTimeout(stateUrl, {
         headers:{
           ...(typeof DecompressionStream==="function"?{"X-CWS-State-Stream":"gzip"}:{}),
           "Accept":"application/json",

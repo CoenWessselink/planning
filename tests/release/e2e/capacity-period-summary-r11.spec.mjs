@@ -132,6 +132,22 @@ test('dark capacity totals and sign colours stay readable across real period fil
   await seed(request,baseURL);
   const f=await open(page,{custom:true}),before=await business(page);
   await setAppearance(page,f,'dark');
+  await f.locator('[data-cap-view="day"]').click();
+  const totalCells=f.locator('#bodyRows :is(.total-row,.department-title) td');
+  await expect(totalCells.first()).toBeVisible();
+  const totalStyles=await totalCells.evaluateAll(cells=>cells.map(cell=>{
+    const css=getComputedStyle(cell);
+    return {background:css.backgroundColor,color:css.color,weight:css.fontWeight,
+      labels:[...cell.querySelectorAll('span,strong,button')].map(label=>getComputedStyle(label).color)};
+  }));
+  expect(totalStyles.length).toBeGreaterThan(5);
+  for(const style of totalStyles){
+    expect(style.background).toBe('rgb(255, 255, 255)');
+    expect(style.color).toBe('rgb(20, 43, 68)');
+    expect(style.weight).toBe('700');
+    expect(style.labels.every(color=>color==='rgb(20, 43, 68)')).toBe(true);
+  }
+  await expect(f.locator('#headRow .nonworking').first()).not.toHaveCSS('background-color','rgb(255, 255, 255)');
   const results=[];
   for(const [sign,dept,from,to,available,needed,delta] of [
     ['negative','PR',START,END,'640','777,57','-137,57'],

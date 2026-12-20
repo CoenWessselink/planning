@@ -86,6 +86,12 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(homepage.includes('data-home-experience="20261219-r02"'));
   assert.equal((homeSections[0].match(/role="tab"/g)||[]).length,4);
   assert.equal((homeSections[0].match(/role="tabpanel"/g)||[]).length,4);
+  assert.match(homeSections[0],/role="tab" id="hx-tab-board"[^>]*aria-selected="true"/,'The initial view opens the multi-project board');
+  const firstView=homeSections[0].match(/data-hx-panel="board">([\s\S]*?)(?=<div class="hx-panel" role="tabpanel")/)?.[1];
+  assert.ok(firstView?.includes('data-home-project-overview'),'Both projects appear directly in the first view');
+  assert.doesNotMatch(firstView,/<details\b[\s\S]*?data-example-schedule/,'The combined planning does not require opening a disclosure');
+  assert.equal((firstView.match(/data-example-project=/g)||[]).length,2);
+  assert.equal((firstView.match(/class="case-track"/g)||[]).length,5);
   assert.ok(homeSections[0].includes('max="32" value="16"'));
   assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
   assert.ok(homeSections[2].includes('data-branch-counts')&&homeSections[2].includes('practice-grid'),'Examples follow the workflow');

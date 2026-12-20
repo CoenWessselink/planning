@@ -20,6 +20,7 @@ test('directory filters, revision history and partial role changes',async({page}
   await page.goto('https://directory.test/');
   await page.addStyleTag({path:asset('css/project-access.css')});
   await page.evaluate(()=>{window.CWS={getCurrentUser:()=>({role:'admin'}),getState:()=>({})};});
+  await page.addScriptTag({path:asset('js/core/project-access-dialogs.js')});
   await page.addScriptTag({path:asset('js/core/project-access.js')});
   await page.evaluate(()=>window.CWS_ProjectAccess.open('project'));
   const action=name=>page.locator('[data-pa-action="'+name+'"]').first().click();
@@ -57,6 +58,7 @@ test('revision options require full project scope and save independently',async(
   await page.goto('https://directory.test/');
   await page.addStyleTag({path:asset('css/project-access.css')});
   await page.evaluate(()=>{window.CWS={getCurrentUser:()=>({role:'admin'}),getState:()=>({})};});
+  await page.addScriptTag({path:asset('js/core/project-access-dialogs.js')});
   await page.addScriptTag({path:asset('js/core/project-access.js')});
   await page.evaluate(()=>window.CWS_ProjectAccess.open('P1'));
   await page.locator('.pa-directory-table details summary').first().click();
@@ -111,7 +113,7 @@ test('compact invitations, roles, duplicate protection and work package sharing'
  await p.goto('https://test.local/')
  await p.addStyleTag({path:asset('css/project-access.css')})
  await p.evaluate(()=>{window.CWS={getCurrentUser:()=>({role:'admin'}),getState:()=>({projects:{byId:{p:{name:'Indigo te Deventer'}}},planningAssignments:[{id:'a',title:'Montage',projectId:'p',employeeIds:['r']}]})};window.CWS_DayPlanningModel={list:s=>s.planningAssignments,resources:()=>[{id:'r',name:'Anna',email:'anna@example.org'}],addDays:()=>'2030-01-01'};window.CWS_InteractivePlanning={canEditDepartment:()=>true}})
- for(const file of ['project-access','dayplanning_dialogs'])await p.addScriptTag({path:asset('js/core/'+file+'.js')})
+ for(const file of ['project-access-dialogs','project-access','dayplanning_commands','dayplanning_dialogs'])await p.addScriptTag({path:asset('js/core/'+file+'.js')})
  const q=s=>p.locator(s)
  async function snap(name){
   const dims=await q('dialog').evaluate(d=>[d.clientWidth,d.scrollWidth,d.clientHeight,d.scrollHeight])

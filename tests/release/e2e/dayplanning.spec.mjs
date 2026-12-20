@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
@@ -64,7 +65,7 @@ test('shared work opens for its exact recipient without membership and reconfirm
 test('B0 work, people and means show one source of hours; dropdown assignment persists after reload',async({page,context,request,baseURL},info)=>{
   await page.setViewportSize({width:1600,height:1000});const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company);await expectTotals(frame);
   await frame.locator('.dp-block[data-assignment-id="N02"]').last().click({position:{x:35,y:18}});
-  for(const lens of['people','resources','work']){await frame.locator(`[data-lens="${lens}"]`).click();await expectTotals(frame);await expect(frame.locator('.dp-selectionbar')).toContainText('1 dagboeking geselecteerd');await expect(frame.locator('.dp-block[data-assignment-id="N02"].is-selected').first()).toBeVisible();}
+  for(const lens of['people','resources','work']){await selectPlanningLens(frame,lens);await expectTotals(frame);await expect(frame.locator('.dp-selectionbar')).toContainText('1 dagboeking geselecteerd');await expect(frame.locator('.dp-block[data-assignment-id="N02"].is-selected').first()).toBeVisible();}
   await frame.locator('[data-lens="people"]').click();await expect(frame.locator('.dp-resource-row[data-resource-id="JAN"] .dp-block[data-assignment-id="N01"]')).toHaveCount(1);await expect(frame.locator('.dp-resource-row[data-resource-id="PIET"] .dp-block[data-assignment-id="N01"]')).toHaveCount(1);
   await frame.locator('[data-lens="work"]').click();const dialog=await editWork(frame,'N02');await expect(dialog.locator('[name="projectId"]')).toHaveValue('P-26041');await expect(dialog.locator('[name="hours"]')).toHaveValue('6');await dialog.getByLabel('Medewerkers zoeken',{exact:true}).fill('Piet');await dialog.locator('[data-employee-id="PIET"]').check();await saveDialog(dialog);await expectTotals(frame,{planned:15,unassigned:0});
   await expect.poll(async()=>{const {state}=await serverState(request,baseURL,company);return state.planningAssignments.find(a=>a.id==='N02').employeeIds.slice().sort();}).toEqual(['JAN','PIET']);
@@ -356,7 +357,7 @@ test('dropping stock onto a team checks its machine first, then binds the actual
   const frame = await openBoard(page,context,baseURL,company);
   const saved = () => serverState(request,baseURL,company);
   const before = await saved();
-  await frame.locator('button[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await frame.locator('[data-action="filters"]').click();
   await frame.locator('[data-dp="resourceType"]').selectOption('team');
   await expect(frame.locator('[data-dp="resourceId"] option[value="BUS_CREW"]')).toHaveText('Montage Noord');
@@ -404,7 +405,7 @@ test('adding means from stock keeps a staffed booking at its original time acros
   await page.setViewportSize({width:1680, height:1500});
   const company = await fixture(request, baseURL);
   const frame = await openBoard(page, context, baseURL, company);
-  await frame.locator('[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await frame.locator('.dp-groupbar [data-action="backlog"]').click();
   const card = stockCard(frame, 'N02');
   const track = id => frame.locator(`.dp-resource-row[data-resource-id="${id}"] .dp-track`);
@@ -445,7 +446,7 @@ test('an explicitly timed package keeps its time for first crew and equipment, a
   const track = id => frame.locator(`.dp-resource-row[data-resource-id="${id}"] .dp-track`);
   const saved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.find(a => a.id === 'N02');
   const sameTime = {date:DAYPLANNING_DATE, startTime:'09:00', endTime:'12:00', hours:6};
-  await frame.locator('[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await dropStockAt(page, card, track('BUS'), 9.25);
   const bookings = [{resourceId:'LB1',quantity:1},{resourceId:'BUS',quantity:1}];
   await expect.poll(saved).toMatchObject({...sameTime, employeeIds:[], resourceBookings:bookings});
@@ -456,7 +457,7 @@ test('an explicitly timed package keeps its time for first crew and equipment, a
   const split = frame.getByTestId('dp-split-dialog');
   await expect(split.locator('[name="startTime"]')).toHaveValue('12:00');
   await split.getByRole('button',{name:'Annuleren'}).click();
-  await frame.locator('[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await dropStockAt(page, card, track('KLEMMEN'), 12);
   await expect.poll(saved).toMatchObject({...sameTime, startTime:'12:00', endTime:'15:00', employeeIds:['PIET'],
     resourceBookings:[...bookings,{resourceId:'KLEMMEN',quantity:1}]});
@@ -1035,7 +1036,7 @@ test('a change from resources to people immediately before reloading preserves t
     'The standalone 91002 branch does not include the 91001 preferences service.');
   expect(response.ok()).toBe(true);
   const saved=page.waitForResponse(r=>r.url().includes(pref)&&r.request().method()==='PUT');
-  await frame.locator('button[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   expect((await saved).ok()).toBe(true);
   const nextRead=load();
   await frame.locator('button[data-lens="people"]').evaluate(button=>{

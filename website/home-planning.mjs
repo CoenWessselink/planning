@@ -49,7 +49,7 @@ export function homePlanning(content,language,version){
   if(!content.includes(anchor))throw Error('Missing product presentation anchor');
   return content.replace(/<section class="section release-planboard-section">.*?<\/section>/s,'')
     .replace(anchor,section+anchor)
-    .replace(/(\/assets\/website\/home\.(?:css|js))\?v=[^"]+/g,'$1?v=20261219-overview-r09');
+    .replace(/(\/assets\/website\/home\.(?:css|js))\?v=[^"]+/g,'$1?v=20261220-overview-r11');
 }
 
 // A schematic view of the same five assignments as the real board capture
