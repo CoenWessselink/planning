@@ -47,10 +47,11 @@
     if(!eligible(currentIdentity)){cancel();return null;}
     const remaining=15000-(Date.now()-createdAt);
     if(remaining<=0){cancel();return null;}
-    // Read ahead must never extend the normal state timeout. Give an almost
-    // completed body at most one short interval, then use the ordinary request.
+    // Give the already downloading body at most one second to finish so a
+    // large throttled response is not downloaded twice. The remaining TTL
+    // still caps this wait; on expiry, abort and use the ordinary request.
     let timer;
-    const cached=await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.min(250,remaining));})]);
+    const cached=await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.min(1000,remaining));})]);
     clearTimeout(timer);
     if(!cached)cancel();
     if(!cached||owner()!==pinned||Date.now()-createdAt>15000||authority(cached.identity)!==authority(currentIdentity))return null;

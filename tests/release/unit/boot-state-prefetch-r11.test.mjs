@@ -6,17 +6,18 @@ const source=await readFile(new URL('../../../js/core/boot-state-prefetch.js',im
 const identity={ok:true,email:'planner@example.test',role:'admin',accessScope:'company',departmentIds:[],projectGrants:[]};
 function fixture({user=identity,headerRole=user.role,headerScope=user.accessScope,support=false,fail=false,localOnInitialize=false,stall=false}={}){
   let context={companyId:'COMPANY-A',email:identity.email,company:{role:'admin',accessScope:'company'},...(support?{supportSession:{id:'SUPPORT'}}:{})},clock=0;
-  let local=false;
+  let local=false,aborted=0;
   const calls=[],events={};
   const sandbox={Response,AbortController,DecompressionStream:class{},setTimeout,clearTimeout,Date:{now:()=>clock},addEventListener:(name,fn)=>events[name]=fn,
     CWS:{recovery:{isLocalTestMode:()=>local}},CWSCompany:{initialize:async()=>{local=localOnInitialize;},get:()=>context,fetch:async(url,options)=>{
       calls.push(url);if(fail)throw Error('offline');
-      if(stall)return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true}));
       if(url==='/api/identity')return new Response(JSON.stringify(user),{headers:{'Content-Type':'application/json'}});
-      return new Response(JSON.stringify({projects:{order:['P1']},private:'only current authority'}),{headers:{'X-CWS-User-Email':user.email,'X-CWS-User-Role':headerRole,'X-CWS-Access-Scope':headerScope,'X-CWS-User-Departments':JSON.stringify(user.departmentIds||[])}});
+      const state=new Response(JSON.stringify({projects:{order:['P1']},private:'only current authority'}),{headers:{'X-CWS-User-Email':user.email,'X-CWS-User-Role':headerRole,'X-CWS-Access-Scope':headerScope,'X-CWS-User-Departments':JSON.stringify(user.departmentIds||[])}});
+      if(stall)state.arrayBuffer=()=>new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>{aborted++;reject(Error('aborted'));},{once:true}));
+      return state;
     }}};
   sandbox.window=sandbox;vm.runInNewContext(source,sandbox);
-  return {cache:sandbox.CWSBootReadCache,calls,setContext:next=>context={...context,...next},expire:()=>clock=16000,events};
+  return {cache:sandbox.CWSBootReadCache,calls,setContext:next=>context={...context,...next},expire:()=>clock=16000,aborted:()=>aborted,events};
 }
 test('one-use read ahead keeps identity then state sequential and requires matching fresh authority',async()=>{
   const f=fixture(),response=await f.cache.takeState({...identity});
@@ -51,7 +52,9 @@ test('support sessions, scoped identities and failed reads retain normal foregro
 test('company-scoped local recovery suppresses read ahead after initialization resolves its session',async()=>{
   const f=fixture({localOnInitialize:true});assert.equal(await f.cache.takeState(identity),null);assert.deepEqual(f.calls,[]);
 });
-test('a stalled speculative read is abandoned within a bounded interval for ordinary loading',async()=>{
+test('a stalled speculative read waits at most one second then aborts for ordinary loading',{timeout:3000},async()=>{
   const f=fixture({stall:true}),start=performance.now();assert.equal(await f.cache.takeState(identity),null);
-  assert.ok(performance.now()-start<1000);assert.deepEqual(f.calls,['/api/identity']);
+  const elapsed=performance.now()-start;
+  assert.ok(elapsed>=900&&elapsed<2200,'the pending read receives one bounded second, not an unbounded wait or immediate fallback');
+  assert.equal(f.aborted(),1);assert.deepEqual(f.calls,['/api/identity','/api/state?payload=raw-state']);
 });
