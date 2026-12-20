@@ -136,12 +136,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const employees=st.settings?.tables?.employees;
     return Array.isArray(employees)&&employees.length?employees:Object.values(st.resources?.byId||{}).filter(r=>!r.type||r.type==="employee");
   }
+  const rosterDepartment=row=>row.departmentId??row.dept??row.department;
   function baseAvailable(st,dept,day,canonical=v=>v,rows=roster(st)){
     if(globalNonWorking(st,day))return 0;
     const key=DAY_KEYS[weekday(day)-1];
     let total=0;
     for(const e of rows){
-      if(e.active===false||norm(canonical(e.departmentId??e.dept??e.department))!==norm(dept))continue;
+      if(e.active===false||norm(canonical(rosterDepartment(e)))!==norm(dept))continue;
       if(root.CWS_DayPlanningModel)total+=root.CWS_DayPlanningModel.availability(st,e,day).hours??0;
       else if(!employeeNonWorking(st,e,day))total+=Math.max(0,Number(e[key]??e.daily??0)||0);
     }
@@ -285,10 +286,14 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(!selected){
       // Historical references remain intact. Only their visible grouping is
       // neutral; zero references cannot recreate removed master departments.
-      const orphanIds=new Map(),add=value=>{const id=ds.canonical(value);if(!ds.isActive(id))orphanIds.set(norm(id),id);};
+      // baseAvailable compares normalized IDs. A case variant already counted
+      // under an active ID cannot also contribute to the neutral row.
+      const counted=new Set(deps.map(d=>norm(d.id))),orphanIds=new Map();
+      const add=value=>{const id=supplyDepartment(value),key=norm(id);if(!counted.has(key)&&!ds.isActive(id))orphanIds.set(key,id);};
       allFacts.forEach(f=>add(f.dept));
-      (st.settings?.tables?.employees||[]).forEach(e=>add(e.dept||e.department));
-      Object.values(st.resources?.byId||{}).forEach(r=>add(r.dept||r.department));
+      // Discover supply from the same effective roster and reference used
+      // by baseAvailable, including employees stored with only departmentId.
+      employees.forEach(e=>add(rosterDepartment(e)));
       Object.keys(st.capacity?.availabilityOverrides||{}).forEach(add);
       const values=cols.map(c=>round(rangeDays(c.start,c.end).reduce((total,day)=>total+[...orphanIds.values()].reduce((s,id)=>s+dailySupply(id,day),0),0)));
       if(requiredTotal(null,UNASSIGNED)>0||budgetTotal(null,UNASSIGNED)>0||values.some(v=>v>0)){

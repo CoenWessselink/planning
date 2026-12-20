@@ -198,7 +198,7 @@
     if (nonWorking) hours = 0;
     const reservationIntervals = work.length && !nonWorking ? subtract([{ start: work[0].start, end: work.at(-1).end }], blocked) : [];
     const result={ hours: hours === null ? null : round(hours), intervals: nonWorking ? [] : subtract(work, breaks.concat(blocked)).map(row => ({ start: timeString(row.start), end: timeString(row.end) })), reservationIntervals: reservationIntervals.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), breaks: allBreaks.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), blocked: blocked.map(row => ({ start: timeString(row.start), end: timeString(row.end), label: row.label, kind: row.kind })), known: explicit || nonWorking || blocked.some(row => row.start === 0 && row.end === 1440), hoursKnown: hours !== null, nonWorking };
-    return calendars?calendars.restrict(st,resource,date,result):result;
+    return calendars?calendars.restrict(st,resource,date,result,dailyHours):result;
   }
   function calculationContext(st, catalogue = resources(st), items) {
     const context={ resources: catalogue, byId: new Map(catalogue.map(row => [row.id, row])), supply: new Map() };
@@ -862,7 +862,7 @@
         const supply = supplyFor(st, ctx, resource, item.date), effective = subtract([span], resource.type === "employee" ? intervals(supply.breaks) : []);
         if (supply.nonWorking) issue("error", "RESOURCE_UNAVAILABLE", messageTemplate("{0} is op deze dag niet beschikbaar.", [resource.name]), item, resource.id);
         if (intervals(supply.blocked).some(block => effective.some(part => overlaps(part, block)))) issue("error", "RESOURCE_BLOCKED", messageTemplate("{0} is in dit tijdvak niet beschikbaar door onderhoud of afwezigheid.", [resource.name]), item, resource.id);
-        if (supply.known && !supply.nonWorking && duration(subtract(effective, intervals(resource.type === "employee" ? supply.intervals : supply.reservationIntervals))) > 1e-6) issue("error", "OUTSIDE_ROSTER", messageTemplate("{0}: het tijdvak valt buiten het vastgelegde rooster.", [resource.name]), item, resource.id);
+        if ((supply.known || supply.hasRosterLimits) && !supply.nonWorking && duration(subtract(effective, intervals(resource.type === "employee" ? supply.intervals : supply.reservationIntervals))) > 1e-6) issue("error", "OUTSIDE_ROSTER", messageTemplate("{0}: het tijdvak valt buiten het vastgelegde rooster.", [resource.name]), item, resource.id);
         if (!supply.known) warn("ROSTER_TIMES_UNKNOWN", messageTemplate("{0}: exacte roostertijden zijn nog niet vastgelegd.", [resource.name]), item, resource.id);
         const bookings = bookingIndex.get(JSON.stringify([resource.id, item.date])) || [];
         const events = bookings.flatMap(b => [{ time: b.start, delta: b.quantity }, { time: b.end, delta: -b.quantity }]).sort((a, b) => a.time - b.time || a.delta - b.delta); let used = 0, maximum = 0; for (const event of events) { used += event.delta; if (event.time < span.end && event.time >= span.start) maximum = Math.max(maximum, used); }

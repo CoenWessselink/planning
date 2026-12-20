@@ -209,6 +209,24 @@ function modelView(model, projectId, p) {
   }
   return { rows: projected, sched };
 }
+// Keep only the bounds used by dayplanning_model.onDate / interval. Legacy
+// from/to and start/end must never pass through as arbitrary guest-visible text.
+function scopedCalendarBlock(block) {
+  const result = { label: 'Niet beschikbaar' };
+  if (!object(block)) return result;
+  const first = block.date || block.startDate || block.from;
+  const last = block.endDate || block.to;
+  if (typeof first !== 'string' || !validDate(first)) return result;
+  result[block.date ? 'date' : 'startDate'] = first;
+  if (typeof last === 'string' && validDate(last)) result.endDate = last;
+  const start = block.startTime ?? block.start, end = block.endTime ?? block.end;
+  const clock = value => typeof value === 'string' && value.length === 5 && globalThis.CWS_DayPlanningModel.timeMinutes(value) !== null;
+  if (clock(start) && clock(end) && start < end) {
+    result.startTime = start;
+    result.endTime = end;
+  }
+  return result;
+}
 function calendarView(settings) {
   const result = {};
   for (const key of ['calendar', 'nonWorking']) if (object(settings?.[key])) {
@@ -326,7 +344,7 @@ export function projectStateView(state, user) {
     for (const field of RESOURCE_SCHEDULE_FIELDS) if (source[field] !== undefined) row[field] = clone(source[field]);
     if (Array.isArray(source.skills)) row.skills = source.skills.filter(value => typeof value === 'string');
     else if (typeof source.skills === 'string') row.skills = source.skills;
-    for (const field of ['maintenance', 'absences']) if (Array.isArray(source[field])) row[field] = source[field].map(block => ({ ...pick(block, ['date', 'startDate', 'endDate', 'startTime', 'endTime']), label: 'Niet beschikbaar' }));
+    for (const field of ['maintenance', 'absences']) if (Array.isArray(source[field])) row[field] = source[field].map(scopedCalendarBlock);
     if (norm(source.email) === norm(user.supportSubjectEmail||user.email)) row.email = user.supportSubjectEmail||user.email;
     return row;
   }));

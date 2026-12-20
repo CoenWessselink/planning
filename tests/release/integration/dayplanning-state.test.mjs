@@ -418,3 +418,31 @@ test('H08 booking breaks persist only within a valid slot, honour project bounda
   const denied=copy(loaded);denied.planningAssignments[0].breakDurationMinutes=15;
   assert.throws(()=>assertDayPlanningChanges(loaded,denied),error=>error.code==='DAY_PLANNING_LOCKED');
 });
+
+test('scoped calendars keep legacy leave and maintenance bounds without exposing private fields', () => {
+  const state = fixture(), user = { email:'guest@example.test', accessScope:'projects', role:'viewer',
+    projectGrants:[{ projectId:'P1', scopeKind:'project', role:'planner', active:true }] };
+  const date = '2026-12-08', endDate = '2026-12-09', hidden = 'Niet beschikbaar';
+  state.settings.planningCalendars = { departments:{ D1:{ intervals:[{ start:'10:00', end:'12:00' }] } } };
+  const {Piet,LB1,Foreign} = state.resources.byId;
+  delete Piet.workIntervals;
+  Piet.absences = [{ from:date, to:endDate, start:'10:00', end:'11:00', label:'PRIVATE leave', reason:'PRIVATE reason' }];
+  LB1.maintenance = [{ date, start:'10:00', end:'12:00', label:'PRIVATE repair' },
+    { date:endDate, startTime:'11:00', endTime:'24:00', start:'07:00', end:'08:00' }];
+  Foreign.maintenance = [{ from:date, to:endDate, start:'01:00', end:'12:00' }];
+  const before = copy(state), view = projectStateView(state, user);
+  assert.deepEqual(view.resources.byId.Piet.absences, [{startDate:date, endDate, startTime:'10:00', endTime:'11:00', label:hidden}]);
+  assert.deepEqual(view.resources.byId.LB1.maintenance, [{date,startTime:'10:00',endTime:'12:00',label:hidden},
+    {date:endDate,startTime:'11:00',endTime:'24:00',label:hidden}]);
+  for (const [id,day,hours] of [['Piet',date,1],['Piet',endDate,1],['LB1',date,0],['LB1',endDate,1]]) {
+    assert.equal(M.availability(state,id,day).hours, hours);
+    assert.equal(M.availability(view,id,day).hours, hours);
+  }
+  assert.equal(view.resources.byId.Foreign,undefined);
+  assert.equal(JSON.stringify(view).includes('PRIVATE'),false);
+  assert.deepEqual(state,before);
+  Piet.absences = [{from:'2026-02-31',to:'PRIVATE date',start:'25:00',end:'24:01'},
+    {date,start:['10:00'],end:'11:00'}, {date,start:'09:00',end:'PRIVATE'}, {from:[date],start:'10:00',end:'11:00'}];
+  const invalid = projectStateView(state,user).resources.byId.Piet.absences;
+  assert.deepEqual(invalid, [{label:hidden},{date,label:hidden},{date,label:hidden},{label:hidden}]);
+});

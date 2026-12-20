@@ -35,17 +35,38 @@
     if(rule?.mode==='interval'){result.overrides[day]=false;specific.workIntervals=clone(rule.intervals);specific.hours=length(windows(rule.intervals));result[key]=specific.hours;}
     return result;
   }
-  function restrict(state,resource,day,base){
+  function restrict(state,resource,day,base,nominalHours=base.hours){
     if(!state.settings?.planningCalendars)return base;
     const department=String(resource.departmentId||resource.dept||resource.department||''),configs=[get(state,'department',department),get(state,'resource',resource.id)],weekday=new Date(day+'T00:00:00Z').getUTCDay()||7;
     let work=windows(base.intervals),reserve=windows(base.reservationIntervals||base.intervals),hours=base.hours,closed=base.nonWorking,changed=false,windowKnown=base.known||work.length>0,reserveKnown=base.known||reserve.length>0;
     const blocked=(base.blocked||[]).map(row=>({start:minute(row.start)??0,end:minute(row.end)??1440})),breaks=windows(base.breaks||[]);
-    for(const config of configs){const rule=ruleFor(config,day);if(config.weekly?.[weekday]===false&&!rule||rule?.mode==='closed'){closed=true;changed=true;}let limits=config.intervals?.length?windows(config.intervals):null;if(rule?.mode==='interval')limits=windows(rule.intervals);if(limits){changed=true;work=windowKnown?intersect(work,limits):subtract(limits,blocked.concat(breaks));reserve=reserveKnown?intersect(reserve,limits):subtract(limits,blocked);windowKnown=reserveKnown=true;}if(rule?.mode==='hours'){changed=true;if(hours!==null)hours=Math.min(hours,rule.hours);}}
+    let limited=false;
+    for(const config of configs){
+      const rule=ruleFor(config,day);
+      if((config.weekly?.[weekday]===false&&!rule)||rule?.mode==='closed'){closed=true;changed=true;}
+      const limits=rule?.mode==='interval'?windows(rule.intervals):config.intervals?.length?windows(config.intervals):null;
+      if(limits){
+        changed=limited=true;
+        // A daily budget alone has no clock times. Once a shift is available,
+        // deduct leave from that shift, not again from the original budget.
+        if(!windowKnown)hours=nominalHours;
+        work=windowKnown?intersect(work,limits):subtract(limits,blocked.concat(breaks));
+        reserve=reserveKnown?intersect(reserve,limits):subtract(limits,blocked);
+        windowKnown=reserveKnown=true;
+      }
+      if(rule?.mode==='hours'){changed=true;if(hours!==null)hours=Math.min(hours,rule.hours);}
+    }
     if(!changed)return base;
     if(closed)return {...base,hours:0,intervals:[],reservationIntervals:[],known:true,hoursKnown:true,nonWorking:true};
-    if(hours!==null&&work.length)hours=Math.min(hours,length(work));
-    else if(base.known&&base.intervals.length&&!work.length)hours=0;
-    return {...base,hours:hours===null?null:Math.round(hours*100)/100,intervals:work.map(row=>({start:time(row.start),end:time(row.end)})),reservationIntervals:reserve.map(row=>({start:time(row.start),end:time(row.end)})),hoursKnown:hours!==null,known:base.known||hours===0,nonWorking:closed};
+    // An empty intersection proves zero available time. A non-empty department
+    // window is an upper bound, not proof of an individual's exact times.
+    if(windowKnown&&!work.length)hours=0;
+    else if(hours!==null&&work.length)hours=Math.min(hours,length(work));
+    const unavailable=limited&&!(resource.type==='employee'?work:reserve).length;
+    return {...base,hours:hours===null?null:Math.round(hours*100)/100,
+      intervals:work.map(row=>({start:time(row.start),end:time(row.end)})),
+      reservationIntervals:reserve.map(row=>({start:time(row.start),end:time(row.end)})),
+      hoursKnown:hours!==null,known:base.known||hours===0,hasRosterLimits:limited,nonWorking:closed||unavailable};
   }
   function validateState(state){
     const calendars=state.settings?.planningCalendars;if(calendars===undefined)return true;
