@@ -122,6 +122,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "build-static.mjs",
     "build-website-fonts.py",
     "build-website.mjs",
+    "bundle-app-assets.mjs",
     "clean.mjs",
     "deploy-mail-relay.mjs",
     "deploy-release.mjs",
