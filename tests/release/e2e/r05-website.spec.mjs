@@ -334,7 +334,15 @@ for(const [lang,prefix,width,title] of [
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
   await expect(panel.locator('.case-grid')).toHaveText(await zoom.locator('.case-grid').innerText(),{useInnerText:true});
-  await expect(panel.locator('a').first()).toHaveAttribute('href',prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+lang));
+  // The guided trial normalizes links to absolute URLs after hydration. Check
+  // the complete intended route, including the new guidance flag, rather than
+  // requiring the older unhydrated string representation.
+  const origin=new URL(page.url()).origin;
+  await expect.poll(async()=>{
+    const link=new URL(await panel.locator('a').first().getAttribute('href'),page.url());
+    const next=new URL(link.searchParams.get('next')||'/',link.origin);
+    return {origin:link.origin,path:link.pathname,nextOrigin:next.origin,nextPath:next.pathname,nextQuery:Object.fromEntries(next.searchParams)};
+  }).toEqual({origin,path:prefix+'/inloggen/',nextOrigin:origin,nextPath:'/beheer/',nextQuery:{trial:'1',lang,guided:'1'}});
   await noHorizontalOverflow(page);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
