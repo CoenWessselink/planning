@@ -10,7 +10,7 @@ const t=(l,s)=>s.split('|')[languages.indexOf(l)];
 const root=l=>l==='nl'?'/':'/'+l+'/';
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const link=(href,label,cls='text-link',extra='')=>'<a class="'+cls+'" href="'+esc(href)+'" '+extra+'>'+esc(label)+'</a>';
-const assetVersion='?v=20261219-r11';
+const assetVersion='?v=20261220-r11';
 const actions=l=>'<div class="actions purchase-actions" data-home-actions>'+link(root(l)+'inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+l),t(l,'14 dagen gratis proberen|14 Tage kostenlos testen|Try free for 14 days'),'button','data-trial-link aria-describedby="trial-help" data-hx-event="trial_intent"')+link(root(l)+'demo/',t(l,'Bekijk de demo|Demo ansehen|View the demo'),'button ghost','data-hx-event="demo_intent"')+'</div>';
 
 function capacity(l){

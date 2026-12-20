@@ -303,7 +303,7 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await page.evaluate(()=>document.fonts.ready);
     await noHorizontalOverflow(page);
     const open=page.locator('[data-screen-link]');
-    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261219-r11';
+    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261220-r11';
     await expect(open).toHaveAttribute('href',fullImage);
     await open.focus();
     await page.keyboard.press('Enter');
@@ -343,7 +343,7 @@ for(const [lang,prefix,width,title] of [
     await expect(section.locator('a[href="'+prefix+path+'"]')).toBeVisible();
   for(const [kind,asset,w,h] of [['board','planbord',1440,1360],['mobile','gantt-mobile',390,844]]){
     const link=section.locator('[data-product-view="'+kind+'"]');
-    const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261219-r11';
+    const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261220-r11';
     await expect(link).toHaveAttribute('href',src);
     await link.scrollIntoViewIfNeeded();
     expect((await link.boundingBox()).width).toBeGreaterThan(width===1440&&kind==='board'?650:200);

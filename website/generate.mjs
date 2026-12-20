@@ -75,7 +75,7 @@ for (const page of pages) {
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
-  const productImageVersion = '?v=20261219-r11';
+  const productImageVersion = '?v=20261220-r11';
   const screenshot = capture + '.png' + productImageVersion;
   content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp' + productImageVersion)
     .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');

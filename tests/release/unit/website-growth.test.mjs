@@ -36,7 +36,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.deepEqual([...html.matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   if(html.includes('cws-wf-full'))fullWorkflows++;else compactWorkflows++;
   for(const path of ['functies/modules/projecten/','functies/projectplanning/','functies/capaciteitsplanning/','functies/modules/planbord/'])assert.ok(html.includes('href="'+prefix+path+'"'));
-  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261219-r11'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261219-r11'));}
+  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261220-r11'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261220-r11'));}
  }
  assert.equal(fullWorkflows,24);assert.equal(compactWorkflows,132);
 
@@ -44,7 +44,7 @@ test('growth website publishes 288 searchable pages with localized resources and
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
-  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261219-r11','Growth Planning screenshots use the refreshed immutable asset version');
+  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261220-r11','Growth Planning screenshots use the refreshed immutable asset version');
   if(!html.includes('/assets/cws-growth/style.css'))continue;
   assert.match(html,/<header class="site-header">/);
   assert.match(html,/<footer class="site-footer">/);
@@ -103,7 +103,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   const prices=await get(prefix+'tarieven/index.html');
   for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[5].includes(price));}
   for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
-   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261219-r11';
+   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261220-r11';
    assert.equal(homeSections[0].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
    assert.ok(homeSections[0].includes('href="'+href+'"')&&homeSections[0].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }
