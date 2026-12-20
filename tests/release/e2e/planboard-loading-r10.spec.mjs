@@ -95,3 +95,32 @@ test('A24 publication loads only on use, recovers a failed field module and shar
   expect(paths.filter(path=>path==='/js/core/planboard-publication.js')).toHaveLength(1);
   expect(await body.evaluate(()=>[typeof CWSBoardFields.reader,typeof CWSBoardPublication.open,typeof CWSBoardExcel.open])).toEqual(['function','function','function']);
 });
+
+test('P31 A47 mobile week keeps a booking reachable next to or beyond the name column',async({page,context,baseURL,request})=>{
+  await page.setViewportSize({width:390,height:844});
+  const {f}=await open({page,context,request,baseURL});
+  const before=await page.evaluate(()=>CWS.getState().planningAssignments);
+  await f.locator('button[data-lens="people"]').click();
+  await f.locator('[data-period="week"]').click();
+  const timeline=f.locator('#cpRoot .dp-timeline[data-time-axis="top"]').first();
+  for(const width of [320,390,768]){
+    await page.setViewportSize({width,height:844});
+    for(const level of [100,125,150,175,200]){
+      await f.locator(level===100?'[data-action="content-normal"]':'[data-action="content-zoom-in"]').click();
+      await expect(f.locator('.dp-board')).toHaveAttribute('data-content-zoom',String(level));
+      await expect.poll(()=>timeline.evaluate(node=>{
+        const area=node.closest('.dp-scroll'),label=node.querySelector('.dp-row-label'),task=node.querySelector('.dp-block');
+        if(!label||!task||!area)return false;
+        const sticky=getComputedStyle(label).left!=='auto';
+        area.scrollLeft=sticky?0:label.getBoundingClientRect().width;
+        area.scrollTop=0;
+        const scroll=area.getBoundingClientRect(),item=task.getBoundingClientRect();
+        const from=Math.max(scroll.left,item.left,label.getBoundingClientRect().right);
+        const to=Math.min(scroll.right,item.right);
+        const hit=document.elementFromPoint((from+to)/2,item.top+item.height/2);
+        return (to-from)>108 && !!hit?.closest('.dp-block') && document.documentElement.scrollWidth<=innerWidth+1;
+      }),{message:'Touch target '+width+'px at '+level+'%'}).toBe(true);
+    }
+  }
+  expect(await page.evaluate(()=>CWS.getState().planningAssignments)).toEqual(before);
+});

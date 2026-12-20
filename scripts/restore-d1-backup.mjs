@@ -24,7 +24,21 @@ export function validateTarget({accountId,targetId,targetName,sourceId},metadata
 }
 export function tableOrder(db,schema){
  const names=schema.filter(s=>s.type==='table').map(s=>s.name),remaining=new Set(names),done=[];
- while(remaining.size){const ready=[...remaining].filter(name=>db.prepare('PRAGMA foreign_key_list('+quote(name)+')').all().every(f=>!remaining.has(f.table)||f.table===name));if(!ready.length)throw Error('CYCLIC_FOREIGN_KEYS_REQUIRE_REVIEW');for(const name of ready){done.push(name);remaining.delete(name);}}
+ const keys=new Map(names.map(name=>[name,db.prepare('PRAGMA foreign_key_list('+quote(name)+')').all()]));
+ const pending=name=>keys.get(name).filter(f=>f.table!==name&&remaining.has(f.table));
+ while(remaining.size){
+  let ready=[...remaining].filter(name=>pending(name).length===0);
+  if(!ready.length){
+   // All tables are created before inserts. A schema cycle needs no special
+   // write order if one side has no rows or only NULLs for every pending key.
+   // A populated cycle still stops the drill before any destination write.
+   ready=[...remaining].filter(name=>pending(name).every(f=>
+    !db.prepare('SELECT 1 FROM '+quote(name)+' WHERE '+quote(f.from)+' IS NOT NULL LIMIT 1').get()
+   ));
+  }
+  if(!ready.length)throw Error('CYCLIC_FOREIGN_KEYS_REQUIRE_REVIEW');
+  for(const name of ready){done.push(name);remaining.delete(name);}
+ }
  return done;
 }
 export function* insertBatches(table,columns,rows,{maxStatements=100,maxBytes=3000000}={}){

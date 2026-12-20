@@ -375,3 +375,15 @@
   #cpRoot .dp-board .dp-mobile-resource-head>button:first-child {padding:2px;gap:1px}
   #cpRoot .dp-board .dp-mobile-resource {gap:4px}
 }
+
+/* On a narrow timeline leave room for an actual booking next to the name.
+   At high magnification the name can pan with the row, including its controls. */
+@media screen and (max-width:767px) {
+  #cpRoot .dp-timeline[data-time-axis=top] { --dp-left:clamp(136px,42vw,210px)!important; }
+  #cpRoot .dp-timeline[data-time-axis=top] .dp-row-label { padding-inline:5px!important; gap:4px; }
+  #cpRoot .dp-timeline[data-time-axis=top] .dp-row-label small { overflow-wrap:anywhere; }
+  #cpRoot .dp-timeline[data-time-axis=top] .dp-axis-title { padding-inline:5px; gap:3px; }
+}
+@media screen and (max-width:600px) {
+  #cpRoot .dp-pan-labels .dp-timeline[data-time-axis=top] :is(.dp-row-label,.dp-axis-title,.dp-group-row>button) { left:auto; }
+}

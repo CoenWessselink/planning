@@ -25,6 +25,7 @@
     const board=root.querySelector('.dp-board');if(!board)return;
     if(!fullscreenObserver){fullscreenObserver=new MutationObserver(syncFullscreen);try{fullscreenObserver.observe(W.parent.document.body,{attributes:true,attributeFilter:['class']});}catch{}}
     syncFullscreen();
+    board.classList.toggle('dp-pan-labels',zoom(view)>125);
     board.dataset.contentZoom=String(zoom(view));board.classList.toggle('dp-mobile-planning',view.mobilePresentation==='planning');
     for(const area of areas(root)){const content=target(area);if(content){content.dataset.presentationZoom='';content.style.zoom=zoom(view)/100;}}
   }

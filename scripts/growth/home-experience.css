@@ -53,3 +53,8 @@
 @media screen and (max-width:400px) {
   .home-page .hx-hero :is(.hero-copy,.screen-actions) .button::before { display:none; }
 }
+@media screen and (max-width:350px) {
+  .home-page .hx-hero { padding-top:8px; }
+  .hx-hero .hero-copy .customer-proof { margin:7px 0; }
+  .hx-hero .hx-project-overview { padding:7px; }
+}

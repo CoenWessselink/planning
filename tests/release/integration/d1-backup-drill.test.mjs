@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 import { validateTarget,insertBatches,snapshot,restoreIntoEmpty,verifyCloudDatabase } from '../../../scripts/restore-d1-backup.mjs';
 const target={accountId:'f'.repeat(32),targetId:'11111111-2222-4333-8444-555555555555',targetName:'cws-backup-drill-test-20261203',sourceId:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'};
 const metadata={uuid:target.targetId,name:target.targetName};
@@ -44,4 +45,33 @@ test('nonempty target is refused before any write, even with the isolated databa
 test('changed source compared with supplied live manifest is refused before any remote request',async t=>{
  const source=fixture(t),expected=snapshot(source);expected.tables.child.sha256='0'.repeat(64);let calls=0;
  await assert.rejects(restoreIntoEmpty({db:source,expected,query:async()=>{calls++;return[];},metadata,target}),/SOURCE_MANIFEST_MISMATCH:child/);assert.equal(calls,0);
+});
+
+test('complete migrated schema with empty orders and acceptances restores with foreign keys enabled',async t=>{
+ const source=createMigratedDb(),destination=new DatabaseSync(':memory:');
+ t.after(()=>{source.close();destination.close();});
+ destination.exec('PRAGMA foreign_keys=ON');
+ const expected=snapshot(source.sqlite);
+ assert.equal(expected.tables.cws_billing_orders.rows,0);
+ assert.equal(expected.tables.cws_legal_acceptances.rows,0);
+ const result=await restoreIntoEmpty({db:source.sqlite,expected,query:cloudAdapter(destination,[]),metadata,target});
+ assert.equal(result.passed,true);
+ assert.deepEqual(snapshot(destination),expected);
+ assert.equal(destination.prepare('PRAGMA foreign_keys').get().foreign_keys,1);
+});
+
+test('NULL back references are safe but real cyclic references stop before the first destination write',async t=>{
+ const source=new DatabaseSync(':memory:'),destination=new DatabaseSync(':memory:'),empty=new DatabaseSync(':memory:');
+ t.after(()=>{source.close();destination.close();empty.close();});
+ source.exec('PRAGMA foreign_keys=ON; CREATE TABLE orders(id INTEGER PRIMARY KEY,accepted INTEGER REFERENCES approvals(id)); CREATE TABLE approvals(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL REFERENCES orders(id)); INSERT INTO orders VALUES(1,NULL); INSERT INTO approvals VALUES(1,1);');
+ destination.exec('PRAGMA foreign_keys=ON');
+ const result=await restoreIntoEmpty({db:source,expected:snapshot(source),query:cloudAdapter(destination,[]),metadata,target});
+ assert.equal(result.passed,true);
+ assert.deepEqual(snapshot(destination),snapshot(source));
+ source.exec('UPDATE orders SET accepted=1 WHERE id=1');
+ const calls=[];
+ await assert.rejects(restoreIntoEmpty({db:source,expected:snapshot(source),query:cloudAdapter(empty,calls),metadata,target}),/CYCLIC_FOREIGN_KEYS_REQUIRE_REVIEW/);
+ assert.equal(calls.length,1);
+ assert.match(calls[0].sql,/^SELECT /);
+ assert.equal(empty.prepare('SELECT count(*) n FROM sqlite_master').get().n,0);
 });

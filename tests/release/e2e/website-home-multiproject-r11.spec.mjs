@@ -32,7 +32,7 @@ async function publicBuild(context){
   });
 }
 
-for(const language of ['nl','en','de'])for(const width of [360,390,1366]){
+for(const language of ['nl','en','de'])for(const width of [320,360,390,1366]){
   test(`P30 first public view shows two projects and phases, enlarge/close at ${width}px · ${language}`,async({page,context})=>{
     await publicBuild(context);
     await page.setViewportSize({width,height:844});
