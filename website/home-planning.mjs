@@ -40,7 +40,7 @@ export function homePlanning(content,language,version){
     <p class="lead">${c.intro}</p>
     ${projectOverview(language)}
     <div class="product-views">
-      ${picture('board','planbord',1440,1360,c.boardAlt,c.board)}
+      ${picture('board','planbord',1390,512,c.boardAlt,c.board)}
       ${picture('mobile','gantt-mobile',390,844,c.phoneAlt,c.mobile)}
     </div>
     <div class="actions"><a class="button" href="/demo/">${c.demo}</a><a class="button secondary" href="/functies/modules/planbord/">${c.module}</a><a class="button secondary" href="/functies/modules/gantt/">${c.gantt}</a></div>

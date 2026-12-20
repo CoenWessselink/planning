@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "ebefa6c4d431568b57f8cd8fc635721ce1298a29",
+  "sourceCommit": "4bfad29c22dfd3e706d45236712cece161d840ed",
   "sourceWorkingTreeDirty": true,
   "servedSource": {
     "index.html": "a3bab9db88ffd24b6399faf5857324435df09795e922fd58e6dfa9ac7242e55a",
@@ -9,7 +9,7 @@
     "js/core/planboard-viewport.js": "969eea66e8739eb993b00a900187ad29d8547c5eb444ef94d26570a0f8824c84",
     "layers/laag14_afdelingsplanning.html": "1b6badf71755a1f1659c168876a2619be2eb2f1b1598c5d8735fb008c10dc92b"
   },
-  "captureScriptSha256": "ebb35044c13f360da76975a2494743475e50d38d7379daef725d39081d00c74c",
+  "captureScriptSha256": "63ccf8302afc0761493f6bbd8901b4310fc348c9514af4f216c825f3d28b8c71",
   "fictionalFixtures": [
     "dayPlanningB0",
     "built-in starter demo"
@@ -21,7 +21,7 @@
     "smallResize": "Lanczos, 840×400",
     "smallQuality": 85
   },
-  "capturedAt": "2026-12-20T06:31:58.220Z",
+  "capturedAt": "2026-12-20T06:48:03.542Z",
   "origin": "isolated localhost only",
   "rows": [
     {
@@ -35,6 +35,11 @@
         "width": 1440,
         "height": 1360
       },
+      "boardImageSize": {
+        "width": 1390,
+        "height": 512
+      },
+      "boardRegion": ".dp-timeline",
       "mobileViewport": {
         "width": 390,
         "height": 844
@@ -83,6 +88,11 @@
         "width": 1440,
         "height": 1360
       },
+      "boardImageSize": {
+        "width": 1390,
+        "height": 512
+      },
+      "boardRegion": ".dp-timeline",
       "mobileViewport": {
         "width": 390,
         "height": 844
@@ -131,6 +141,11 @@
         "width": 1440,
         "height": 1360
       },
+      "boardImageSize": {
+        "width": 1390,
+        "height": 512
+      },
+      "boardRegion": ".dp-timeline",
       "mobileViewport": {
         "width": 390,
         "height": 844
@@ -171,8 +186,8 @@
   ],
   "assets": {
     "planning-planbord-nl.png": {
-      "bytes": 143381,
-      "sha256": "0577485b376ac8628bbb4380dd072cc717925288c5d9e2bafb3b526d8a5ba7f6"
+      "bytes": 43427,
+      "sha256": "586235a0837969ceb3dc5a71a98b079a50c085b361dfee5c4b77928a05f3a717"
     },
     "planning-gantt-mobile-nl.png": {
       "bytes": 51034,
@@ -191,44 +206,44 @@
       "sha256": "f886ad4548aad9a5d24dcbef55b8382796c1dc873df5ceedab9e1c53be6772c6"
     },
     "planning-planbord-en.png": {
-      "bytes": 146515,
-      "sha256": "97493cac84f1b8139d89cae0c0607222097e18174bd36a7349047cb4dec731c2"
+      "bytes": 45177,
+      "sha256": "9885d33ec5c3ba8e761c67480fc0d212a3ab23c235b552953f2db38347153c88"
     },
     "planning-gantt-mobile-en.png": {
       "bytes": 51976,
       "sha256": "51609dc0b988dbecdb92d6937068d42a2374e3fd91a601d8940c6160de858d37"
     },
     "planning-gantt-en.png": {
-      "bytes": 132138,
-      "sha256": "1fce9adbbc6cc9a3a7caa6572687ce0a11564ae13674bd677c512159a8c85981"
+      "bytes": 132215,
+      "sha256": "814725ebac62f81b77a4eb1f025d8dd814861df5bc992d8dcb747f97cfd4ccb4"
     },
     "planning-gantt-en.webp": {
-      "bytes": 56806,
-      "sha256": "b9347e6e20f5aa0f2cde59b8722b6d4c2ca03f381c88208d402c8cae05fcc274"
+      "bytes": 56878,
+      "sha256": "cc8d82a9fc7b2ebc3c9aa1cb88c982c967ad1efc035fa3d6dd7083c2a7cab4c3"
     },
     "planning-gantt-en-840.webp": {
-      "bytes": 29796,
-      "sha256": "a1c2cfb13dc88b7870e71b49d87b68d1f458816046dc5d842ac7884ca88fab7d"
+      "bytes": 29768,
+      "sha256": "23723315320c0aaeccad183751e2a26964c13ed1a81c9e15bfaf85a33470132b"
     },
     "planning-planbord-de.png": {
-      "bytes": 148437,
-      "sha256": "6088e1b80ba98f9bea57473f05d287ac40143b6016ce42528205f3107ea2073d"
+      "bytes": 44917,
+      "sha256": "51040939678e6749aa46d3060e6309bc4f8d3f72ce130403a7da9d449ddda494"
     },
     "planning-gantt-mobile-de.png": {
       "bytes": 54209,
       "sha256": "745639d35dd4f555596fd004476b38357172632b0c52c0f4a7feb38708f06a6e"
     },
     "planning-gantt-de.png": {
-      "bytes": 140576,
-      "sha256": "dbb6d5a2b33babef4488b6ce278b24c69480ca8e3f3cd839028e33308baf0e9b"
+      "bytes": 140583,
+      "sha256": "46e60b6c2f47d34370b5f99f269dbe2e182e5ca804f8cc017705da3ccfb1f95a"
     },
     "planning-gantt-de.webp": {
-      "bytes": 61830,
-      "sha256": "280a98ccdeb24945aeefc0cd6dffd7c50e7ed73d3888091c220d94a76a62423f"
+      "bytes": 61828,
+      "sha256": "75cf5c72e06b43324913062ddd4203c3480caf1f15f2d84c6123a720280eb528"
     },
     "planning-gantt-de-840.webp": {
-      "bytes": 31716,
-      "sha256": "b934272ad9799319062f41ca1a53f3e2d626e22293d86c86b45b0d2b27b9e818"
+      "bytes": 31712,
+      "sha256": "7a90a18d3c24de8791467292f2104c36823149c82db76dabdb86a8638047e7e4"
     }
   }
 }

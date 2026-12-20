@@ -517,6 +517,9 @@ test('P30 actual multi-project captures match the script, all delivered image by
   const {directory}=await generated(t);
   for(const row of metadata.rows){
     assert.equal(row.pageErrors,0);
+    const boardPng=await readFile(path.join(ROOT,'assets/website',row.board));
+    assert.deepEqual(row.boardImageSize,{width:boardPng.readUInt32BE(16),height:boardPng.readUInt32BE(20)});
+    assert.equal(row.boardRegion,'.dp-timeline');
     assert.equal(new Set(row.boardView.projects).size,2);
     assert.equal(row.boardView.jobs.length,5);
     assert.equal(new Set(row.heroView.people).size,3);
@@ -524,6 +527,7 @@ test('P30 actual multi-project captures match the script, all delivered image by
     const home=await readFile(path.join(directory,prefix,'index.html'),'utf8');
     const section=home.match(/<section class="section release-planboard-section"[^>]*>(.*?)<\/section>/s)?.[1];
     assert.ok(section);
+    assert.ok(section.includes(`width="${row.boardImageSize.width}" height="${row.boardImageSize.height}"`));
     for(const project of row.boardView.projects)assert.ok(section.includes(project));
     for(const img of [row.board,row.mobile])assert.ok(section.includes('href="/assets/website/'+img+PRODUCT_IMAGE_VERSION+'"'));
     for(const path of ['demo/','functies/modules/planbord/','functies/modules/gantt/'])assert.ok(section.includes('href="/'+prefix+path+'"'));
