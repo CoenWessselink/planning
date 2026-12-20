@@ -10,7 +10,7 @@ import {loadWebsiteTranslations,translateAuthoredHTML} from '../../../website/i1
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
 const APP = 'https://planning-cop.pages.dev';
-const PRODUCT_IMAGE_VERSION = '?v=20261220-case-r01';
+const PRODUCT_IMAGE_VERSION = '?v=20261220-case-r11';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
 async function generated(t, {videoUploadDate = ''} = {}) {
@@ -509,8 +509,8 @@ test('P30 actual multi-project captures match the script, all delivered image by
   const {createHash}=await import('node:crypto');
   const hash=async file=>createHash('sha256').update(await readFile(path.join(ROOT,file))).digest('hex');
   const metadata=JSON.parse(await readFile(path.join(ROOT,'docs/media/planning-release-captures.json'),'utf8'));
-  assert.equal(metadata.captureScriptSha256,await hash('scripts/media/capture-release-products.mjs'));
-  assert.equal(metadata.caseSourceSha256,await hash('website/example-project.mjs'));
+  assert.equal(metadata.integratedSources.captureScriptSha256,await hash('scripts/media/capture-release-products.mjs'));
+  assert.equal(metadata.integratedSources.caseSourceSha256,await hash('website/example-project.mjs'));
   assert.equal(metadata.stateAdapterSha256,await hash('scripts/media/website-example-state.mjs'));
   assert.equal(metadata.origin,'isolated localhost only');
   assert.equal(Object.keys(metadata.assets).length,18);
@@ -519,6 +519,9 @@ test('P30 actual multi-project captures match the script, all delivered image by
   const {directory}=await generated(t);
   for(const row of metadata.rows){
     assert.equal(row.pageErrors,0);
+    const boardPng=await readFile(path.join(ROOT,'assets/website',row.board));
+    assert.deepEqual(row.boardImageSize,{width:boardPng.readUInt32BE(16),height:boardPng.readUInt32BE(20)});
+    assert.equal(row.boardRegion,'.dp-timeline');
     assert.equal(new Set(row.boardView.projects).size,2);
     assert.equal(row.boardView.jobs.length,5);
     assert.equal(new Set(row.heroView.people).size,4);
@@ -529,6 +532,7 @@ test('P30 actual multi-project captures match the script, all delivered image by
     const home=await readFile(path.join(directory,prefix,'index.html'),'utf8');
     const section=home.match(/<section class="section release-planboard-section"[^>]*>(.*?)<\/section>/s)?.[1];
     assert.ok(section);
+    assert.ok(section.includes(`width="${row.boardImageSize.width}" height="${row.boardImageSize.height}"`));
     for(const project of row.boardView.projects)assert.ok(section.includes(project));
     for(const img of [row.board,row.mobile])assert.ok(section.includes('href="/assets/website/'+img+PRODUCT_IMAGE_VERSION+'"'));
     for(const path of ['demo/','functies/modules/planbord/','functies/modules/gantt/'])assert.ok(section.includes('href="/'+prefix+path+'"'));

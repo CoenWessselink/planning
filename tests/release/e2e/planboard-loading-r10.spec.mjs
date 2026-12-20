@@ -20,7 +20,7 @@ test('A24 Dutch board loads only the active view and handles consecutive request
   page.on('request',req=>paths.push(new URL(req.url()).pathname));
   const {f}=await open({page,context,request,baseURL});
   expect(paths.filter(path=>path==='/api/companies')).toHaveLength(1);
-  for (const asset of ['dayplanning_locale','smart-import','smart-import-images','planboard-grid','planboard-excel']) {
+  for (const asset of ['dayplanning_locale','smart-import-layout','smart-import-derived','smart-import-model','smart-import','smart-import-images','planboard-grid','planboard-excel']) {
     expect(paths).not.toContain('/js/core/'+asset+'.js');
   }
   await f.locator('body').evaluate(()=>Promise.all([CWSBoardGrid.open(),CWSBoardGrid.open()]));
@@ -33,6 +33,16 @@ test('A24 Dutch board loads only the active view and handles consecutive request
   await page.locator('[data-si-close]').first().click();
   await page.evaluate(()=>document.getElementById('workspaceImport').click());
   await expect(page.locator('.cws-smart-import[open]')).toHaveCount(1);
+});
+
+test('A24 legacy Excel opens its hour parser on demand without opening the new wizard',async({page,context,request,baseURL})=>{
+  await open({page,context,request,baseURL});
+  expect(await page.evaluate(()=>typeof window.CWSSmartImportModel)).toBe('undefined');
+  await page.evaluate(()=>CWS_ExcelImport.open({legacy:true}));
+  await expect(page.locator('#excelImportBackdrop.show')).toBeVisible();
+  await expect(page.locator('.cws-smart-import')).toHaveCount(0);
+  expect(await page.evaluate(()=>CWSSmartImportModel.hours('1,5'))).toEqual({value:1.5});
+  expect(await page.evaluate(()=>CWSSmartImportModel.hours('ongeldig').error)).toBe('HOURS_INVALID');
 });
 
 test('A24 editor retries a failed dependency before opening',async({page,context,request,baseURL})=>{

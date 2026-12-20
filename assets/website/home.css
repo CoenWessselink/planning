@@ -82,6 +82,7 @@
 .screen-scroll { overflow: auto; max-height: calc(96dvh - 74px); }
 .screen-scroll img { display: block; width: 100%; max-width: none; min-width: 1130px; height: auto; }
 body:has(.screen-dialog[open]) { overflow: hidden; }
+body:has(.case-plan dialog[open]) { overflow: hidden; }
 .home-page .hero-strip { position: relative; margin: clamp(36px,4vw,60px) auto 0; border: 0; background: #fff; }
 .home-page .hero-strip .container { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 0; }
 .home-page .hero-strip a {

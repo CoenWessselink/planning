@@ -639,8 +639,14 @@ window.CWS_ExcelImport = (() => {
     return backdrop;
   }
 
-  function open(options={}){
+  async function open(options={}){
     if(!options.legacy&&window.CWSSmartImport?.open)return window.CWSSmartImport.open();
+    // Preserve hour validation when the shared import models are loaded only
+    // on demand. A failed asset request leaves the dialog closed and retryable.
+    if(window.CWSSmartImport?.prepare){
+      try{await window.CWSSmartImport.prepare();}
+      catch(_){window.alert(CWSL.t("Laden mislukt. Probeer het opnieuw."));return;}
+    }
     const backdrop = buildModal();
     backdrop.classList.add("show");
     backdrop.setAttribute("aria-hidden", "false");

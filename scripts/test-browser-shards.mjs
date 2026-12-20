@@ -19,7 +19,7 @@ async function main() {
   if (!/^[1-4]$/.test(requested)) throw Error('PLAYWRIGHT_SHARDS must be an integer from 1 through 4.');
   const count = Number(requested);
   const basePort = Number(process.env.PLAYWRIGHT_LOCAL_PORT || 8788);
-  const lastPort = count === 1 ? basePort : basePort + count + 2;
+  const lastPort = count === 1 ? basePort : basePort + count + 3;
   if (!Number.isInteger(basePort) || basePort < 1024 || lastPort > 65535) throw Error('PLAYWRIGHT_LOCAL_PORT must leave room for every non-privileged shard port.');
   if (count > 1) {
     if (args.some(arg => /^--(?:shard|workers|retries|output|test-list(?:-invert)?)(?:=|$)/.test(arg))) throw Error('The shard runner owns shard, workers, retries, output and test lists when PLAYWRIGHT_SHARDS is greater than one.');
@@ -28,7 +28,7 @@ async function main() {
     const verified = spawnSync(process.execPath, ['scripts/verify-dist.mjs'], { cwd:root, stdio:'inherit' });
     if (verified.error || verified.status !== 0) throw Error('Parallel browser checks require an existing verified dist. Run npm run build first.');
   }
-  let files = [], templates = [], performance = [];
+  let files = [], templates = [], performance = [], largeGrids = [];
   if (count > 1) {
     // Ask the pinned Playwright CLI for its actual selected file inventory.
     // The 73-project template journey retains one long trace. Give it a fresh
@@ -52,9 +52,13 @@ async function main() {
     if (!files.length) throw Error('Playwright did not collect any test files.');
     performance = files.filter(file => /(?:^|\/)gantt-performance-r03\.spec\.js$/.test(file));
     templates = files.filter(file => /(?:^|\/)all-templates-91002\.spec\.mjs$/.test(file));
-    files = files.filter(file => !performance.includes(file) && !templates.includes(file));
-    if (files.length + templates.length + performance.length !== paths.size) throw Error('Overlapping Playwright file lists.');
-    console.log('[browser-shards] '+paths.size+' collected files; '+files.length+' parallel, '+templates.length+' template and '+performance.length+' performance files.');
+    // A trace of 23,296 capacity cells or a multi-year Gantt can saturate
+    // small CI runners alongside three other browsers. Retain the same
+    // assertions, traces, time limits and no retries; run these files alone.
+    largeGrids = files.filter(file => /(?:^|\/)(?:gantt-overview-scales|capacity-periods-r10)\.spec\.mjs$/.test(file));
+    files = files.filter(file => !performance.includes(file) && !templates.includes(file) && !largeGrids.includes(file));
+    if (files.length + templates.length + performance.length + largeGrids.length !== paths.size) throw Error('Overlapping Playwright file lists.');
+    console.log('[browser-shards] '+paths.size+' collected files; '+files.length+' parallel, '+largeGrids.length+' large grids, '+templates.length+' template and '+performance.length+' performance files.');
   }
   const listDirectory = count > 1 ? await mkdtemp(path.join(tmpdir(), 'cws-browser-shards-')) : null;
   const children = new Set();
@@ -69,6 +73,8 @@ async function main() {
   process.on('SIGTERM', onTerminate);
   try {
     const parallelList = listDirectory && files.length ? path.join(listDirectory,'parallel.txt') : null;
+    const gridList = listDirectory && largeGrids.length ? path.join(listDirectory,'large-grids.txt') : null;
+    if (gridList) await writeFile(gridList,largeGrids.join('\n')+'\n');
     const performanceList = listDirectory && performance.length ? path.join(listDirectory,'performance.txt') : null;
     const templateList = listDirectory && templates.length ? path.join(listDirectory,'templates.txt') : null;
     if (parallelList) await writeFile(parallelList,files.join('\n')+'\n');
@@ -102,6 +108,7 @@ async function main() {
     const results = count === 1 ? [await run('1/1',basePort,[],null)] :
       await Promise.all(files.length ? Array.from({length:count}, (_, index) =>
         run((index+1)+'/'+count,basePort+index+1,['--shard='+(index+1)+'/'+count,'--workers=1','--retries=0'],parallelList)) : []);
+    if (!interrupted && largeGrids.length) results.push(await run('large grids (serial)',basePort+count+3,['--workers=1','--retries=0'],gridList));
     if (!interrupted && templates.length) results.push(await run('templates (serial)',basePort+count+1,['--workers=1','--retries=0'],templateList));
     if (!interrupted && performance.length) results.push(await run('performance (serial)',basePort+count+2,['--workers=1','--retries=0'],performanceList));
     if (interrupted || results.some(code => code !== 0)) process.exitCode = 1;

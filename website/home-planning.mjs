@@ -41,7 +41,7 @@ export function homePlanning(content,language,version){
     <p class="lead">${c.intro}</p>
     ${projectOverview(language)}
     <div class="product-views">
-      ${picture('board','planbord',1440,1360,c.boardAlt,c.board)}
+      ${picture('board','planbord',1390,512,c.boardAlt,c.board)}
       ${picture('mobile','gantt-mobile',390,844,c.phoneAlt,c.mobile)}
     </div>
     <div class="actions"><a class="button" href="/demo/">${c.demo}</a><a class="button secondary" href="/functies/modules/planbord/">${c.module}</a><a class="button secondary" href="/functies/modules/gantt/">${c.gantt}</a></div>
@@ -50,7 +50,7 @@ export function homePlanning(content,language,version){
   if(!content.includes(anchor))throw Error('Missing product presentation anchor');
   return content.replace(/<section class="section release-planboard-section">.*?<\/section>/s,'')
     .replace(anchor,section+anchor)
-    .replace(/(\/assets\/website\/home\.(?:css|js))\?v=[^"]+/g,'$1?v=20261219-overview-r09');
+    .replace(/(\/assets\/website\/home\.(?:css|js))\?v=[^"]+/g,'$1?v=20261220-overview-r11');
 }
 
 // A schematic view of the same five assignments as the real board capture

@@ -2,6 +2,10 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+  "Deze bronrij bevat waarden buiten de gekoppelde kolommen. Vul de ontbrekende kolomkoppen in de bron aan of selecteer een passend bronbereik.": {
+    "en": "This source row has values outside the mapped columns. Add the missing column headings in the source or select the appropriate source range.",
+    "de": "Diese Quellzeile enthält Werte außerhalb der zugeordneten Spalten. Ergänzen Sie die fehlenden Spaltenüberschriften in der Quelle oder wählen Sie den passenden Quellbereich."
+  },
   "Meer waarden dan kolommen. Zet getallen met een komma tussen aanhalingstekens of gebruik een puntkomma als scheidingsteken.": {
     "en": "More values than columns. Quote numbers that contain a comma or use semicolons as delimiters.",
     "de": "Mehr Werte als Spalten. Setzen Sie Zahlen mit Komma in Anführungszeichen oder trennen Sie die Spalten mit Semikolon."

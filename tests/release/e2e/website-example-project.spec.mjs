@@ -10,7 +10,7 @@ for(const [language,route,width] of [['nl','/',1440],['en','/en/',390],['de','/d
  await expect(gallery.locator('.hx-case-title')).toContainText(example.name);
  await expect(gallery.locator('.hx-case-title')).toContainText(example.dateLabel);
  const tabs=gallery.getByRole('tab');await expect(tabs).toHaveCount(4);
- const ids=['projects','gantt','capacity','board'];
+ const ids=['board','projects','gantt','capacity'];
  for(const [index,id] of ids.entries()){
   const tab=gallery.locator('[data-hx-tab="'+id+'"]');await tab.click();
   await expect(tab).toHaveAttribute('aria-selected','true');

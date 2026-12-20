@@ -273,7 +273,15 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     // Full-period totals aggregate the source once, before rounding. Summing
     // rounded day/week/month cells would change the total when the scale changes.
     const demandTotal=(projectId=null,dept=null)=>round(totals.get(demandKey(projectId,dept))||0);
-    const employees=roster(st),supply=new Map();deps.forEach(d=>supply.set(d.id,cols.map(c=>round(rangeDays(c.start,c.end).reduce((s,day)=>s+available(st,d.id,day,ds.canonical,employees),0)))));
+    // The central resolver scans the department catalogue. Reuse its answer for
+    // equal references within this matrix only. Availability remains date-specific.
+    const employees=roster(st),supply=new Map(),supplyDepartments=new Map();
+    const supplyDepartment=value=>{
+      if(!supplyDepartments.has(value))supplyDepartments.set(value,ds.canonical(value));
+      return supplyDepartments.get(value);
+    };
+    const dailySupply=(id,day)=>available(st,id,day,supplyDepartment,employees);
+    deps.forEach(d=>supply.set(d.id,cols.map(c=>round(rangeDays(c.start,c.end).reduce((s,day)=>s+dailySupply(d.id,day),0)))));
     if(!selected){
       // Historical references remain intact. Only their visible grouping is
       // neutral; zero references cannot recreate removed master departments.
@@ -282,7 +290,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       (st.settings?.tables?.employees||[]).forEach(e=>add(e.dept||e.department));
       Object.values(st.resources?.byId||{}).forEach(r=>add(r.dept||r.department));
       Object.keys(st.capacity?.availabilityOverrides||{}).forEach(add);
-      const values=cols.map(c=>round(rangeDays(c.start,c.end).reduce((total,day)=>total+[...orphanIds.values()].reduce((s,id)=>s+available(st,id,day,ds.canonical,employees),0),0)));
+      const values=cols.map(c=>round(rangeDays(c.start,c.end).reduce((total,day)=>total+[...orphanIds.values()].reduce((s,id)=>s+dailySupply(id,day),0),0)));
       if(requiredTotal(null,UNASSIGNED)>0||budgetTotal(null,UNASSIGNED)>0||values.some(v=>v>0)){
         deps.push({id:UNASSIGNED,label:"Zonder afdeling",unassigned:true});supply.set(UNASSIGNED,values);
       }

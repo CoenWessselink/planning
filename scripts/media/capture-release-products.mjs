@@ -25,7 +25,7 @@ try{
  }
  browser=await chromium.launch({headless:true,...(args.chromium?{executablePath:args.chromium}:{})});
  for(const language of ['nl','en','de']){
-  const context=await browser.newContext({viewport:{width:1440,height:1360},extraHTTPHeaders:{'X-CWS-Local-User-Email':'local-admin@cws.test'}});
+  const context=await browser.newContext({locale:{nl:'nl-NL',en:'en-GB',de:'de-DE'}[language],viewport:{width:1440,height:1360},extraHTTPHeaders:{'X-CWS-Local-User-Email':'local-admin@cws.test'}});
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   const headers={Origin:origin,'X-CWS-Local-User-Email':'local-admin@cws.test'};
   const created=await context.request.post(origin+'/api/platform',{headers,data:{name:'Voorbeeld Metaal · fictieve gegevens '+language,ownerEmail:'local-admin@cws.test',status:'active'}});
@@ -57,7 +57,12 @@ try{
     await expect(bar).toContainText(state.resources.byId[booking.employeeIds[0]].name);
   }
   await page.evaluate(()=>document.fonts.ready);
-  const board='planning-planbord-'+language+'.png';await page.screenshot({path:path.join(out,board)});
+  // Capture the actual planning area. Its explicit week/day heading is clear
+  // in every language and the work remains readable without browser controls.
+  const boardTarget=frame.locator('.dp-timeline');
+  const boardBounds=await boardTarget.boundingBox();
+  const boardImageSize={width:Math.ceil(boardBounds.width),height:Math.ceil(boardBounds.height)};
+  const board='planning-planbord-'+language+'.png';await boardTarget.screenshot({path:path.join(out,board)});
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/index.html?app=gantt&lang='+language);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   const gantt=page.frameLocator('#appFrame');await expect(gantt.locator('#tableRows tr[data-id]')).not.toHaveCount(0);await expect(gantt.locator('body')).toHaveAttribute('data-mobile-gantt-view','timeline');
@@ -91,7 +96,7 @@ try{
   await page.screenshot({path:path.join(out,hero)});
   execFileSync(args.python||'python3',['-c','from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert("RGB"); im.save(sys.argv[2],"WEBP",lossless=True,method=6); im.resize((840,400),Image.Resampling.LANCZOS).save(sys.argv[3],"WEBP",quality=85,method=6)',path.join(out,hero),path.join(out,heroWebp),path.join(out,heroSmall)]);
   if(errors.length)throw Error('Product capture page errors: '+errors.join('; '));
-  rows.push({language,projects,board,mobile,hero,heroWebp,heroSmall,projectsViewport:{width:1680,height:800},boardViewport:{width:1440,height:1360},mobileViewport:{width:390,height:844},heroViewport:{width:1680,height:800},case:{id:example.id,name:example.name,date:example.date,capacity:example.capacity},heroView:{toolbar:'focus',scale:'day',people,project:north,projects:[north,south],jobs:example.tasks.filter(job=>job.projectId===example.projects[0].id).map(job=>job.title)},boardView:{projects:[north,south],phase,jobs},heroSmallDimensions:{width:840,height:400},pageErrors:errors.length});await context.close();
+  rows.push({language,projects,board,mobile,hero,heroWebp,heroSmall,projectsViewport:{width:1680,height:800},boardViewport:{width:1440,height:1360},boardImageSize,boardRegion:'.dp-timeline',mobileViewport:{width:390,height:844},heroViewport:{width:1680,height:800},case:{id:example.id,name:example.name,date:example.date,capacity:example.capacity},heroView:{toolbar:'focus',scale:'day',people,project:north,projects:[north,south],jobs:example.tasks.filter(job=>job.projectId===example.projects[0].id).map(job=>job.title)},boardView:{projects:[north,south],phase,jobs},heroSmallDimensions:{width:840,height:400},pageErrors:errors.length});await context.close();
  }
  let sourceCommit=args['source-commit']||'explicit-source-package',sourceWorkingTreeDirty=null,gitHead='';try{gitHead=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();sourceWorkingTreeDirty=Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim());}catch{}
  if(args['source-commit']&&!/^[a-f0-9]{40}$/.test(args['source-commit']))throw Error('Use a full source commit SHA.');if(gitHead&&args['source-commit']&&gitHead!==args['source-commit'])throw Error('Source commit does not match this checkout.');sourceCommit=gitHead||sourceCommit;

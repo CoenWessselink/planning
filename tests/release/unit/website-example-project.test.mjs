@@ -37,6 +37,6 @@ test('website cases are independent values and immutable asset URLs have a new v
  const first=exampleProject('nl');first.tasks[0].employeeIds.push('WRONG');first.people.JAN='Changed';
  assert.deepEqual(exampleProject('nl').tasks[0].employeeIds,['JAN','PIET']);
  assert.equal(exampleProject('nl').people.JAN,'Jan');
- assert.equal(EXAMPLE_ASSET_VERSION,'?v=20261220-case-r01');
+ assert.equal(EXAMPLE_ASSET_VERSION,'?v=20261220-case-r11');
  assert.throws(()=>exampleProject('fr'),/Unsupported example language/);
 });

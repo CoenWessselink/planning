@@ -232,6 +232,10 @@ html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworki
 
 /* Total rows stay neutral, including non-working days. The calendar
    header and ordinary planning cells keep their non-working-day shading. */
-html:not([data-theme="dark"]) .matrix #bodyRows :is(.total-row,.department-title) td.period-column.nonworking {
+.matrix #bodyRows :is(.total-row,.department-title) td {
   background:#fff!important;color:#142b44!important;font-weight:700;
+}
+/* Dark account styles must not recolour nested labels inside white totals. */
+html[data-theme="dark"] body.capacity-r02 .matrix #bodyRows :is(.total-row,.department-title) td :is(span,strong,button) {
+  color:inherit!important;
 }

@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {test, expect} from '@playwright/test';
 import {openPracticeBoard} from '../helpers/p32-planboard.mjs';
 
@@ -8,10 +9,12 @@ for (const language of ['nl','en','de']) test('R10 calendar periods, stock, sequ
   const {frame:f,read}=await openPracticeBoard({page,context,baseURL},language);
   const control=selector=>f.locator('.dp-r10 '+selector);
   const before=(await read()).planningAssignments;
+  await expect(control('[data-lens]')).toHaveCount(2);
+  await expect(control('[data-lens="resources"]')).toHaveCount(0);
   await expect(control('[data-action=more-r05]')).toHaveAttribute('aria-expanded','false');
   await expect(control('[data-action=employee-manager]')).toBeHidden();
   for(const [lens,alt] of [['work','work-stock'],['people','work-sequence'],['resources','work-sequence']]){
-    await control('[data-lens="'+lens+'"]').click();
+    await selectPlanningLens(f,lens);
     for(const period of ['day','week','month']){
       await control('[data-period="'+period+'"]').click();
       await expect(control('[data-period="'+period+'"]')).toHaveAttribute('aria-pressed','true');

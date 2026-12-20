@@ -303,7 +303,7 @@ test('R03 real planning capture opens in the page language and restores focus',a
     await page.evaluate(()=>document.fonts.ready);
     await noHorizontalOverflow(page);
     const open=page.locator('[data-screen-link]');
-    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261220-case-r01';
+    const fullImage='/assets/website/planning-gantt-'+language+'.png?v=20261220-case-r11';
     await expect(open).toHaveAttribute('href',fullImage);
     await open.focus();
     await page.keyboard.press('Enter');
@@ -349,9 +349,10 @@ for(const [lang,prefix,width,title] of [
   await expect(zoom).toBeFocused();
   for(const path of ['/demo/','/functies/modules/planbord/','/functies/modules/gantt/'])
     await expect(section.locator('a[href="'+prefix+path+'"]')).toBeVisible();
-  for(const [kind,asset,w,h] of [['board','planbord',1440,1360],['mobile','gantt-mobile',390,844]]){
+  // The board image is the actual timeline region; the mobile image is the full viewport.
+  for(const [kind,asset,w,h] of [['board','planbord',1390,512],['mobile','gantt-mobile',390,844]]){
     const link=section.locator('[data-product-view="'+kind+'"]');
-    const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261220-case-r01';
+    const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261220-case-r11';
     await expect(link).toHaveAttribute('href',src);
     await link.scrollIntoViewIfNeeded();
     expect((await link.boundingBox()).width).toBeGreaterThan(width===1440&&kind==='board'?650:200);
