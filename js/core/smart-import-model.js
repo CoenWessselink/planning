@@ -136,12 +136,27 @@
     if(values.length&&values.filter(v=>/^\d+[.,]?\d*\s*(?:u|uur|uren|h|hours|stunden)$/i.test(text(v))).length/values.length>.8)return {field:'hours',confidence:.75,reason:'HOURS_CONTENT'};
     return {field:'',confidence:0,reason:'UNKNOWN_COLUMN'};
   }
+  // Printed Gantt row numbers, resources and days are not project IDs,
+  // employees or hours. Only propose a single corroborated task column.
+  function timelineColumn(row,rows){
+    const keys=row.values.map(norm);
+    const companion=keys.some(key=>/^(regel|nr|nr regel|duur|dagen|resource|start|eind|einde|row|no|days|duration|end|zeile|tage|dauer|ende)$/.test(key));
+    const candidates=keys.flatMap((key,i)=>/^(werkzaamheden|werkzaamheid|taak|activiteit|taaknaam|task|task name|activity|aufgabe|vorgang)$/.test(key)||
+      companion&&/^(omschrijving|naam|description|name|beschreibung)$/.test(key)?[i]:[]);
+    if(candidates.length!==1)return -1;
+    const column=candidates[0];
+    const sample=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30);
+    return sample.filter(r=>/[a-z]{3}/.test(norm(r.values[column]))).length>=2?column:-1;
+  }
   function recognize(sheet,{headerRow=null}={}){
     const rows=sheet?.rows||[];let best=null;
-    for(const row of rows.slice(0,40)){
+    for(const row of headerRow===null?rows.slice(0,40):rows){
       if(headerRow!==null&&row.rowNo!==Number(headerRow))continue;
+      const timeline=sheet.sourceType==='image'&&sheet.timelineTable===true;
+      const taskColumn=timeline?timelineColumn(row,rows):-1;
       const previous=rows.find(prior=>prior.rowNo===row.rowNo-1);
       const proposals=row.values.map((label,column)=>{
+        if(timeline)return {column,label:text(label),field:column===taskColumn?'task':'',confidence:column===taskColumn?.65:0,reason:column===taskColumn?'OCR_STRUCTURE_REVIEW':'UNKNOWN_COLUMN'};
         const samples=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30).map(r=>r.values[column]);
         let proposed=columnProposal(label,samples);
         const combined=previous?.values[column]?columnProposal(text(previous.values[column])+' '+text(label),samples):null;
@@ -168,7 +183,16 @@
     return parts.length===2&&parts.every(nonempty)?{name:parts[0],department:parts[1]}:null;
   }
   function records(sheet,recognition,options={}){
-    const mapping=options.mapping||recognition.mapping,issues=[],groups=[],result=[];
+    const issues=[],groups=[],result=[],rawMapping=options.mapping||recognition.mapping;
+    const timeline=sheet.sourceType==='image'&&sheet.timelineTable===true;
+    let invalidMapping=false;
+    const mapping=Object.fromEntries(Object.entries(rawMapping).filter(([column,field])=>{
+      if(field==='')return false;
+      const valid=typeof field==='string'&&(ids.has(field)||/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field))&&
+        (!timeline||recognition.proposals.some(p=>String(p.column)===column));
+      if(!valid)invalidMapping=true;
+      return valid;
+    }));
     const review=options.sourceReview||{},projectList=options.target==='projects'||!options.target;
     const projectDescription=projectList&&recognition.proposals.some(p=>norm(p.label)==='omschrijving'&&mapping[p.column]==='name');
     const workNumber=recognition.proposals.some(p=>p.reason==='WORK_NUMBER_REVIEW'&&mapping[p.column]==='nr');
@@ -190,6 +214,7 @@
       // A decimal comma without CSV quotes must never silently drop its fraction.
       if(row.values.slice(recognition.proposals.length).some(nonempty))
         record.issues.push({code:sheet.delimiter===','?'CSV_EXTRA_CELLS':'SOURCE_EXTRA_CELLS'});
+      if(invalidMapping)record.issues.push({code:'INVALID_MAPPING'});
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
         const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
@@ -212,6 +237,10 @@
             }
           }
         }else if(field==='hours'||weekdayHours.some(([id])=>id===field)||derivedHours.has(field)){
+          if(timeline&&nonempty(v)&&/^(regel|nr|duur|dagen|weken|start|eind|einde|row|no|days|weeks|duration|end|zeile|tage|wochen|dauer|ende)$/.test(norm(recognition.proposals.find(p=>p.column===column)?.label))){
+            record.issues.push({code:'INVALID_MAPPING',field});
+            continue;
+          }
           const parsed=hours(v);
           let value=parsed.value;
           if(parsed.choices&&options.target!=='board'){

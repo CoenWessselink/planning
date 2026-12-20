@@ -70,14 +70,19 @@
   function department(st, value) { const text = str(value), rows = arr(st.settings?.tables?.departments).concat(Object.entries(st.departments?.byId || {}).map(([id, row]) => ({ id, ...row }))); return str(rows.find(row => [row.id, row.name, row.code].some(x => x && norm(x) === norm(text)))?.id || text); }
   function globalNonWorking(st, date) { if (!validDate(date)) return true; if (root.CWS_CapacityModel?.globalNonWorking) return root.CWS_CapacityModel.globalNonWorking(st, date); const wd = new Date(`${date}T00:00:00Z`).getUTCDay() || 7, cal = st.settings?.calendar || {}, legacy = st.settings?.nonWorking || {}; if (typeof cal.overrides?.[date] === "boolean") return cal.overrides[date]; if (typeof legacy.overrides?.[date] === "boolean") return !legacy.overrides[date]; const special = arr(st.settings?.tables?.calendar).find(row => row.date === date); if (typeof special?.isWorking === "boolean") return !special.isWorking; if (typeof cal.workweek?.[wd] === "boolean") return !cal.workweek[wd]; return wd > 5; }
 
+  // An empty employee department is an explicit choice. Only a missing or
+  // null field falls back to another alias, then to the resource copy.
+  const employeeDepartment = row => row.dept ?? row.departmentId ?? row.department;
   function resources(st) {
     const map = new Map();
     for (const [table, type] of [["employees", "employee"], ["equipment", "equipment"], ["tools", "tool"]]) arr(st.settings?.tables?.[table]).forEach((row, i) => { const id = str(row?.id || row?.email || row?.name || `${table}_${i + 1}`); if (id) map.set(id, { ...row, id, type }); });
     for (const [id, row] of Object.entries(st.resources?.byId || {})) {
       const master = map.get(str(id)), employee = master?.type === "employee";
-      map.set(str(id), employee ? { ...clone(row), ...master, id: str(id), type: "employee", departmentId: master.dept ?? master.departmentId ?? master.department ?? row.departmentId ?? row.dept ?? row.department } : { ...(master || {}), ...clone(row), id: str(id), type: row.type || master?.type || "employee" });
+      map.set(str(id), employee ? { ...clone(row), ...master, id: str(id), type: "employee",
+        dept: employeeDepartment(master) ?? employeeDepartment(row)
+      } : { ...(master || {}), ...clone(row), id: str(id), type: row.type || master?.type || "employee" });
     }
-    return [...map.values()].map(row => ({ ...row, name: row.name || row.id, departmentId: department(st, row.type === "employee" && Object.hasOwn(row, "dept") ? row.dept : row.departmentId || row.dept || row.department), planningMode: row.planningMode || (row.type === "employee" ? "unique" : "unique"), quantity: row.planningMode === "unique" || !row.planningMode ? 1 : number(row.quantity ?? row.availableQuantity ?? row.stock), active: row.active !== false }));
+    return [...map.values()].map(row => ({ ...row, name: row.name || row.id, departmentId: department(st, row.type === "employee" ? employeeDepartment(row) : row.departmentId || row.dept || row.department), planningMode: row.planningMode || (row.type === "employee" ? "unique" : "unique"), quantity: row.planningMode === "unique" || !row.planningMode ? 1 : number(row.quantity ?? row.availableQuantity ?? row.stock), active: row.active !== false }));
   }
   function crews(st) {
     const teams = st.settings?.datasets?.teams;
@@ -311,7 +316,7 @@
       const calendar = capacity.globalNonWorking.calendarSource;
       if (calendar && !weeklyProvider(calendar)) return null;
     }
-    const settings = st.settings || {}, config = settings.planningCalendars, dept = r.departmentId || r.dept || r.department || "";
+    const settings = st.settings || {}, config = settings.planningCalendars, dept = r.departmentId ?? r.dept ?? r.department ?? "";
     if (arr(r.maintenance).length || arr(r.absences).length || config?.resources?.[r.id]?.rules?.length || config?.departments?.[dept]?.rules?.length) return null;
     const exceptions = new Set();
     for (const map of [settings.calendar?.overrides,settings.nonWorking?.overrides,settings.employeeWork?.[r.id]?.overrides,r.overrides,r.calendar?.overrides,r.calendar?.byDate])

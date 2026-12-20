@@ -442,8 +442,14 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   let publicationRequest;
   async function publishBoard(){
     if(!canPublishBoard())return;
-    const company=W.parent.CWSCompany,identity={...company.get()},active=()=>company.get()?.companyId===identity.companyId&&company.get()?.email===identity.email&&canPublishBoard();
+    const frame=W.frameElement,company=W.parent.CWSCompany,identity={...company.get()},active=()=>(!frame||frame.contentWindow===W)&&company.get()?.companyId===identity.companyId&&company.get()?.email===identity.email&&canPublishBoard();
     try{
+      if(!W.CWSBoardPublication||!W.CWSBoardFields){
+        if(!W.CWSBoardGrid?.preparePublication)throw Error(t("De aanvraag is niet gelukt."));
+        try{await W.CWSBoardGrid.preparePublication();}
+        catch(error){if(active())notify(error.message,true);return;}
+        if(!active())return;
+      }
       if(!await api().persistNow("planboard_publication_prepare")||api().hasPendingChanges?.())throw Error(t("Sla de bestaande wijzigingen eerst centraal op."));
       if(!active())return;
       const work=["work-stock","work-sequence"].includes(view.layout),data=work?W.CWSPlanboardWork.exportRows():null;

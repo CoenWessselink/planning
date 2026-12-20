@@ -1395,6 +1395,77 @@ window.CWS = window.CWS || {};
     storageStatus.remoteSaveLastTransientError = null;
   };
 
+  // Negotiate only on the real Planbord route. The company-scoped local
+  // snapshot is a cache, never an authority. Later saves always have all rows.
+  const boardDay = value => typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+  const boardOutside = (rows,start,end) => rows.filter(row=>boardDay(row?.date)&&(row.date<start||row.date>end));
+  const boardDigest = async rows => {
+    const bytes=new TextEncoder().encode(JSON.stringify(rows));
+    const hash=await window.crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  };
+  const boardReadHeaders = async (identity) => {
+    try {
+      const app=new URLSearchParams(window.location.search).get("app") || state.ui?.lastApp;
+      if(app!=="capaciteit-dagplanning" || !["admin","planner"].includes(identity?.role) ||
+        identity.supportSessionId || identity.supportSession || identity.supportReadOnly ||
+        identity.departmentIds?.length || (identity.accessScope && identity.accessScope!=="company") ||
+        isLocalTestMode())return {};
+      const headers={"X-CWS-Board-Read":"1"}, rows=state.planningAssignments;
+      if(!rows?.length || state.meta?.dirty || !window.crypto?.subtle)return headers;
+      const board=state.ui?.dayPlanningBoard||{};
+      const day=state.ui?.departmentPlanningDate||board.date;
+      if(!boardDay(day) || board.layout && board.layout!=="board")return headers;
+      const start=new Date(day),end=new Date(day);
+      if(board.scale==="day" && Number.isInteger(board.periodDays) && board.periodDays>=1 && board.periodDays<=1100){
+        end.setUTCDate(end.getUTCDate()+board.periodDays-1);
+      }else if(board.scale==="month" || board.datedPeriod==="month" && board.scale==="day"){
+        start.setUTCDate(1);
+        end.setUTCMonth(end.getUTCMonth()+(board.scale==="month"?12:1),0);
+      }else if(board.scale!=="detail"){
+        start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
+        end.setTime(start.getTime());
+        end.setUTCDate(end.getUTCDate()+(board.scale==="week"?111:board.datedPeriod==="week"||!board.scale?6:27));
+      }
+      const from=start.toISOString().slice(0,10),to=end.toISOString().slice(0,10);
+      const outside=boardOutside(rows,from,to);
+      if(outside.length){
+        headers["X-CWS-Board-Range"]=from+"/"+to;
+        headers["X-CWS-Board-Remainder"]=await boardDigest(outside);
+      }
+      return headers;
+    } catch { return {}; }
+  };
+  const unpackBoard = async (format,packet) => {
+    const {count,rest}=packet;
+    if(!Number.isSafeInteger(count)||count<1||count>2250000||!rest||typeof rest!=="object"||Array.isArray(rest)||Object.hasOwn(rest,"planningAssignments"))return null;
+    let rows;
+    if(format==="range-v1"){
+      const {start,end,digest,included}=packet;
+      if(!boardDay(start)||!boardDay(end)||start>end||!Array.isArray(included))return null;
+      const outside=boardOutside(state.planningAssignments,start,end);
+      // Freeze a private copy before awaiting. A simultaneous tab edit must
+      // not become part of the confirmed base while a refresh is in flight.
+      const copy=deepClone(outside);
+      if(!copy.length||copy.length+included.length!==count||await boardDigest(copy)!==digest)return null;
+      rows=[];let i=0,j=0;
+      for(let pos=0;pos<count;pos++){
+        if(included[i]?.[0]===pos && included[i].length===2)rows.push(included[i++][1]);
+        else if(j<copy.length)rows.push(copy[j++]);
+        else return null;
+      }
+      if(i!==included.length||j!==copy.length)return null;
+    }else if(format==="columns-v1"){
+      const {keys,columns}=packet;
+      if(!Array.isArray(keys)||!keys.length||keys.length>64||keys.length*count>450000||
+        keys.some(key=>typeof key!=="string")||new Set(keys).size!==keys.length||
+        !Array.isArray(columns)||columns.length!==keys.length||columns.some(col=>!Array.isArray(col)||col.length!==count))return null;
+      rows=Array.from({length:count},(_,i)=>Object.fromEntries(keys.map((key,c)=>[key,columns[c][i]])));
+    }else return null;
+    return {...rest,planningAssignments:rows};
+  };
+
   const storageAdapter = {
     async detect(){
       try{
@@ -1438,7 +1509,7 @@ window.CWS = window.CWS || {};
         return null;
       }
     },
-    async load({ adoptVersion=true, background=false }={}){
+    async load({ adoptVersion=true, background=false, fullRead=false }={}){
       // V57 compatibility marker: if(data.stateJson && typeof data.stateJson === "string"){ data.state = JSON.parse(data.stateJson); }
       // V60: request the large planning state as raw JSON body instead of a JSON
       // wrapper with stateJson. This prevents the Worker from stringifying a huge
@@ -1448,10 +1519,11 @@ window.CWS = window.CWS || {};
       const stateUrl = `${API_STATE}?payload=raw-state${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
       // Reuse a one-use body only after the normal fresh identity request has
       // verified the same current authority. Scoped/support sessions never use it.
-      const prefetched = !background && !bootTest && storageStatus.identityPresent
+      const prefetched = !background && !bootTest && !fullRead && storageStatus.identityPresent
         ? await window.CWSBootReadCache?.takeState?.(currentUser) : null;
       const response = prefetched || await fetchWithTimeout(stateUrl, {
         headers:{
+          ...(!fullRead && !bootTest ? await boardReadHeaders(currentUser) : {}),
           ...(typeof DecompressionStream==="function"?{"X-CWS-State-Stream":"gzip"}:{}),
           "Accept":"application/json",
           "X-CWS-State-Response":"raw-state"
@@ -1500,6 +1572,14 @@ window.CWS = window.CWS || {};
         }
       }
 
+      const format=response.headers.get("X-CWS-Board-Encoding");
+      if(format){
+        if(fullRead)throw Error("Onverwachte indeling van de planning.");
+        let restored;
+        try{restored=await unpackBoard(format,remoteState);}catch{}
+        if(!restored)return storageAdapter.load({adoptVersion,background,fullRead:true});
+        remoteState=restored;
+      }
       if(adoptVersion){
         remoteVersion = loadedVersion;
         storageStatus.remoteVersion = loadedVersion;
@@ -4473,6 +4553,7 @@ window.CWS = window.CWS || {};
   // expose API
   window.CWS = {
     DEFAULT_ROLES,
+    boardReadHeaders,
     configureCompanyContext,
     configurePublicDemo,
     resetPublicDemo,

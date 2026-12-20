@@ -34,7 +34,10 @@
     const response=await read('/api/identity',{Accept:'application/json'});
     const identity=await response.json();
     if(invalidated||!response.ok||!identity?.ok||!eligible(identity)||owner()!==pinned)return null;
+    const boardHeaders=await W.CWS?.boardReadHeaders?.(identity);
+    if(invalidated||owner()!==pinned)return null;
     const state=await read('/api/state?payload=raw-state',{
+      ...boardHeaders,
       Accept:'application/json','X-CWS-State-Response':'raw-state',
       ...(typeof DecompressionStream==='function'?{'X-CWS-State-Stream':'gzip'}:{})
     });

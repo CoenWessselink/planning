@@ -32,26 +32,78 @@
     for(const word of line.words){const last=groups.at(-1);if(last&&word.bbox.x0-last.at(-1).bbox.x1<gap)last.push(word);else groups.push([word]);}
     return groups.map(words=>({text:words.map(w=>w.text).join(' '),bbox:bounds(words),words}));
   }
-  function fromWords(input,{width,height,imageId,fileName='Afbeelding',sourceMap=(x,y)=>({x,y}),handwriting=false,reviewAll=false}={}){
+  // Detect ruled planning tables only when a wide label column precedes a
+  // repeated narrow time axis. Leave free-form images on the normal OCR path.
+  function timelineGrid(data,width,height){
+    if(width<800||height<300||width*height>limits.pixels||data?.length!==4*width*height)return null;
+    const vertical=new Uint32Array(width),horizontal=new Uint32Array(height);
+    const ink=i=>data[4*i+3]>128&&data[4*i]+data[4*i+1]+data[4*i+2]<640;
+    for(let y=2;y<height-2;y++)for(let x=2;x<width-2;x++){
+      const i=y*width+x;if(!ink(i))continue;
+      if(ink(i-width*2)&&ink(i-width)&&ink(i+width)&&ink(i+2*width))vertical[x]++;
+      if(ink(i-2)&&ink(i-1)&&ink(i+1)&&ink(i+2))horizontal[y]++;
+    }
+    function peaks(values,min){
+      const groups=[];let end=-10;
+      for(let i=0;i<values.length;i++)if(values[i]>min){
+        if(i-end>2)groups.push(i);
+        else if(values[i]>values[groups.at(-1)])groups[groups.length-1]=i;
+        end=i;
+      }
+      return groups;
+    }
+    const lines=peaks(vertical,height*.24),rows=peaks(horizontal,width*.4);
+    let start=lines.findIndex((x,i)=>{
+      if(i<2||x<width*.18||x>width*.6||i+5>=lines.length)return false;
+      const pitch=lines[i+1]-x;
+      if(pitch<3||pitch>width*.06)return false;
+      // One interrupted line group may span two or three periods.
+      const gaps=lines.slice(i,i+5).map((a,j)=>(lines[i+j+1]-a)/pitch);
+      return gaps.filter(g=>Math.round(g)===1).length>=4&&gaps.every(g=>g>=.5&&g<3.5&&Math.abs(g-Math.round(g))<=Math.max(1.5/pitch,.05));
+    });
+    if(start<0||start>13||rows.length<6||lines[0]>width*.25)return null;
+    if(start>=3&&lines[start]-lines[start-1]<width*.007)start--;
+    const cols=lines.slice(0,start+1);
+    if(cols[1]-cols[0]<width*.005)cols.shift();
+    if(cols.length<3||!cols.some((x,i)=>x-cols[i-1]>width*.07))return null;
+    const left=cols[0],right=cols.at(-1);
+    // Erase only rules crossing the text table, keeping text beside short bars.
+    const rules=rows.filter(y=>{
+      let count=0;for(let x=left;x<right;x++)if(ink(y*width+x))count++;
+      return count>(right-left)*.8;
+    });
+    return {cols,rules};
+  }
+  function fromWords(input,{width,height,imageId,fileName='Afbeelding',sourceMap=(x,y)=>({x,y}),handwriting=false,reviewAll=false,grid=null}={}){
     if(!Array.isArray(input)||input.length>limits.words||!Number.isFinite(width)||!Number.isFinite(height)||width*height>limits.pixels)throw Error('IMAGE_LIMIT');
     const words=input.filter(w=>typeof w?.text==='string'&&w.text.trim()).map(w=>({text:w.text.trim().slice(0,1000),confidence:Number.isFinite(w.confidence)?w.confidence:0,bbox:w.bbox}));
     if(words.some(w=>!w.bbox||Object.values(w.bbox).some(v=>!Number.isFinite(v))||w.bbox.x0<0||w.bbox.y0<0||w.bbox.x1>width||w.bbox.y1>height||w.bbox.x1<=w.bbox.x0||w.bbox.y1<=w.bbox.y0))throw Error('IMAGE_GEOMETRY');
     if(!words.length)throw Error('IMAGE_NO_TEXT');
-    const grouped=lines(words),sourceRows=grouped.map((line,i)=>({rowNo:i+1,values:segments(line).map(s=>s.text)}));
-    const recognition=M().recognize({name:fileName,rows:sourceRows});
-    const headerIndex=Math.max(0,grouped.findIndex((_,i)=>i+1===recognition.headerRow)),header=segments(grouped[headerIndex]);
-    if(header.length>limits.columns||header.length*grouped.length>500000)throw Error('IMAGE_LIMIT');
-    const boundaries=[0,...header.slice(1).map((right,i)=>(header[i].bbox.x1+right.bbox.x0)/2),width];
+    const grouped=lines(words);
+    let boundaries=grid?.cols,recognition;
+    if(!boundaries){
+      const sourceRows=grouped.map((line,i)=>({rowNo:i+1,values:segments(line).map(s=>s.text)}));
+      recognition=M().recognize({name:fileName,rows:sourceRows});
+      const header=segments(grouped[recognition.headerRow-1]||grouped[0]);
+      boundaries=[0,...header.slice(1).map((right,i)=>(header[i].bbox.x1+right.bbox.x0)/2),width];
+    }
+    const columnCount=boundaries.length-1;
+    if(columnCount>limits.columns||columnCount*grouped.length>500000)throw Error('IMAGE_LIMIT');
+    if(grid){
+      if(columnCount<2||boundaries.some((x,i)=>!Number.isFinite(x)||x<0||x>width||i&&x<=boundaries[i-1]))throw Error('IMAGE_GEOMETRY');
+      reviewAll=true;
+    }
     const rows=grouped.map((line,index)=>{
-      const cells=Array.from({length:header.length},()=>[]);
-      for(const word of line.words){const center=(word.bbox.x0+word.bbox.x1)/2;let col=boundaries.findIndex((end,i)=>i>0&&center<end)-1;if(col<0)col=header.length-1;cells[col].push(word);}
+      const cells=Array.from({length:columnCount},()=>[]);
+      for(const word of line.words){const center=(word.bbox.x0+word.bbox.x1)/2;let col=boundaries.findIndex((end,i)=>i>0&&center<end)-1;if(col<0)col=columnCount-1;cells[col].push(word);}
       const values=cells.map(cell=>cell.map(w=>w.text).join(' ')),sourceBoxes={},ocrConfidence={};
       cells.forEach((cell,column)=>{if(!cell.length)return;sourceBoxes[column]=mapBox(bounds(cell),sourceMap);const length=cell.reduce((n,w)=>n+w.text.length,0);ocrConfidence[column]=cell.reduce((n,w)=>n+w.confidence*w.text.length,0)/length;});
       const ocrReviewRequired=values.flatMap((value,column)=>value&&(handwriting||reviewAll||/^[0-9OIlSB., /:+-]+$/.test(value)&&/[OIlSB]/.test(value)||cells[column].some(word=>word.bbox.y1-word.bbox.y0<12||word.bbox.x0<2||word.bbox.y0<2||word.bbox.x1>width-2||word.bbox.y1>height-2))?[column]:[]);
       return {rowNo:index+1,values,imageId,sourceBoxes,ocrConfidence,ocrReviewed:[],ocrReviewRequired};
     });
     const imageLayout={width,height,columns:boundaries.slice(0,-1).map((x0,column)=>({column,x0,x1:boundaries[column+1]})),rows:grouped.map((line,index)=>{const half=Math.max(8,line.height*.8);return {rowNo:index+1,y0:Math.max(0,line.center-half,index?(grouped[index-1].center+line.center)/2:0),y1:Math.min(height,line.center+half,index<grouped.length-1?(line.center+grouped[index+1].center)/2:height)};})};
-    return {name:fileName,sourceType:'image',sourceFile:fileName,imageId,width,height,rows,handwriting,imageLayout,headerRow:headerIndex+1,styleCells:[],warnings:[...(recognition.score<1.5?['OCR_STRUCTURE_REVIEW']:[]),...(rows.some(r=>Object.values(r.ocrConfidence).some(c=>c<75)||r.ocrReviewRequired.length)?['OCR_UNCERTAIN']:[]),...(median(words.map(w=>w.bbox.y1-w.bbox.y0))<12?['OCR_SMALL_TEXT']:[]),...(words.some(w=>w.bbox.x0<2||w.bbox.y0<2||w.bbox.x1>width-2||w.bbox.y1>height-2)?['OCR_CROPPED_TEXT']:[])]};
+    if(grid)recognition=M().recognize({rows,sourceType:'image',timelineTable:true});
+    return {name:fileName,sourceType:'image',...(grid?{timelineTable:true}:{}),sourceFile:fileName,imageId,width,height,rows,handwriting,imageLayout,headerRow:recognition.headerRow,styleCells:[],warnings:[...(recognition.score<1.5?['OCR_STRUCTURE_REVIEW']:[]),...(rows.some(r=>Object.values(r.ocrConfidence).some(c=>c<75)||r.ocrReviewRequired.length)?['OCR_UNCERTAIN']:[]),...(median(words.map(w=>w.bbox.y1-w.bbox.y0))<12?['OCR_SMALL_TEXT']:[]),...(words.some(w=>w.bbox.x0<2||w.bbox.y0<2||w.bbox.x1>width-2||w.bbox.y1>height-2)?['OCR_CROPPED_TEXT']:[])]};
   }
 
   // Advisory image signals, never a promise that a picture is readable. OCR
@@ -119,5 +171,5 @@
     if(!type||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw Error('IMAGE_FORMAT');
     if(width*height>limits.pixels)throw Error('IMAGE_LIMIT');return {type,width,height};
   }
-  root.CWSSmartImportImageModel=Object.freeze({limits,point,invert,quadrilateral,mapBox,fromWords,imageFormat,quality,overlaps,rasterColors});
+  root.CWSSmartImportImageModel=Object.freeze({limits,point,invert,quadrilateral,mapBox,timelineGrid,fromWords,imageFormat,quality,overlaps,rasterColors});
 })(typeof window==='undefined'?globalThis:window);

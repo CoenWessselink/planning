@@ -65,7 +65,7 @@ export async function addHomeExperience(out){
   const close=parts[6].replace(/<div class="actions purchase-actions" data-home-next>[\s\S]*?<\/div>/,actions(l).replace('data-home-actions','data-home-next'));
   const body=[hero,quickWorkflow(l,parts[1]),chooser(l,cases,branches,cards),exercise,parts[3],costs(l,parts[5],pricing),close].join('\n');
   if(sections(body).length!==7)throw Error('Homepage must retain seven purposeful sections');
-  html=html.replace(main,body).replace('<body','<body data-home-experience="20261219-r02"').replace('</head>','<link rel="stylesheet" href="/assets/cws-growth/home-experience.css?v=20261220-r11"><script defer src="/assets/cws-growth/home-experience.js?v=20261220-r11"></script></head>');
+  html=html.replace(main,body).replace('<body','<body data-home-experience="20261219-r02"').replace('</head>','<link rel="stylesheet" href="/assets/cws-growth/home-experience.css?v=20261220-r12"><script defer src="/assets/cws-growth/home-experience.js?v=20261220-r11"></script></head>');
   await writeFile(file,html);
  }
  for(const name of ['home-experience.css','home-experience.js'])await writeFile(path.join(out,'assets/cws-growth',name),await readFile(new URL('./'+name,import.meta.url),'utf8'));

@@ -7,6 +7,7 @@ import {minify} from 'terser';
 // frame and shell still execute the sources in their own global scope and
 // retain their respective blocking/deferred script tags.
 const commonScripts = [
+  ['capacity-r02-model'],
   ['permissions', 'ui', 'interactive_planning'],
   ['activity-details-model', 'planboard-team-model', 'planboard-staffing-model', 'dayplanning_model']
 ].map(names => names.map(name => 'js/core/' + name + '.js'));
@@ -86,7 +87,9 @@ export async function bundleAppAssets(output, documents = ['index.html', 'app/in
     const contents = await Promise.all(records.map(record => readFile(path.join(output, record.relative), 'utf8')));
     let body = contents.map((text, index) => `/* ${records[index].relative} */\n${text}`).join(kind === 'js' ? '\n;\n' : '\n');
     if (kind === 'js') {
-      const result = await minify(body, {ecma:2022, compress:{passes:2,unsafe:false}, mangle:{toplevel:false}, keep_fnames:true, keep_classnames:true, format:{comments:/@preserve|@license|^!/}});
+      // Public globals, property names and class names stay stable. Local
+      // function identifiers need not inflate every first-load script.
+      const result = await minify(body, {ecma:2022, compress:{passes:2,unsafe:false}, mangle:{toplevel:false}, keep_classnames:true, format:{comments:/@preserve|@license|^!/}});
       if (!result.code) throw new Error('Empty application bundle');
       body = result.code + '\n';
     }

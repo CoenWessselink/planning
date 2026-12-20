@@ -1,3 +1,4 @@
+import { planboardTransport } from "./_planboard_transport.js";
 import { authorizeModuleState } from "./_module_scope.js";
 import { verifyReleaseChanges } from "./_release_evidence.js";
 import { materialStateAuthority } from "./_material_authority.js";
@@ -148,16 +149,24 @@ export async function onRequestGet(context) {
           "X-CWS-Chunked-Manifest": "1"
         });
       }
+      // Never use a partial response for guests or for an ordinary state read.
+      const packed = !scoped && !resolved.recovered
+        ? await planboardTransport(context.request, resolved, user) : null;
+      const payload = packed ? packed.body : resolved.raw;
+      if (packed) {
+        headers["X-CWS-Board-Encoding"] = packed.format;
+        headers["Cache-Control"] = "private, no-store, no-transform";
+      }
       // Project and department filtering has already run. Compress only the
       // exact body the requesting client may read. Keep old clients on JSON.
-      if(context.request.headers.get("X-CWS-State-Stream")==="gzip"&&resolved.raw?.length>=131072&&typeof CompressionStream==="function"){
-        const stream=new Response(resolved.raw).body.pipeThrough(new CompressionStream("gzip"));
+      if(context.request.headers.get("X-CWS-State-Stream")==="gzip"&&payload?.length>=131072&&typeof CompressionStream==="function"){
+        const stream=new Response(payload).body.pipeThrough(new CompressionStream("gzip"));
         return rawStateResponse(stream,200,{
           ...headers,"X-CWS-Chunked-Manifest":"0","X-CWS-State-Stream":"gzip",
           "Content-Type":"application/gzip","Cache-Control":"private, no-store, no-transform"
         });
       }
-      return rawStateResponse(resolved.raw || "", 200, {
+      return rawStateResponse(payload || "", 200, {
         ...headers,
         "X-CWS-Chunked-Manifest": "0"
       });

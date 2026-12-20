@@ -43,6 +43,11 @@ for(const language of ['nl','en','de'])for(const width of [360,390,1366]){
     await expect(board).toBeVisible();
     await expect(gallery.locator('[data-hx-panel="gantt"]')).toBeHidden();
     const overview=board.locator('[data-example-schedule]'),zoom=overview.locator('.case-zoom'),panel=overview.locator('dialog');
+    await page.evaluate(()=>document.fonts.ready);
+    if(width<=390){
+      await expect(zoom.locator('.case-expand')).toBeInViewport({ratio:.95});
+      await expect(zoom.locator('.case-track i').first()).toBeInViewport({ratio:.95});
+    }
     await expect(zoom.locator('[data-example-project]')).toHaveCount(2);
     await expect(zoom.locator('.case-track i')).toHaveCount(5);
     await expect(zoom.locator('.case-task small')).toHaveText({nl:['Productie','Productie','Controle','Productie','Afwerking'],en:['Production','Production','Inspection','Production','Finishing'],de:['Produktion','Produktion','Prüfung','Produktion','Nachbearbeitung']}[language]);
@@ -61,6 +66,31 @@ for(const language of ['nl','en','de'])for(const width of [360,390,1366]){
     await panel.getByRole('button').click();
     await expect(panel).toBeHidden();
     await expect(zoom).toBeFocused();
+    if(width===390){
+      const sector=page.locator('[data-hx-chooser] select[name="branch"]');
+      await sector.selectOption('afbouw');
+      const dialog=page.locator('.screen-dialog');
+      for(const kind of ['board','projects','gantt','mobile']){
+        if(kind==='mobile')await gallery.locator('.hx-mobile-example summary').click();
+        else await gallery.locator('[data-hx-tab="'+kind+'"]').click();
+        const opener=gallery.locator('[data-product-view="'+kind+'"]');
+        await opener.click();
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole('button')).toBeInViewport({ratio:.95});
+        const links=dialog.locator('.screen-actions a');
+        await expect(links).toHaveCount(2);
+        for(const link of [links.first(),links.last()])await expect(link).toBeInViewport({ratio:.95});
+        const trial=new URL(await links.first().getAttribute('href'),origin);
+        const next=new URL(trial.searchParams.get('next'),origin);
+        expect(trial.origin+trial.pathname).toBe(origin+prefix+'/inloggen/');
+        expect(next.origin+next.pathname).toBe(origin+'/beheer/');
+        expect(Object.fromEntries(next.searchParams)).toEqual({trial:'1',lang:language,guided:'1',sector:'afbouw'});
+        expect(new URL(await links.last().getAttribute('href'),origin).href).toBe(origin+prefix+'/demo/?sector=afbouw');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(opener).toBeFocused();
+      }
+    }
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }

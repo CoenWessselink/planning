@@ -2,6 +2,22 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+  "Controleer de kolomkoppeling. Kies een geldig veld en koppel alleen een urenlijst aan uren.": {
+    "en": "Check the column mapping. Select a valid field and only map hours to an hours field.",
+    "de": "Prüfen Sie die Spaltenzuordnung. Wählen Sie ein gültiges Feld und ordnen Sie einem Stundenfeld nur Stunden zu."
+  },
+  "Hele afbeelding lezen, inclusief de tijdlijn": {
+    "en": "Read the whole image, including the timeline",
+    "de": "Gesamtes Bild einschließlich Zeitachse lesen"
+  },
+  "Alleen de tabel links van de tijdlijn is gelezen. Controleer de koprij en elke taak. Koppel datums en uren alleen als ze duidelijk in de tabel staan.": {
+    "en": "Only the table to the left of the timeline was read. Check the header row and every task. Only map dates and hours that are clear in the table.",
+    "de": "Nur die Tabelle links von der Zeitachse wurde gelesen. Prüfen Sie die Kopfzeile und jede Aufgabe. Ordnen Sie nur eindeutig erkennbare Datums- und Stundenangaben zu."
+  },
+  "Geen betrouwbare taakkolom gevonden. Kies de koprij en koppel de taak handmatig of probeer een scherpere uitsnede.": {
+    "en": "No reliable task column found. Select the header row and map the task manually or try a sharper crop.",
+    "de": "Keine zuverlässige Aufgabenspalte gefunden. Wählen Sie die Kopfzeile und ordnen Sie die Aufgabe manuell zu oder versuchen Sie einen schärferen Ausschnitt."
+  },
   "Deze bronrij bevat waarden buiten de gekoppelde kolommen. Vul de ontbrekende kolomkoppen in de bron aan of selecteer een passend bronbereik.": {
     "en": "This source row has values outside the mapped columns. Add the missing column headings in the source or select the appropriate source range.",
     "de": "Diese Quellzeile enthält Werte außerhalb der zugeordneten Spalten. Ergänzen Sie die fehlenden Spaltenüberschriften in der Quelle oder wählen Sie den passenden Quellbereich."

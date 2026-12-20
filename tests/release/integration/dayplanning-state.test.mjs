@@ -68,6 +68,36 @@ test('server rejects hidden overlapping reservations, maintenance and incomplete
   for (const change of changes) { const next = copy(state); change(next); const response = await save(db, next, version); assert.equal(response.status, 409, await response.clone().text()); assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_CONFLICT'); }
   assert.deepEqual(await read(db), state);
 });
+test('department hours bound a daily-only draft, without granting release or changing existing days', async t => {
+  const {db, state, version} = await setup(t), date='2026-12-08';
+  const next=globalThis.CWSPlanningCalendarModel.apply(state, {
+    kind:'department', id:'D1',
+    config:{rules:[{start:date,end:date,mode:'interval',intervals:[{start:'10:00',end:'12:00'}]}]}
+  });
+  delete next.resources.byId.Piet.workIntervals;
+  const row=M.normalize({id:'B',dayPlanningVersion:1,projectId:'P1',departmentId:'D1',title:'Assembly',
+    employeeIds:['Piet'],requiredPeople:1,date,hours:1,startTime:'13:00',endTime:'14:00'});
+  next.planningAssignments.push(row);
+  const rejected=async (input,base,code)=>{
+    const response=await save(db,input,base),body=await jsonBody(response);
+    assert.equal(response.status,409,JSON.stringify(body));
+    assert.equal(body.code,'DAY_PLANNING_CONFLICT');
+    assert.ok(body.details.errors.some(issue=>issue.code===code),JSON.stringify(body));
+  };
+  await rejected(next,version,'OUTSIDE_ROSTER');
+  assert.deepEqual(await read(db),state);
+  Object.assign(row,{startTime:'10:00',endTime:'11:00',releaseStatus:'released'});
+  await rejected(next,version,'ROSTER_TIMES_UNKNOWN');
+  row.releaseStatus='concept';
+  const accepted=await save(db,next,version);
+  assert.equal(accepted.status,200,await accepted.clone().text());
+  const stored=await read(db);
+  assert.equal(stored.planningAssignments.find(item=>item.id==='B').startTime,'10:00');
+  const unavailable=copy(stored);
+  unavailable.resources.byId.Piet.absences=[{date,startTime:'10:00',endTime:'12:00'}];
+  await rejected(unavailable,version+1,'RESOURCE_BLOCKED');
+  assert.deepEqual(await read(db),stored);
+});
 test('invalid resource quantities and embedded requirements fail before persistence', async t => {
   const { db, state, version } = await setup(t);
   for (const mutate of [s => s.planningAssignments[0].resourceBookings[0].quantity = -1, s => s.planningAssignments[0].resourceBookings.push(copy(s.planningAssignments[0].resourceBookings[0])), s => s.planningAssignments[0].requirements[0].url = 'javascript:alert(1)', s => s.resources.byId.Pool.quantity = -3]) {

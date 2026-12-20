@@ -80,7 +80,7 @@ export async function startDemoGatewayHarness(){
     if(stopped)return;stopped=true;
     await settle();
     await Promise.all([close(websiteServer),close(demoServer)]);
-    mainDb.close();demoDb.close();handoffs.clear();await rm(directory,{recursive:true,force:true});
+    mainDb.close();demoDb.close();handoffs.clear();await rm(directory,{recursive:true,force:true,maxRetries:5,retryDelay:200});
   };
   try{
     applyMigrations(mainDb,ROOT);applyMigrations(demoDb,path.join(ROOT,'demo'));

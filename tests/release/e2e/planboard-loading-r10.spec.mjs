@@ -77,3 +77,21 @@ for (const [lang,translation] of [['de','Plantafelansicht'],['en','Board view']]
     expect(await f.locator('body').evaluate(()=>CWSLocale.t('Planbordweergave'))).toBe(translation);
   });
 }
+
+test('A24 publication loads only on use, recovers a failed field module and shares it with the editor',async({page,context,request,baseURL})=>{
+  const paths=[];
+  page.on('request',req=>paths.push(new URL(req.url()).pathname));
+  const {f}=await open({page,context,request,baseURL});
+  const body=f.locator('body');
+  expect(await body.evaluate(()=>[typeof window.CWSBoardFields,typeof window.CWSBoardPublication])).toEqual(['undefined','undefined']);
+  await page.route('**/planboard-fields.js?*',route=>route.abort(),{times:1});
+  await f.locator('[data-action=publish-board]').click();
+  await expect(f.locator('.dp-notice.is-error')).toContainText('Laden mislukt. Probeer het opnieuw.');
+  expect(paths).not.toContain('/api/planboard-revisions');
+  expect(paths).not.toContain('/js/core/planboard-grid.js');
+  await body.evaluate(()=>Promise.all([CWSBoardGrid.preparePublication(),CWSBoardGrid.open()]));
+  await expect(f.locator('.cws-board-editor[open]')).toHaveCount(1);
+  expect(paths.filter(path=>path==='/js/core/planboard-fields.js')).toHaveLength(2);
+  expect(paths.filter(path=>path==='/js/core/planboard-publication.js')).toHaveLength(1);
+  expect(await body.evaluate(()=>[typeof CWSBoardFields.reader,typeof CWSBoardPublication.open,typeof CWSBoardExcel.open])).toEqual(['function','function','function']);
+});

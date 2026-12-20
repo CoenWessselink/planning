@@ -6,6 +6,10 @@
   if (!['CWSBoardGrid', 'CWSSmartImport'].includes(name) || window[name]) return;
   const scripts = [...assets.content.querySelectorAll('script[src]')];
   const entry = scripts.pop();
+  // Publication and the editor share these modules. Excel captures the fields
+  // object at evaluation time, so don't evaluate it after a failed fields load.
+  const publication = scripts.filter(item => item.hasAttribute('data-publication'));
+  const remaining = scripts.filter(item => !item.hasAttribute('data-publication'));
   const button = name === 'CWSSmartImport' && document.getElementById('workspaceImport');
   const loaded = new Map();
   const failure = 'Laden mislukt. Probeer het opnieuw.';
@@ -25,6 +29,15 @@
     loaded.set(item,pending);
     return pending;
   }
+  async function preparePublication() {
+    await Promise.all(publication.map(async item => {
+      await load(item);
+      if (!window[item.dataset.publication]) {
+        loaded.delete(item);
+        throw new Error('Missing publication dependency');
+      }
+    }));
+  }
   let pending;
   function launch(method,args) {
     if (pending) return pending;
@@ -33,7 +46,8 @@
     const frame = window.frameElement;
     pending = (async () => {
       try {
-        await Promise.all(scripts.map(load));
+        if (publication.length) await preparePublication();
+        await Promise.all(remaining.map(load));
         await load(entry);
         if (window[name] === proxy) { loaded.delete(entry); throw new Error('Missing entry point'); }
         if (button) button.removeEventListener('click',proxy.open);
@@ -47,6 +61,10 @@
     return pending;
   }
   const proxy = { open: (...args) => launch('open',args) };
+  if (publication.length) proxy.preparePublication = async () => {
+    try { await preparePublication(); }
+    catch { throw new Error(window.CWSLocale?.t(failure) || failure); }
+  };
   if (name === 'CWSSmartImport') {
     proxy.undo = (...args) => launch('undo',args);
     // The legacy Excel dialog uses the same deterministic hour parser. Load

@@ -18,7 +18,7 @@
     const buffer=await file.arrayBuffer(),format=I().imageFormat(buffer),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
     const previous=images.get('img-'+sha);if(previous?.bitmap)return previous;
     const bitmap=await createImageBitmap(new Blob([buffer],{type:format.type}),{imageOrientation:'from-image'});
-    const id='img-'+sha,item={id,fileName:file.name,bitmap,width:bitmap.width,height:bitmap.height,url:previous?.url||URL.createObjectURL(file),rotation:previous?.rotation||0,crop:previous?.crop||{left:0,top:0,right:100,bottom:100},corners:[],handwriting:previous?.handwriting||false,format};
+    const id='img-'+sha,item={id,fileName:file.name,bitmap,width:bitmap.width,height:bitmap.height,url:previous?.url||URL.createObjectURL(file),rotation:previous?.rotation||0,crop:previous?.crop||{left:0,top:0,right:100,bottom:100},corners:[],handwriting:previous?.handwriting||false,fullImage:previous?.fullImage||false,format};
     images.set(id,item);return item;
   }
   function rotationMap(item,x,y){const w=item.width,h=item.height;return item.rotation===90?{x:y,y:h-x}:item.rotation===180?{x:w-x,y:h-y}:item.rotation===270?{x:w-y,y:x}:{x,y};}
@@ -48,11 +48,33 @@
     return {canvas,map:(cx,cy)=>rotationMap(item,x+cx/scale,y+cy/scale)};
   }
   const words=data=>(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(paragraph=>(paragraph.lines||[]).flatMap(line=>line.words||[])));
+  // Give small printed text more pixels without feeding the time bars to OCR.
+  function tableCanvas(data,width,height,grid){
+    const left=grid.cols[0],right=grid.cols.at(-1),canvas=document.createElement('canvas'),out=document.createElement('canvas');
+    canvas.width=right-left;canvas.height=height;
+    const ctx=canvas.getContext('2d'),image=ctx.createImageData(canvas.width,height);image.data.fill(255);
+    for(let y=0;y<height;y++)for(let x=left;x<right;x++){
+      const i=(y*width+x)*4,j=(y*(right-left)+(x-left))*4,tone=(data[i]+data[i+1]+data[i+2])/3;
+      if(data[i+3]>128&&tone<170)image.data[j]=image.data[j+1]=image.data[j+2]=Math.max(0,2*tone-140);
+    }
+    ctx.putImageData(image,0,0);ctx.fillStyle='white';
+    for(const x of grid.cols)ctx.fillRect(x-left-1,0,3,height);
+    for(const y of grid.rules)ctx.fillRect(0,y-1,right-left,3);
+    out.width=2*canvas.width;out.height=2*height;
+    out.getContext('2d').drawImage(canvas,0,0,out.width,out.height);
+    return out;
+  }
   async function recognize(item,token,progress){
     const prepared=await prepare(item,token),ocr=await engine(progress);if(token.cancelled)throw Error('OCR_CANCELLED');
-    let result;try{result=await bounded(ocr.recognize(prepared.canvas,{},{text:true,blocks:true,tsv:true}));}catch(error){worker=null;await ocr.terminate().catch(()=>{});throw error;}if(token.cancelled)throw Error('OCR_CANCELLED');
-    let sheet=I().fromWords(words(result.data),{width:prepared.canvas.width,height:prepared.canvas.height,imageId:item.id,fileName:item.fileName,sourceMap:prepared.map,handwriting:item.handwriting,reviewAll:!!item.quality?.warnings?.length});
-    const ctx=prepared.canvas.getContext('2d',{willReadFrequently:true});sheet=I().rasterColors(sheet,ctx.getImageData(0,0,prepared.canvas.width,prepared.canvas.height).data,prepared.canvas.width,prepared.canvas.height,{sourceMap:prepared.map});
+    const {canvas}=prepared,{width,height}=canvas,pixels=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
+    const grid=!item.handwriting&&!item.fullImage?I().timelineGrid(pixels,width,height):null;
+    const input=grid?tableCanvas(pixels,width,height,grid):canvas;
+    let result;try{result=await bounded(ocr.recognize(input,grid?{tessedit_pageseg_mode:'11'}:{},{text:true,blocks:true,tsv:true}));}catch(error){worker=null;await ocr.terminate().catch(()=>{});throw error;}if(token.cancelled)throw Error('OCR_CANCELLED');
+    const tokens=words(result.data);
+    // Convert back before applying the user's rotation, crop and perspective.
+    const sourceWords=grid?tokens.map(({text,confidence,bbox})=>({text,confidence,bbox:I().mapBox(bbox,(x,y)=>({x:grid.cols[0]+x/2,y:y/2}))})):tokens;
+    let sheet=I().fromWords(sourceWords,{width,height,imageId:item.id,fileName:item.fileName,sourceMap:prepared.map,handwriting:item.handwriting,reviewAll:!!item.quality?.warnings?.length,grid});
+    if(!grid)sheet=I().rasterColors(sheet,pixels,width,height,{sourceMap:prepared.map});
     sheet.originalWidth=item.width;sheet.originalHeight=item.height;sheet.warnings=[...new Set([...sheet.warnings,...(item.quality?.warnings||[])])];item.recognized=true;item.bitmap.close();item.bitmap=null;return sheet;
   }
   function source(container,imageId,box){
@@ -67,13 +89,13 @@
     let item,index=0,busy=false,loadingCurrent=0;
     const previous=document.activeElement,dialog=document.createElement('dialog');dialog.className='cws-smart-import si-image-dialog';
     dialog.setAttribute('aria-label',t('Afbeelding / foto herkennen'));
-    dialog.innerHTML='<header class="dialog-header"><h2>'+esc(t('Afbeelding / foto herkennen'))+'</h2><button type="button" data-image-close aria-label="'+esc(t('Sluiten'))+'">×</button></header><main><p>'+esc(t('Herkenning gebeurt op dit apparaat. Je controleert de tekst en de planning vóór het importeren.'))+'</p><p>'+esc(t('Gebruik scherpe beelden met complete kolomkoppen. Handschrift, kleine tekst en reflecties kunnen extra correctie vereisen.'))+'</p><section aria-label="'+esc(t('Afbeeldingen en volgorde'))+'"><div data-image-queue></div><p role="status" data-image-duplicates></p></section><div class="si-image-tools"><button type="button" data-image-rotate>'+esc(t('90° draaien'))+'</button><button type="button" data-image-perspective>'+esc(t('Vier hoeken aanwijzen'))+'</button><button type="button" data-image-reset>'+esc(t('Uitsnede herstellen'))+'</button></div><div class="si-image-crop-grid"><div data-image-preview></div><section><p data-image-title></p><label><input type="checkbox" data-image-handwriting> '+esc(t('Handschrift of whiteboard: alle herkende velden begeleiden en controleren'))+'</label><fieldset><legend>'+esc(t('Uitsnede in procenten'))+'</legend>'+[['left','Links',0],['top','Boven',0],['right','Rechts',100],['bottom','Onder',100]].map(([key,label,v])=>'<label>'+esc(t(label))+'<input type="number" data-image-crop="'+key+'" min="0" max="100" value="'+v+'"></label>').join('')+'</fieldset><p data-image-hint></p><ul data-image-warnings></ul><p role="status" aria-live="polite" data-image-progress></p><p class="si-error" data-image-error role="alert"></p></section></div></main><footer><button type="button" data-image-close>'+esc(t('Annuleren'))+'</button><button type="button" class="primary" data-image-recognize disabled>'+esc(t('Deze afbeelding herkennen'))+'</button></footer>';
+    dialog.innerHTML='<header class="dialog-header"><h2>'+esc(t('Afbeelding / foto herkennen'))+'</h2><button type="button" data-image-close aria-label="'+esc(t('Sluiten'))+'">×</button></header><main><p>'+esc(t('Herkenning gebeurt op dit apparaat. Je controleert de tekst en de planning vóór het importeren.'))+'</p><p>'+esc(t('Gebruik scherpe beelden met complete kolomkoppen. Handschrift, kleine tekst en reflecties kunnen extra correctie vereisen.'))+'</p><section aria-label="'+esc(t('Afbeeldingen en volgorde'))+'"><div data-image-queue></div><p role="status" data-image-duplicates></p></section><div class="si-image-tools"><button type="button" data-image-rotate>'+esc(t('90° draaien'))+'</button><button type="button" data-image-perspective>'+esc(t('Vier hoeken aanwijzen'))+'</button><button type="button" data-image-reset>'+esc(t('Uitsnede herstellen'))+'</button></div><div class="si-image-crop-grid"><div data-image-preview></div><section><p data-image-title></p><label><input type="checkbox" data-image-handwriting> '+esc(t('Handschrift of whiteboard: alle herkende velden begeleiden en controleren'))+'</label><label><input type="checkbox" data-image-full> '+esc(t('Hele afbeelding lezen, inclusief de tijdlijn'))+'</label><fieldset><legend>'+esc(t('Uitsnede in procenten'))+'</legend>'+[['left','Links',0],['top','Boven',0],['right','Rechts',100],['bottom','Onder',100]].map(([key,label,v])=>'<label>'+esc(t(label))+'<input type="number" data-image-crop="'+key+'" min="0" max="100" value="'+v+'"></label>').join('')+'</fieldset><p data-image-hint></p><ul data-image-warnings></ul><p role="status" aria-live="polite" data-image-progress></p><p class="si-error" data-image-error role="alert"></p></section></div></main><footer><button type="button" data-image-close>'+esc(t('Annuleren'))+'</button><button type="button" class="primary" data-image-recognize disabled>'+esc(t('Deze afbeelding herkennen'))+'</button></footer>';
     document.body.append(dialog);dialog.showModal();const output=dialog.querySelector('[data-image-progress]'),failure=dialog.querySelector('[data-image-error]'),recognizeButton=dialog.querySelector('[data-image-recognize]');
     const close=async(cancel=true)=>{if(cancel){token.cancelled=true;if(worker){const current=worker;worker=null;await current.terminate().catch(()=>{});}for(const [id,image]of images)if(!initialIds.has(id)){URL.revokeObjectURL(image.url);image.bitmap?.close?.();images.delete(id);}}dialog.close();dialog.remove();active=null;previous?.isConnected&&previous.focus({preventScroll:true});};
     dialog.querySelectorAll('[data-image-close]').forEach(button=>button.onclick=()=>close());dialog.addEventListener('cancel',event=>{event.preventDefault();void close();});
     function controls(){
       const available=!!item?.bitmap&&!queue[index]?.sheet;
-      for(const node of dialog.querySelectorAll('[data-image-rotate],[data-image-perspective],[data-image-reset],[data-image-handwriting],[data-image-crop]'))node.disabled=busy||!available;
+      for(const node of dialog.querySelectorAll('[data-image-rotate],[data-image-perspective],[data-image-reset],[data-image-handwriting],[data-image-full],[data-image-crop]'))node.disabled=busy||!available;
       recognizeButton.disabled=busy||(!available&&(queue.some(entry=>!entry.sheet)||!queue.some(entry=>entry.sheet)));
       recognizeButton.textContent=t(available?'Deze afbeelding herkennen':'Afbeeldingen overnemen');
     }
@@ -100,6 +122,7 @@
       dialog.querySelector('[data-image-warnings]').innerHTML=item.quality.warnings.map(code=>'<li>'+esc(t(qualityText[code]||code))+'</li>').join('');
       const ctx=canvas.getContext('2d');ctx.strokeStyle='#176be8';ctx.lineWidth=Math.max(2,canvas.width/350);ctx.strokeRect(canvas.width*item.crop.left/100,canvas.height*item.crop.top/100,canvas.width*(item.crop.right-item.crop.left)/100,canvas.height*(item.crop.bottom-item.crop.top)/100);
       dialog.querySelector('[data-image-title]').textContent=(index+1)+' / '+queue.length+' · '+item.fileName;
+      dialog.querySelector('[data-image-full]').checked=!!item.fullImage;
       dialog.querySelector('[data-image-handwriting]').checked=!!item.handwriting;
       dialog.querySelectorAll('[data-image-crop]').forEach(input=>input.value=item.crop[input.dataset.imageCrop]);
       canvas.onclick=event=>{if(busy||!item.markCorners)return;const rect=canvas.getBoundingClientRect();item.corners.push({x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height});const ctx=canvas.getContext('2d');ctx.fillStyle='#176be8';const point=item.corners.at(-1);ctx.beginPath();ctx.arc(point.x*canvas.width,point.y*canvas.height,Math.max(6,canvas.width/150),0,Math.PI*2);ctx.fill();dialog.querySelector('[data-image-hint]').textContent=t('Hoeken gekozen')+': '+item.corners.length+'/4';if(item.corners.length===4)item.markCorners=false;};
@@ -114,6 +137,7 @@
     dialog.querySelector('[data-image-rotate]').onclick=()=>{if(busy||!item)return;item.rotation=(item.rotation+90)%360;item.corners=[];preview();};
     dialog.querySelector('[data-image-reset]').onclick=()=>{if(busy||!item)return;item.crop={left:0,top:0,right:100,bottom:100};item.corners=[];item.markCorners=false;preview();};
     dialog.querySelector('[data-image-perspective]').onclick=()=>{if(busy||!item)return;item.corners=[];item.markCorners=true;dialog.querySelector('[data-image-hint]').textContent=t('Klik linksboven, rechtsboven, rechtsonder en linksonder op het document.');preview();};
+    dialog.querySelector('[data-image-full]').onchange=event=>{if(!busy&&item)item.fullImage=event.target.checked;};
     dialog.querySelector('[data-image-handwriting]').onchange=event=>{if(!busy&&item)item.handwriting=event.target.checked;};
     dialog.querySelectorAll('[data-image-crop]').forEach(input=>input.onchange=()=>{if(!busy&&item){item.crop[input.dataset.imageCrop]=Number(input.value);preview();}});
     async function finish(){const sheets=I().overlaps(queue.filter(entry=>entry.sheet).map(entry=>entry.sheet));if(!sheets.length)return;await onRecognized?.(sheets);await close(false);}

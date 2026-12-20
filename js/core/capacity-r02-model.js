@@ -136,7 +136,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const employees=st.settings?.tables?.employees;
     return Array.isArray(employees)&&employees.length?employees:Object.values(st.resources?.byId||{}).filter(r=>!r.type||r.type==="employee");
   }
-  const rosterDepartment=row=>row.departmentId??row.dept??row.department;
+  // The merged board has a resolved departmentId. In raw settings the user
+  // edits dept, where a deliberate blank clears any older departmentId.
+  const rosterDepartment=employee=>root.CWS_DayPlanningModel
+    ? employee.departmentId??employee.dept??employee.department
+    : employee.dept??employee.departmentId??employee.department;
   function baseAvailable(st,dept,day,canonical=v=>v,rows=roster(st)){
     if(globalNonWorking(st,day))return 0;
     const key=DAY_KEYS[weekday(day)-1];

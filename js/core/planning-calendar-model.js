@@ -37,7 +37,7 @@
   }
   function restrict(state,resource,day,base,nominalHours=base.hours){
     if(!state.settings?.planningCalendars)return base;
-    const department=String(resource.departmentId||resource.dept||resource.department||''),configs=[get(state,'department',department),get(state,'resource',resource.id)],weekday=new Date(day+'T00:00:00Z').getUTCDay()||7;
+    const department=String(resource.departmentId??resource.dept??resource.department??''),configs=[get(state,'department',department),get(state,'resource',resource.id)],weekday=new Date(day+'T00:00:00Z').getUTCDay()||7;
     let work=windows(base.intervals),reserve=windows(base.reservationIntervals||base.intervals),hours=base.hours,closed=base.nonWorking,changed=false,windowKnown=base.known||work.length>0,reserveKnown=base.known||reserve.length>0;
     const blocked=(base.blocked||[]).map(row=>({start:minute(row.start)??0,end:minute(row.end)??1440})),breaks=windows(base.breaks||[]);
     let limited=false;
