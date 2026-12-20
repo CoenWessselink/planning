@@ -1744,7 +1744,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function openBooking(block, point) {
     return withDayBooking(block, assignmentId => invoke("openAssignment", {assignmentId}), point);
   }
-  function showContext(element, x, y, trigger = element, point = null, dayId = "") {
+  function showContext(element, x, y, trigger = element, point = null, dayId = "", fromTouch = false) {
     // A native contextmenu may follow the keyboard event on Windows.
     // The chooser owns the interaction until it is dismissed.
     if (document.querySelector(".dp-day-choice")) return;
@@ -1779,7 +1779,13 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       const positions = { ArrowDown: (at + 1) % buttons.length, ArrowUp: (at + buttons.length - 1) % buttons.length, Home: 0, End: buttons.length - 1 };
       if (Object.hasOwn(positions, event.key)) { event.preventDefault(); buttons[positions[event.key]].focus(); }
     };
+    // WebKit can retarget the original touch's compatibility click to a
+    // newly opened menu item. Require a separate gesture inside this menu.
+    // Keyboard and assistive activation (detail 0) remain available.
+    let waitForPress = fromTouch;
+    if (waitForPress) contextNode.addEventListener("pointerdown", () => { waitForPress = false; }, {capture:true, once:true});
     contextNode.onclick = async event => {
+      if (waitForPress && event.detail) { event.preventDefault(); event.stopPropagation(); return; }
       const action = event.target.closest("[data-context-action]")?.dataset.contextAction; if (!action) return;
       closeContext();
       if(action.startsWith("order-")||action.startsWith("line-"))return orderAction(info,action);
@@ -2980,7 +2986,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         const bounds = drag.touchMenu.getBoundingClientRect();
         if (event.clientX >= bounds.left && event.clientX <= bounds.right &&
             event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
-          showContext(drag.node, event.clientX, event.clientY, drag.touchMenu);
+          showContext(drag.node, event.clientX, event.clientY, drag.touchMenu, null, "", true);
         } else {
           select(getIds(drag.node), event);
         }

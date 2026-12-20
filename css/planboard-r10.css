@@ -387,3 +387,10 @@
 @media screen and (max-width:600px) {
   #cpRoot .dp-pan-labels .dp-timeline[data-time-axis=top] :is(.dp-row-label,.dp-axis-title,.dp-group-row>button) { left:auto; }
 }
+/* Keep the centre of a short booking available for selecting it.
+   The generic 44px mobile button must not fill a 42px timeline lane. */
+@container (max-width:90px) {
+  #cpRoot .dp-block .dp-block-actions [data-action="block-menu"] {
+    height:15px!important; min-height:0!important; padding:0!important; line-height:1!important;
+  }
+}

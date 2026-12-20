@@ -201,6 +201,22 @@ test.describe('H18 dense touch targets',()=>{
             await bar.scrollIntoViewIfNeeded();
             await bar.tap();
             await expect(bar).toHaveClass(/is-selected/);
+            await expect(f.locator('.dp-context-menu, dialog[open]')).toHaveCount(0);
+            if(width===360 && axis==='top' && zoom===100 && i===0){
+              const menu=bar.locator('[data-action=block-menu]');
+              await expect.poll(()=>menu.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(16);
+              await menu.tap();
+              const details=f.locator('.dp-context-menu [data-context-action=details]');
+              await expect(details).toBeVisible();
+              // A compatibility click without a fresh press must not run a command.
+              await details.dispatchEvent('click',{detail:1,bubbles:true,cancelable:true});
+              await expect(details).toBeVisible();
+              await expect(f.locator('dialog[open]')).toHaveCount(0);
+              await details.tap();
+              await expect(f.locator('dialog[open]')).toBeVisible();
+              await page.keyboard.press('Escape');
+              await expect(f.locator('dialog[open]')).toHaveCount(0);
+            }
             await f.locator('[data-action=clear-selection]').click();
           }
         }
