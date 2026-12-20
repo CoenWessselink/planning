@@ -341,7 +341,8 @@ for(const [lang,prefix,width,title] of [
   await expect(zoom).toBeFocused();
   for(const path of ['/demo/','/functies/modules/planbord/','/functies/modules/gantt/'])
     await expect(section.locator('a[href="'+prefix+path+'"]')).toBeVisible();
-  for(const [kind,asset,w,h] of [['board','planbord',1440,1360],['mobile','gantt-mobile',390,844]]){
+  // The board image is the actual timeline region; the mobile image is the full viewport.
+  for(const [kind,asset,w,h] of [['board','planbord',1390,512],['mobile','gantt-mobile',390,844]]){
     const link=section.locator('[data-product-view="'+kind+'"]');
     const src='/assets/website/planning-'+asset+'-'+lang+'.png?v=20261220-r11';
     await expect(link).toHaveAttribute('href',src);
