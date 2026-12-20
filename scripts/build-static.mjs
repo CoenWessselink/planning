@@ -1,6 +1,8 @@
 import { cp, mkdir, rm, stat, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import {splitAppCatalogs} from './split-app-catalogs.mjs';
+import {bundleAppAssets} from './bundle-app-assets.mjs';
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
@@ -76,4 +78,6 @@ await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
   include: ["/api/*", "/assets/website/product-demo.mp4"],
   exclude: []
 }, null, 2) + "\n");
+await splitAppCatalogs(dist);
+await bundleAppAssets(dist);
 console.log(`CWS static build gereed: ${dist}`);

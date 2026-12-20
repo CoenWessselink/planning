@@ -68,6 +68,11 @@
     const capacity=document.querySelector('[data-cap-view]');
     const refresh=()=>{st=api.getState();ctx=M.calculationContext(st);items=M.list(st).filter(inScope).sort((a,b)=>a.date.localeCompare(b.date));};
     refresh();
+    // Open the same resource category selected in the planboard. A selected
+    // machine must not appear as a task/person view until manually corrected.
+    const selectedResource=board?.resourceType==='team'?null:ctx.byId.get(board?.resourceId);
+    const selectedType=selectedResource?.type||board?.resourceType;
+    mode.value=selectedType==='employee'||board?.resourceType==='team'?'employee':selectedType==='machine'?'machine':selectedType&&selectedType!=='task'?'other':board?.lens==='people'?'employee':board?.lens==='resources'?'other':'task';
     const dates=[...new Set(items.map(a=>a.date).filter(M.validDate))];
     const today=localDate();
     let day=board?.date||dates.find(d=>d>=today)||dates.at(-1)||today;

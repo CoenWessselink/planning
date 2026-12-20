@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -74,7 +75,7 @@ test('moving an employee occurrence changes only that employee; moving a machine
   await page.mouse.move(a.x+45,a.y+18);await page.mouse.down();await page.mouse.move(a.x+45,b.y+25,{steps:10});await page.mouse.up();
   await expect.poll(async()=>{const {value}=await state(request,baseURL,company.id);return value.planningAssignments.find(a=>a.id==='N02').employeeIds;}).toEqual(['PIET']);
   let saved=(await state(request,baseURL,company.id)).value.planningAssignments.find(a=>a.id==='N02');expect(saved.resourceBookings).toEqual([{resourceId:'LB1',quantity:1}]);expect(saved.hours).toBe(6);
-  await frame.locator('button[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await frame.locator('[data-action="clear-selection"]').click();
   const block=frame.locator('.dp-resource-row[data-resource-id="LB1"] .dp-block[data-assignment-id="N01"]');
   const machine=frame.locator('.dp-resource-row[data-resource-id="LB2"] .dp-track');
@@ -123,7 +124,7 @@ test('column and group drag changes presentation only; direct employee and means
   await frame.locator('[data-dp="layout"]').selectOption('board');
   await frame.locator('.dp-resource-row[data-resource-id="JAN"] .dp-row-label [data-action="resource-details"]').click();
   const person=frame.getByTestId('dp-employee-dialog');await expect(person).toBeVisible();await expect(person.locator('[name="name"]')).toHaveValue('Jan');await person.getByRole('button',{name:'Sluiten',exact:true}).click();
-  await frame.locator('button[data-lens="resources"]').click();await frame.locator('.dp-resource-row[data-resource-id="BUS"] .dp-row-label [data-action="resource-details"]').click();
+  await selectPlanningLens(frame,"resources");await frame.locator('.dp-resource-row[data-resource-id="BUS"] .dp-row-label [data-action="resource-details"]').click();
   const resource=frame.getByTestId('dp-resource-dialog');await expect(resource).toBeVisible();await expect(resource.locator('[name="type"]')).toHaveValue('vehicle');await resource.getByRole('button',{name:'Beschikbaarheid / onderhoud',exact:true}).click();await expect(frame.getByTestId('dp-availability-dialog')).toBeVisible();
   const after=(await state(request,baseURL,company.id)).value;expect(after.planningAssignments).toEqual(before.planningAssignments);expect(after.ganttV2.byProject).toEqual(before.ganttV2.byProject);
 });
@@ -162,7 +163,7 @@ test('phone lenses show people and means first without changing canonical totals
   await expect(jan.locator('.dp-mobile-card[data-assignment-id="N02"]')).toHaveClass(/is-selected/);
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');await expect(frame.getByTestId('dp-metric-planned')).toHaveText('12');
   await jan.locator('.dp-mobile-resource-head [data-action="resource-details"]').first().click();await expect(frame.getByTestId('dp-employee-dialog').locator('[name="name"]')).toHaveValue('Jan');await frame.getByTestId('dp-employee-dialog').getByRole('button',{name:'Sluiten',exact:true}).click();
-  await frame.locator('button[data-lens="resources"]').click();
+  await selectPlanningLens(frame,"resources");
   await expect(frame.locator('[data-mobile-resource-id="GAS"] .dp-mobile-resource-head')).toContainText('Verbruiksmiddel');
   await expect(frame.locator('[data-mobile-resource-id="LB1"] .dp-mobile-card')).toHaveCount(2);
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');await expect(frame.getByTestId('dp-metric-planned')).toHaveText('12');
@@ -305,7 +306,7 @@ for (const [lens,toId] of [['people','JAN'],['resources','BOOR']]) {
       value.planningAssignments.find(a=>a.id==='N02').employeeIds=[];
       return value;
     });
-    await frame.locator(`button[data-lens="${lens}"]`).click();
+    await selectPlanningLens(frame,lens);
     const from = id => frame.locator(`.dp-resource-row[data-resource-id=""] .dp-block[data-assignment-id="${id}"]`);
     await from('Z01').click({position:{x:18,y:15}});
     await from('Z02').click({position:{x:18,y:15},modifiers:['Control']});

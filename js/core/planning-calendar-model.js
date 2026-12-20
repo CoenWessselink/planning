@@ -56,5 +56,6 @@
   function project(calendars={},scope={}){
     const output={departments:{},resources:{}};for(const [kind,ids]of [['departments',scope.departmentIds||[]],['resources',scope.resourceIds||[]]])for(const id of ids){const value=calendars[kind]?.[id];if(!value)continue;const config=normalize(value);config.rules=config.rules.map(rule=>({...rule,label:'Niet beschikbaar'}));output[kind][id]=config;}return output;
   }
-  root.CWSPlanningCalendarModel=Object.freeze({normalize,get,ruleFor,apply,prepareResource,restrict,validateState,project});
+  root.CWSPlanningCalendarModel=Object.freeze({normalize,get,ruleFor,apply,prepareResource,restrict,validateState,project,
+    supportsWeeklySupply:provider=>provider.prepareResource===prepareResource && provider.restrict===restrict});
 })(typeof window==='undefined'?globalThis:window);

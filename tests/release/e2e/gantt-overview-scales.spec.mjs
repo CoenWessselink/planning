@@ -110,6 +110,9 @@ test.describe('Gantt overview scales',()=>{
   // own normal test budget instead of accumulating all 54 checks in one case.
   for(const [id,plan] of Object.entries(PLANS)){
     test(`${id} plan shows 28 days, 16 weeks and one calendar year through chart/table, resize and splitter changes without modifying planning`,async({page},testInfo)=>{
+      // The long journey includes 18 geometry checks, six drags and screenshots.
+      // Its total budget is separate from individual action and speed limits.
+      if(id==='long')test.setTimeout(120_000);
       // The former combined case reached the long plan at the wide viewport.
       if(id==='long')await page.setViewportSize({width:1920,height:1080});
       const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
@@ -140,6 +143,8 @@ test.describe('Gantt overview scales',()=>{
   }
 
   test('a middle-date anchor survives all three scales, chart/table, resize and splitter changes without modifying planning',async({page},testInfo)=>{
+    // Same long plan and resize matrix, measured from a different anchor.
+    test.setTimeout(120_000);
     await page.setViewportSize({width:1920,height:1080});
     const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
     await frame.locator('#projectSel').selectOption('long');await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(4);

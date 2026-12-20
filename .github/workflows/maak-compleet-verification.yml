@@ -11,6 +11,7 @@ on:
       - codex/herstel-r09-20261219
       - codex/planbord-snelheid-r10-20261219
       - codex/planbord-integratie-r10-20261219
+      - codex/resterend-r11-20261220
     paths-ignore:
       - docs/**
       - "**.md"

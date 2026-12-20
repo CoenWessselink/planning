@@ -90,9 +90,19 @@
   }
   function paste(source){
     if(typeof source!=='string'||source.length>10*1024*1024)throw Error('SOURCE_LIMIT');
-    const sample=source.split(/\r?\n/).slice(0,20).join('\n');
-    const counts=new Map([['\t',0],[';',0],[',',0]]);let inside=false;for(let i=0;i<sample.length;i++){const c=sample[i];if(c==='\"'){if(inside&&sample[i+1]==='\"')i++;else inside=!inside;}else if(!inside&&counts.has(c))counts.set(c,counts.get(c)+1);}
-    const delimiter=[...counts].sort((a,b)=>b[1]-a[1])[0][0];
+    // Choose the repeated row structure, rather than punctuation volume in
+    // notes or decimal values. Quoted newlines belong to the same source row.
+    const separators=['\t',';',','],samples=[],counts=()=>Object.fromEntries(separators.map(value=>[value,0]));
+    let tally=counts(),inside=false,nonblank=false;
+    for(let i=0;i<source.length&&samples.length<40;i++){
+      const c=source[i];
+      if(c==='\"'){nonblank=true;if(inside&&source[i+1]==='\"')i++;else inside=!inside;}
+      else if(!inside&&(c==='\n'||c==='\r')){if(c==='\r'&&source[i+1]==='\n')i++;if(nonblank)samples.push(tally);tally=counts();nonblank=false;}
+      else{if(!inside&&separators.includes(c))tally[c]++;if(c.trim())nonblank=true;}
+    }
+    if(nonblank&&samples.length<40)samples.push(tally);
+    const rank=separators.map(value=>{const values=samples.map(row=>row[value]).filter(Boolean),frequency=new Map();for(const n of values)frequency.set(n,(frequency.get(n)||0)+1);return {value,consistent:Math.max(0,...frequency.values()),present:values.length,total:values.reduce((sum,n)=>sum+n,0)};});
+    const delimiter=rank.sort((a,b)=>b.consistent-a.consistent||b.present-a.present||b.total-a.total)[0].value;
     const rows=[];let values=[],part='',quoted=false;
     for(let i=0;i<source.length;i++){
       const c=source[i];
@@ -163,7 +173,7 @@
     const projectDescription=projectList&&recognition.proposals.some(p=>norm(p.label)==='omschrijving'&&mapping[p.column]==='name');
     const workNumber=recognition.proposals.some(p=>p.reason==='WORK_NUMBER_REVIEW'&&mapping[p.column]==='nr');
     const seen=new Set();let group=null;
-    const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
+    const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)||/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
     const value=(row,id)=>row.values[Object.keys(mapping).find(col=>mapping[col]===id)]??'';
     for(const row of sheet.rows.filter(r=>r.rowNo>recognition.headerRow)){
       if(row.hidden&&!options.includeHidden)continue;
@@ -178,8 +188,8 @@
       const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(sheet.pastedAt?{pastedAt:sheet.pastedAt}:{}),...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
       for(const [column,field]of Object.entries(mapping))if(field.startsWith('custom:')){record.source.customCells||={};record.source.customCells[field.slice(7)]=clone(row.sourceCellRefs?.[column]||{file:record.source.file,sheet:sheet.originalName||sheet.name,row:row.rowNo,column:Number(column)});}
       // A decimal comma without CSV quotes must never silently drop its fraction.
-      if(sheet.delimiter===','&&row.values.slice(recognition.proposals.length).some(nonempty))
-        record.issues.push({code:'CSV_EXTRA_CELLS'});
+      if(row.values.slice(recognition.proposals.length).some(nonempty))
+        record.issues.push({code:sheet.delimiter===','?'CSV_EXTRA_CELLS':'SOURCE_EXTRA_CELLS'});
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
         const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
@@ -696,8 +706,9 @@
       for(const item of items.filter(i=>i.projectId===pid&&i.predecessor!==null&&i.predecessor!==undefined)){
         const task=model.rows.find(t=>t.id===item.id),refs=[];
         for(const raw of String(item.predecessor||'').split(/[;,]+/).map(text).filter(Boolean)){
-          const relation=/^(.*?)(FS|SS|FF|SF)([+-]\d+)?$/i.exec(raw),key=relation?relation[1]:raw;
-          const matches=model.rows.filter(t=>t.id===key||norm(t.name)===norm(key)||t.importSource?.taskId===key);
+          const identify=key=>model.rows.filter(t=>t.id===key||norm(t.name)===norm(key)||t.importSource?.taskId===key);
+          const exact=identify(raw),relation=exact.length?null:/^(.*?)(FS|SS|FF|SF)([+-]\d+)?$/i.exec(raw),key=relation?relation[1]:raw;
+          const matches=exact.length?exact:identify(key);
           if(matches.length!==1||matches[0].id===task.id){errors.push({code:'PREDECESSOR_INVALID',source:item.source});continue;}
           refs.push(matches[0].id+(relation?.[2]?.toUpperCase()||'FS')+(relation?.[3]||''));
         }
@@ -713,11 +724,20 @@
     }
     if(target==='hierarchy')for(const project of Object.values(draft.projects?.byId||{})){const seen=new Set([project.id]);let parent=project.parentProjectId;while(parent){if(seen.has(parent)){errors.push({code:'HIERARCHY_CYCLE'});break;}seen.add(parent);parent=draft.projects?.byId?.[parent]?.parentProjectId;}}
     const operations=[...touched.values()].map(item=>({...item,after:clone(get(draft,item.path))})).filter(item=>stable(item.before)!==stable(item.after));
+    // The calendar is read when deriving dates, daily effort and workdays,
+    // although importing tasks does not write it. A changed calendar makes
+    // that preview stale just as a changed task does.
+    const calendarUsed=rows.some(row=>row.selected!==false&&(
+      row.source?.derived?.basis?.calendar&&Object.keys(row.source.derived.proposal||{}).some(selected)||
+      (row.target||target)==='tasks'&&['start','end','duration','milestone'].some(field=>selected(field)&&nonempty(row.values?.[field]))||
+      options.hoursMeaning==='day'&&selected('hours')&&typeof row.values?.hours==='number'));
+    const checks=calendarUsed?[{path:['settings','calendar'],before:clone(state.settings?.calendar)}]:[];
     const counts={add:0,update:0,skip:0};items.forEach(item=>counts[item.action]++);
-    return {version:1,target,items,operations,errors,counts,vanished,ok:errors.length===0};
+    return {version:1,target,items,operations,checks,errors,counts,vanished,ok:errors.length===0};
   }
   function apply(state,plan,{undo=false}={}){
     if(!plan?.ok||plan.version!==1)throw Error('PLAN_INVALID');
+    if(!undo)for(const check of plan.checks||[])if(stable(get(state,check.path))!==stable(check.before))throw Error('IMPORT_CONFLICT');
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
     const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);
     if(!undo)for(const item of plan.items||[]){

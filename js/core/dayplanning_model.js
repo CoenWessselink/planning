@@ -211,15 +211,35 @@
     return context;
   }
   function indexedBookings(context,items,resource,date){ const index=context?.bookings; if(index?.items!==items)return items;const kind=resource.type==="employee"?"employee":"resource"; return (date===undefined?index.byResource.get(JSON.stringify([kind,resource.id])):index.byDay.get(JSON.stringify([kind,resource.id,date])))||[]; }
+  function calendarProviders() {
+    const capacity = root.CWS_CapacityModel, planning = root.CWSPlanningCalendarModel || root.parent?.CWSPlanningCalendarModel;
+    const refs = [planning,planning?.prepareResource,planning?.restrict,capacity,capacity?.globalNonWorking,capacity?.employeeNonWorking];
+    for (const calendar of [root.CWS?.calendar,capacity?.globalNonWorking?.calendarSource,capacity?.employeeNonWorking?.calendarSource])
+      refs.push(calendar,calendar?.isNonWorkingDate,calendar?.isEmployeeNonWorkingDate);
+    return refs;
+  }
   // Reuse derived values only for exactly the same business snapshot and access
   // context. UI-only date/filter changes do not alter supply or hidden bookings.
   function renderContext(st,scope,cached){
     const fingerprint=JSON.stringify([Object.fromEntries(Object.entries(st).filter(([key])=>key!=="ui")),scope]);
-    if(cached?.fingerprint===fingerprint)return cached;
+    const providers=calendarProviders();
+    if(cached?.fingerprint===fingerprint && providers.every((fn,i)=>cached.providers?.[i]===fn))return cached;
     const catalogue=resources(st),all=list(st);
-    return {fingerprint,resources:catalogue,all,context:calculationContext(st,catalogue,all)};
+    return {fingerprint,providers,resources:catalogue,all,context:calculationContext(st,catalogue,all)};
   }
-  function supplyFor(st, context, resource, date) { const key = JSON.stringify([resource?.id, date]); if (!context.supply.has(key)) { if(context.supply.size>=50000)context.supply.clear(); context.supply.set(key, availability(st, resource, date)); } return context.supply.get(key); }
+  function supplyFor(st, context, resource, date) {
+    const key = JSON.stringify([resource?.id, date]), supply = context.supply;
+    if (!supply.has(key)) {
+      // A large month must not flush all previously calculated conflict days.
+      // Keep the FIFO cursor: repeatedly scanning deleted keys is expensive.
+      if (supply.size >= 50000) {
+        if (context.supplyQueue?.map !== supply) context.supplyQueue = {map:supply, keys:supply.keys()};
+        supply.delete(context.supplyQueue.keys.next().value);
+      }
+      supply.set(key, availability(st, resource, date));
+    }
+    return supply.get(key);
+  }
   function productiveHours(st, item, resourceOrId, context) { const span = interval(item); if (!span) return ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours) !== null && arr(item.employeeIds).length ? round(number(item.hours) / unique(item.employeeIds).length) : 0; const ctx = context || calculationContext(st), resource = typeof resourceOrId === "string" ? ctx.byId.get(resourceOrId) : resourceOrId, supply = supplyFor(st, ctx, resource, item.date); const breaks=intervals(supply.breaks),extra=bookingBreak(item,span);
     if(extra)breaks.push(extra);
     return duration(subtract([span],breaks));
@@ -279,21 +299,86 @@
     if(free===0||(!requested&&(startTime||endTime)))quantity=0;
     return {known:true,free,quantity,slots:free===0?[]:slots.map(s=>({start:timeString(s.start),end:timeString(s.end),quantity:s.quantity}))};
   }
+  // Weekly reuse is valid only for the native calendars and plain recurring
+  // patterns. Keep exact dates for all overrides. Leave, maintenance, period
+  // rules and extensions always use the full daily calculation.
+  const weeklyProvider = provider => typeof provider.supportsWeeklySupply === "function" && provider.supportsWeeklySupply(provider) === true;
+  function weeklyExceptions(st,r) {
+    const capacity = root.CWS_CapacityModel, planning = root.CWSPlanningCalendarModel || root.parent?.CWSPlanningCalendarModel;
+    if (planning && !weeklyProvider(planning)) return null;
+    if (capacity) {
+      if (!weeklyProvider(capacity)) return null;
+      const calendar = capacity.globalNonWorking.calendarSource;
+      if (calendar && !weeklyProvider(calendar)) return null;
+    }
+    const settings = st.settings || {}, config = settings.planningCalendars, dept = r.departmentId || r.dept || r.department || "";
+    if (arr(r.maintenance).length || arr(r.absences).length || config?.resources?.[r.id]?.rules?.length || config?.departments?.[dept]?.rules?.length) return null;
+    const exceptions = new Set();
+    for (const map of [settings.calendar?.overrides,settings.nonWorking?.overrides,settings.employeeWork?.[r.id]?.overrides,r.overrides,r.calendar?.overrides,r.calendar?.byDate])
+      if (map) for (const day of Object.keys(map)) exceptions.add(day);
+    for (const row of arr(settings.tables?.calendar)) exceptions.add(str(row?.date));
+    for (const row of arr(st.resourceAvailability)) if (str(row.resourceId) === str(r.id)) {
+      if (row.available === false || row.status === "absent") return null;
+      exceptions.add(row.date);
+    }
+    return exceptions;
+  }
+  // Only the supply belongs to a range. Planned hours (including filtered
+  // selections) always come from the supplied bookings. Keep the unrounded
+  // sum for free hours and keep day conflicts in their own daily cache.
+  function rangeSupply(st,ctx,resource,start,end,skipWeekend,units) {
+    if (start === end) {
+      if (skipWeekend && [0,6].includes(new Date(start+"T12:00:00Z").getUTCDay())) return 0;
+      const hours = supplyFor(st,ctx,resource,start).hours;
+      return hours === null ? null : hours * units;
+    }
+    const ranges = ctx.supplyRanges ||= new WeakMap(), key = JSON.stringify([start,end,skipWeekend]);
+    const totals = ranges.get(resource) || new Map();
+    if (totals.has(key)) return totals.get(key);
+    // Share date lists across resource rows even on 31-column heatmaps.
+    const lists = ctx.supplyDays ||= new Map();
+    if (!lists.has(key)) {
+      const days = [];
+      for (let time = Date.parse(start), last = Date.parse(end); time <= last; time += 86400000) {
+        const date = new Date(time), weekday = date.getUTCDay();
+        if (!skipWeekend || (weekday !== 0 && weekday !== 6)) days.push({date:iso(date),weekday});
+      }
+      if (lists.size >= 32) lists.delete(lists.keys().next().value);
+      lists.set(key,days);
+    }
+    const days = lists.get(key);
+    const exceptions = days.length >= 14 && obj(resource) ? weeklyExceptions(st,resource) : null, week = [];
+    let total = 0, known = true;
+    // Preserve addition order, including pool multiplication and fractions.
+    // Representative values must never populate another day's detail cache.
+    for (const day of days) {
+      const ordinary = exceptions && !exceptions.has(day.date);
+      let hours = ordinary ? week[day.weekday] : undefined;
+      if (hours === undefined) {
+        hours = supplyFor(st,ctx,resource,day.date).hours;
+        if (ordinary) week[day.weekday] = hours;
+      }
+      if (hours === null) known = false;
+      else total += hours * units;
+    }
+    if (obj(resource)) {
+      if (totals.size >= 6) totals.delete(totals.keys().next().value);
+      totals.set(key,known ? total : null);
+      ranges.set(resource,totals);
+    }
+    return known ? total : null;
+  }
   // Count each person's own work, and each booked unit of a pool. Other
   // projects remain occupied even when a search has hidden their cards.
-  function resourceLoad(st, resource, items, start, end, {skipWeekend=false, context} = {}) {
+  function resourceLoad(st, resource, items, start, end, {skipWeekend=false, context, includeAvailability=true} = {}) {
     if (!resource || !validDate(start) || !validDate(end) || end < start || (Date.parse(end)-Date.parse(start))/86400000 >= 3660) return null;
     const person = resource.type === "employee", pooled = resource.planningMode === "pool";
     if (["consumable","requirement"].includes(resource.planningMode)) return null;
     const units = pooled ? number(resource.quantity) : 1, ctx = context || calculationContext(st);
     const include = day => !skipWeekend || ![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
-    let available = 0, planned = 0, known = units !== null, plannedKnown = true;
-    for (let day = start; day && day <= end; day = addDays(day,1)) {
-      if (!include(day)) continue;
-      const supply = supplyFor(st,ctx,resource,day);
-      if (supply.hours === null) known = false;
-      else available += supply.hours * units;
-    }
+    const available = includeAvailability && units !== null ? rangeSupply(st,ctx,resource,start,end,skipWeekend,units) : null;
+    const known = available !== null;
+    let planned = 0, plannedKnown = true;
     for (const item of indexedBookings(ctx,items,resource)) {
       if (!item.date || item.date < start || item.date > end || item.status === "geannuleerd" || !include(item.date)) continue;
       if (person) {
@@ -306,10 +391,7 @@
     return { available:known ? round(available) : null, planned:plannedKnown?round(planned):null, ...(!plannedKnown?{knownPlanned:round(planned),plannedKnown:false}:{}), free:known&&plannedKnown ? round(available - planned) : null, pooled };
   }
   function metrics(st, selected = list(st), date = "", options = {}) {
-    const items = arr(selected).filter(row => !date || row.date === date), res = options.context?.resources || resources(st), departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
-    let days = date ? [date] : unique(items.map(row => row.date)).filter(validDate);
-    if (!date && validDate(options.start) && validDate(options.end) && options.end >= options.start && (Date.parse(options.end) - Date.parse(options.start)) / 86400000 < 3660) { days = []; for (let day = options.start; day <= options.end; day = addDays(day, 1)) days.push(day); }
-    if(options.skipWeekend)days=days.filter(day=>![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay()));
+    const items = arr(selected).filter(row => !date || row.date === date), res = options.context?.resources || resources(st);
     const ctx = options.context || calculationContext(st, res), assigned = new Map(items.map(row => [row, assignedHours(st, row, ctx)]));
     const demandItems = items.filter(row => row.demandMode !== "reservation"), knownItems = demandItems.filter(row => number(row.hours) !== null), unknownHoursCount = demandItems.length - knownItems.length, knownRequiredHours = round(knownItems.reduce((sum, row) => sum + Math.max(0, Number(row.hours)), 0)), requiredHours = unknownHoursCount ? null : knownRequiredHours, planned = round(items.reduce((sum, row) => sum + assigned.get(row), 0));
     const unknownAssignedCount = items.filter(row=>!effortKnown(st,row,ctx)).length;
@@ -320,13 +402,21 @@
     let roster = 0, rosterKnown = true, rosterTimesKnown = true, machineHours = 0, resourceHours = 0, unknownResourceCount = 0, unknownMachineCount = 0; const byResource = Object.create(null);
     // Availability belongs to the exact immutable render context, people and
     // days. Work selections are deliberately recalculated above and below.
-    const rosterKey=JSON.stringify([people.map(resource=>resource.id),days]);
-    const rosterAggregates=ctx.rosterAggregates||(ctx.rosterAggregates=new Map()), cachedRoster=rosterAggregates.get(rosterKey);
-    if(cachedRoster){roster=cachedRoster.roster;rosterKnown=cachedRoster.rosterKnown;rosterTimesKnown=cachedRoster.rosterTimesKnown;}
-    else{
-      for (const day of days) for (const resource of people) { const supply = supplyFor(st, ctx, resource, day); if (supply.hours === null) rosterKnown = false; else roster += supply.hours; if (!supply.known) rosterTimesKnown = false; }
-      if(rosterAggregates.size>=32)rosterAggregates.delete(rosterAggregates.keys().next().value);
-      rosterAggregates.set(rosterKey,{roster,rosterKnown,rosterTimesKnown});
+    if (options.roster === false) {
+      rosterKnown = rosterTimesKnown = false;
+    } else {
+      const departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
+      let days = date ? [date] : unique(items.map(row => row.date)).filter(validDate);
+      if (!date && validDate(options.start) && validDate(options.end) && options.end >= options.start && (Date.parse(options.end) - Date.parse(options.start)) / 86400000 < 3660) { days = []; for (let day = options.start; day <= options.end; day = addDays(day, 1)) days.push(day); }
+      if(options.skipWeekend)days=days.filter(day=>![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay()));
+      const rosterKey=JSON.stringify([people.map(resource=>resource.id),days]);
+      const rosterAggregates=ctx.rosterAggregates||(ctx.rosterAggregates=new Map()), cachedRoster=rosterAggregates.get(rosterKey);
+      if(cachedRoster){roster=cachedRoster.roster;rosterKnown=cachedRoster.rosterKnown;rosterTimesKnown=cachedRoster.rosterTimesKnown;}
+      else{
+        for (const day of days) for (const resource of people) { const supply = supplyFor(st, ctx, resource, day); if (supply.hours === null) rosterKnown = false; else roster += supply.hours; if (!supply.known) rosterTimesKnown = false; }
+        if(rosterAggregates.size>=32)rosterAggregates.delete(rosterAggregates.keys().next().value);
+        rosterAggregates.set(rosterKey,{roster,rosterKnown,rosterTimesKnown});
+      }
     }
     for (const item of items) for (const booking of (Array.isArray(item.resourceBookings) ? item.resourceBookings : normalize(item).resourceBookings)) { const resource = ctx.byId.get(booking.resourceId), span = interval(item); if (!resource || ["consumable", "requirement"].includes(resource.planningMode)) continue; if(!span){unknownResourceCount++;if(resource.type === "machine")unknownMachineCount++;continue;} const hours = duration([span]); resourceHours += hours; if (resource.type === "machine") machineHours += hours; byResource[resource.id] ||= { hours: 0, quantityHours: 0 }; byResource[resource.id].hours = round(byResource[resource.id].hours + hours); byResource[resource.id].quantityHours = round(byResource[resource.id].quantityHours + hours * booking.quantity); }
     return { requiredHours, knownRequiredHours, requiredKnownCount: knownItems.length, unknownHoursCount, assignedHours: unknownAssignedCount ? null : planned, knownAssignedHours: planned, unknownAssignedCount, unassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(unassigned), overassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(overassigned), unmappedAssignedHours: round(unmappedAssignedHours), rosterHours: rosterKnown ? round(roster) : null, knownRosterHours: round(roster), rosterKnown, rosterTimesKnown, freeRosterHours: rosterKnown && !unknownAssignedCount ? round(roster - planned) : null, machineHours: unknownMachineCount ? null : round(machineHours), knownMachineHours: round(machineHours), resourceHours: unknownResourceCount ? null : round(resourceHours), knownResourceHours: round(resourceHours), unknownResourceCount, actualHours: round(items.reduce((sum, row) => sum + (number(row.actualHours) || 0), 0)), remainingHours: round(items.reduce((sum, row) => sum + (number(row.remainingHours) || 0), 0)), actualKnownCount: items.filter(row => number(row.actualHours) !== null).length, remainingKnownCount: items.filter(row => number(row.remainingHours) !== null).length, byResource, count: new Set(items.map(item=>item.nightShift?.id||item)).size };

@@ -293,5 +293,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const projectTotals={available:budgetTotal(),needed:requiredTotal(),remaining:round(budgetTotal()-requiredTotal())};
     return{columns:cols,start,end,departmentTotals,projectTotals,budgetTotal,requiredTotal,budgets,wholeFacts,days:rangeDays(start,end),departments:deps,allDepartments:ds.list,projects:projectRows,facts,demand,demandTotal,supply,totalSupply,totalDemand,availableTotal:sum(totalSupply),plannedTotal:demandTotal(),remainingTotal:round(sum(totalSupply)-demandTotal()),sum,canonical:ds.canonical,displayDepartment:ds.display,isActiveDepartment:ds.isActive,unassignedHours:requiredTotal(null,UNASSIGNED),unlinkedHours:round(facts.filter(r=>r.unlinked).reduce((s,r)=>s+r.hours,0)),status:options.status||"Alle",dept:selected};
   }
-  root.CWS_CapacityModel={build,periods,departments,sourceRows,parseHours,projectBudgetRows,budgetSourceSignature,budgetEditSources,applyBudgetEdits,planningBounds,demandEditSources,demandSourceSignature,applyDemandEdits,globalNonWorking,nonWorkingPeriod,departmentColor,weekGroups,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,validDate,addDays,rangeDays,round,UNASSIGNED};
+  // A frame may borrow either method. Track the actual delegated calendar
+  // even when a caller replaces the other method or the store after startup.
+  for(const fn of [globalNonWorking,employeeNonWorking])Object.defineProperty(fn,"calendarSource",{get:()=>root.CWS?.calendar});
+  const supportsWeeklySupply=provider=>provider.globalNonWorking===globalNonWorking && provider.employeeNonWorking===employeeNonWorking;
+  root.CWS_CapacityModel={supportsWeeklySupply,build,periods,departments,sourceRows,parseHours,projectBudgetRows,budgetSourceSignature,budgetEditSources,applyBudgetEdits,planningBounds,demandEditSources,demandSourceSignature,applyDemandEdits,globalNonWorking,nonWorkingPeriod,departmentColor,weekGroups,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,validDate,addDays,rangeDays,round,UNASSIGNED};
 })(typeof window!=="undefined"?window:globalThis);

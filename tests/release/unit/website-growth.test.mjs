@@ -36,7 +36,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.deepEqual([...html.matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   if(html.includes('cws-wf-full'))fullWorkflows++;else compactWorkflows++;
   for(const path of ['functies/modules/projecten/','functies/projectplanning/','functies/capaciteitsplanning/','functies/modules/planbord/'])assert.ok(html.includes('href="'+prefix+path+'"'));
-  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261220-case-r01'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261220-case-r01'));}
+  if(new URL(url).pathname===prefix){assert.ok(html.includes('planning-gantt-'+lang+'.webp?v=20261220-r11'));assert.ok(html.includes('planning-planbord-'+lang+'.png?v=20261220-r11'));}
  }
  assert.equal(fullWorkflows,24);assert.equal(compactWorkflows,132);
 
@@ -44,7 +44,7 @@ test('growth website publishes 288 searchable pages with localized resources and
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
-  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261220-case-r01','Growth Planning screenshots use the refreshed immutable asset version');
+  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261220-r11','Growth Planning screenshots use the refreshed immutable asset version');
   if(!html.includes('/assets/cws-growth/style.css'))continue;
   assert.match(html,/<header class="site-header">/);
   assert.match(html,/<footer class="site-footer">/);
@@ -88,6 +88,12 @@ test('growth website publishes 288 searchable pages with localized resources and
   assert.ok(homeSections[0].indexOf('data-customer-proof=')<homeSections[0].indexOf('data-home-actions'),'Customer evidence precedes the opening trial action');
   assert.equal((homeSections[0].match(/role="tab"/g)||[]).length,4);
   assert.equal((homeSections[0].match(/role="tabpanel"/g)||[]).length,4);
+  assert.match(homeSections[0],/role="tab" id="hx-tab-board"[^>]*aria-selected="true"/,'The initial view opens the multi-project board');
+  const firstView=homeSections[0].match(/data-hx-panel="board">([\s\S]*?)(?=<details class="hx-mobile-example">)/)?.[1];
+  assert.ok(firstView?.includes('data-home-project-overview'),'Both projects appear directly in the first view');
+  assert.doesNotMatch(firstView,/<details\b[\s\S]*?data-example-schedule/,'The combined planning does not require opening a disclosure');
+  assert.equal((firstView.match(/data-example-project=/g)||[]).length,2);
+  assert.equal((firstView.match(/class="case-track"/g)||[]).length,5);
   assert.ok(homeSections[0].includes('max="32" value="16"'));
   assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
   assert.ok(homeSections[2].includes('data-branch-counts')&&homeSections[2].includes('practice-grid'),'Examples follow the workflow');
@@ -99,7 +105,7 @@ test('growth website publishes 288 searchable pages with localized resources and
   const prices=await get(prefix+'tarieven/index.html');
   for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[5].includes(price));}
   for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
-   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261220-case-r01';
+   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261220-r11';
    assert.equal(homeSections[0].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
    assert.ok(homeSections[0].includes('href="'+href+'"')&&homeSections[0].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }

@@ -245,8 +245,7 @@ const CWS_Shell = (() => {
     const locale=window.CWSLocale;
     if(!locale?.normalize(language))return false;
     if(locale.get()===language)return true;
-    if(!await prepareLanguageChange())return false;
-    locale.set(language,{reload:true});return true;
+    return locale.setAsync(language,{reload:true,beforeChange:prepareLanguageChange});
   }
   function bind() {
     window.CWSAccountPreferences?.mount?.();

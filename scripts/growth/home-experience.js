@@ -20,7 +20,7 @@
    panels.forEach((panel,j)=>{panel.hidden=index!==j;if(index===j)panel.querySelectorAll('img').forEach(image=>image.loading='eager');});
    if(focus)tabs[index].focus();if(measure)send('product_view',{view:tabs[index].dataset.hxTab});
   }
-  gallery.classList.add('is-enhanced');show(0);
+  gallery.classList.add('is-enhanced');show(Math.max(0,tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true')));
   tabs.forEach((tab,j)=>{
    tab.addEventListener('click',()=>show(j,false,true));
    tab.addEventListener('keydown',event=>{

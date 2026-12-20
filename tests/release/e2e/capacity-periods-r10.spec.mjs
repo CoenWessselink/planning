@@ -137,6 +137,8 @@ test('top period capacity and need remain neutral and independent of whole-proje
 });
 
 test('128 projects remain complete and editable at a 26-week day horizon, including the final week and horizontal header alignment',async({page,request,baseURL},testInfo)=>{
+  // End-to-end budget includes 23,296 cells, an edit, redraw and screenshot.
+  test.setTimeout(120_000);
   await seed(request,baseURL,{large:true});const errors=[];page.on('pageerror',error=>errors.push(error.message));const f=await open(page,{anchor:'2026-11-30',dept:'',open:{}});
   const started=Date.now();await f.locator('#periodPreset').selectOption('26');await exactRange(f,'2026-11-30','2027-05-30',182);const renderMs=Date.now()-started;
   await expect(f.locator('#bodyRows tr.project-row')).toHaveCount(128);await expect(f.locator('#bodyRows tr.project-row [data-col]')).toHaveCount(128*182);

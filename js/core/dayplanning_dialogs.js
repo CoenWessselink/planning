@@ -23,9 +23,7 @@
   const decimal=value=>value===''?null:Number(value.replace(',','.'));
   const options=(rows,value)=>rows.map(r=>{const v=Array.isArray(r)?r[0]:r,txt=Array.isArray(r)?r[1]:r;return `<option value="${esc(v)}"${String(v)===String(value)?' selected':''}>${esc(txt)}</option>`;}).join('');
   const select=(name,rows,value='',extra='')=>`<select name="${esc(name)}" ${extra}>${options(rows,value)}</select>`;
-  const canEdit=dept=>window.CWS_InteractivePlanning?.canEditDepartment?.(dept,state())||false;
-  const canManageEmployees=()=>!!C().hasPermission?.('admin_settings');
-  const canManage=()=>['admin','planner'].includes(C().getCurrentUser?.()?.role)&&!!(C().hasPermission?.('edit_planning')||C().hasPermission?.('admin_settings'));
+  const {canEdit,canManageEmployees,canManage,persist,persistItems,saveItems,canRequestStaff,canSimulateMove,copyWork,canShare}=window.CWS_DayPlanningCommands;
   const toast=message=>window.UI?.toast?.(message);
   function dialog(title,body,{testid='dp-dialog',wide=true}={}){
     const previous=document.activeElement,el=document.createElement('dialog');
@@ -43,10 +41,6 @@
     const finish=()=>{drag=null;};header.addEventListener('pointerup',finish);header.addEventListener('pointercancel',finish);
     return{el,close,error,action};
   }
-  async function persist(reason,validateMerged){
-    const saved=validateMerged ? await C().retryRemoteSave(reason,validateMerged) : await C().persistNow?.(reason);
-    if(saved===false||saved?.ok===false||C().hasPendingChanges?.())throw new Error(C().storageStatus?.lastError||t('De wijziging is lokaal bewaard, maar nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));
-  }
   function validateMasterChange(update){
     const candidate=clone(state());update(candidate);
     const fields=['dayPlanningVersion','requiredPeople','resourceBookings','requirements','actualHours','remainingHours','releaseStatus'];
@@ -57,23 +51,6 @@
     const preserveInactiveBookings=items.filter(row=>before.has(String(row.id))&&M().PLAN_FIELDS.every(key=>JSON.stringify(before.get(String(row.id))[key])===JSON.stringify(row[key]))).map(row=>String(row.id));
     const check=M().validate(candidate,items,{replacingIds:items.map(row=>row.id),preserveInactiveBookings});
     if(!check.ok)throw new Error([...new Set(check.errors.map(e=>t(e.message)))].join('\n'));
-  }
-  async function persistItems(items, reason, removeIds, compare) {
-    const verifyMerge=merged=>{
-      const check=M().validate(merged,items,{replacingIds:items.map(item=>item.id),removeIds});
-      if(!check.ok) throw new Error(check.errors.map(error=>error.message).join('\n'));
-    };
-    await persist(reason,compare ? verifyMerge : null);
-    B()?.refresh?.();
-  }
-  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[],compare=false,onStaged}={}){
-    for(const a of items)if(!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
-    const existing=M().list(state());for(const id of removeIds){const a=existing.find(x=>x.id===id);if(!a||!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));}
-    const result=C().mutate(reason,{assignmentIds:items.map(x=>x.id),removeIds},draft=>{const applied=M().applyToDraft(draft,items,{replacingIds:items.map(x=>x.id),removeIds});if(!applied.ok)throw new Error(applied.errors.map(e=>e.message).join('\n'));return draft;});
-    if(result?.ok===false)throw new Error(result.errors?.join('\n')||t('Opslaan is niet gelukt.'));
-    onStaged?.();
-    await persistItems(items,reason,removeIds,compare);
-    return result;
   }
   const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
   function resolveAssignment(value={},suppliedState=null){
@@ -94,12 +71,6 @@
     if(value.workItemId){item.workItemId=value.workItemId;if(!existing){for(const key of ['employeeIds','resourceBookings'])if(Object.hasOwn(value,key))item[key]=clone(value[key]);}}
     if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
     return item;
-  }
-  function canRequestStaff() {
-    const identity=window.parent?.CWSCompany?.get?.(), user=C().getCurrentUser?.();
-    return !!(identity?.companyId && identity.email && !identity.supportSession &&
-      user?.accessScope==='company' && ['admin','planner','afdelingsplanner'].includes(user.role) &&
-      C().storageStatus?.mode==='api' && !C().recovery?.isLocalTestMode?.() && !state().meta?.fictitious);
   }
   function openStaffRequests(selected='') {
     if (!canRequestStaff()) return;
@@ -1259,13 +1230,6 @@
     return d;
   }
 
-  function canSimulateMove() {
-    const identity = window.parent?.CWSCompany?.get?.();
-    const user = C().getCurrentUser?.();
-    return identity?.companyId && identity.email && !identity.supportSession &&
-      user?.accessScope === 'company' && ['admin', 'planner'].includes(user.role) &&
-      C().storageStatus?.mode === 'api' && !C().recovery?.isLocalTestMode?.() && !state().meta?.fictitious;
-  }
   function openMoveScenario(ids) {
     if (!canSimulateMove() || !ids.length) return;
     if (ids.length > 100) {
@@ -1377,23 +1341,6 @@
       }
       form.onsubmit=event=>event.preventDefault();form.onchange=update;update();d.action('Annuleren',()=>d.close());return d;
     }catch(error){toast(error.message);}
-  }
-  function copyWork(item,date,id=uid('repeat')){
-    // A copy is new work. It may refer to a Gantt task but must never
-    // replace the original daily allocation or inherit release evidence.
-    const copy={id,date,source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,
-      status:'gepland',releaseStatus:'concept',actualHours:null,remainingHours:item.hours,locked:false};
-    for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan','notes','shiftError','workItemId','bookingMode','breakOffsetMinutes','breakDurationMinutes','teamIds','teamSnapshots','resourceRequirements'])
-      if(item[field]!=null)copy[field]=clone(item[field]);
-    copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
-    if(item.details){
-      copy.details=clone(item.details);
-      copy.details.checklist=(copy.details.checklist||[]).map(row=>({...row,done:false}));
-      copy.details.dependencyIds=[];
-      if(M().validDate(copy.details.deadline)&&M().validDate(item.date)&&M().validDate(date))copy.details.deadline=M().addDays(copy.details.deadline,Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z'))/86400000));
-    }
-    if(copy.teamSnapshots?.length)copy.carriedFromId=item.id;
-    return M().reservation(state(),copy);
   }
   function openSeries(ids=[],order=false,initialCount=2){
     const lookup=()=>new Map(M().list(state()).map(a=>[String(a.id),a]));
@@ -1839,15 +1786,6 @@
   }
 
   async function request(url,body){const response=await fetch(url,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{Accept:'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||t('De aanvraag is niet gelukt.'));return data;}
-  function canShare(items){
-    const user=C().getCurrentUser?.()||{}, current=state();
-    if(user.accessScope==='projects'||user.supportReadOnly||!['admin','planner','afdelingsplanner'].includes(user.role))return false;
-    const saved=new Set((current.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
-    return items.length>0&&items.every(a=>{
-      const project=current.projects?.byId?.[a.projectId];
-      return saved.has(a.id)&&canEdit(a.departmentId)&&project&&!project.deleted&&!project.deletedAt&&!project.isDeleted;
-    });
-  }
   function openShare(ids=[]){
     const items=[...new Set(typeof ids==='string'?[ids]:ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer opgeslagen werkpakketten.'));
     if(!canShare(items))return toast(t('Je hebt geen rechten om deze werkpakketten te delen.'));

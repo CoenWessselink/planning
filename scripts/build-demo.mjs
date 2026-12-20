@@ -2,6 +2,8 @@ import {copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile} from 'node:
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DEMO_SECTORS} from '../demo/functions/_demo_core.js';
+import {splitAppCatalogs} from './split-app-catalogs.mjs';
+import {bundleAppAssets} from './bundle-app-assets.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 function origin(value) {
@@ -52,6 +54,8 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
     await writeFile(file, html.replace(/<head\b[^>]*>/i, '$&' + inject));
     htmlCount++;
   }
+  await splitAppCatalogs(output);
+  await bundleAppAssets(output);
   await writeFile(path.join(output, '_routes.json'), JSON.stringify({version: 1, include: ['/*'], exclude: []}, null, 2) + '\n');
   await writeFile(path.join(output, '_headers'), '/*\n  Cache-Control: private, no-store\n  X-Robots-Tag: noindex, nofollow, noarchive\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n');
   await writeFile(path.join(output, 'robots.txt'), 'User-agent: *\nDisallow: /\n');

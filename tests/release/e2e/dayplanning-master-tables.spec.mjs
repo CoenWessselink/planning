@@ -1,3 +1,4 @@
+import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import { test, expect } from '@playwright/test';
 import { dayPlanningB0 } from '../helpers/dayplanning-fixture.mjs';
@@ -57,7 +58,7 @@ test('planning master tables create, edit, refresh and retain both kinds of reco
     await expect(manager.locator('tbody tr').filter({hasText:changed})).toHaveCount(1);
     await expect(row).toHaveCount(0);
     await manager.getByRole('button',{name:'Sluiten',exact:true}).click();
-    await frame.locator('[data-lens="'+lens+'"]').click();
+    await selectPlanningLens(frame,lens);
     await expect(frame.locator('.dp-resource-row .dp-row-label').filter({hasText:changed})).toHaveCount(1);
   }
   await page.reload({waitUntil:'domcontentloaded'});

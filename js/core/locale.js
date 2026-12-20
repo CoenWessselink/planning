@@ -158,8 +158,50 @@
     applyMarkers(root);
     syncLanguageControls();
   }
+  // Only built app documents install these paths. Source, portal and public
+  // pages with complete dictionaries keep their synchronous API.
+  let paths=null, latest=0;
+  const loaded=new Set(["nl"]), downloads=new Map();
+  const available=language=>!paths||loaded.has(language);
+  function registerCatalog(language,entries){
+    if(!paths||!Object.hasOwn(paths,language)||loaded.has(language))return;
+    register(Object.fromEntries(Object.entries(entries).map(([source,value])=>[source,{[language]:value}])));
+    loaded.add(language);
+  }
+  function installCatalogs(urls){
+    if(paths||!["en","de"].every(lang=>new RegExp("^/js/core/cws-locale-"+lang+"-[a-f0-9]{20}\\.js$").test(urls[lang])))throw Error("Invalid app language assets");
+    paths=Object.freeze({en:urls.en,de:urls.de});
+    // Legacy inline constants are translated at evaluation time. Keep that
+    // order on initial load. Later requests never write into the document.
+    if(!available(current))document.write('<script src="'+paths[current]+'"><\/script>');
+  }
+  function ready(){
+    if(!available(current))throw Error("Language data unavailable. Reload the page.");
+    return true;
+  }
+  function load(language){
+    if(available(language))return Promise.resolve();
+    if(downloads.has(language))return downloads.get(language);
+    const script=document.createElement("script");
+    script.src=paths[language];
+    const pending=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>finish(false),15000);
+      function finish(ok){
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        script.remove();
+        if(ok&&available(language))resolve();else reject(Error("Language data unavailable"));
+      }
+      script.onload=()=>finish(true);
+      script.onerror=()=>finish(false);
+      document.head.append(script);
+    }).finally(()=>downloads.delete(language));
+    downloads.set(language,pending);
+    return pending;
+  }
   function set(value, options={}) {
-    const language=normalize(value);if(!language)return false;
+    const language=normalize(value);if(!language||!available(language))return false;
+    latest++;
     const previous=current;current=language;preferenceChosen=true;remember(language);
     if(options.updateUrl!==false){try{history.replaceState(history.state,"",url(location.href,language));}catch(_){}}
     apply(document);
@@ -167,21 +209,43 @@
     if(options.reload)location.reload();
     return true;
   }
+  async function setAsync(value,options={},request=++latest) {
+    const language=normalize(value);if(!language)return false;
+    const allowed=async()=>!options.beforeChange||await options.beforeChange(language)!==false;
+    if(!await allowed()||request!==latest)return false;
+    if(!available(language)){
+      try{await load(language);}catch(_){return false;}
+      // An editor may have opened while the new language was downloading.
+      if(request!==latest||!await allowed())return false;
+    }
+    return request===latest&&set(language,options);
+  }
   function usePreference(value) {
-    const language=normalize(value);if(preferenceChosen||!language)return current;
+    const language=normalize(value);if(preferenceChosen||!language||!available(language))return current;
+    latest++;
     current=language;preferenceChosen=true;remember(language);apply(document);return current;
+  }
+  async function usePreferenceAsync(value){
+    const language=normalize(value);if(preferenceChosen||!language)return current;
+    const request=++latest;
+    try{await load(language);}catch(error){
+      if(request===latest)throw error;
+      return current;
+    }
+    return request===latest?usePreference(language):current;
   }
   const changeControllers=new Set();
   let pendingChange=null,changingLanguage=false;
   function requestChange(value,controller) {
     const language=normalize(value);
     if(!language||!controller?.select.isConnected)return Promise.resolve(false);
+    const request=++latest;
     if(language===current&&!changingLanguage){controller.select.value=current;return Promise.resolve(true);}
     return new Promise(resolve=>{
       // Serialise saves/guards and coalesce a newer request before applying a
       // locale. Neither a blocked tab nor an old request may partly translate.
       if(pendingChange)pendingChange.resolve(false);
-      pendingChange={language,controller,resolve};
+      pendingChange={language,controller,resolve,request};
       void applyRequestedChanges();
     });
   }
@@ -201,9 +265,11 @@
         let accepted=false;
         try {
           const options=request.controller.options;
-          const allowed=!options.beforeChange||await options.beforeChange(request.language)!==false;
-          if(allowed&&!pendingChange&&request.controller.select.isConnected)
-            accepted=set(request.language,{reload:options.reload===true});
+          accepted=await setAsync(request.language,{
+            reload:options.reload===true,
+            beforeChange:async language=>request.controller.select.isConnected&&
+              (!options.beforeChange||await options.beforeChange(language)!==false)&&request.controller.select.isConnected
+          },request.request);
         } catch (_) { /* A failed save/guard keeps the existing UI and input. */ }
         request.resolve(accepted);
       }
@@ -222,7 +288,7 @@
     select.addEventListener("change",()=>{void requestChange(select.value,controller);});
     label.append(caption,select);container.append(label);changeControllers.add(controller);return select;
   }
-  window.CWSLocale=Object.freeze({get,set,t,text,html,url,locale,normalize,register,apply,usePreference,mountSelector,bindText,supported,names,hasPreference:()=>preferenceChosen,
+  window.CWSLocale=Object.freeze({get,set,setAsync,ready,installCatalogs,registerCatalog,t,text,html,url,locale,normalize,register,apply,usePreference,usePreferenceAsync,mountSelector,bindText,supported,names,hasPreference:()=>preferenceChosen,
     formatNumber:(value,options)=>new Intl.NumberFormat(locale(),options).format(value),
     formatDate:(value,options)=>new Intl.DateTimeFormat(locale(),options).format(value instanceof Date?value:new Date(value)),
     missing:()=>current==="nl"?[]:Array.from(missing).filter(source=>catalog.get(templateKey(source).key)?.[current]===undefined).sort()});
@@ -237,7 +303,7 @@
     const controller=[...changeControllers].reverse().find(entry=>entry.select.isConnected);
     if(controller)void requestChange(language,controller);
   });
-  const ready=()=>{
+  const observe=()=>{
     apply(document);
     // Observe only explicitly authored markers, never arbitrary rendered text.
     if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{
@@ -256,5 +322,5 @@
       syncLanguageControls();
     }).observe(document.body,{childList:true,subtree:true});
   };
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe,{once:true});else observe();
 })();

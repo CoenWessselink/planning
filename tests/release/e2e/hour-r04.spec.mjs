@@ -128,3 +128,84 @@ test('R04 edit an untimed Gantt source exactly once',async ({page,context,reques
   expect(rows[0]).toMatchObject({startTime:'08:00',endTime:'12:00',hours:12,requiredPeople:3});
   await expect(f.locator('dialog .name').filter({hasText:'Maatcontrole'})).toHaveCount(1);
 });
+
+
+test('H09 hours opens the selected machine or equipment category without manual correction',async({page,context,request,baseURL})=>{
+  const {frame:f,company}=await open({page,context,request,baseURL});
+  const before=(await state(request,baseURL,company.id)).value.planningAssignments;
+  await f.locator('[data-lens="people"]').click();
+  await f.locator('[data-action=filters]').click();
+  for(const [type,mode,label] of [['machine','machine','Lasbank 1'],['pool','other','Hijsklemmen']]){
+    // The catalog fixture uses a quantity pool whose concrete type can vary.
+    if(type==='pool'){
+      await f.locator('[data-dp=resourceType]').selectOption('');
+      const equipment=await f.locator('[data-dp=resourceId] option').evaluateAll(options=>options.find(option=>option.textContent.includes('Hijsklemmen'))?.value);
+      expect(equipment).toBeTruthy();
+      await f.locator('[data-dp=resourceId]').selectOption(equipment);
+    }else await f.locator('[data-dp=resourceType]').selectOption(type);
+    await openPlanboardMore(f);
+    await f.locator('[data-hour-r04]:visible').first().click();
+    const dialog=f.locator('dialog[open]');
+    await expect(dialog.locator('header select').last()).toHaveValue(mode);
+    await expect(dialog.locator('.grid')).toContainText(label);
+    await dialog.locator('header button').last().click();
+  }
+  expect((await state(request,baseURL,company.id)).value.planningAssignments).toEqual(before);
+});
+
+for(const [id,type,mode,name] of [['LB1','machine','machine','Lasbank 1'],['KLEMMEN','tool','other','Hijsklemmen']])test('saved equipment perspective remains Inzetplanning for '+type,async({page,context,request,baseURL})=>{
+  const {frame:f,company}=await open({page,context,request,baseURL},value=>{
+    value.ui.dayPlanningBoard={...value.ui.dayPlanningBoard,lens:'resources',groups:['resources'],resourceType:type,resourceId:id};
+    return value;
+  });
+  const before=(await state(request,baseURL,company.id)).value.planningAssignments;
+  await expect(f.locator('.dp-lenses [data-lens]')).toHaveCount(2);
+  await expect(f.locator('.dp-lenses [data-lens=people]')).toHaveAttribute('aria-pressed','true');
+  await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-view','resources');
+  await expect(f.locator('.dp-resource-row[data-resource-id="'+id+'"]')).toBeVisible();
+  await openPlanboardMore(f);
+  await f.locator('[data-hour-r04]:visible').first().click();
+  const dialog=f.locator('dialog[open]');
+  await expect(dialog.locator('header select').last()).toHaveValue(mode);
+  await expect(dialog.locator('.grid')).toContainText(name);
+  await dialog.locator('header button').last().click();
+  expect((await state(request,baseURL,company.id)).value.planningAssignments).toEqual(before);
+});
+
+test.describe('H18 dense touch targets',()=>{
+  test.use({viewport:{width:360,height:800},hasTouch:true,isMobile:true});
+  test('short consecutive bookings remain individually selectable after zoom and rotation',async({page,context,request,baseURL})=>{
+    const {frame:f,company}=await open({page,context,request,baseURL},value=>{
+      value.ganttV2.byProject={};value.gantt.sourcesByDay={};value.gantt.hoursByDay={};
+      value.planningAssignments=Array.from({length:4},(_,i)=>({id:'SHORT-'+i,projectId:'P-26041',departmentId:'PR',date:DAYPLANNING_DATE,title:'Korte controle '+i,startTime:'08:'+String(i*5).padStart(2,'0'),endTime:'08:'+String((i+1)*5).padStart(2,'0'),hours:1/12,requiredPeople:1,employeeIds:['JAN'],resourceBookings:[],requirements:[],source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,status:'gepland',releaseStatus:'concept'}));
+      value.ui.dayPlanningBoard={...value.ui.dayPlanningBoard,lens:'people',groups:['people'],resourceId:'JAN',mobilePresentation:'planning'};
+      return value;
+    });
+    const before=(await state(request,baseURL,company.id)).value.planningAssignments;
+    const bars=f.locator('.dp-resource-row[data-resource-id=JAN] .dp-block');
+    await expect(bars).toHaveCount(4);
+    for(const [width,height]of [[360,800],[800,360]]){
+      await page.setViewportSize({width,height});
+      for(const axis of ['top','left']){
+        if(await f.getByTestId('dayplanning-board').getAttribute('data-time-axis')!==axis)await f.locator('.dp-r10 [data-action=swap-axis]').click();
+        for(const zoom of [100,25]){
+          await f.locator('[data-action=content-normal]').click();
+          for(let step=100;step>zoom;step-=25)await f.locator('[data-action=content-zoom-out]').click();
+          const overlaps=await bars.evaluateAll(nodes=>{
+            const boxes=nodes.map(node=>node.getBoundingClientRect());
+            return boxes.some((a,i)=>boxes.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5));
+          });
+          expect(overlaps).toBe(false);
+          for(let i=0;i<4;i++){
+            const bar=f.locator('.dp-resource-row[data-resource-id=JAN] .dp-block[data-assignment-id="SHORT-'+i+'"]');
+            await bar.scrollIntoViewIfNeeded();
+            await bar.tap();
+            await expect(bar).toHaveClass(/is-selected/);
+            await f.locator('[data-action=clear-selection]').click();
+          }
+        }
+      }
+    }
+    expect((await state(request,baseURL,company.id)).value.planningAssignments).toEqual(before);
+  });
+});

@@ -1,6 +1,7 @@
 var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
     (async()=>{
       try{
+        await window.CWSLocale?.ready();
         await window.CWSCompany?.initialize();
         CWS_Shell.bind();
         window.CWSCompany?.mount();
@@ -21,7 +22,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         const languageBefore=window.CWSLocale?.get();
         const settings=CWS.getState().settings||{},storedLocale=settings.datasets?.locale;
         const legacyLocale=storedLocale?.byId?.[storedLocale?.order?.[0]]||storedLocale||{};
-        window.CWSLocale?.usePreference(settings.preferences?.language||legacyLocale.language);
+        await window.CWSLocale?.usePreferenceAsync(settings.preferences?.language||legacyLocale.language);
         if(languageBefore!==window.CWSLocale?.get()){
           // Source constants are evaluated at boot. Reload once after resolving
           // a legacy company preference so shell and iframe agree from the start.
