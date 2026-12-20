@@ -1,4 +1,5 @@
 import {test as base,expect} from '@playwright/test';
+import {exampleProject,EXAMPLE_ASSET_VERSION} from '../../../website/example-project.mjs';
 
 // Product demos use explicit fictitious datasets. Billing fixtures test UI
 // contracts only and do not contact Mollie or prove a provider transaction.
@@ -53,66 +54,81 @@ test('R06 hero follows pointer motion after its introduction and respects reduce
   await expect(hero).toHaveCSS('transform','none');
 });
 
-for(const width of [1440,768,390])test('R06 product showcase '+width+'px has usable task selection, scales and zoom with focus return',async({page},info)=>{
+for(const width of [1440,768,390])test('R06 actual Gantt capture '+width+'px keeps the shared case, enlargement and focus return',async({page},info)=>{
+  const example=exampleProject('nl');
   await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/functies/projectplanning/');
-  const preview=page.locator('.page-hero [data-gantt-preview]');
-  await expect(preview.locator('.gantt-line:not(.empty)')).toHaveCount(9);
-  await expect(preview.locator('.gantt-line.empty')).toHaveCount(1);
-  await expect(preview.locator('.gantt-top .gantt-weeks span')).toHaveText(['Week 47','Week 48','Week 49','Week 50','Week 51','Week 52','Week 53']);
-  await preview.getByRole('button',{name:'Engineering, 40 uur',exact:true}).click();
-  await expect(preview.locator('[data-gantt-feedback]')).toContainText('Engineering');
-  await preview.getByRole('button',{name:'Dag',exact:true}).click();
-  await expect(preview).toHaveAttribute('data-scale','day');
-  await preview.getByRole('button',{name:'Maand',exact:true}).click();
-  await expect(preview).toHaveAttribute('data-scale','month');
-  const expand=preview.getByRole('button',{name:'Vergroot de planning',exact:true});
-  await expand.click();
-  const dialog=page.getByRole('dialog',{name:'De planning van dichtbij',exact:true});
+  // The hand-drawn nine-row starter preview was replaced by the real capture
+  // of the same hall case used by Projects, Capacity and the planning board.
+  const preview=page.locator('.page-hero [data-example-view="gantt"]');
+  await expect(preview).toHaveCount(1);
+  await expect(page.locator('[data-gantt-preview]')).toHaveCount(0);
+  const capture='/assets/website/planning-gantt-nl.png'+EXAMPLE_ASSET_VERSION;
+  const expand=preview.locator('a[data-example-image]'),image=expand.locator('img');
+  await expect(expand).toHaveAttribute('href',capture);
+  await expect(image).toHaveAttribute('alt','Gantt · '+example.name);
+  await expect(preview.locator('figcaption')).toContainText('Echte productweergave met fictieve gegevens.');
+  await expect(preview.locator('figcaption')).toContainText(example.dateLabel);
+  await expect(preview.locator('figcaption')).toContainText('Hal Noord uit dezelfde case: drie taken, 12 mensuren. Hal Zuid heeft twee taken en 4 mensuren.');
+  await expect.poll(()=>image.evaluate(i=>[i.complete,i.naturalWidth,i.naturalHeight])).toEqual([true,1680,800]);
+  await noOverflow(page);
+  await expand.focus();await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new URL(capture,page.url()).href);
+  await expect.poll(()=>page.locator('img').evaluate(i=>[i.naturalWidth,i.naturalHeight])).toEqual([1680,800]);
+  await page.goBack();
+  await expect(preview).toBeVisible();
+  // The shared five-task schedule still provides the in-page dialog, whose
+  // close control and Escape must remain usable with focus returning correctly.
+  const schedule=page.locator('[data-example-schedule]'),zoom=schedule.locator('.case-zoom'),dialog=schedule.locator('dialog');
+  await expect(zoom.locator('[data-example-project]')).toHaveCount(2);
+  await expect(zoom.locator('.case-track i')).toHaveCount(5);
+  await zoom.focus();await page.keyboard.press('Enter');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('[data-gantt-feedback]')).toContainText('Engineering');
-  await dialog.getByRole('button',{name:'Dag',exact:true}).click();
-  await expect(dialog.getByRole('slider',{name:'Zoom van de voorbeeldplanning',exact:true})).toHaveValue('30');
-  await dialog.getByRole('slider',{name:'Zoom van de voorbeeldplanning',exact:true}).press('End');
-  await expect(dialog.locator('.gantt-preview-canvas')).toHaveCSS('--zoom-day','36px');
-  await expect(dialog.getByRole('button',{name:'Engineering, 40 uur',exact:true})).toBeInViewport();
+  await expect(dialog.locator('.case-grid')).toHaveText(await zoom.locator('.case-grid').innerText(),{useInnerText:true});
+  await expect(dialog.locator('form button')).toBeInViewport({ratio:.95});
   const bounds=await dialog.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
   await page.screenshot({path:info.outputPath('planning-zoom-'+width+'.png')});
-  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(expand).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(zoom).toBeFocused();
   await noOverflow(page);
   await page.goto('/website/');await noOverflow(page);
   await expect(page.locator('.hero-board')).toHaveCSS('opacity','1');
-  await expect.poll(()=>page.locator('.hero-art').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
-  expect(await page.locator('.hero-art').evaluate(image=>image.currentSrc)).toMatch(/planning-site(?:-240|-800)?\.webp$/);
+  await expect.poll(()=>page.locator('.hero-art').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+  expect(await page.locator('.hero-art').evaluate(i=>i.currentSrc)).toMatch(/planning-site(?:-240|-800)?\.webp$/);
   await page.screenshot({path:info.outputPath('home-'+width+'.png')});
   if(width===1440)await page.locator('.product-showcase').screenshot({path:info.outputPath('showcase-1440.png')});
 });
 
-test('R06 capacity scales retain the same example hours and provide a readable mobile detail',async({page},info)=>{
+test('R06 capacity keeps the shared case demand and assignments distinct on desktop, tablet and mobile',async({page},info)=>{
+  const example=exampleProject('nl');
   await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:1000});
   await page.goto('/functies/capaciteitsplanning/');
-  const matrix=page.locator('[data-capacity-matrix]'),production=matrix.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Productie',exact:true})});
-  await expect(production).toContainText('224 / 200 uur');await expect(production).toContainText('184 / 200 uur');
-  await matrix.getByRole('button',{name:'Dag',exact:true}).click();
-  await expect(production.locator('.matrix-hours')).toHaveText(Array(5).fill('44,8 / 40 uur'));
-  await matrix.getByRole('button',{name:'Maand',exact:true}).click();
-  await expect(production.locator('.matrix-hours')).toHaveText(['648 / 760 uur','0 / 0 uur']);
-  await expect(production.locator('.matrix-percent')).toHaveText(['85%','—']);
-  await page.setViewportSize({width:390,height:844});
-  await expect(matrix.locator('.matrix-mobile-summary')).toBeVisible();
-  await expect(matrix.locator('.matrix-scroll')).toBeHidden();
-  await expect(matrix.locator('.matrix-mobile-card')).toHaveCount(4);
-  await expect(matrix.locator('.matrix-mobile-card h4')).toHaveText(['Voorbereiding','Productie','Montage','Transport']);
-  const card=matrix.locator('.matrix-mobile-card[data-department="Productie"]');
-  await expect(card.locator('.matrix-card-hours')).toHaveText('648 / 760 uur');await expect(card.locator('strong')).toHaveText('85%');
-  await matrix.getByRole('combobox',{name:'Periode van de capaciteitskaarten'}).selectOption('1');
-  await expect(card.locator('.matrix-card-hours')).toHaveText('0 / 0 uur');await expect(card.locator('.matrix-card-signal')).toHaveText('Geen werk of capaciteit in deze periode');
-  await matrix.getByRole('button',{name:'Week',exact:true}).click();
-  await expect(card.locator('.matrix-card-hours')).toHaveText('224 / 200 uur');await expect(card.locator('strong')).toHaveText('112%');
-  await matrix.getByRole('combobox',{name:'Periode van de capaciteitskaarten'}).selectOption('1');
-  await expect(card.locator('.matrix-card-hours')).toHaveText('184 / 200 uur');await expect(card.locator('strong')).toHaveText('92%');
-  await matrix.getByRole('combobox',{name:'Periode van de capaciteitskaarten'}).selectOption('0');
-  await noOverflow(page);await matrix.screenshot({path:info.outputPath('capacity-mobile.png')});
+  const matrices=page.locator('[data-example-capacity="'+example.id+'"]');
+  await expect(matrices).toHaveCount(2);
+  await expect(page.locator('[data-capacity-matrix]')).toHaveCount(0);
+  const expectedCells=['12 h','9 h','4 h','4 h','16 h','13 h'];
+  for(const width of [1440,768,390]){
+    await page.setViewportSize({width,height:844});
+    for(const matrix of await matrices.all()){
+      await expect(matrix.getByRole('heading',{name:example.name,exact:true})).toBeVisible();
+      await expect(matrix).toContainText(example.dateLabel);
+      await expect(matrix.locator('thead th')).toHaveText(['Project','Benodigd','Toegewezen']);
+      await expect(matrix.locator('tbody th')).toHaveText(['Hal Noord','Hal Zuid','Totaal']);
+      await expect(matrix.locator('tbody td')).toHaveText(expectedCells);
+      await expect(matrix).toContainText('Beschikbaar: 32 h · Benodigd: 16 h · Verschil: 16 h · Nog toe te wijzen: 3 h');
+      await expect(matrix).toContainText('Dit dagtotaal vervangt geen controle per medewerker, vaardigheid en tijdvak.');
+      await matrix.locator('tbody td').last().scrollIntoViewIfNeeded();
+      await expect(matrix.locator('tbody td').last()).toBeInViewport({ratio:.95});
+      await noOverflow(page);
+    }
+  }
+  const schedule=page.locator('[data-example-schedule]'),zoom=schedule.locator('.case-zoom'),dialog=schedule.locator('dialog');
+  await zoom.focus();await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[data-example-project]')).toHaveCount(2);
+  await expect(dialog.locator('.case-track i')).toHaveCount(5);
+  await expect(dialog.locator('form button')).toBeInViewport({ratio:.95});
+  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(zoom).toBeFocused();
+  await noOverflow(page);await matrices.last().screenshot({path:info.outputPath('capacity-mobile.png')});
 });
 
 for(const [slug,title] of [['project-plannen','Een project plannen'],['capaciteit','Capaciteit beoordelen'],['bedrijf-inrichten','Een bedrijf inrichten']])test('R06 guided tour '+slug+' traverses all four steps without production writes',async({page})=>{
