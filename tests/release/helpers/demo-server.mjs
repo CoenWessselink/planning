@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {D1Sqlite,applyMigrations} from './d1-sqlite.mjs';
 import {buildDemo} from '../../../scripts/build-demo.mjs';
+import * as authMethods from '../../../functions/api/auth-methods.js';
 import * as demoRequest from '../../../functions/api/demo/request.js';
 import * as websiteMiddleware from '../../../functions/_middleware.js';
 import * as gatewayMiddleware from '../../../demo/functions/_middleware.js';
@@ -126,6 +127,10 @@ export async function startDemoGatewayHarness(){
         const request=await webRequest(nodeRequest,origin),url=new URL(request.url);
         const context={request,env:surface==='website'?{...environment,DB:mainDb}:{...environment,DEMO_DB:demoDb},params:{},data:{},waitUntil};
         const next=async()=>{
+          if(surface==='website'&&url.pathname==='/api/auth-methods'){
+            return endpoint(authMethods,{...context,env:{...context.env,CWS_LOCAL_AUTH_BYPASS:'true',CWS_SIGN_IN_CODE_ENABLED:true,
+              CWS_ACCESS_LOGIN_METHODS:[{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}]}});
+          }
           if(surface==='website'&&url.pathname==='/api/demo/request')return endpoint(demoRequest,context);
           if(surface==='demo'){
             const module=new Map([['/api/demo/exchange',exchange],['/api/demo/session',session],['/api/demo/sector',sector]]).get(url.pathname);

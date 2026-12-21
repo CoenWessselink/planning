@@ -147,6 +147,10 @@
     "en": "Continue with the demo",
     "de": "Mit der Demo fortfahren"
   },
+  "14 dagen gratis proberen": {
+    "en": "Try free for 14 days",
+    "de": "14 Tage kostenlos testen"
+  },
   "Eigen bedrijf starten": {
     "en": "Start your own company workspace",
     "de": "Eigene Unternehmensumgebung starten"

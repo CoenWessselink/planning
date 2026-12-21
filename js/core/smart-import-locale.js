@@ -679,6 +679,22 @@
     "en": "Confirm import",
     "de": "Import bestätigen"
   },
+  "Import alleen in deze browser opgeslagen.": {
+    "en": "Import saved only in this browser.",
+    "de": "Import nur in diesem Browser gespeichert."
+  },
+  "Import teruggedraaid. De wijziging is alleen in deze browser opgeslagen.": {
+    "en": "Import undone. The change was saved only in this browser.",
+    "de": "Import rückgängig gemacht. Die Änderung wurde nur in diesem Browser gespeichert."
+  },
+  "Opslaan in deze browser is niet gelukt. Kies Opnieuw opslaan.": {
+    "en": "Could not save in this browser. Choose Save again.",
+    "de": "Speichern in diesem Browser fehlgeschlagen. Wählen Sie Erneut speichern."
+  },
+  "Opslaan in deze browser is mislukt. Kies nogmaals ‘Deze import terugdraaien’.": {
+    "en": "Could not save in this browser. Choose “Undo this import” again.",
+    "de": "Speichern in diesem Browser fehlgeschlagen. Wählen Sie erneut „Diesen Import rückgängig machen“."
+  },
   "Import centraal opgeslagen.": {
     "en": "Import saved centrally.",
     "de": "Import zentral gespeichert."

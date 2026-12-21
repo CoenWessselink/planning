@@ -6,17 +6,21 @@ import {assertDemoOrigin, demoDatabase, demoErrorResponse, demoJson, demoSession
 async function reportActivation(env, grant, started) {
   const {issuer} = demoOrigins(env);
   const body = JSON.stringify(await demoActivationReceipt(env, grant, started));
+  // Workers on the pinned compatibility date reject redirect: 'error' before
+  // sending the request. Handle all 3xx replies here, never forward a receipt.
+  let failure='transport';
   for (let attempt=0; attempt<2; attempt++) {
     try {
       const result = await fetch(issuer+'/api/demo/request', {
-        method:'POST', redirect:'error', signal:AbortSignal.timeout(6000),
+        method:'POST', redirect:'manual', signal:AbortSignal.timeout(6000),
         headers:{'Content-Type':'application/json','X-CWS-Demo-Activation':'1'}, body
       });
       if (result.status===204) return;
+      failure='status-'+result.status;
       if (result.status<500) break;
-    } catch { /* Retry only the same receipt. */ }
+    } catch { failure='transport'; }
   }
-  console.warn('Demo activation receipt unavailable.');
+  console.warn('Demo activation receipt unavailable.',failure);
 }
 
 export async function onRequestPost(context) {

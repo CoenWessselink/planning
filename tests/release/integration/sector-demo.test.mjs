@@ -364,7 +364,7 @@ test('P01 P02 committed gateway activation links the exact session dates and sen
   const {request,grant,session}=await activate();
   assert.equal(calls.length,2);
   assert.equal(calls[0].url,site+'/api/demo/request');
-  assert.equal(calls[0].options.redirect,'error');
+  assert.equal(calls[0].options.redirect,'manual');
   const body=calls[0].options.body;
   assert.equal(body,calls[1].options.body);
   assert.deepEqual(Object.keys(JSON.parse(body)).sort(),['id','jti','proof','started']);
@@ -383,8 +383,10 @@ test('P01 P02 committed gateway activation links the exact session dates and sen
   assert.equal((await call(body,{Origin:site})).status,403);
   for(const invalid of [{id:crypto.randomUUID()},{proof:grant},{started:1},{email:'other@example.test'}])
     assert.equal((await call(JSON.stringify({...JSON.parse(body),...invalid}))).status,403);
-  await Promise.all([call(body),call(body)]);
+  const replays=await Promise.all([call(body),call(body)]);
+  assert.deepEqual(replays.map(r=>r.status),[204,204]);
   await activate({historic:true});
+  assert.equal((await call(calls.at(-1).options.body)).status,409);
   const repeated=await activate();
   assert.equal(leads.sqlite.prepare('SELECT mail_status FROM cws_demo_activations WHERE enquiry_id=?').get(repeated.request.id).mail_status,'suppressed');
   assert.equal(notifications.length,1);

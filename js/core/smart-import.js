@@ -12,6 +12,7 @@
   const targets={hierarchy:'Projecten met onderliggende onderdelen',projects:'Projecten',tasks:'Projecttaken',resources:'Medewerkers en middelen',calendar:'Beschikbaarheid / kalenders',mixed:'Onderdelen combineren',auto:'Laat CWS voorstellen',board:'Vrij planbord'};
   let dialog,session,lastApplied,previewReader;
   const api=()=>window.CWS;
+  const browserOnly=()=>api()?.recovery?.isLocalTestMode?.()===true;
   const $=selector=>dialog.querySelector(selector);
   const canEdit=target=>{
     const user=api()?.getCurrentUser?.()||api()?.getState?.()?.user||{};
@@ -330,11 +331,25 @@
       }
       if(session.target!=='board'){
         const saved=await api().persistNow('smart-import-confirmed');
-        if(saved===false||api().hasPendingChanges?.())throw Error(t('De import is lokaal bewaard, maar nog niet centraal bevestigd. Kies Opnieuw opslaan.'));
+        if(saved===false||api().hasPendingChanges?.())throw Error(browserOnly()
+          ?t('Opslaan in deze browser is niet gelukt. Kies Opnieuw opslaan.')
+          :t('De import is lokaal bewaard, maar nog niet centraal bevestigd. Kies Opnieuw opslaan.'));
       }
       session.pending=false;session.done=true;
-      dialog.querySelector('main').innerHTML='<div class="si-summary">'+esc(t('Import centraal opgeslagen.'))+'</div><p>'+esc(session.fileName)+'</p><p>'+session.plan.counts.add+' '+esc(t('toegevoegd'))+' · '+session.plan.counts.update+' '+esc(t('bijgewerkt'))+'</p><button type="button" data-si-undo>'+esc(t('Deze import terugdraaien'))+'</button><button type="button" data-si-open>'+esc(t('Gegevens openen'))+'</button>';
-      $('[data-si-undo]').onclick=async()=>{try{await undo();$('[data-si-undo]').disabled=true;error(t('Import teruggedraaid en centraal opgeslagen.'));}catch(e){error(message(e));}};
+      const confirmation=browserOnly()?t('Import alleen in deze browser opgeslagen.'):t('Import centraal opgeslagen.');
+      dialog.querySelector('main').innerHTML='<div class="si-summary" role="status">'+esc(confirmation)+'</div><p>'+esc(session.fileName)+'</p><p data-si-counts>'+session.plan.counts.add+' '+esc(t('toegevoegd'))+' · '+session.plan.counts.update+' '+esc(t('bijgewerkt'))+'</p><button type="button" data-si-undo>'+esc(t('Deze import terugdraaien'))+'</button><button type="button" data-si-open>'+esc(t('Gegevens openen'))+'</button>';
+      $('[data-si-undo]').onclick=async()=>{
+        try{
+          await undo();
+          $('[data-si-undo]').disabled=true;
+          if(browserOnly()){
+            error();
+            $('.si-summary').textContent=t('Import teruggedraaid. De wijziging is alleen in deze browser opgeslagen.');
+            $('[data-si-counts]').hidden=true;
+            $('[data-si-open]').hidden=true;
+          }else error(t('Import teruggedraaid en centraal opgeslagen.'));
+        }catch(e){error(message(e));}
+      };
       $('[data-si-open]').onclick=()=>{
         const target=session.target,item=session.plan.items.find(row=>row.projectId&&row.id&&row.action!=='skip')||session.plan.items.find(row=>row.projectId&&row.id);
         // Opening an import must select its actual project, including a completed
@@ -348,7 +363,18 @@
   async function undo(){
     if(!lastApplied)throw Error('PLAN_INVALID');
     if(lastApplied.board){const board=lastApplied.board,response=await window.CWSCompany.fetch('/api/planboards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',boardId:board.boardId,version:board.version,requestId:crypto.randomUUID(),name:board.name,document:{view:'list',columns:[],rows:[],merges:[]}})});if(!response.ok)throw Error('IMPORT_CONFLICT');}
-    else{const result=api().mutate('smart_import_undone',{target:lastApplied.plan.target},draft=>M.apply(draft,lastApplied.plan,{undo:true}));if(result?.ok===false)throw Error(result.errors?.[0]||'IMPORT_CONFLICT');if(!await api().persistNow('smart-import-undo')||api().hasPendingChanges?.())throw Error(t('Herstel is nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));}
+    else{
+      if(!lastApplied.localUndoPending){
+        const result=api().mutate('smart_import_undone',{target:lastApplied.plan.target},draft=>M.apply(draft,lastApplied.plan,{undo:true}));
+        if(result?.ok===false)throw Error(result.errors?.[0]||'IMPORT_CONFLICT');
+        // Retry only the browser save if the inverse operation has already succeeded.
+        lastApplied.localUndoPending=browserOnly();
+      }
+      if(!await api().persistNow('smart-import-undo')||api().hasPendingChanges?.())throw Error(browserOnly()
+        ?t('Opslaan in deze browser is mislukt. Kies nogmaals ‘Deze import terugdraaien’.')
+        :t('Herstel is nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));
+      lastApplied.localUndoPending=false;
+    }
   }
   document.getElementById("workspaceImport")?.addEventListener("click",open);
   window.CWSSmartImport={open,undo};

@@ -30,11 +30,37 @@
   const trialParams=new URLSearchParams(location.search);
   const trialBranch=/^\/voor-wie\/([a-z0-9-]+)\/$/.exec(documentPath)?.[1];
   const trialDestination=(()=>{try{return new URL(trialParams.get('next')||'/app/',appOrigin);}catch{return null;}})();
-  const trialSectorValue=trialParams.get('sector')||trialBranch||trialDestination?.searchParams.get('sector');
-  const validTrialSector=value=>window.CWSTrialStart?.validSector(value)||(Array.isArray(config.demoSectors)?config.demoSectors:[]).find(choice=>choice.id===value)?.id||null;
+  const demoChoices = Array.isArray(config.demoSectors) ? config.demoSectors : [];
+  const demoChoice = id => demoChoices.find(choice => typeof choice?.id === 'string' && choice.id === id);
+  const requestedDemoLanguage = ["nl", "en", "de"].includes(trialParams.get("lang")) ? trialParams.get("lang") : "";
+  const originalSector = /^\/demo\/(?:aanvragen\/)?$/.test(documentPath) && window.CWSTrialStart?.validSector(trialParams.get('trialSector'));
+  const trialSectorValue=(originalSector && !demoChoice(originalSector) && (!trialParams.has('sector') || demoChoice(trialParams.get('sector'))) ? originalSector : null)
+    ||trialParams.get('sector')||trialBranch||trialDestination?.searchParams.get('sector');
+  const validTrialSector=value=>window.CWSTrialStart?.validSector(value)||demoChoice(value)?.id||null;
   let savedTrialSector=null;try{const saved=JSON.parse(sessionStorage.getItem('cws.trial-sector.v1')||'null');if(saved?.version===1)savedTrialSector=validTrialSector(saved.sector);}catch{}
   let trialSector=validTrialSector(trialSectorValue)||(!trialSectorValue?savedTrialSector:null);
   const trialLinkDefaults=new WeakMap();
+  const demoLinkDefaults=new WeakMap();
+  // Keep the industry of the trial separate from a chosen demo example.
+  function updateDemoLinks(example) {
+    const industry = trialSector && !demoChoice(trialSector) ? trialSector : null;
+    const week = $('#werkweek');
+    if (week) week.dataset.trialSector = trialSector || '';
+    for (const link of $$('a[href*="/demo/"]:not([data-hx-demo]):not([hreflang])')) {
+      const target = new URL(link.href, location.href);
+      const path = target.pathname.replace(/^\/(de|en)(?=\/)/, '');
+      if (![location.origin,publicOrigin].includes(target.origin) || !['/demo/', '/demo/aanvragen/'].includes(path)) continue;
+      if (requestedDemoLanguage && path === '/demo/aanvragen/') target.searchParams.set('lang',requestedDemoLanguage);
+      if (!demoLinkDefaults.has(link)) demoLinkDefaults.set(link, target.searchParams.get('sector'));
+      const fixed = demoLinkDefaults.get(link);
+      const hint = fixed || (path === '/demo/aanvragen/' ? example : null) || trialSector;
+      if (hint) target.searchParams.set('sector',hint);
+      else target.searchParams.delete('sector');
+      if (industry && demoChoice(hint)) target.searchParams.set('trialSector',industry);
+      else target.searchParams.delete('trialSector');
+      if (target.href !== link.href) link.href = target.href;
+    }
+  }
   if(validTrialSector(trialSectorValue))try{sessionStorage.setItem('cws.trial-sector.v1',JSON.stringify({version:1,sector:trialSector}));}catch{}
   function updateTrialLinks(){
     $$('a[href]').forEach(link=>{
@@ -56,6 +82,11 @@
     const selected=validTrialSector(event.detail?.sector);if(!selected&&event.detail?.sector!==null)return;
     trialSector=selected;try{if(selected)sessionStorage.setItem('cws.trial-sector.v1',JSON.stringify({version:1,sector:selected}));else sessionStorage.removeItem('cws.trial-sector.v1');}catch{}
     updateTrialLinks();
+    updateDemoLinks();
+  });
+  document.addEventListener('cws:demo-choice', event => {
+    const example = demoChoice(event.detail?.sector);
+    if (example) updateDemoLinks(example.id);
   });
   function publicOrderLink(planId) {
     const origin = location.origin === appOrigin && publicOrigin ? publicOrigin : location.origin;
@@ -989,25 +1020,17 @@
   }
   // Only public catalogue hints may cross the website/demo boundary. The
   // signed grant still comes exclusively from the validated server response.
-  const demoChoices = Array.isArray(config.demoSectors) ? config.demoSectors : [];
   const demoQuery = new URLSearchParams(location.search);
   const branchPath = /^\/voor-wie\/([a-z0-9-]+)\/$/.exec(location.pathname.replace(/^\/(?:de|en)(?=\/)/,""))?.[1];
-  const requestedDemo = demoChoices.find(choice => typeof choice?.id === "string" && choice.id === (demoQuery.get("sector") || branchPath));
-  const requestedDemoLanguage = ["nl", "en", "de"].includes(demoQuery.get("lang")) ? demoQuery.get("lang") : "";
+  const requestedDemo = demoChoice(demoQuery.get("sector") || branchPath);
+  const unlistedSector = trialSector && !demoChoice(trialSector) ? trialSector : null;
+  updateDemoLinks(requestedDemo?.id);
   function withDemoSelection(value) {
     const target = new URL(CWSUI.url(value));
     if (requestedDemo) target.searchParams.set("sector", requestedDemo.id);
     if (requestedDemoLanguage) target.searchParams.set("lang", requestedDemoLanguage);
+    if (unlistedSector) target.searchParams.set("trialSector", unlistedSector);
     return target.href;
-  }
-  if (requestedDemo || requestedDemoLanguage) {
-    $$('a[href]').forEach(link => {
-      const target = new URL(link.href, location.href);
-      if (target.pathname !== "/demo/aanvragen/" || ![location.origin, publicOrigin].includes(target.origin)) return;
-      if (requestedDemo && !target.searchParams.has("sector")) target.searchParams.set("sector", requestedDemo.id);
-      if (requestedDemoLanguage) target.searchParams.set("lang", requestedDemoLanguage);
-      link.href = target.href;
-    });
   }
   const demoRequest = $("#demo-request-form");
   if (demoRequest && demoQuery.get('resume')==='1' && configuredDemoOrigin()) {
@@ -1021,6 +1044,18 @@
     const continuation = $("[data-demo-continue]", demoRequest);
     const status = $(".form-status", demoRequest);
     const controls = $$("input,textarea,button", demoRequest);
+    if (unlistedSector && !requestedDemo) {
+      const note = document.createElement('p');
+      note.className = 'notice demo-selection-notice';
+      note.dataset.trialIndustry = unlistedSector;
+      const name = window.CWSTrialStart.sectorLabel(unlistedSector);
+      note.textContent = ({
+        nl: 'Voor ' + name + ' is er geen aparte demo. Na de aanvraag kies je een van de elf voorbeelden. Je gratis proefperiode blijft ingesteld op ' + name + '.',
+        de: 'Für ' + name + ' gibt es keine eigene Demo. Nach der Anfrage wählen Sie eines von elf Beispielen. Für den kostenlosen Test bleibt Ihre Branche gespeichert.',
+        en: 'There is no dedicated demo for ' + name + '. After requesting access, choose one of eleven examples. Your free trial keeps your original industry.'
+      })[L.get()];
+      demoRequest.before(note);
+    }
     if (requestedDemo) {
       const selected = document.createElement("p");
       selected.className = "notice demo-selection-notice";

@@ -17,7 +17,23 @@
   const sectors=fixtureSource?.sectors||{};
   const query=new URLSearchParams(location.search);
   const requestedSector=Object.hasOwn(sectors,query.get("sector"))?query.get("sector"):null;
-  const demoUrl=(pathname,values={})=>{const url=new URL(pathname,location.origin);for(const [key,value] of Object.entries(values))if(value)url.searchParams.set(key,value);return D.url(url.pathname+url.search);};
+  // A visitor may explore a different example from their chosen trial industry.
+  const original=query.get("trialSector");
+  const trialSector=Array.isArray(config.trialSectors)&&config.trialSectors.includes(original)?original:null;
+  const demoUrl=(pathname,values={})=>{
+    const url=new URL(pathname,location.origin);
+    for(const [key,value] of Object.entries({...values,trialSector}))if(value)url.searchParams.set(key,value);
+    return D.url(url.pathname+url.search);
+  };
+  if(trialSector)requestUrl.searchParams.set("trialSector",trialSector);
+  function trialUrl(){
+    const lang=L.get(),industry=trialSector||sector();
+    const target=new URL((lang==="nl"?"":"/"+lang)+"/inloggen/",website);
+    const params=new URLSearchParams({trial:"1",guided:"1",lang});
+    if(industry)params.set("sector",industry);
+    target.searchParams.set("next","/beheer/?"+params);
+    return target.href;
+  }
   if(requestedSector)requestUrl.searchParams.set("sector",requestedSector);
   const sector=()=>session?.selectedSector;
   const prefix=()=>`cws.public-demo.v1:${encodeURIComponent(session?.id||"")}:${sector()||""}:`;
@@ -53,7 +69,7 @@
   }
   function unavailable(){
     const message=_t("In een eigen bedrijfsomgeving beheer je gebruikers, documenten, abonnementen en facturen. De demo bewaart alleen de voorbeeldplanning in deze browser en verstuurt geen uitnodigingen of betalingen.");
-    if(window.UI?.openModal){const body=document.createElement("p");body.textContent=message;window.UI.openModal({title:_t("Bedrijfsbeheer in je eigen omgeving"),contentEl:body,actions:[{label:_t("Verder met de demo"),onClick:({close})=>close()},{label:_t("Eigen bedrijf starten"),onClick:()=>location.assign(D.url(signup.href))}]});}
+    if(window.UI?.openModal){const body=document.createElement("p");body.textContent=message;window.UI.openModal({title:_t("Bedrijfsbeheer in je eigen omgeving"),contentEl:body,actions:[{label:_t("Verder met de demo"),onClick:({close})=>close()},{label:_t("14 dagen gratis proberen"),onClick:()=>location.assign(trialUrl())},{label:_t("Eigen bedrijf starten"),onClick:()=>location.assign(D.url(signup.href))}]});}
     else window.alert(message);
   }
   function expire(message="Je demotoegang is verlopen. Vraag een nieuwe demo aan om verder te gaan."){
@@ -154,7 +170,9 @@
     const title=document.createElement("div"),strong=document.createElement("strong"),copy=document.createElement("span"),actions=document.createElement("div");
     title.className="demo-bar-title";strong.textContent=`DEMO · ${_t(sectors[sector()].name)}`;copy.className="demo-bar-copy";copy.textContent=_t("Fictieve gegevens · alleen in deze browser");title.append(strong,copy);actions.className="demo-bar-actions";
     for(const [text,fn] of [["Andere demo kiezen",choose],["Opnieuw beginnen",reset],["Rondleiding",()=>showTour()]]){const button=document.createElement("button");button.type="button";button.className="demo-secondary";button.textContent=_t(text);button.onclick=fn;actions.append(button);}
-    const start=document.createElement("a");start.className="demo-primary";start.textContent=_t("Eigen bedrijf starten");start.href=D.url(signup.href);start.setAttribute("data-demo-exit","");actions.append(start);bar.append(title,actions);document.body.prepend(bar);
+    const trial=document.createElement("a");trial.className="demo-primary";trial.textContent=_t("14 dagen gratis proberen");
+    trial.href=trialUrl();trial.setAttribute("data-demo-trial","");actions.append(trial);
+    const start=document.createElement("a");start.className="demo-secondary";start.textContent=_t("Eigen bedrijf starten");start.href=D.url(signup.href);start.setAttribute("data-demo-exit","");actions.append(start);bar.append(title,actions);document.body.prepend(bar);
     window.CWS.subscribe(refresh);document.getElementById("appFrame")?.addEventListener("load",refresh);refresh();
     document.addEventListener("visibilitychange",async()=>{
       if(document.hidden||expired)return;

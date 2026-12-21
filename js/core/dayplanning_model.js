@@ -119,7 +119,17 @@
       // Imported teams stay on the original dated Gantt demand. Manual
       // bookings still override it by source identity in list().
       const teams = source.teamSnapshots ? source : task;
-      return { employeeIds, resourceBookings, ...(teams.teamSnapshots?.length ?
+      // Fictitious examples already assign each allocated Gantt day to one
+      // employee, without a clock interval. Use the daily share of the work,
+      // never the task total. Keep customer demand and saved overrides intact.
+      const row = task.id ? task : source;
+      const example = (st.meta?.fictitious === true && st.meta.demoFixtureVersion && st.meta.demoSector) ||
+        (st.meta?.starterDemo?.fictitious === true && row.isDemo === true && hint?.isDemo === true);
+      const daily = example && row.type === "task" && !row.milestone && hint?.active && hint.type === "employee" &&
+        !explicitPeople && !resourceBookings.length && !teams.teamSnapshots?.length &&
+        !source.startTime && !source.endTime && !task.startTime && !task.endTime &&
+        (source.requiredPeople ?? task.requiredPeople ?? 1) === 1 && Number.isFinite(source.hours) && source.hours >= 0;
+      return { employeeIds, resourceBookings, ...(daily ? {bookingMode:"daily-hours"} : {}), ...(teams.teamSnapshots?.length ?
         {teamIds: teams.teamIds, teamSnapshots: teams.teamSnapshots} : {}) };
     }
     for (const [date, byDept] of Object.entries(st.gantt?.sourcesByDay || {})) for (const [dept, sources] of Object.entries(byDept || {})) arr(sources).forEach((source, i) => {

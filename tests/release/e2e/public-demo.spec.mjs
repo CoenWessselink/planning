@@ -291,3 +291,63 @@ test('Nieuw project in Gantt blijft na herladen in de eigen demo beschikbaar',as
     expect(await page.evaluate(()=>CWS.getState().projects.byId['PROEF-42'].name)).toBe('Aanbouw');
   }finally{await context.close();}
 });
+
+for(const [lang,saved,undone] of [
+  ['nl','Import alleen in deze browser opgeslagen.','Import teruggedraaid. De wijziging is alleen in deze browser opgeslagen.'],
+  ['en','Import saved only in this browser.','Import undone. The change was saved only in this browser.'],
+  ['de','Import nur in diesem Browser gespeichert.','Import rückgängig gemacht. Die Änderung wurde nur in diesem Browser gespeichert.']
+])test('demo import and undo report browser-only storage in '+lang,async({browser})=>{
+  const id='import-'+lang,{context,page}=await visitor(browser,id);
+  try{
+    await choose(page,'staalbouwer',lang);await module(page,'projecten');
+    await page.locator('#workspaceImport').click();
+    const dialog=page.locator('.cws-smart-import'),next=dialog.locator('[data-si-next]');
+    const count=()=>page.evaluate(()=>Object.values(CWS.getState().projects.byId).filter(p=>p.nr==='TEST-384').length);
+    await dialog.locator('[data-si-paste]').fill('Projectnummer\tProjectnaam\tUren\nTEST-384\tProefhal\t40');
+    await dialog.locator('[data-si-use-paste]').click();
+    for(let i=0;i<5;i++)await next.click();
+    await expect(dialog.locator('.si-summary')).toHaveText(saved);
+    expect(await count()).toBe(1);
+    await dialog.locator('[data-si-undo]').click();
+    await expect(dialog.locator('.si-summary')).toHaveText(undone);
+    await expect(dialog).not.toContainText(/centraal|centrally|zentral/i);
+    await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    expect(await count()).toBe(0);
+    expect(apiHits.filter(hit=>hit.id===id&&hit.method!=='GET'&&hit.path!=='/api/demo/sector')).toEqual([]);
+  }finally{await context.close();}
+});
+
+test('browser-only import and undo can retry a failed confirmation without replaying the edit',async({browser})=>{
+  const {context,page}=await visitor(browser,'import-retry');
+  try{
+    await choose(page,'staalbouwer','nl');await module(page,'projecten');
+    await page.locator('#workspaceImport').click();
+    const dialog=page.locator('.cws-smart-import'),next=dialog.locator('[data-si-next]'),undo=dialog.locator('[data-si-undo]');
+    await dialog.locator('[data-si-paste]').fill('Projectnummer\tProjectnaam\nTEST-385\tControlehal');
+    await dialog.locator('[data-si-use-paste]').click();
+    for(let i=0;i<4;i++)await next.click();
+    // The local mutation writes once, then persistNow confirms the resulting state.
+    const failConfirmation=()=>page.evaluate(()=>{
+      const original=Storage.prototype.setItem,key=CWSDemo.storagePrefix()+'state';let writes=0;
+      Storage.prototype.setItem=function(name,value){
+        if(this===localStorage&&name===key&&++writes===2){
+          Storage.prototype.setItem=original;
+          throw new DOMException('Storage full','QuotaExceededError');
+        }
+        return original.call(this,name,value);
+      };
+    });
+    const count=()=>page.evaluate(()=>Object.values(CWS.getState().projects.byId).filter(p=>p.nr==='TEST-385').length);
+    await failConfirmation();await next.click();
+    await expect(dialog.locator('[data-si-error]')).toHaveText('Opslaan in deze browser is niet gelukt. Kies Opnieuw opslaan.');
+    await next.click();await expect(dialog.locator('.si-summary')).toHaveText('Import alleen in deze browser opgeslagen.');
+    expect(await count()).toBe(1);
+    await failConfirmation();await undo.click();
+    await expect(dialog.locator('[data-si-error]')).toHaveText('Opslaan in deze browser is mislukt. Kies nogmaals ‘Deze import terugdraaien’.');
+    await undo.click();await expect(undo).toBeDisabled();
+    await expect(dialog.locator('[data-si-error]')).toBeEmpty();
+    await expect(dialog.locator('.si-summary')).toContainText('Import teruggedraaid.');
+    await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    expect(await count()).toBe(0);
+  }finally{await context.close();}
+});

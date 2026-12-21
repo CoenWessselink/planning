@@ -55,6 +55,10 @@ for(const language of ['nl','de','en'])test(`real demo handoff, chooser, app, to
     await expect(page.frameLocator('#appFrame').locator('html')).toHaveAttribute('lang',language);
     await expect(page.locator('#cwsDemoBar strong')).toHaveText('DEMO · '+c.sector);
     await expect(page.locator('#cwsDemoBar [data-demo-exit]')).toHaveAttribute('href',harness.publicOrigin+'/aanmelden/?lang='+language);
+    const trial=new URL(await page.locator('#cwsDemoBar [data-demo-trial]').getAttribute('href'));
+    expect(trial.origin).toBe(harness.publicOrigin);
+    expect(trial.pathname).toBe((language==='nl'?'':'/'+language)+'/inloggen/');
+    expect(trial.searchParams.get('next')).toBe('/beheer/?trial=1&guided=1&lang='+language+'&sector=staalbouwer');
     expect(await page.evaluate(()=>CWS.getState().projects.byId['ST-DEMO-1'].name)).toBe('Bedrijfshal Noord');
     await page.getByRole('button',{name:c.tour,exact:true}).click();
     await expect(page.locator('#demoTour h2')).toHaveText(c.tourTitle);
@@ -95,5 +99,34 @@ test('invalid grants and missing sessions keep the selected language without tru
     expect(response.status()).toBe(303);
     expect(response.headers().location).toBe(harness.publicOrigin+'/demo/aanvragen/?reason=session');
     expect(errors).toEqual([]);
+  }finally{await context.close();}
+});
+
+for(const lang of ['nl','en','de'])test('trial keeps original industry after exploring a different demo in '+lang,async({browser})=>{
+  const {context,page,errors,external}=await visitor(browser,lang);
+  try{
+    const prefix=lang==='nl'?'':'/'+lang;
+    await page.goto(harness.publicOrigin+prefix+'/demo/aanvragen/?sector=aannemer&trialSector=afbouw&lang='+lang);
+    const form=page.locator('#demo-request-form');
+    await form.locator('[name=name]').fill('Trial visitor '+lang);
+    await form.locator('[name=company]').fill('Sample industry '+lang);
+    await form.locator('[name=email]').fill('industry-'+lang+'@example.test');
+    await form.locator('[name=acceptPrivacy]').check();
+    await form.locator('button[type=submit]').click();
+    await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
+    expect(new URL(page.url()).searchParams.get('trialSector')).toBe('afbouw');
+    await page.locator('[data-demo-sector=aannemer]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    await page.reload();
+    const exit=page.locator('#cwsDemoBar [data-demo-trial]');
+    await expect(exit).toBeVisible();
+    const url=new URL(await exit.getAttribute('href'));
+    expect(url.origin).toBe(harness.publicOrigin);
+    expect(url.searchParams.get('next')).toBe('/beheer/?trial=1&guided=1&lang='+lang+'&sector=afbouw');
+    await exit.click();
+    await expect(page.locator('[data-login-method]')).toHaveCount(4);
+    expect(new URL(page.url()).pathname).toBe(prefix+'/inloggen/');
+    expect(await page.locator('[data-login-method]').evaluateAll(els=>els.every(el=>decodeURIComponent(el.href).includes('sector=afbouw')))).toBe(true);
+    expect(errors).toEqual([]);expect(external).toEqual([]);
   }finally{await context.close();}
 });

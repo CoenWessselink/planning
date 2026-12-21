@@ -6,6 +6,11 @@
   const query=new URLSearchParams(location.search),hints=new URLSearchParams();
   const selected=Array.isArray(config.sectors)&&config.sectors.some(item=>item.id===query.get("sector"))?query.get("sector"):"";
   if(selected){hints.set("sector",selected);requestUrl.searchParams.set("sector",selected);}
+  const trialSector=query.get('trialSector');
+  if(Array.isArray(config.trialSectors)&&config.trialSectors.includes(trialSector)){
+    hints.set('trialSector',trialSector);
+    requestUrl.searchParams.set('trialSector',trialSector);
+  }
   const suffix=hints.size?"?"+hints.toString():"";
   document.querySelectorAll("[data-demo-website]").forEach(link=>link.href=D.url(website.href));
   document.querySelectorAll("[data-demo-request]").forEach(link=>link.href=D.url(requestUrl.href));

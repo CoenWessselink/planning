@@ -1,6 +1,7 @@
 import {copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {TRIAL_SECTORS} from '../functions/api/_trial_sectors.js';
 import {DEMO_SECTORS} from '../demo/functions/_demo_core.js';
 import {splitAppCatalogs} from './split-app-catalogs.mjs';
 import {bundleAppAssets} from './bundle-app-assets.mjs';
@@ -42,7 +43,7 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
   await copyFile(path.join(root, 'index.html'), path.join(output, 'app/index.html'));
   await copyFile(path.join(root, 'assets/website/cws-logo.svg'), path.join(output, 'assets/cws-mark.svg'));
   for (const route of ['start', 'keuze']) await cp(path.join(root, 'demo', route), path.join(output, route), {recursive: true});
-  const config = {build: 'cws-public-demo-v1', websiteUrl: website + '/', signupUrl: website + '/aanmelden/', sectors: DEMO_SECTORS};
+  const config = {build: 'cws-public-demo-v1', websiteUrl: website + '/', signupUrl: website + '/aanmelden/', sectors: DEMO_SECTORS, trialSectors: Object.keys(TRIAL_SECTORS)};
   await writeFile(path.join(output, 'js/demo/config.js'), 'window.CWS_DEMO_CONFIG=Object.freeze(' + JSON.stringify(config).replaceAll('<', '\\u003c') + ');\n');
   const inject = '\n<script src="/js/core/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/locale.js?v=20261213-workflows-r01"></script><script src="/js/demo/config.js?v=20261203-branches-languages"></script><script src="/js/demo/fixtures.js?v=20261203-branches-languages"></script><script src="/js/demo/runtime.js?v=20261213-workflows-r01"></script>\n<link rel="stylesheet" href="/css/demo.css?v=20261203-branches-languages">';
   let htmlCount = 0;

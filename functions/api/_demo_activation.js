@@ -41,6 +41,15 @@ export async function recordActivation(context) {
       SELECT 1 FROM cws_demo_requests r WHERE r.enquiry_id=? AND r.grant_jti=?
         AND r.grant_issued_at<=? AND r.grant_expires_at>?
     ) RETURNING mail_status`).bind(started,endsAt,id,started-3600,id,id,jti,started+30,started).first();
+  if (!claim) {
+    // A previously acknowledged receipt remains idempotent. Do not silently
+    // acknowledge an unmatched request that is still awaiting activation.
+    const prior=await db.prepare('SELECT activated_at FROM cws_demo_activations WHERE enquiry_id=?').bind(id).first();
+    if (prior?.activated_at == null) {
+      console.warn('Demo activation not matched.');
+      return new Response(null,{status:409,headers:responseHeaders()});
+    }
+  }
   if (claim?.mail_status==='sending') {
     // Never retry an uncertain provider claim or disclose the recipient.
     const action=confirmDemo(db,env,id,issuer,endsAt).catch(()=>console.warn('Demo confirmation status unavailable.'));

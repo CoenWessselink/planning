@@ -7,7 +7,6 @@
   const days = [...board.querySelectorAll('.ww-day')];
   const save = board.querySelector('.ww-save');
   const reset = board.querySelector('.ww-reset');
-  const request = root.querySelector('.ww-more a');
   const {unit, over, free, full} = board.dataset;
   const capacity = 16, hours = 8, scale = 24;
   // Hours of other jobs. Every example starts with an overload on Monday,
@@ -39,9 +38,7 @@
     const receipt = board.querySelector('.ww-receipt strong');
     const text = ['R' + String(revision).padStart(2,'0'), phase, days[snapshot].dataset.day, hours + ' ' + unit].join(' · ');
     if (receipt.textContent !== text) receipt.textContent = text;
-    const url = new URL(request.href);
-    url.searchParams.set('sector',option.value);
-    request.href = url.href;
+
   }
   function restart() {
     chosen = snapshot = 0;
@@ -56,8 +53,49 @@
     days[chosen].focus({preventScroll:true});
   });
   reset.addEventListener('click', () => { restart(); days[0].focus({preventScroll:true}); });
-  sector.addEventListener('change',restart);
-  const preset = new URLSearchParams(location.search).get('sector');
-  if ([...sector.options].some(option => option.value === preset)) sector.value = preset;
-  restart();
+  // An exercise is not a trial template. Never pass the first example as
+  // the visitor's choice when the selected industry has no dedicated demo.
+  const label = sector.closest('label');
+  const prompt = document.createElement('p');
+  prompt.className = 'ww-intro';
+  prompt.id = 'ww-demo-prompt';
+  prompt.setAttribute('role','status');
+  label.before(prompt);
+  const placeholder = new Option(({nl:'Kies een demo',de:'Demo auswählen',en:'Choose a demo'})[document.documentElement.lang], '');
+  placeholder.disabled = true;
+  function showExercise(active) {
+    for (const el of board.children) if (el !== label && el !== prompt) el.hidden = !active;
+    prompt.hidden = active;
+    if (active) {
+      sector.removeAttribute('aria-describedby');
+      restart();
+    }
+  }
+  function preset(id) {
+    placeholder.remove();
+    const known = window.CWSTrialStart?.validSector(id);
+    if (known && ![...sector.options].some(option => option.value === id)) {
+      const name = window.CWSTrialStart.sectorLabel(id);
+      prompt.textContent = ({
+        nl: 'Voor ' + name + ' is er geen aparte demo. Kies een voorbeeld om te oefenen. Voor de gratis proefperiode blijft je branche bewaard.',
+        de: 'Für ' + name + ' gibt es keine eigene Demo. Wählen Sie ein Beispiel. Für den kostenlosen Test bleibt Ihre Branche gespeichert.',
+        en: 'There is no dedicated demo for ' + name + '. Choose an example to try. Your free trial keeps your original industry.'
+      })[document.documentElement.lang];
+      sector.add(placeholder);
+      sector.value = '';
+      sector.setAttribute('aria-describedby', prompt.id);
+      showExercise(false);
+    } else {
+      sector.value = [...sector.options].some(option => option.value === id) ? id : sector.options[0].value;
+      showExercise(true);
+    }
+  }
+  sector.addEventListener('change', () => {
+    if (!sector.value) return;
+    placeholder.remove();
+    showExercise(true);
+    document.dispatchEvent(new CustomEvent('cws:demo-choice', {detail:{sector:sector.value}}));
+  });
+  document.addEventListener('cws:trial-sector', event => preset(event.detail?.sector));
+  preset(new URLSearchParams(location.search).get('sector') || root.dataset.trialSector);
 })();
