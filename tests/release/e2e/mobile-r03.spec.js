@@ -42,6 +42,10 @@ async function open(page,app){
   await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app",app);
   const frame=page.frames().find(f=>f.url().includes(app==="gantt"?"laag4_gantt":"laag5_capaciteit"));
   if(page.viewportSize().width<768){
+    if(app==='gantt'&&page.viewportSize().width<page.viewportSize().height){
+      await expect(frame.locator('#mobileAgenda')).toBeVisible();
+      await frame.locator('#agendaSwitch').click();
+    }
     await expect(frame.locator(app==='gantt'?'#boardWrap':'#matrixWrap')).toBeVisible();
     await expect(frame.locator(app==='gantt'?'#mobileGanttList':'#capMobileCards')).toBeHidden();
     await enableEditing(page);
@@ -221,7 +225,7 @@ test('projectcockpit opent documenten en revisies van hetzelfde project', async(
   await page.goto('/index.html?app=projecten');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
   const project=page.frameLocator('#appFrame');
-  const openCockpit=()=>project.locator('[data-cws-row-key="'+PROJECT+'"] [data-key="nr"] button').click();
+  const openCockpit=()=>project.locator('[data-cws-row-key="'+PROJECT+'"] [data-key="nr"] button.smallbtn').click();
   await openCockpit();
   await project.locator('#npDestinations').getByRole('button',{name:'Documenten',exact:true}).click();
   const modal=project.locator('.cws-modal');

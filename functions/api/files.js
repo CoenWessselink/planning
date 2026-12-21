@@ -14,6 +14,15 @@ async function projects(db){const resolved=await readActiveState(db,{recover:fal
 function listScope(user){return {sql:"(audience='company' OR ?='admin' OR (audience='project' AND EXISTS(SELECT 1 FROM json_each(reader_emails_json) WHERE lower(value)=?)))",params:[user.role,user.email.toLowerCase()]};}
 function searchScope(url,user){
   const access=listScope(user),parts=[access.sql],params=[...access.params];
+  // Task details only need the selected documents. Apply the same tenant,
+  // reader and project filters as the library, including for restricted files.
+  if(url.searchParams.has('linkedIds')){
+    const ids=url.searchParams.get('linkedIds').split(',');
+    if(!url.searchParams.get('projectId')?.trim()||ids.length>100||ids.some(id=>!/^[a-zA-Z0-9_-]{1,120}$/.test(id)))
+      throw httpError('Ongeldige documentselectie.',400,'FILE_FILTER_INVALID');
+    parts.push('id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(ids));
+  }
   const q=cleanString(url.searchParams.get('q'),{max:160,field:'Zoekterm'});
   for(const token of q.toLowerCase().split(/\s+/).filter(Boolean).slice(0,12)){parts.push("lower(name||' '||revision||' '||category||' '||project_id||' '||project_label) LIKE ? ESCAPE '\\'");params.push('%'+token.replace(/[\\%_]/g,'\\$&')+'%');}
   for(const [key,column,allowed] of [['projectId','project_id',null],['category','category',CATEGORIES],['audience','audience',AUDIENCES]]){
@@ -115,7 +124,9 @@ export async function onRequestGet(context){
       ]);
       return json({ok:true,companyId:tenantId,companyName:company.name,files:(rows.results||[]).map(row=>fileView(row,user)),total:Number(count.total),limit:filter.limit,offset:filter.offset,hasMore:filter.offset+(rows.results||[]).length<Number(count.total),canUpload:canWriteState(user),maxFileBytes:bucket(context.env)?R2_MAX:D1_MAX,quotaBytes:Number(company.file_quota_bytes),usedBytes:Number(usage.bytes)},200,{'X-CWS-Company':tenantId});
     }
-    const file=await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,id).first();if(!file||!visible(file,user))throw httpError('Bestand niet gevonden.',404,'FILE_NOT_FOUND');
+    const file=await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,id).first();
+    if(!file||!visible(file,user)||(url.searchParams.has('projectId')&&url.searchParams.get('projectId')!==file.project_id))
+      throw httpError('Bestand niet gevonden.',404,'FILE_NOT_FOUND');
     return await storedFileResponse(context,db,file,{preview:url.searchParams.get('preview')==='1'});
   }catch(e){return errorResponse(e);}
 }

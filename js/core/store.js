@@ -2205,7 +2205,10 @@ window.CWS = window.CWS || {};
     });
     const m = stateMetrics(st);
     const recoveryLock = (()=>{ try{ return JSON.parse(recoveryStorage().getItem(recoveryKey(V68_LOCK_KEY))||"null"); }catch(_){ return null; } })();
-    if(!options.allowDestructive && recoveryLock?.locked && (m.projectCount + (window.CWS_ProjectLifecycleModel?.recoverableProjectCount(st) || 0)) < Number(recoveryLock.minProjects ?? 0)){
+    // Already-confirmed deletions since this lock must not freeze unrelated
+    // planning edits on day 31. Earlier tombstones cannot offset a new loss.
+    if(!options.allowDestructive && recoveryLock?.locked && (m.projectCount + (window.CWS_ProjectLifecycleModel?.recoverableProjectCount(st) || 0) +
+        (window.CWS_ProjectLifecycleModel?.expiredSince?.(st,recoveryLock.createdAt) || 0)) < Number(recoveryLock.minProjects ?? 0)){
       errors.push(`Opslaan geblokkeerd: er zijn ${m.projectCount} actieve projecten en onvoldoende herstelbare projecten. Er worden minimaal ${recoveryLock.minProjects} projecten verwacht.`);
     }
     const diagnostics = collectGanttDiagnostics(st);

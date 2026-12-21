@@ -1,5 +1,6 @@
 /* One scroll surface for both phone orientations and portrait tablets.
    Name cells never contain editable inputs in this mode. */
+#agendaSwitch,#agendaFit,#mobileAgenda,#ganttPersonalTools {display:none!important}
 @media screen {
   html[data-mobile-mode="view"] body.r02-gantt:not(.printing) {
     --names:clamp(120px,35vw,208px);
@@ -19,9 +20,9 @@
       overflow:hidden!important;
       position:relative;
     }
-    & .gantt-shell > :not(.mobile-gantt-workbar,#boardWrap,#notice),
-    & .gantt-shell .mobile-gantt-workbar > :not(.mobile-gantt-head,#mobileGanttRevision),
-    & .mobile-gantt-head > :not(#mobileProjectSel,.gantt-filter-reset),
+    & .gantt-shell > :not(.mobile-gantt-workbar,#boardWrap,#notice,#mobileAgenda),
+    & .gantt-shell .mobile-gantt-workbar > :not(.mobile-gantt-head,#mobileGanttRevision,#ganttPersonalTools),
+    & .mobile-gantt-head > :not(#mobileProjectSel,.gantt-filter-reset,#agendaSwitch,#agendaFit),
     & #ganttSplitter, & #timelineBottom, & #ganttCalendarFoot, & .bar .handle {display:none!important}
     & .gantt-shell .mobile-gantt-workbar {
       display:block!important;
@@ -173,4 +174,70 @@
 @media (prefers-reduced-motion:no-preference) {
   #ganttViewSheet[open] {animation:gantt-sheet-up 160ms ease-out}
   @keyframes gantt-sheet-up {from{transform:translateY(25%);opacity:.2}}
+}
+@media screen {
+  html[data-mobile-mode="view"] body.r02-gantt:not(.printing) {
+    & .mobile-gantt-head {min-width:0!important;grid-template-columns:none!important;display:flex!important}
+    & #mobileProjectSel {flex:1;min-width:0!important;height:44px!important}
+    & .mobile-gantt-head :is(#agendaSwitch,#agendaFit):not([hidden]) {
+      display:inline-flex!important;align-items:center;justify-content:center;flex:none;
+      min-width:44px;height:44px;box-sizing:border-box;padding:0 10px;
+      border-radius:9px;border:1px solid #c8d8e9;background:#fff;color:#164781;
+      font:700 13px "Open Sans",sans-serif;cursor:pointer;touch-action:manipulation;
+    }
+    & #agendaFit svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    & #tableRows tr.agenda-current td[data-col="name"] {background:#e2f0ff!important;box-shadow:inset 3px 0 #1471dc}
+    & #lanes .lane.agenda-current .bar {outline:2px solid #174b93;outline-offset:1px}
+  }
+  html[data-mobile-mode="view"]:not([data-mobile-landscape]) body.r02-gantt:not(.printing) #ganttPersonalTools:not(:empty) {display:flex!important}
+  html[data-mobile-mode="view"][data-mobile-landscape] body.r02-gantt:not(.printing) {
+    --names:clamp(182px,30vw,244px);
+    & .mobile-gantt-head .gantt-filter-reset:not([hidden]) {padding:0 4px;max-width:52px;font-size:12px}
+  }
+  html[data-mobile-mode="view"][data-mobile-agenda] body.r02-gantt:not(.printing) {
+    & .gantt-shell {
+      display:grid!important;
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto auto minmax(0,1fr);
+      background:#f2f6fb!important;
+    }
+    & .mobile-gantt-workbar {grid-area:1/1}
+    & #notice {grid-area:2/1}
+    & #boardWrap {grid-area:3/1;min-width:0!important;visibility:hidden!important;pointer-events:none}
+    & #mobileAgenda:not([hidden]) {
+      grid-area:3/1;min-height:0;min-width:0;display:flex!important;flex-direction:column;
+      color:#123155;background:#f2f6fb;font:14px/1.45 "Open Sans",sans-serif;
+    }
+  }
+  #mobileAgenda {
+    & button {
+      appearance:none;box-sizing:border-box;border:0;border-radius:10px;background:transparent;
+      font:600 13px/1.35 "Open Sans",sans-serif;color:#21476d;min-height:44px;
+      padding:5px 8px;cursor:pointer;touch-action:manipulation;
+    }
+    & button:focus-visible {outline:3px solid #328bef;outline-offset:-3px}
+    & .agenda-periods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 8px;background:#dfe9f5;padding:3px;border-radius:12px}
+    & .agenda-periods button {padding:2px;white-space:normal}
+    & .agenda-periods [aria-pressed=true] {background:#145fc2;color:white;box-shadow:0 2px 4px #0e437e20}
+    & .agenda-day {display:flex;align-items:center;justify-content:space-between;margin:1px 5px}
+    & .agenda-day button {font-size:23px;width:44px;padding:0}
+    & .agenda-day strong {font-size:14px}
+    & .agenda-list {min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding:0 9px max(34px,env(safe-area-inset-bottom))}
+    & .agenda-card {
+      display:flex;flex-direction:column;gap:4px;align-items:stretch;width:100%;margin:0 0 8px;
+      border:1px solid #d5e0eb;background:white;border-radius:12px;text-align:left;overflow-wrap:anywhere;
+      padding:11px 14px;box-shadow:0 1px 3px #183e6810;
+    }
+    & .agenda-card.agenda-current {border-color:#4084db;box-shadow:inset 3px 0 #1471dc}
+    & .agenda-card strong {color:#123155;font:700 16px/1.4 "Open Sans",sans-serif}
+    & .agenda-caption, & .agenda-completion {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#49627e;font-size:12px}
+    & .agenda-status {padding:3px 7px;background:#ebf4ff;color:#1158a8;border-radius:6px;max-width:53%}
+    & .agenda-resources {color:#4b6178;font:500 13px/1.4 "Open Sans",sans-serif}
+    & .agenda-completion {margin-top:4px}
+    & .agenda-completion>span:first-child {height:5px;background:#e6edf5;border-radius:4px;flex:1}
+    & .agenda-completion>span>span {display:block;height:100%;border-radius:4px;background:#188866}
+    & .agenda-empty {padding:25px 10px;text-align:center;background:white;border-radius:12px;border:1px solid #d5e0eb}
+    & .agenda-empty strong {display:block;font-size:15px}
+    & .agenda-empty button {margin:14px auto 0;background:#e7f2ff;color:#0858b9}
+  }
 }

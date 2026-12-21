@@ -6,7 +6,7 @@ test('Project actions open assigned work and a chosen board, preserving project 
   await setupWork({page,context,request,baseURL});
   await page.goto('/index.html?app=projecten');
   const f=page.frameLocator('#appFrame');
-  const open=()=>f.locator('[data-cws-row-key="P1"] [data-key="nr"] button').click();
+  const open=()=>f.locator('[data-cws-row-key="P1"] [data-key="nr"] button.smallbtn').click();
   await open();
   await f.locator('#npDestinations').getByRole('button',{name:'Mijn werkbonnen'}).click();
   const ticket=f.locator('dialog.personal-work');

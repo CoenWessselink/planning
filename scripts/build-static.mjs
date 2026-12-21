@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {splitAppCatalogs} from './split-app-catalogs.mjs';
 import {bundleAppAssets} from './bundle-app-assets.mjs';
+import {buildOfflineReader} from './offline-reader.mjs';
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
@@ -80,4 +81,5 @@ await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
 }, null, 2) + "\n");
 await splitAppCatalogs(dist);
 await bundleAppAssets(dist);
+await buildOfflineReader(dist);
 console.log(`CWS static build gereed: ${dist}`);

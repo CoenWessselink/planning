@@ -158,3 +158,25 @@ test('gelijktijdige logokeuze voorkomt afschermen en verwijderen van het nu acti
     assert.equal((await files.onRequestGet(context(db,'?id='+file.id,{email:READER}))).status,200);
   }
 });
+
+test('R15 taakbestanden beperken links, downloads en voorvertoningen tot bedrijf, project en huidige leesrechten',async t=>{
+  const db=await fixture(t);
+  const a=await put(db,{name:'Tekening.txt',projectId:'P1',audience:'project',readers:READER});
+  const b=await put(db,{name:'Ander project.txt',projectId:'P2'});
+  const c=await put(db,{name:'Intern.txt',projectId:'P1',audience:'admins'});
+  await put(db,{name:'Niet gekoppeld.txt',projectId:'P1'});
+  const query='?projectId=P1&linkedIds='+[a.id,b.id,c.id].join(',');
+  const get=(path,email=READER,companyId=A)=>files.onRequestGet(context(db,path,{email,companyId}));
+  assert.deepEqual((await jsonBody(await get(query))).files.map(f=>f.id),[a.id]);
+  assert.equal((await jsonBody(await get(query,OTHER))).total,0);
+  assert.equal((await jsonBody(await get(query,OTHER,B))).total,0);
+  assert.equal((await get('?projectId=P2&id='+a.id+'&preview=1')).status,404);
+  assert.equal((await get('?projectId=P1&id='+a.id)).status,200);
+  assert.equal((await get('?projectId=P1&linkedIds=bad,')).status,400);
+  const patch=context(db,'?id='+a.id,{method:'PATCH',body:{baseVersion:a.metadataVersion,audience:'admins'}});
+  assert.equal((await files.onRequestPatch(patch)).status,200);
+  assert.equal((await jsonBody(await get(query))).total,0);
+  assert.equal((await get('?projectId=P1&id='+a.id)).status,404);
+  await db.prepare("UPDATE cws_memberships SET access_scope='projects' WHERE company_id=? AND email=?").bind(A,READER).run();
+  assert.equal((await get(query)).status,403);
+});

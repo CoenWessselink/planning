@@ -11,7 +11,7 @@ async function openGrid({page,context,request,baseURL},project=false){
   expect(created.ok(),await created.text()).toBe(true);
   await page.goto('/index.html?app=projecten');
   const f=page.frameLocator('#appFrame'),dialog=f.locator('dialog.cws-board-editor');
-  await f.locator('[data-cws-row-key="P1"] [data-key="nr"] button').click();
+  await f.locator('[data-cws-row-key="P1"] [data-key="nr"] button.smallbtn').click();
   await f.locator('#npDestinations').getByRole('button',{name:'Bedrijfsplanbord kiezen'}).click();
   await dialog.locator('[data-board]').selectOption(boardId);
   const cell=(r,c=0)=>dialog.locator('td[data-r="'+r+'"][data-c="'+c+'"]');

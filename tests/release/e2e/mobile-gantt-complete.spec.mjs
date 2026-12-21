@@ -45,8 +45,11 @@ async function geometry(frame){
 const business=page=>page.evaluate(()=>JSON.stringify({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2}));
 
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
-test('phone opens a whole week, retains names and date through zoom/rotation/fullscreen, and saves a distinct task note',async({page},testInfo)=>{
+test('phone can show a whole week, retains names and date through zoom/rotation/fullscreen, and saves a distinct task note',async({page},testInfo)=>{
   let frame=await open(page);
+  await expect(frame.locator('#mobileAgenda')).toBeVisible();
+  await frame.locator('#agendaSwitch').tap();
+  await expect(frame.locator('#boardWrap')).toBeVisible();
   await expect(frame.locator('body')).toHaveAttribute('data-mobile-gantt-view','timeline');
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   expect((await frame.locator('#boardWrap').boundingBox()).height).toBeGreaterThan(260);
@@ -265,8 +268,74 @@ test('tap details, collapse a phase, choose custom zoom and reload preserves the
   f=await(await page.locator('#appFrame').elementHandle()).contentFrame();
   await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(15);
   await expect.poll(async()=>Math.abs((await geometry(f)).days-4)).toBeLessThan(.4);
+  await f.locator('#agendaSwitch').tap();
   await f.locator('[data-collapse=T0]').tap();
   await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(18);
   expect(Math.abs((await geometry(f)).left-anchor)/86400000).toBeLessThan(1.1);
   expect(await business(page)).toBe(original);
+});
+
+test('R15 agenda keeps the chosen task, day and scale across rotations and fits the entire project',async({page},info)=>{
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
+  const f=await open(page),before=await business(page);
+  const agenda=f.locator('#mobileAgenda'),board=f.locator('#boardWrap');
+  await expect(agenda).toBeVisible();
+  await expect(board).toBeHidden();
+  await expect(agenda.locator('[data-period=today]')).toHaveAttribute('aria-pressed','true');
+  await expect(agenda.locator('[data-agenda-id]')).toHaveCount(18);
+  await agenda.locator('[data-period=week]').tap();
+  await expect(agenda.locator('.agenda-day strong')).toContainText('14');
+  await agenda.locator('[data-period=tomorrow]').tap();
+  await expect(agenda.locator('.agenda-day strong')).toContainText('16');
+  await info.attach('R15-day',{body:await page.screenshot(),contentType:'image/png'});
+  const selected=agenda.locator('[data-agenda-id=T15]');
+  await selected.tap();
+  await expect(f.locator('#ganttViewTitle')).toHaveText('Werkpakket 16');
+  await page.setViewportSize({width:844,height:390});
+  await expect(agenda).toBeHidden();
+  await expect(board).toBeVisible();
+  await f.locator('#ganttViewSheet .gantt-sheet-head button').tap();
+  await expect(f.locator('#tableRows tr.agenda-current[data-id=T15]')).toBeInViewport();
+  await expect.poll(async()=>Math.abs((await geometry(f)).left-Date.parse('2026-12-16'))/86400000).toBeLessThan(.2);
+  await info.attach('R15-landscape',{body:await page.screenshot(),contentType:'image/png'});
+  await page.locator('#mobileGrip').tap();
+  await page.locator('#mobileDock [data-mobile-action=zoom]').tap();
+  await page.locator('#mobileSheet [data-mobile-action=zoomIn]').tap();
+  await expect.poll(async()=>Math.abs((await geometry(f)).days-4)).toBeLessThan(.1);
+  await page.setViewportSize({width:390,height:844});
+  await expect(agenda).toBeVisible();
+  await expect(selected).toBeInViewport();
+  await expect(agenda.locator('[data-period=tomorrow]')).toHaveAttribute('aria-pressed','true');
+  await page.setViewportSize({width:844,height:390});
+  await expect(board).toBeVisible();
+  await expect.poll(async()=>Math.abs((await geometry(f)).days-4)).toBeLessThan(.2);
+  await expect.poll(async()=>Math.abs((await geometry(f)).left-Date.parse('2026-12-16'))/86400000).toBeLessThan(.2);
+  await page.setViewportSize({width:390,height:844});
+  await expect(agenda).toBeVisible();
+  await f.locator('#agendaFit').tap();
+  await expect(board).toBeVisible();
+  await expect.poll(async()=>Math.abs((await geometry(f)).days-5)).toBeLessThan(.2);
+  await expect.poll(async()=>Math.abs((await geometry(f)).left-Date.parse('2026-12-14'))/86400000).toBeLessThan(.2);
+  expect(await business(page)).toBe(before);
+});
+
+test('R15 narrow portrait agenda handles an empty period and uses the selected language',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-11T12:00:00Z'));
+  await page.setViewportSize({width:320,height:680});
+  for(const [lang,day,show] of [['de','Heute','Gantt anzeigen'],['en','Today','Show Gantt'],['nl','Vandaag','Gantt tonen']]){
+    await page.goto('/index.html?app=gantt&lang='+lang);
+    const f=page.frameLocator('#appFrame');
+    const agenda=f.locator('#mobileAgenda');
+    await expect(agenda.locator('[data-period=today]')).toHaveText(day);
+    await expect(f.locator('#agendaSwitch')).toHaveAccessibleName(show);
+    await expect(agenda.locator('[data-agenda-id]')).toHaveCount(0);
+    await expect(agenda.locator('.agenda-empty button')).toBeVisible();
+    for(const node of ['#agendaFit','#agendaSwitch','#mobileProjectSel','[data-period=week]']){
+      await expect(f.locator(node)).toBeInViewport({ratio:.99});
+    }
+    await agenda.locator('.agenda-empty button').tap();
+    await expect(agenda.locator('[data-agenda-id=T0]')).toBeVisible();
+    await f.locator('#agendaSwitch').tap();
+    await expect(f.locator('#boardWrap')).toBeVisible();
+  }
 });

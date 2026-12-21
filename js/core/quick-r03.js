@@ -64,7 +64,10 @@
       el('p','',dlg);
       el('button',t('Voorbeeld openen','Open sample','Beispiel öffnen'),dlg,()=>go(sample.id));
       if(CWS.projects?.canEdit())el('button',t('Voorbeeldproject verwijderen','Remove sample project','Beispielprojekt entfernen'),dlg,async()=>{
-        if(!await window.CWSDelete.ask({kind:'project',name:sample.name,message:t('Voorbeeldproject met bewerkingen naar de prullenbak en ongebruikte voorbeeldgegevens deactiveren?','Move sample with edits to trash and deactivate unused sample data?','Beispielprojekt mit Änderungen löschen und ungenutzte Beispieldaten deaktivieren?')}))return;
+        const impact=CWS.projects.impact(sample.id);
+        if(!impact)return;
+        const notice=t('Ongebruikte voorbeeldgegevens worden gedeactiveerd.','Unused sample data will be deactivated.','Nicht verwendete Beispieldaten werden deaktiviert.');
+        if(!await window.CWSDelete.ask({kind:'project',name:sample.name,message:CWS.projects.deletionDetails([{id:sample.id,impact}])+'\n'+notice}))return;
         const result=CWS.mutate("project_removed",{projectId:sample.id},draft=>{
           if(!CWS.projects.canEdit()||draft.projects.byId["CWS-DEMO-P1"]?.isDemo!==true)throw Error("Demo");
           CWS_ProjectLifecycleModel.remove(draft,"CWS-DEMO-P1",CWS.getCurrentUser().email);

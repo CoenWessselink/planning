@@ -213,6 +213,7 @@ const CWS_Shell = (() => {
           }
         }
         leaving=true;
+        window.CWSOffline?.clear();
         window.location.assign(logoutPath);
       }finally{
         if(!leaving){button.disabled=false;button.removeAttribute("aria-busy");label.textContent=CWSL.t("Uitloggen");}

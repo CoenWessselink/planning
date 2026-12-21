@@ -1,5 +1,5 @@
 import { planboardTransport } from "./_planboard_transport.js";
-import { authorizeModuleState } from "./_module_scope.js";
+import { authorizeModuleState, hasModule } from "./_module_scope.js";
 import { verifyReleaseChanges } from "./_release_evidence.js";
 import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
@@ -32,6 +32,43 @@ import {
 } from "./_state_storage.js";
 
 const MARKER = "cws-state-api-v2-atomic-cas";
+
+const lifecycle = globalThis.CWS_ProjectLifecycleModel;
+const canManageTrash = user => !isProjectScoped(user) && canWriteState(user) &&
+  hasModule(user,'projecten') && !user.supportReadOnly && !user.supportSession;
+
+// Keep the original deadline authoritative across concurrent writes, old
+// clients, browser clock changes and retries. Expiry is enforced on reads and
+// before any restore. Compact expired copies at the next successful CAS save.
+function reconcileTrash(current, incoming, user) {
+  const now=Date.now();
+  for(const [id,prior] of Object.entries(current?.projectTrash||{})){
+    if(!prior?.project && !prior?.expired)continue;
+    if(Object.hasOwn(current.projects?.byId||{},id))continue;
+    if(Object.hasOwn(incoming.projects?.byId||{},id)){
+      if(!canManageTrash(user))throw httpError('Geen rechten om een project te herstellen.',403,'PROJECT_TRASH_FORBIDDEN');
+      if(!lifecycle.available(prior,id,now))throw httpError('De hersteltermijn van dit project is verstreken.',409,'PROJECT_TRASH_EXPIRED');
+      if(Object.hasOwn(incoming.projectTrash||{},id))throw httpError('Deze projectidentiteit staat nog in de prullenbak.',409,'PROJECT_TRASH_CONFLICT');
+    }else{
+      // Older editors can omit a recovery copy on a save. Do not lose it.
+      if(['__proto__','prototype','constructor'].includes(id))continue;
+      incoming.projectTrash??={};
+      incoming.projectTrash[id]=prior;
+    }
+  }
+  for(const [id,record] of Object.entries(incoming.projectTrash||{})){
+    if(Object.hasOwn(current?.projectTrash||{},id))continue;
+    if(!canManageTrash(user))throw httpError('Geen rechten om projecten te verwijderen.',403,'PROJECT_TRASH_FORBIDDEN');
+    if(Object.hasOwn(current?.projects?.byId||{},id)&&!Object.hasOwn(incoming.projects?.byId||{},id)){
+      if(!record?.project||record.expired||record.id!==id)throw httpError('Ongeldige herstelkopie.',409,'PROJECT_TRASH_INVALID');
+      record.deletedAt=new Date(now).toISOString();
+      record.retentionDays=30;
+      record.deletedBy=user.email;
+      if(!lifecycle.available(record,id,now))throw httpError('Ongeldige herstelkopie.',409,'PROJECT_TRASH_INVALID');
+    }
+  }
+  lifecycle.expireCopies(incoming,now);
+}
 
 function safeHeader(value) {
   return String(value ?? "").replace(/[\r\n]/g, " ");
@@ -121,6 +158,15 @@ export async function onRequestGet(context) {
       resolved = { ...resolved, state, raw, bytes: byteLength(raw), checksum: await sha256Hex(raw), chunked: false, chunkCount: 0, manifest: null,
         row: resolved.row ? { ...resolved.row, updated_by: '' } : resolved.row };
     }
+    if(!scoped && resolved.state?.projectTrash){
+      const state=resolved.state;
+      if(!canManageTrash(user)||lifecycle.expireCopies(state)){
+        if(!canManageTrash(user))delete state.projectTrash;
+        // Never allow a manifest/chunk request for a pre-filtered document.
+        const raw=JSON.stringify(state);
+        resolved={...resolved,state,raw,bytes:byteLength(raw),checksum:await sha256Hex(raw),chunked:false,chunkCount:0,manifest:null};
+      }
+    }
     const headers = responseMeta(resolved, user);
     headers["X-CWS-Marker"] = MARKER;
     headers["X-CWS-Recovered-Truncated-State"] = resolved.recovered ? "1" : "0";
@@ -209,9 +255,14 @@ export async function onRequestPut(context) {
     if(incoming.baseVersion!==activeVersion){
       return json({ok:false,error:"State is gewijzigd door een andere gebruiker. Herlaad eerst de actuele versie.",code:"STATE_VERSION_CONFLICT",currentVersion:activeVersion,baseVersion:incoming.baseVersion,marker:MARKER},409);
     }
+    if(!isProjectScoped(user)&&!canManageTrash(user)&&current.state?.projectTrash&&!Object.hasOwn(incoming.state||{},'projectTrash')){
+      // Company users without project-edit access did not receive these copies.
+      incoming.state.projectTrash=structuredClone(current.state.projectTrash);
+    }
     incoming.state = authorizeProjectState(current.state || {}, incoming.state, user);
     if (!isProjectScoped(user) && !canWriteProjectState(user)) incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
+    reconcileTrash(current.state || {},incoming.state,user);
     if(JSON.stringify(current.state?.projects?.planboardFields)!==JSON.stringify(incoming.state?.projects?.planboardFields)&&user.role!=='admin')throw httpError('Alleen een beheerder kan gedeelde werkvoorraadkolommen definiëren.',403,'WORK_FIELD_FORBIDDEN');
     try{globalThis.CWSProjectSplitModel.assertProtectedRecords(current.state||{},incoming.state);}catch(error){throw httpError(error.message,403,error.code||"PROJECT_SPLIT_FORBIDDEN");}
     const materialAuthority=await materialStateAuthority(db,current.state||{},incoming.state);

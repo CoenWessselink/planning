@@ -39,6 +39,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         Router.markReady();
         document.body.dataset.cwsReady = "true";
         window.CWSDemo?.mount?.();
+        window.CWSOffline?.start();
 
         const runDemoData = () => {
           if(!CWS.hasPermission("admin_settings")){

@@ -14,7 +14,7 @@ for(const format of formats){
     expect(before).toHaveLength(1);
     await page.goto('/index.html?app=projecten');
     const frame=page.frameLocator('#appFrame');
-    await frame.locator('[data-cws-row-key="P1"] [data-key="nr"] button').click();
+    await frame.locator('[data-cws-row-key="P1"] [data-key="nr"] button.smallbtn').click();
     await frame.locator('#npDestinations').getByRole('button',{name:'Bedrijfsplanbord kiezen'}).click();
     const dialog=frame.locator('dialog.cws-board-editor');
     const action=key=>dialog.locator('.pb-actions [data-act="'+key+'"]');

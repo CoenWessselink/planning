@@ -12,10 +12,12 @@ function rendererHarness(source={project:{name:'Project'},rows:[],range:{start:'
   let selected={companyId:'co_a',company:{name:'Bedrijf A'}};
   const state={settings:{calendar:{workweek:{1:true,2:true,3:true,4:true,5:true,6:false,7:false}}}};
   const document={readyState:'complete',addEventListener(){},getElementById:id=>['boardWrap','chartPane','tableRows'].includes(id)?{}:null};
-  const window={location:{origin:'https://planning.example.test'},CWS:{getState:()=>state},CWSCompany:{get:()=>selected},CWS_GANTT_PRINT_SOURCE:{getBwsPrintModel:()=>plain(source)}};window.parent=window;
+  const window={addEventListener(){},location:{origin:'https://planning.example.test'},CWS:{getState:()=>state},CWSCompany:{get:()=>selected},CWS_GANTT_PRINT_SOURCE:{getBwsPrintModel:()=>plain(source)}};window.parent=window;
   const context=vm.createContext({window,document,Date,Map,Set,Math,URL,console});
   vm.runInContext(read('js/core/gantt-hierarchy.js'),context);
   context.CWS_GanttHierarchy=window.CWS_GanttHierarchy;
+  vm.runInContext(read('js/core/personal-planning.js'),context);
+  context.CWSPersonalPlanning=window.CWSPersonalPlanning;
   vm.runInContext(read('js/core/gantt-r02-print.js'),context);
   return {context,window,state,api:window.CWS_BWS_A3_PRINT,setSource:value=>{source=value;},setCompany:value=>{selected=value;}};
 }

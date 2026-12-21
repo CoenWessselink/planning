@@ -168,7 +168,7 @@ test('Projecten: rechtsklik op alle veldtypen, ook direct na een bewerking, rich
   const row = projectRow(frame, 2);
   const menu = frame.getByRole('menu', { name:/Rijacties: TBL002 · Beta project/ });
   await projectRow(frame, 1).locator('[data-key=name]').fill('Alpha gewijzigd');
-  for (const selector of ['[data-key=name]', '[data-key=client]', '[data-key=nr] button', '[data-key=status] select', '[data-key=needHours] button', '[data-key="dept:Engineering"] input', '[data-key=start]']) {
+  for (const selector of ['[data-key=name]', '[data-key=client]', '[data-key=nr] button.smallbtn', '[data-key=status] select', '[data-key=needHours] button', '[data-key="dept:Engineering"] input', '[data-key=start]']) {
     await row.locator(selector).click({ button:'right' });
     await expect(menu.getByRole('menuitem', { name:'Gantt', exact:true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name:'Project verwijderen…' })).toHaveCount(1);

@@ -96,6 +96,19 @@
 </style><link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 <link rel="stylesheet" href="../css/mobile-overviews.css?v=20261221-01">
+<style>
+  .r02-trash-list .r02-trash-item{flex-wrap:wrap;padding:14px;border-radius:12px}
+  .r02-trash-item .trash-project{display:grid;min-width:0;gap:4px;flex:1 1 200px;overflow-wrap:anywhere}
+  .r02-trash-item .trash-project small{font-size:13px;opacity:.85}
+  .r02-trash-item time{font-weight:600;font-size:13px;color:#186353}
+  .r02-trash-item time.expiring{color:#a54000}
+  .r02-trash-item .btn{min-height:44px}
+  [data-theme=dark] .r02-trash-item time{color:#91dace}
+  [data-theme=dark] .r02-trash-item time.expiring{color:#fdc27a}
+  @media(max-width:480px){.r02-trash-item .btn{flex:1 1 100%}}
+</style>
+<link rel="stylesheet" href="../css/personal-planning.css?v=20261221-r15">
+<script src="../js/core/personal-planning.js?v=20261221-r15"></script>
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -132,6 +145,7 @@
       <button type="button" data-mobile-project-act="uren" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren per afdeling&quot;}">Uren per afdeling</button>
       <button type="button" data-mobile-project-act="import" data-cws-i18n-node="{&quot;0&quot;:&quot;Import Excel&quot;}">Import Excel</button>
       <button type="button" data-mobile-project-act="kolommen" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button>
+      <button type="button" data-mobile-project-act="trash" hidden></button>
       <button type="button" data-mobile-project-act="export" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
       <button type="button" data-mobile-project-act="print" data-cws-i18n-node="{&quot;0&quot;:&quot;Print A3&quot;}">Print A3</button>
       <button type="button" data-mobile-project-close data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}">Sluiten</button>
@@ -178,7 +192,7 @@
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261221-mobile"></script>
-<script src="../js/core/project-dialog.js?v=20261219-r09-01"></script>
+<script src="../js/core/project-dialog.js?v=20261221-r15"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 
@@ -496,7 +510,7 @@ var CWS = window.CWS;</script>
       return 0;
     });
 
-    return ids;
+    return CWSPersonalPlanning.sort(ids);
   }
 
   let globalSearchProjectAppliedAt = "";
@@ -581,6 +595,7 @@ var CWS = window.CWS;</script>
       window.parent.Router?.loadApp?.("gantt");
     });
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openCapacity).find(item=>item.key==="capaciteit")?.action());
+    CWSPersonalPlanning.cards(cards,render);
     if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
   }
 
@@ -723,7 +738,9 @@ var CWS = window.CWS;</script>
       tdNr.dataset.key = 'nr';
       tdNr.style.fontWeight="800";
       const openButton=document.createElement("button");openButton.className="smallbtn";openButton.type="button";
-      openButton.textContent=p.nr||id;openButton.onclick=()=>openProjectModal(id);tdNr.append(openButton);const parentLabel=importedProjectParent(st,p);if(parentLabel){const parent=document.createElement('small');parent.dataset.projectParent=String(p.parentProjectId);parent.style.display='block';parent.style.fontWeight='400';parent.textContent=parentLabel;tdNr.append(parent);}
+      openButton.textContent=p.nr||id;openButton.onclick=()=>openProjectModal(id);tdNr.append(openButton);
+      CWSPersonalPlanning.pin(tdNr,id,render);
+      const parentLabel=importedProjectParent(st,p);if(parentLabel){const parent=document.createElement('small');parent.dataset.projectParent=String(p.parentProjectId);parent.style.display='block';parent.style.fontWeight='400';parent.textContent=parentLabel;tdNr.append(parent);}
 
       const tdName = editableCell(p.name, (val)=>{
         if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }
@@ -851,8 +868,8 @@ var CWS = window.CWS;</script>
       return;
     }
     const act=event.target.closest("[data-mobile-project-act]")?.dataset.mobileProjectAct;
-    const map={bron:"openBron",uren:"openDeptHours",import:"importExcelBtn",kolommen:"colsBtn",export:"exportBtn",print:"printBtn"};
-    if(act && map[act]){ mobileMoreSheet.classList.remove("show"); document.getElementById(map[act])?.click(); }
+    const map={bron:"openBron",uren:"openDeptHours",import:"importExcelBtn",kolommen:"colsBtn",export:"exportBtn",print:"printBtn",trash:"deletedProjects"};
+    if(act && map[act]){ mobileMoreSheet.classList.remove("show"); mobileMoreSheet.setAttribute("aria-hidden","true"); document.getElementById(map[act])?.click(); }
   });
 
   // Ctrl+K focus search
@@ -973,20 +990,13 @@ var CWS = window.CWS;</script>
   }
 
   async function confirmProjectRemoval(ids){
-    if(!CWS.projects?.canEdit())return UI.toast(CWSL.t("Geen rechten om projecten te verwijderen."));
+    if(mobileViewer()||!CWS.projects?.canEdit())return UI.toast(CWSL.t("Geen rechten om projecten te verwijderen."));
     const impacts=ids.map(id=>({id,impact:CWS.projects.impact(id)})).filter(x=>x.impact);
     if(!impacts.length)return;
     const many=impacts.length>1;
     const name=impacts.map(({id,impact})=>[impact.project.nr||id,impact.project.name].filter(Boolean).join(' · ')).join('\n');
-    const counts=impacts.reduce((sum,{impact})=>[sum[0]+impact.tasks,sum[1]+impact.linkedRows],[0,0]);
-    const [tasks,links,restore]={
-      nl:['Taken en fasen','Gekoppelde regels','Je kunt de volledige planning met uren en ritten herstellen via ‘Verwijderde projecten’.'],
-      en:['Tasks and phases','Linked rows','You can restore the full schedule, hours and trips from Deleted projects.'],
-      de:['Aufgaben und Phasen','Verknüpfte Zeilen','Den gesamten Plan mit Stunden und Fahrten kannst du unter „Gelöschte Projekte“ wiederherstellen.']
-    }[CWSL.get()];
-    const details=[tasks,links].flatMap((label,i)=>counts[i]?[label+' · '+counts[i]]:[]);
-    const message=[details.join('\n'),restore].filter(Boolean).join('\n\n');
-    if(!await UI.confirmDelete({kind:many?'projects':'project',name,message})||!CWS.projects.canEdit())return;
+    const message=CWS.projects.deletionDetails(impacts);
+    if(!await UI.confirmDelete({kind:many?'projects':'project',name,message})||mobileViewer()||!CWS.projects.canEdit())return;
     const failures=[];
     for(const {id} of impacts){
       const result=CWS.projects.remove(id);
@@ -1011,13 +1021,63 @@ var CWS = window.CWS;</script>
     },window);
   }
   function showDeletedProjects(){
-    const content=document.createElement('div');content.className='r02-trash-list';let dialog;
-    const rebuild=()=>{content.replaceChildren();const records=CWS.projects.deleted();
-      if(!records.length){const p=document.createElement('p');p.textContent=CWSL.t('Er zijn geen verwijderde projecten.');content.append(p);}
-      records.forEach(record=>{const row=document.createElement('div');row.className='r02-trash-item';const label=document.createElement('span');label.textContent=`${record.project.nr||record.id} — ${record.project.name} · ${new Date(record.deletedAt).toLocaleDateString(CWSL.locale())}`;const button=document.createElement('button');button.className='btn';button.textContent=CWSL.t('Herstellen');button.disabled=!CWS.projects.canEdit();button.onclick=async()=>{const result=CWS.projects.restore(record.id);if(!result.ok)return UI.toast(result.errors.join(' '));rebuild();render();const saved=await CWS.persistNow('project_restored');UI.toast(saved?CWSL.t('Project hersteld en opgeslagen.'):CWSL.t('Hersteld; opslag nog niet bevestigd.'));};row.append(label,button);content.append(row);});};
-    rebuild();dialog=UI.openModal({title:CWSL.t('Verwijderde projecten'),subtitle:CWSL.t('Herstel zet de bijbehorende planning, uren en ritten terug.'),contentEl:content,actions:[{label:CWSL.t('Sluiten'),onClick:({close})=>close()}]});
+    if(mobileViewer()||!CWS.projects?.canEdit())return;
+    const t=(nl,en,de)=>({en,de}[CWSL.get()]||nl);
+    const content=document.createElement('div');
+    content.className='r02-trash-list';
+    const format=new Intl.DateTimeFormat(CWSL.locale(),{dateStyle:'medium',timeStyle:'short'});
+    let timer;
+    function rebuild(){
+      clearTimeout(timer);
+      content.replaceChildren();
+      const records=CWS.projects.deleted();
+      if(!records.length){
+        const p=document.createElement('p');
+        p.textContent=CWSL.t('Er zijn geen verwijderde projecten.');
+        content.append(p);
+        return;
+      }
+      for(const record of records){
+        const row=document.createElement('div'), label=document.createElement('div');
+        row.className='r02-trash-item';
+        label.className='trash-project';
+        const title=document.createElement('strong'),when=document.createElement('small'),until=document.createElement('time');
+        title.textContent=[record.project.nr||record.id,record.project.name].filter(Boolean).join(' · ');
+        when.textContent=t('Verwijderd op','Deleted on','Gelöscht am')+' '+format.format(new Date(record.deletedAt));
+        until.dateTime=new Date(record.expiresAt).toISOString();
+        until.textContent=t('Herstellen tot','Restore until','Wiederherstellbar bis')+' '+format.format(record.expiresAt);
+        until.classList.toggle('expiring',record.expiresAt-Date.now()<=3*86400000);
+        label.append(title,when,until);
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='btn';
+        button.textContent=CWSL.t('Herstellen');
+        button.onclick=async()=>{
+          if(mobileViewer()||!CWS.projects.canEdit())return;
+          if(record.deletedAt!==CWS.getState().projectTrash?.[record.id]?.deletedAt)return rebuild();
+          button.disabled=true;
+          const result=CWS.projects.restore(record.id);
+          rebuild();
+          if(!result.ok)return UI.toast(result.errors.join(' '));
+          render();
+          const saved=await CWS.persistNow('project_restored');
+          UI.toast(saved?CWSL.t('Project hersteld en opgeslagen.'):CWSL.t('Hersteld; opslag nog niet bevestigd.'));
+        };
+        row.append(label,button);
+        content.append(row);
+      }
+      // Expired rows also disappear when the dialog remains open overnight.
+      timer=setTimeout(rebuild,Math.min(86400000,Math.max(1,records[0].expiresAt-Date.now())));
+    }
+    rebuild();
+    UI.openModal({title:CWSL.t('Verwijderde projecten'),
+      subtitle:t('Je kunt de planning, uren en ritten 30 dagen herstellen.','Restore the schedule, hours and trips for 30 days.','Plan, Stunden und Fahrten lassen sich 30 Tage lang wiederherstellen.'),
+      contentEl:content,onClose:()=>clearTimeout(timer),actions:[{label:CWSL.t('Sluiten'),onClick:({close})=>close()}]});
   }
-  document.getElementById('deletedProjects').onclick=showDeletedProjects;
+  const desktopTrash=document.getElementById('deletedProjects'),mobileTrash=document.querySelector('[data-mobile-project-act="trash"]');
+  mobileTrash.textContent=CWSL.t('Verwijderde projecten');
+  desktopTrash.hidden=mobileTrash.hidden=!CWS.projects?.canEdit();
+  desktopTrash.onclick=showDeletedProjects;
   const contextKey='cws.r02.projects.view';
   try{const saved=JSON.parse(sessionStorage.getItem(contextKey)||'null');if(saved){document.getElementById('search').value=saved.search||'';document.getElementById('fuzzyQ').value=saved.fuzzy||'';sortKey=saved.sortKey||sortKey;sortDir=saved.sortDir||sortDir;}}catch(_){}
   window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(contextKey,JSON.stringify({search:document.getElementById('search').value,fuzzy:document.getElementById('fuzzyQ').value,sortKey,sortDir}));}catch(_){}},{once:true});

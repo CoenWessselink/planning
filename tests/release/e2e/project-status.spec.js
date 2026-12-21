@@ -42,12 +42,37 @@ test('new project becomes planned only after saved Gantt phases; completion, und
   await row(f).locator('[data-key="nr"]').dblclick();await f.locator('#npDelete').click();
   const popup=page.getByRole('alertdialog',{name:'Project verwijderen?',exact:true});
   await expect(popup.locator('#cws-delete-name')).toContainText('Status levenscyclus');
+  await expect(popup.locator('#cws-delete-detail')).toContainText('Taken · 1');
+  await expect(popup.locator('#cws-delete-detail')).toContainText('Gekoppelde resources · 0');
+  await expect(popup.locator('#cws-delete-detail')).toContainText('Ingeplande uren');
+  await expect(popup.locator('#cws-delete-detail')).toContainText('30 dagen');
   await popup.locator('[data-delete-confirm]').click();await saved(page);
   await f.locator('#deletedProjects').click();const recovery=f.locator('.r02-trash-item').filter({hasText:PROJECT});await recovery.getByRole('button',{name:'Herstellen',exact:true}).click();await saved(page);await f.locator('.cws-modal').getByRole('button',{name:'Sluiten',exact:true}).last().click();expect(await status(page)).toBe('Gereed');
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');f=page.frameLocator('#appFrame');await expect(row(f)).toHaveCount(1);await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(0);
   await f.locator('#tabs .tab').filter({hasText:/^Gereed$/}).click();await row(f).locator('select.select-badge').selectOption('Ingepland');await saved(page);await expect(row(f)).toHaveCount(0);
   await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(1);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('Ingepland');
   expect(await page.evaluate(()=>CWS.getState().projects.byId.KEEP.name)).toBe('Bestaand actief');expect(await page.evaluate(()=>CWS.getState().projects.byId.DONE.status)).toBe('Gereed');expect(errors).toEqual([]);
+});
+
+test('R15 mobile trash is an explicit editing action with a dated project restore',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const f=await open(page);
+  expect(await page.evaluate(()=>CWS.projects.remove('KEEP').ok)).toBe(true);
+  await saved(page);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(f.locator('#mobileProjectMore')).toBeHidden();
+  await page.locator('[data-mobile-action="more"]').click();
+  await page.locator('[data-mobile-action="mode"]').click();
+  await f.locator('#mobileProjectMore').click();
+  await f.locator('[data-mobile-project-act="trash"]').click();
+  const record=f.locator('.r02-trash-item').filter({hasText:'KEEP'});
+  await expect(record.locator('time')).toContainText('Herstellen tot');
+  const deletedAt=await page.evaluate(()=>Date.parse(CWS.getState().projectTrash.KEEP.deletedAt));
+  expect(Date.parse(await record.locator('time').getAttribute('datetime'))-deletedAt).toBe(30*86400000);
+  await record.getByRole('button',{name:'Herstellen',exact:true}).click();
+  await saved(page);await expect(record).toHaveCount(0);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(f.locator('#mobileProjectCards')).toContainText('Bestaand actief');
 });
 
 test('explicit store saves materialize a detached preview and retain its planned status after reload',async({page})=>{

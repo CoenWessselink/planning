@@ -30,7 +30,7 @@ export function effectiveCompanyModules(company={}){
 export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}
 export function requireModule(user,...moduleIds){if(!moduleIds.some(id=>hasModule(user,id)))throw httpError('Deze functie is niet beschikbaar binnen het bedrijfspakket.',403,'MODULE_NOT_AVAILABLE');}
 const stateSections={
-  projects:['projecten','gantt','projectoverzicht'],resources:['resources','instellingen'],departments:['instellingen'],
+  projects:['projecten','gantt','projectoverzicht'],projectTrash:['projecten'],resources:['resources','instellingen'],departments:['instellingen'],
   tasks:['gantt','afdelingsplanning','werkvoorraad'],allocations:['capaciteit','afdelingsplanning','planbord'],
   planbord:['planbord'],settings:['instellingen'],gantt:['gantt','afdelingsplanning','capaciteit'],ganttV2:['gantt'],
   projectOverview:['projectoverzicht'],projectPlanning:['projectplanning'],transport:['transport'],reports:['rapporten'],

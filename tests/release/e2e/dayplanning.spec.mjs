@@ -835,7 +835,7 @@ test('lasinspectie uit een werkpakket blijft na opslaan uitsluitend bij het geko
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
   const project=page.frameLocator('#appFrame');
   const inspections=async(id)=>{
-    await project.locator('[data-cws-row-key="'+id+'"] [data-key="nr"] button').click();
+    await project.locator('[data-cws-row-key="'+id+'"] [data-key="nr"] button.smallbtn').click();
     await project.locator('#npDestinations').getByRole('button',{name:'Inspecties',exact:true}).click();
     return project.locator('.cws-modal');
   };

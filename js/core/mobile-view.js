@@ -220,6 +220,8 @@
     if (edit || authorized()) button(section,'mode',t(edit?'viewMode':'editMode'),switchMode,edit?'view':'edit');
     button(section,'nav',t('nav'),openNav);
     addActions(section,['live','shared','day','week','month','filters','settings','legend','print','share']);
+    if (window.CWSProjectQR?.canShow()) button(section,'qr',window.CWSProjectQR.label(),()=>window.CWSProjectQR.open());
+    if (window.CWSOffline?.canShow()) button(section,'offline',window.CWSOffline.label(),()=>window.CWSOffline.open());
     if (edit) {
       const quick = $('quickR03');
       if (quick && !quick.hidden) button(section,'quick',quick.title,()=>quick.click());

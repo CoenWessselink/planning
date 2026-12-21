@@ -3,6 +3,28 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 (function(root){
   "use strict";
   const clone=value=>JSON.parse(JSON.stringify(value));
+  const retention=30*24*60*60*1000;
+  // Pre-R15 recovery copies had no advertised deadline. Do not silently drop
+  // them at rollout. New copies always expire 30 days after their deletion.
+  const legacyGraceStart=Date.parse("2026-12-21T23:00:00Z");
+  function deadline(record){
+    const time=Date.parse(record?.deletedAt);
+    if(!Number.isFinite(time))return NaN;
+    return (record.retentionDays===30?time:Math.max(time,legacyGraceStart))+retention;
+  }
+  const expired=(record,now=Date.now())=>record?.expired===true || deadline(record)<=now;
+  // Reserve the identity after expiry. Reassigning it would reactivate any
+  // access grants, file links and revision references for a different project.
+  function expireCopies(state,now=Date.now()){
+    let changed=false;
+    for(const [id,record] of Object.entries(state?.projectTrash||{})){
+      if(!record?.expired&&safeKey(id)&&expired(record,now)){
+        state.projectTrash[id]={id,deletedAt:record.deletedAt,expired:true};
+        changed=true;
+      }
+    }
+    return changed;
+  }
   const at=(obj,path)=>path.reduce((v,k)=>v?.[k],obj);
   const put=(obj,path,value)=>{let item=obj;path.slice(0,-1).forEach(key=>{item[key]=item[key]||{};item=item[key];});item[path.at(-1)]=value;};
   const same=(a,b)=>{if(a===b)return true;if(!a||!b||typeof a!=="object"||typeof b!=="object")return false;if(Array.isArray(a)!==Array.isArray(b))return false;const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));};
@@ -26,7 +48,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const snapshot=capture(state,id);if(!snapshot)throw new Error(CWSL.t("Project is niet meer aanwezig."));
     state.projectTrash=state.projectTrash||{};
     if(state.projectTrash[id])throw new Error(CWSL.t("Er bestaat al een herstelkopie met dezelfde projectidentiteit."));
-    state.projectTrash[id]={id,deletedAt:new Date().toISOString(),deletedBy:actor,...snapshot};
+    state.projectTrash[id]={id,deletedAt:new Date().toISOString(),retentionDays:30,deletedBy:actor,...snapshot};
     delete state.projects.byId[id];state.projects.order=state.projects.order.filter(key=>String(key)!==id);
     for(const member of snapshot.members){if(member.kind==="rows")put(state,member.path,at(state,member.path).filter(row=>projectOf(row)!==id));else{const parent=at(state,member.path.slice(0,-1));if(parent)delete parent[member.path.at(-1)];}}
     if(state.ganttV2?.expanded)delete state.ganttV2.expanded[id];
@@ -49,12 +71,21 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       String(record.project.id||id)===id&&Array.isArray(record.members)&&record.members.every(member=>validMember(member,id))&&
       new Set(record.members.map(member=>JSON.stringify(member.path))).size===record.members.length;
   }
+  function available(record,id,now=Date.now()){
+    return validRecord(record,id)&&Number.isFinite(deadline(record))&&!expired(record,now);
+  }
   function recoverableProjectCount(state){
-    return Object.entries(state?.projectTrash||{}).filter(([id,record])=>!Object.hasOwn(state?.projects?.byId||{},id)&&validRecord(record,id)).length;
+    return Object.entries(state?.projectTrash||{}).filter(([id,record])=>!Object.hasOwn(state?.projects?.byId||{},id)&&available(record,id)).length;
+  }
+  function expiredSince(state,since){
+    return Object.entries(state?.projectTrash||{}).filter(([id,record])=>!Object.hasOwn(state?.projects?.byId||{},id)&&
+      safeKey(id)&&record?.id===id&&expired(record)&&Date.parse(record.deletedAt)>=Date.parse(since)).length;
   }
   function restore(state,id){
-    const record=state.projectTrash?.[id];if(!record?.project)throw new Error(CWSL.t("Herstelkopie is niet meer aanwezig."));
-    if(!validRecord(record,id))throw new Error(CWSL.t("De herstelkopie bevat ongeldige of onbekende projectgegevens."));
+    const record=state.projectTrash?.[id];
+    if(expired(record))throw new Error(({en:"The 30-day recovery period has expired.",de:"Die Wiederherstellungsfrist von 30 Tagen ist abgelaufen."})[CWSL.get()]||"De hersteltermijn van 30 dagen is verstreken.");
+    if(!record?.project)throw new Error(CWSL.t("Herstelkopie is niet meer aanwezig."));
+    if(!available(record,id))throw new Error(CWSL.t("De herstelkopie bevat ongeldige of onbekende projectgegevens."));
     if(Object.hasOwn(state.projects.byId,id))throw new Error(CWSL.t("Er bestaat al een actief project met dezelfde identiteit."));
     const number=String(record.project.nr||"").trim();
     if(number&&Object.values(state.projects.byId).some(p=>String(p.nr||"").trim()===number))throw new Error(CWSL.t("Het projectnummer is inmiddels in gebruik. Kies eerst een ander nummer voor dat project."));
@@ -83,7 +114,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(!lost.length)return false;
     for(const id of lost){
       const expected=capture(current,id),saved=incoming.projectTrash?.[id];
-      if(!validRecord(saved,id)||!contains(saved.project,expected.project))return false;
+      if(!available(saved,id)||!contains(saved.project,expected.project))return false;
       for(const member of expected.members){const found=saved.members?.find(item=>same(item.path,member.path)&&item.kind===member.kind);if(!found||!contains(found.value,member.value))return false;}
     }
     // A project deletion cannot excuse a simultaneous loss of another project's tasks.
@@ -94,5 +125,5 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     }
     return true;
   }
-  root.CWS_ProjectLifecycleModel={capture,remove,restore,isRecoverableRemoval,recoverableProjectCount};
+  root.CWS_ProjectLifecycleModel={capture,remove,restore,isRecoverableRemoval,recoverableProjectCount,deadline,expired,available,expireCopies,expiredSince};
 })(globalThis);

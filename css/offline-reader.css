@@ -1,0 +1,24 @@
+body[data-cws-offline=reader]{background:#f2f6fa;color:#15304a;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cws-offline{font:15px/1.45 system-ui,sans-serif;color:#142e47;background:white;box-sizing:border-box;overflow-wrap:anywhere;padding:18px;border:1px solid #d6e0e9;border-radius:18px;text-align:left}
+dialog.cws-offline{width:min(94vw,440px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 60px #102d493d;margin:auto}
+dialog.cws-offline::backdrop{background:#0b294780;backdrop-filter:blur(3px)}
+main.cws-offline{max-width:760px;margin:12px auto}
+.cws-offline header,#cwsOfflineNotice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cws-offline header b{color:#0566ad;font-size:17px}
+.cws-offline h2{margin:10px 0;font-size:22px}
+.cws-offline h3{margin:8px 0;font-size:17px}
+.cws-offline p{margin:6px 0 12px;color:#40566c}
+.cws-offline a,.cws-offline button,.cws-offline input{display:block;font:inherit;color:#145581;box-sizing:border-box;border:1px solid #c5d6e4;border-radius:10px;padding:10px 12px;min-height:44px;background:white;max-width:100%}
+.cws-offline button,.cws-offline a{cursor:pointer;font-size:14px;font-weight:650;margin:5px 0}
+.cws-offline label{font-weight:600;display:block}
+.cws-offline input{margin-top:5px;width:100%;font-size:16px}
+.cws-offline button.primary{background:#0768ad;border-color:#0768ad;color:white;width:100%}
+.cws-offline button:disabled{opacity:.55}
+.cws-offline .cws-offline-error{color:#b63627}
+.cws-offline .cws-offline-date{color:#145581;border-radius:8px;background:#edf6ff;padding:10px}
+.cws-offline ol{padding:0;list-style:none}
+.cws-offline li:not([hidden]){display:grid;grid-template-columns:1fr auto;column-gap:8px;border-top:1px solid #d6e0e9;padding:12px 2px}
+.cws-offline small{grid-column:1/-1;color:#40566c;font-size:14px}
+.cws-offline li span{color:#186245;font-size:13px}
+#cwsOfflineNotice{position:fixed;bottom:calc(68px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96vw,460px);z-index:50000;box-shadow:0 4px 20px #1233;padding:6px 10px;font-size:13px}
+#cwsOfflineNotice button{padding:7px;min-height:40px;font-size:13px;margin:0}

@@ -278,12 +278,34 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         return context;
       }
       const response = await (earlyRequest || fetchCompanies());
-      const payload = await response.json().catch(() => ({}));
+      let payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(payload.code)) block(payload.error, payload.code);
         throw new Error(
           payload.error || CWSL.t("De bedrijfsomgeving kon niet worden gecontroleerd."),
         );
+      }
+      // A first visit may have several memberships but no company cookie.
+      // Let the user select an existing membership. Never replace an active
+      // company from a URL, and never trust the QR as proof of entitlement.
+      if (!payload.selectedCompanyId && !payload.supportSession && new URL(location.href).searchParams.has('qrCompany')) {
+        // State prefetch can reach this point before deferred scripts finish.
+        if (!window.CWSProjectQR && document.readyState !== 'complete') {
+          await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));
+        }
+        const requested=await window.CWSProjectQR?.chooseCompany?.(payload);
+        if (requested) {
+          const selection=await nativeFetch('/api/companies',{
+            method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'select',companyId:requested})
+          });
+          if (selection.ok) {
+            const check=await fetchCompanies();
+            const verified=await check.json().catch(()=>({}));
+            if (check.ok && !verified.supportSession && verified.selectedCompanyId===requested &&
+                payload.user?.email && verified.user?.email===payload.user.email) payload=verified;
+          }
+        }
       }
       const company = (payload.companies || []).find(
         (item) => item.id === payload.selectedCompanyId,

@@ -268,7 +268,8 @@ window.CWSProjectDialog = function createProjectDialog({
       if(!allowed){ error.textContent=CWSL.t("Geen rechten"); error.hidden=false; return; }
 
       const nr = document.getElementById("npNr").value.trim() || ("P-" + Math.floor(1000 + Math.random()*9000));
-      const id = (__editProjectId || nr);
+      // Reusing a number after expiry must never reuse the old access grants.
+      const id = __editProjectId || pendingProjectId || (st.projectTrash?.[nr]?.expired ? "P-"+crypto.randomUUID() : nr);
       if(!__editProjectId && pendingProjectId !== id && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){duplicateNumber(CWSL.t("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project."));return;}
       if(__editProjectId && Object.values(st.projects.byId).some(p=>p.id!==id && String(p.nr)===nr)){duplicateNumber(CWSL.t("Dit projectnummer is al in gebruik."));return;}
       // Editing the visible active fields must not erase hours associated with

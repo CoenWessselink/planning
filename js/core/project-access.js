@@ -159,6 +159,15 @@
     const app=frameApp();
     if(!['projecten','gantt'].includes(app))return;
     const route=new URL(location.href),sharedCompany=route.searchParams.get('sharedCompany');
+    if(route.searchParams.has('qrCompany')){
+      if(!C()?.isStateReady?.()||!window.CWSCompany?.get?.())return;
+      // Scanning a QR does not grant access. Check the authenticated projection
+      // before selecting a project, including when its ID matches another tenant.
+      if(!window.CWSProjectQR?.accepts?.(route)){
+        window.CWSCompany?.block?.(t('sharedExpired'));return;
+      }
+      if(app!=='gantt')return;
+    }
     if(sharedCompany){
       // A load event may belong to the initial about:blank placeholder.
       // Wait until the authenticated state and its grants have both arrived.
@@ -191,7 +200,8 @@
     if(app==='projecten'&&(!selectedProject||!st().projects?.byId?.[selectedProject]))selectedProject=projects[0]?.[0]||'';
     const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
     const guest=user().accessScope==='projects',manage=canManage(id),tasks=ownTaskRows(id).length;
-    const key=[app,id,guest,manage,tasks,projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
+    const qr=app==='gantt' && window.CWSProjectQR?.canShow?.(id);
+    const key=[app,id,guest,manage,qr,tasks,projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
     if(bar.dataset.key!==key){
       bar.dataset.key=key;
       const picker=app==='projecten'
@@ -201,9 +211,11 @@
       bar.innerHTML=picker+`<div class="pa-actions">
         <button class="pa-button" data-pa-open="${primary}"${!id?' disabled':''}>${esc(t(primary))}</button>
         ${manage?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}
+        ${qr?`<button class="pa-button" type="button" data-project-qr>${esc(window.CWSProjectQR.label())}</button>`:''}
         ${tasks?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}
       </div>`;
       bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});
+      bar.querySelector('[data-project-qr]')?.addEventListener('click',()=>window.CWSProjectQR.open());
       bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{
         await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);
         if(btn.dataset.paOpen==='tasks')dialogs?.currentDialog()?.querySelector('[data-pa-action="own-tasks"]')?.click();
@@ -223,10 +235,10 @@
     const api=frame()?.contentWindow?.CWS_GanttFrameAPI;if(typeof api?.selectProject!=='function')return;
     // An invitation targets the live model even when the previous session had
     // this same project open on a revision or with task filters applied.
-    const fromInvitation=url.searchParams.has('sharedCompany');
+    const fromInvitation=url.searchParams.has('sharedCompany')||url.searchParams.has('qrCompany');
     if(fromInvitation||String(api.getProjectId?.()||'')!==projectId)api.selectProject(projectId,{fromInvitation});
     if(String(api.getProjectId?.()||'')!==projectId)return;
-    selectedProject=projectId;url.searchParams.delete('projectId');url.searchParams.delete('sharedCompany');history.replaceState(null,'',url);
+    selectedProject=projectId;url.searchParams.delete('projectId');url.searchParams.delete('sharedCompany');url.searchParams.delete('qrCompany');history.replaceState(null,'',url);
   }
   function frameLoaded() {
     frameObserver?.disconnect();attachFrame();

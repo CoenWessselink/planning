@@ -69,3 +69,58 @@ test('restoring rejects row identity collisions rather than duplicating IDs',()=
   const state=fixture();model.remove(state,'P1');state.planningAssignments.push({id:'PA1',projectId:'P2',hours:99});const before=JSON.stringify(state);
   assert.throws(()=>model.restore(state,'P1'));assert.equal(JSON.stringify(state),before);
 });
+
+test('R15 restore lasts exactly thirty days, including the boundary and expiry compacting',()=>{
+  const state=fixture();model.remove(state,'P1');
+  const record=state.projectTrash.P1,at=Date.parse(record.deletedAt)+30*86400000;
+  assert.equal(model.deadline(record),at);
+  assert.equal(model.available(record,'P1',at-1),true);
+  assert.equal(model.available(record,'P1',at),false);
+  assert.equal(model.expireCopies(state,at-1),false);
+  assert.equal(model.expireCopies(state,at),true);
+  assert.deepEqual(clone(state.projectTrash.P1),{id:'P1',deletedAt:record.deletedAt,expired:true});
+  assert.equal(model.expireCopies(state,at+1),false);
+  assert.equal(model.recoverableProjectCount(state),0);
+  assert.equal(model.expiredSince(state,record.deletedAt),1);
+  assert.equal(model.expiredSince(state,new Date(at).toISOString()),0);
+  assert.throws(()=>model.restore(state,'P1'),/30 dagen/);
+  assert.equal(state.projects.byId.P1,undefined);
+  assert.equal(state.projects.byId.P2.name,'Second');
+});
+
+test('R15 legacy recovery copies receive a grace period while stale copies cannot restore',()=>{
+  const state=fixture();model.remove(state,'P1');
+  const record=state.projectTrash.P1;
+  record.deletedAt='2020-06-01T00:00:00Z';
+  assert.throws(()=>model.restore(state,'P1'),/30 dagen/);
+  assert.equal(model.isRecoverableRemoval(fixture(),state),false);
+  delete record.retentionDays;
+  assert.equal(model.available(record,'P1',Date.parse('2026-12-22T00:00:00Z')),true);
+  assert.equal(model.available(record,'P1',Date.parse('2027-01-22T00:00:00Z')),false);
+  record.deletedAt='invalid';
+  assert.equal(model.available(record,'P1'),false);
+});
+
+test('R15 impact counts deduplicated resources and live task hours, without phase/budget duplication',()=>{
+  const state=fixture();
+  state.ganttV2.byProject.P1.rows.unshift({type:'summary',id:'S',hours:250});
+  state.ganttV2.byProject.P1.rows[1].resourceId='R1';
+  state.planningAssignments[0].resourceBookings=[{resourceId:'R2'},{resourceId:'R2'}];
+  state.planningAssignments[1].employeeIds=['R1'];
+  state.allocations.byWeek['2026-W49'][0].resId='R2';
+  state.transport.trips[0].vehicleId='V1';
+  const user={role:'planner',accessScope:'company'};
+  const c=vm.createContext({CWS_ProjectLifecycleModel:model,CWSL:{get:()=>'nl',locale:()=>'nl-NL'},window:{},
+    CWS:{getCurrentUser:()=>user,getState:()=>state,hasPermission:()=>true,gantt:{dailyFacts:()=>[
+      {projectId:'P1',hours:8.5},{projectId:'P2',hours:1},{projectId:'HIDDEN',hours:40}
+    ]}}});
+  vm.runInContext(fs.readFileSync(new URL('../../../js/core/project_lifecycle.js',import.meta.url),'utf8'),c);
+  const projects=c.CWS.projects;
+  const details=projects.deletionDetails(['P1','P2'].map(id=>({id,impact:projects.impact(id)})));
+  assert.match(details,/Taken · 2/);assert.match(details,/Gekoppelde resources · 3/);
+  assert.match(details,/Ingeplande uren · 9,5/);assert.match(details,/30 dagen/);
+  model.remove(state,'P1');assert.equal(projects.deleted().length,1);
+  user.accessScope='projects';
+  assert.equal(projects.deleted().length,0);assert.equal(projects.restore('P1').ok,false);
+  assert.equal(projects.impact('P2'),null);
+});

@@ -1,0 +1,43 @@
+dialog.cws-project-qr {
+  box-sizing:border-box; width:min(440px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px); padding:0; border:1px solid #d6e1f1;
+  background:#fff; color:#122e50; border-radius:18px; margin:auto;
+  box-shadow:0 12px 64px #0e27444d; font:14px/1.45 "Open Sans",Arial,sans-serif;
+  overscroll-behavior:contain;
+}
+.cws-project-qr::backdrop {background:#0d27478a}
+.cws-project-qr .qr-head,.cws-project-qr footer {display:flex;align-items:center;gap:8px;padding:12px 16px}
+.cws-project-qr .qr-head {border-bottom:1px solid #e4ecf7}
+.cws-project-qr .qr-head img {width:34px;height:34px}
+.cws-project-qr .qr-head h2 {margin:0 auto 0 0;font:700 17px/1.25 "Open Sans",Arial,sans-serif}
+.cws-project-qr section {display:grid;justify-items:center;gap:10px;text-align:center;padding:16px;overflow-wrap:anywhere}
+.cws-project-qr section strong {font-size:17px}
+.cws-project-qr canvas {width:min(244px,100%);height:auto;min-width:0;border:1px solid #d6e1f1;border-radius:12px}
+.cws-project-qr p {margin:0;color:#465d78}
+.cws-project-qr a {color:#135bab;font-weight:600;min-width:0}
+.cws-project-qr [role=status]:empty {display:none}
+.cws-project-qr footer {border-top:1px solid #e4ecf7;background:#f6f9fd;justify-content:flex-end;flex-wrap:wrap}
+.cws-project-qr button {display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;color:#143a69;background:#fff;border:1px solid #ccdaec;border-radius:10px}
+.cws-project-qr button:hover {border-color:#236abb}
+.cws-project-qr button:focus-visible {outline:3px solid #86bcff;outline-offset:1px}
+.cws-project-qr button.qr-primary {color:#fff;background:#115fca;border-color:#115fca}
+.cws-project-qr .qr-head button {font-size:24px;width:44px;border:0}
+@media (max-width:460px) {
+  .cws-project-qr footer button {flex:1 1 auto}
+}
+@media (orientation:landscape) and (max-height:510px) and (min-width:570px) {
+  dialog#cws-project-qr {width:min(610px,calc(100vw - 24px))}
+  #cws-project-qr section {grid-template-columns:180px 1fr;align-items:center;padding:10px}
+  #cws-project-qr canvas {grid-column:1;grid-row:1/5}
+  #cws-project-qr section>*:not(canvas) {grid-column:2}
+  #cws-project-qr .qr-head,#cws-project-qr footer {padding:4px 12px}
+}
+@media print {
+  html:has(#cws-project-qr[open]),body:has(#cws-project-qr[open]) {overflow:visible!important;height:auto!important;background:white!important}
+  body:has(#cws-project-qr[open]) > :not(#cws-project-qr),
+  #cws-project-qr :is(footer,button,a,[role=status]),#cws-project-qr::backdrop {display:none!important}
+  dialog#cws-project-qr[open] {display:block!important;position:static!important;margin:15mm auto;padding:10mm;max-height:none;overflow:visible;width:145mm;box-shadow:none}
+  #cws-project-qr section {gap:6mm}
+  #cws-project-qr canvas {width:85mm;border:0}
+  #cws-project-qr .qr-head h2,#cws-project-qr strong {font-size:18pt}
+}
