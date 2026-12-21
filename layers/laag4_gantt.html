@@ -1619,6 +1619,8 @@
   }
 }
 </style>
+  <link rel="stylesheet" href="../css/gantt-mobile-view.css?v=20261221">
+  <script src="../js/core/gantt-mobile-view.js?v=20261221"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1698,6 +1700,7 @@
         <div class="r13-toolbar-group"><button class="btn r02-toggle" id="depsBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden&quot;}">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad&quot;}">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline&quot;}">Baseline</button></div><span id="r02Range"></span>
       </div>
     </div>
+    <input id="searchInput" type="hidden">
     <section id="projectGanttReader" hidden></section>
     <div class="notice hidden" id="notice"></div>
     <div class="meta-line" id="metaLine">—</div>
@@ -1718,7 +1721,7 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261220-r12"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261218-r04-final"></script>
+<script src="../js/core/ui.js?v=20261221-mobile"></script>
   <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
   <script src="../js/core/project-dialog.js?v=20261219-r09-01"></script>
   <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
@@ -2068,6 +2071,11 @@ var CWS = window.CWS;</script>
       const dis=(row.locked||readOnly)?"disabled":"";
       if(col.id==="rowno") return CWSL.html`<span class="r02-row-number"><input class="r02-row-select" type="checkbox" aria-label="Selecteer ${esc(row.name||row.id)}" ${UI.selectedRows.has(row.id)?"checked":""}><span class="rowno-cell">${esc(row._displayNo||"")}</span></span>`;
       if(col.id==="id") return esc(row.id);
+      if(col.id==="name"&&mobile.viewer()){
+        const folded=UI.collapsed.has(row.id);
+        const toggle=row.type==="summary"?CWSL.html`<button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${folded?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!folded}">${folded?"▸":"▾"}</button>`:"";
+        return CWSL.html`<div class="taskcell" style="padding-left:${Math.min(18,indent/3)}px">${toggle}<button type="button" class="mobile-gantt-timeline-name" aria-haspopup="dialog">${esc(row.name||row.id)}</button></div>`;
+      }
       if(col.id==="name") return CWSL.html`<div class="taskcell"><button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!UI.collapsed.has(row.id)}" ${row.type!=="summary"?'tabindex="-1" style="visibility:hidden"':""}>${row.type==="summary"?(UI.collapsed.has(row.id)?"▸":"▾"):""}</button><span style="width:${indent}px"></span><input class="taskname" data-k="name" value="${esc(row.name)}" aria-label="Taaknaam ${esc(row.name||row.id)}" ${dis}><button type="button" class="mobile-gantt-timeline-name">${esc(row.name||row.id)}</button><button type="button" class="r02-row-menu" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div>${isCompactTimeline()?CWSL.html`<div class="mobile-timeline-actions">${hierarchyButtonsHtml(row)}</div>`:""}`;
       if(col.id==="start") return dateInputCell("start", sc.start, row.type==="summary"||row.locked||readOnly?"disabled":"");
       if(col.id==="end") return dateInputCell("end", sc.end, row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":"");
@@ -2544,7 +2552,8 @@ var CWS = window.CWS;</script>
       const view={rows:deepClone(snap.rows||[]),sched:deepClone(snap.sched||{}),revisions:revisionList(liveModel),_revision:rev,_readOnly:true};
       return canonicalRenderModel(window.parent?.CWS_GanttHydration?.normalizedCopy?window.parent.CWS_GanttHydration.normalizedCopy(view):view);
     }
-    function canEditPlanning(){ const role=String(CWS?.getCurrentUser?.()?.role||state().user?.role||"viewer").toLowerCase(), context={projectId:currentProjectId()}; return (role!=="afdelingsplanner" || window.parent?.CWS_ProjectAccess?.allowed?.("edit_planning",context)===true) && !!CWS?.hasPermission?.("edit_planning",context); }
+    function canEditPlanning(){ return !mobile.viewer() && hasPlanningRights(); }
+    function hasPlanningRights(){ const role=String(CWS?.getCurrentUser?.()?.role||state().user?.role||"viewer").toLowerCase(), context={projectId:currentProjectId()}; return (role!=="afdelingsplanner" || window.parent?.CWS_ProjectAccess?.allowed?.("edit_planning",context)===true) && !!CWS?.hasPermission?.("edit_planning",context); }
     function assertLiveMode(){ if(UI.revisionId || !canEditPlanning()){ toast(UI.revisionId?CWSL.t("Je bekijkt een revisie. Ga eerst terug naar live planning."):CWSL.t("U kunt deze planning alleen bekijken."),"warn"); return false; } return true; }
     function firstProjectStart(st, pid){ const p=st.projects?.byId?.[pid]||{}; return toIso(p.startDate||p.start||p.date)||toIso(new Date()); }
     function sanitizeIdPart(value, fallback){
@@ -3134,7 +3143,7 @@ var CWS = window.CWS;</script>
     }
     function renderMobileGanttList(rows,model){
       const host=$("#mobileGanttList"),scrollTop=host.scrollTop;
-      host.innerHTML=rows.length?rows.map(({row,sc})=>{
+      host.innerHTML=mobile.viewer()?"":rows.length?rows.map(({row,sc})=>{
         const summary=row.type==="summary",selected=UI.selectedRows.has(row.id),hours=displayHours(row).toLocaleString(CWSL.locale(),{maximumFractionDigits:2});
         const compact=iso=>toNL(iso).slice(0,5)||"—";
         return CWSL.html`<article class="mobile-gantt-card ${summary?"summary":""} ${selected?"selected":""}" data-mobile-row="${esc(row.id)}" style="--task-level:${Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??(Number(row.level)||0))}" aria-selected="${selected}"><div class="mobile-gantt-card-head"><input type="checkbox" data-mobile-select="${esc(row.id)}" aria-label="Selecteer ${esc(row.name||row.id)}" ${selected?"checked":""}>${summary?CWSL.html`<button class="mobile-gantt-collapse" data-mobile-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name||row.id)}" aria-expanded="${!UI.collapsed.has(row.id)}">${UI.collapsed.has(row.id)?"▸":"▾"}</button>`:""}<button class="mobile-gantt-open" data-mobile-open="${esc(row.id)}">${esc(row._displayNo||"")} ${esc(row.name||row.id)}</button><button class="mobile-gantt-row-menu" data-mobile-menu="${esc(row.id)}" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div><p title="${esc(toNL(sc.start))} tot ${esc(toNL(sc.end))}">${compact(sc.start)} → ${compact(sc.end)} · ${hours} u${row.milestone?" · Mijlpaal":""}${row.locked?" · Vergrendeld":""}</p>${hierarchyButtonsHtml(row)}</article>`;
@@ -3230,6 +3239,7 @@ var CWS = window.CWS;</script>
       return { fallback, heights, centers, totalHeight:total || rowCount*fallback };
     }
     function isMobileFrame(){
+      if(mobile.viewer())return true;
       const vp=String(document.body?.dataset?.cwsViewport||document.documentElement?.dataset?.cwsViewport||"");
       let parentMobile=false;
       try{ parentMobile=window.parent && window.parent!==window && window.parent.innerWidth<=767; }catch(_e){ parentMobile=false; }
@@ -3346,6 +3356,13 @@ var CWS = window.CWS;</script>
       const end=addDays(date,overviewDayCount()-1);
       label.textContent=toNL(date).slice(0,5)+(date===end?"":" – "+toNL(end).slice(0,5));
       label.title=toNL(date)+" – "+toNL(end);
+      // A month may start far offscreen when showing seven days or less.
+      const line=$("#timeline .tl-row");
+      if(mobile.viewer()&&line){
+        const range=UI._mobilePeriodFormat??=new Intl.DateTimeFormat(CWSL.locale(),{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+        line.style.setProperty("--period-x",wrap.scrollLeft+"px");
+        line.dataset.period=range.formatRange(parseDate(date),parseDate(end));
+      }
     }
     function bindGanttScrolling(wrap){
       let scrollFrame=null;
@@ -3469,6 +3486,12 @@ var CWS = window.CWS;</script>
       else start();
     }
     function render(){
+      const viewing=mobile.viewer();
+      if(viewing){
+        UI.mobileView="timeline";
+        if(document.body.classList.contains("mobile-gantt-actions-open"))toggleMobileGanttActions(false);
+        hideGanttContextMenu();
+      }
       if(!CWS?.getState){ setNotice("CWS Store is niet geladen.","bad"); return; }
       const previousScale=UI._timelineScale;
       const viewportChanged=previousScale&&Math.abs(timelineViewportWidth()-previousScale.viewportWidth)>.5;
@@ -3487,7 +3510,7 @@ var CWS = window.CWS;</script>
       }
       UI.projectId=pid;
       if(!pid)window.CWSPlanningProgress?.mount?.({host:$("#ganttExecutionSummary")});
-      if(!pid){ closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
+      if(!pid){ mobile.syncFilters(null); closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
       const liveModel=modelForRender(pid, st);
       $("#generateBtn").classList.toggle("gantt-preview-action",!!liveModel._previewOnly);
       const searchTaskId=consumeGlobalTaskTarget(st,pid,liveModel);
@@ -3495,7 +3518,8 @@ var CWS = window.CWS;</script>
       UI._hoursModel=model; UI._hoursCache=null; UI._revisionCalendar=model._revision?.snapshot?.calendar||null;
       UI._hierarchyModel=model;UI._hierarchyIndex=CWS_GanttHierarchy.tree(model);UI._hierarchyCache=new Map();
       window.CWSPlanningProgress?.mount?.({host:$("#ganttExecutionSummary"),model,projectId:pid,projectName:st.projects?.byId?.[pid]?.name||pid,revision:!!UI.revisionId,index:UI._hierarchyIndex});
-      if(isProjectReader(pid)){
+      if(!viewing&&isProjectReader(pid)){
+        mobile.syncFilters(null);
         showProjectReader(pid,st);
         updateButtons();
         publishViewChange();
@@ -3504,19 +3528,20 @@ var CWS = window.CWS;</script>
       closeProjectReader();
       const scheduleMap=effectiveScheduleMap(model,st);
       const rows=filteredRows(model,scheduleMap);
+      mobile.syncFilters(rows.length);
       const rowNumbers=hierarchyNumbers(model); rows.forEach(x=>{ x.row._displayNo=rowNumbers.get(x.row.id)||""; });
       renderMobileGanttList(rows,model);
       const printLeftW=renderPrintTaskTable(rows);
       const cids=UI.showCritical?criticalIds(model):new Set();
-      const cols=visibleColumns();
+      const cols=viewing?ALL_COLUMNS.filter(c=>c.id==="name"):visibleColumns();
       const readOnly=!!UI.revisionId || !canEditPlanning();
-      const widths=columnWidths(cols, rows, readOnly);
+      const widths=viewing?[148]:columnWidths(cols, rows, readOnly);
       const leftW=widths.reduce((a,b)=>a+b,0);
       const panelWidth=ganttPanelWidth();
       document.documentElement.style.setProperty("--gantt-panel-w",panelWidth+"px");
       document.documentElement.style.setProperty("--leftW", leftW+"px");
       $("#ganttTable").style.width=leftW+"px";
-      $("#board").className="board "+(UI.view==="table"?"table-only":UI.view==="diagram"?"diagram-only":"");
+      $("#board").className="board "+(viewing?"":UI.view==="table"?"table-only":UI.view==="diagram"?"diagram-only":"");
       let range=timelineRange(model.rows.map(row=>({row,sc:scheduleMap[row.id]||{}})),st,pid);
       if(!UI.printMode)range=extendRangeForViewport(range);
       const viewportWidth=timelineViewportWidth();
@@ -3536,7 +3561,7 @@ var CWS = window.CWS;</script>
       const nonWorkShadeHtml=days.map((iso,i)=>isNonWorkingIso(st,iso)?CWSL.html`<span class="nonwork-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
       const weekendShadeHtml=st.settings?.preferences?.ganttHighlightWeekends===false?"":days.map((iso,i)=>isWeekendIso(iso)?CWSL.html`<span class="weekend-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
       const gridHtml=CWSL.html`<div class="gantt-grid ${!UI.printMode&&pxPerDay()<4?"gantt-grid-compact":""}" aria-hidden="true">${weekendShadeHtml}${nonWorkShadeHtml}${dayGridLineHtml}</div>`;
-      $("#ganttHead").innerHTML=cols.map((c,i)=>CWSL.html`<th draggable="${c.id!=="actions"}" data-col="${c.id}" style="width:${widths[i]}px">${esc(c.label)} ${c.id==="actions"?"":CWSL.html('<span class="smallmuted" title="Sleep kolom">↔</span>')}</th>`).join("");
+      $("#ganttHead").innerHTML=cols.map((c,i)=>CWSL.html`<th draggable="${!viewing&&c.id!=="actions"}" data-col="${c.id}" style="width:${widths[i]}px">${esc(c.label)} ${c.id==="actions"?"":CWSL.html('<span class="smallmuted" title="Sleep kolom">↔</span>')}</th>`).join("");
       $("#tableRows").innerHTML=rows.map(({row,index,sc})=>{
         const indent=Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*18;
         const tds=cols.map((c,i)=>CWSL.html`<td data-col="${c.id}" style="width:${widths[i]}px">${buildCell(c,row,sc,st,indent)}</td>`).join("");
@@ -3593,6 +3618,7 @@ var CWS = window.CWS;</script>
         layoutGanttLabels(rows,range);
         drawDeps(model,rows,range,rowMetrics);
       };
+      const navigationTarget=UI._calendarNavTarget;
       queueMobileChartStart(timelineAnchor!==null||!!UI._restoreScroll);
       const revMeta=model._revision ? ` | revisie ${model._revision.revNo||""} | revisiedatum ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"} | status ${model._revision.status||"—"}${model._revision.description?` | ${model._revision.description}`:""}` : " | live planning";
       const p=st.projects?.byId?.[pid]||{};
@@ -3606,8 +3632,11 @@ var CWS = window.CWS;</script>
       renderPrintCalendars($("#timeline")?.innerHTML || "", chartW);
       syncSelectionClasses();
       updateBulkUi();
-      wireColumnDrag();
-      wireRows(model,pid); wireBars(model,pid,range); UI._syncRowLayout(); renderContext(model);
+      if(!viewing){
+        wireColumnDrag();
+        wireRows(model,pid); wireBars(model,pid,range);
+      }
+      UI._syncRowLayout(); renderContext(model);
       const hierarchyErrors=hierarchyRenderViews.get(model)||[];
       if(liveModel._generationErrors?.length&&!model._revision)setNotice(liveModel._generationErrors.join(" "),"bad");
       else if(hierarchyErrors.length)setNotice(CWSL.text`Taakindeling controleren: ${hierarchyErrors[0]}`,"warn");
@@ -3618,7 +3647,7 @@ var CWS = window.CWS;</script>
       publishViewChange();
       sizeGanttScrollViewport();
       if(UI._restoreScroll){const position=UI._restoreScroll;UI._restoreScroll=null;$("#boardWrap").scrollLeft=Number(position.x)||0;$("#boardWrap").scrollTop=Number(position.y)||0;$(".table-pane").scrollLeft=Number(position.tableX)||0;}
-      else if(timelineAnchor!==null){
+      else if(timelineAnchor!==null&&!navigationTarget){
         const wrap=$("#boardWrap"),offset=(timelineAnchor-parseDate(range.start).getTime())/86400000*pxPerDay();
         wrap.scrollLeft=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,offset));
       }
@@ -3629,6 +3658,7 @@ var CWS = window.CWS;</script>
         if(window.innerWidth<=900)$$("#mobileGanttList [data-mobile-row]").find(node=>node.dataset.mobileRow===String(searchTaskId))?.scrollIntoView({block:"nearest"});
       }
       if(UI._timelineScale&&!UI.printMode)UI._timelineScale.scrollLeft=$("#boardWrap").scrollLeft;
+      if(viewing)syncMobileCalendarPeriod();
       restoreHierarchyFocus();
       saveR02Preferences();
     }
@@ -3764,21 +3794,38 @@ var CWS = window.CWS;</script>
       if(action==="delete"){
         const affected=new Set(inspect.affectedIds||ids),count=affected.size,phaseCount=model.rows.filter(row=>affected.has(row.id)&&row.type==="summary").length;
         const assignments=(state().planningAssignments||[]).some(item=>[item.sourceTaskId,item.ganttTaskId,item.taskId].some(id=>affected.has(id)));
-        const message=`${count} regel${count===1?"":"s"} verwijderen${phaseCount?`, inclusief ${phaseCount} fase${phaseCount===1?"":"s"} en onderliggende taken`:""}${assignments?" en gekoppelde verplaatste daguren":""}?`;
-        if(!window.confirm(message))return {ok:false,cancelled:true};
+        const name=model.rows.filter(row=>ids.includes(row.id)).map(row=>row.name||row.id).join('\n');
+        const kind=ids.length>1?'selection':phaseCount?'phase':'task';
+        const message=linkedText(
+          `${count} regel${count===1?"":"s"} verwijderen${phaseCount?`, inclusief ${phaseCount} fase${phaseCount===1?"":"s"} en onderliggende taken`:""}${assignments?" en gekoppelde verplaatste daguren":""}?`,
+          `Delete ${count} row${count===1?"":"s"}${phaseCount?`, including ${phaseCount} phase(s) and subtasks`:""}${assignments?" and linked daily hours":""}?`,
+          `${count} Zeile${count===1?"":"n"}${phaseCount?` mit ${phaseCount} Phase(n) und Unteraufgaben`:""}${assignments?" und verknüpften Tagesstunden":""} löschen?`
+        );
+        return window.CWS_UI.confirmDelete({kind,name,message}).then(approved=>{
+          if(!approved||currentProjectId()!==pid||!assertLiveMode())return {ok:false,cancelled:true};
+          return applyHierarchy();
+        });
       }
-      const result=engine.apply(model,action,ids,{...hierarchyOptions(model),...options});
-      if(!result.ok){toast(result.errors?.[0]||CWSL.t("Taakindeling kon niet worden aangepast."),"warn");return result;}
-      if(result.changed===false)return result;
-      captureHierarchyView();
-      const labels={indent:CWSL.t("Taken ingesprongen"),outdent:CWSL.t("Taken uitgesprongen"),up:CWSL.t("Taken omhoog verplaatst"),down:CWSL.t("Taken omlaag verplaatst"),moveBefore:CWSL.t("Rijvolgorde opgeslagen"),duplicate:CWSL.t("Selectie gekopieerd"),delete:CWSL.t("Selectie verwijderd")};
-      UI._suppressSubscriberRender=true;
-      let saved;
-      try{saved=saveModel(pid,result.model,labels[action]||"Taakindeling aangepast",{action:`gantt_hierarchy_${action}`,rowIds:ids,selectedIds:result.selectedIds,removedIds:result.removedIds||[],createdIds:result.createdIds||[],idMap:result.idMap instanceof Map?Object.fromEntries(result.idMap):result.idMap||{}});}finally{UI._suppressSubscriberRender=false;UI._pendingSubscriberRender=false;}
-      if(saved?.ok===false){toast(saved.errors?.[0]||CWSL.t("Opslaan mislukt."),"warn");return saved;}
-      revealHierarchySelection(result.model,result.selectedIds||[],action);
-      render();toast(labels[action]||CWSL.t("Taakindeling aangepast"));
-      return result;
+      return applyHierarchy();
+      function applyHierarchy(){
+        const result=engine.apply(model,action,ids,{...hierarchyOptions(model),...options});
+        if(!result.ok){toast(result.errors?.[0]||CWSL.t("Taakindeling kon niet worden aangepast."),"warn");return result;}
+        if(result.changed===false)return result;
+        captureHierarchyView();
+        const labels={indent:CWSL.t("Taken ingesprongen"),outdent:CWSL.t("Taken uitgesprongen"),up:CWSL.t("Taken omhoog verplaatst"),down:CWSL.t("Taken omlaag verplaatst"),moveBefore:CWSL.t("Rijvolgorde opgeslagen"),duplicate:CWSL.t("Selectie gekopieerd"),delete:CWSL.t("Selectie verwijderd")};
+        UI._suppressSubscriberRender=true;
+        let saved;
+        try{saved=saveModel(pid,result.model,labels[action]||"Taakindeling aangepast",{action:`gantt_hierarchy_${action}`,rowIds:ids,selectedIds:result.selectedIds,removedIds:result.removedIds||[],createdIds:result.createdIds||[],idMap:result.idMap instanceof Map?Object.fromEntries(result.idMap):result.idMap||{}});}finally{UI._suppressSubscriberRender=false;UI._pendingSubscriberRender=false;}
+        if(saved?.ok===false){toast(saved.errors?.[0]||CWSL.t("Opslaan mislukt."),"warn");return saved;}
+        revealHierarchySelection(result.model,result.selectedIds||[],action);
+        render();
+        if(action==="delete"&&CWS.canUndo({projectId:pid})){
+          window.parent.CWSDelete.undo(labels.delete,()=>{
+            if(pid===currentProjectId()&&assertLiveMode())$("#undoBtn").click();
+          },window);
+        }else toast(labels[action]||CWSL.t("Taakindeling aangepast"));
+        return result;
+      }
     }
     function deleteRow(rowId){return runHierarchy("delete",rowId);}
     function duplicateRow(rowId){return runHierarchy("duplicate",rowId);}
@@ -3823,11 +3870,12 @@ var CWS = window.CWS;</script>
     }
     function canCreateProject(){
       const owner=window.parent?.CWSCompany;
-      return !UI.revisionId && !isProjectGuest() && !isProjectReader(currentProjectId())
+      return !mobile.viewer() && !UI.revisionId && !isProjectGuest() && !isProjectReader(currentProjectId())
         && !CWS.getCurrentUser?.()?.supportReadOnly && owner?.moduleAllowed?.("projecten") !== false
         && Permissions.can(state().ui?.role, "create_project");
     }
     function updateButtons(){
+      mobile.actions();
       const allowNew = canCreateProject();
       for (const button of $$(".gantt-new-project")) button.hidden = button.disabled = !allowNew;
       const guest=isProjectGuest(), projectId=currentProjectId();
@@ -4553,6 +4601,7 @@ var CWS = window.CWS;</script>
     }
     function indent(delta){return runHierarchy(delta>0?"indent":"outdent");}
     function openEdit(rowId){
+      if(mobile.viewer())return mobile.details(rowId);
       const pid=currentProjectId(), liveModel=modelForRender(pid);
       let model=activeModelForRender(liveModel), row=model.rows.find(r=>r.id===rowId);
       const rowIndex=model.rows.findIndex(r=>r.id===rowId),sc=rowSchedule(model,row||{},rowIndex)||{};
@@ -5017,7 +5066,7 @@ var CWS = window.CWS;</script>
     });
     function menuButtons(items){ return items.map(it=>it.sep?CWSL.html('<div class="sep"></div>'):it.title?CWSL.html`<div class="title">${esc(it.title)}</div>`:CWSL.html`<button type="button" role="menuitem" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
     function showGanttContextMenu(event,rowId=null,kind="empty"){
-      if(activeReader)return;
+      if(activeReader||mobile.viewer())return;
       event.preventDefault(); event.stopPropagation();
       if(document.activeElement?.matches("#tableRows [data-k]"))document.activeElement.blur();
       const model=activeModelForRender(modelForRender(currentProjectId())); const row=rowId?model.rows.find(r=>r.id===rowId):null;
@@ -5151,11 +5200,12 @@ var CWS = window.CWS;</script>
       const reset=document.createElement("button");
       reset.className="btn";reset.type="button";reset.id="resetR03";
       reset.textContent=linkedText("Filters wissen","Clear filters","Filter löschen");
-      reset.onclick=()=>{UI.dept="";UI.resource="";render();saveR02Preferences();};
+      reset.onclick=()=>{UI.dept="";UI.resource="";$("#searchInput").value="";render();saveR02Preferences();};
       $("#resourceSel").after(reset);
       $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{UI.chosenTemplate=e.target.value;UI.chosenTemplateProject=currentProjectId();}; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render();}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.mobileDays=0;UI.zoom=b.dataset.mobileZoom; render();}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.mobileView=b.dataset.mobileView; render();}); $("#generateBtn").onclick=generateConfirmed; $("#addTaskBtn").onclick=addTask; $$('[data-mobile-step]').forEach(button=>button.onclick=()=>{const scales=[1,2,4,7,14,28,56,112,224,365],days=overviewDayCount();
         const zoomIn=Number(button.dataset.mobileStep)>0;
         UI.mobileDays=zoomIn?(scales.filter(n=>n<days).at(-1)||1):(scales.find(n=>n>days)||365);
+        if(mobile.viewer())UI.zoom=UI.mobileDays>=28?"month":UI.mobileDays===1?"day":"week";
         render();});
       $("#mobileGanttNormal").onclick=()=>{UI.mobileDays=0;UI.zoom="week";render();};
       $("#mobileGanttFit").onclick=()=>{const range=UI._timelineRange;if(!range)return;UI.mobileDays=Math.max(1,dayDiff(range.firstTask,range.lastTask)+1);UI._calendarNavTarget=range.firstTask;render();};
@@ -5174,7 +5224,7 @@ var CWS = window.CWS;</script>
       visit(index.roots);return numbers;
     }
     function togglePhase(rowId){
-      const model=activeModelForRender(getModel(currentProjectId()));
+      const model=activeModelForRender(modelForRender(currentProjectId()));
       if(model.rows.find(r=>r.id===rowId)?.type!=="summary") return;
       if(UI.collapsed.has(rowId)) UI.collapsed.delete(rowId); else UI.collapsed.add(rowId);
       render();
@@ -5303,6 +5353,14 @@ var CWS = window.CWS;</script>
       try {localStorage.setItem(ganttLayoutKey,JSON.stringify({zoom:UI.zoom,view:UI.view,toolbarMode:UI.toolbarMode,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
     }
     function bindR02(){
+      $("#boardWrap").addEventListener("click",event=>{
+        if(!mobile.viewer())return;
+        const target=event.target.closest("#tableRows tr[data-id],.lane[data-id]");
+        if(!target)return;
+        event.stopPropagation();
+        if(event.target.closest(".twisty"))togglePhase(target.dataset.id);
+        else mobile.details(target.dataset.id);
+      });
       window.addEventListener("pagehide",saveR02Preferences);
       $("#ganttToolbarMode").addEventListener("change",event=>{
         setToolbarMode(event.target.value);
@@ -5415,6 +5473,62 @@ var CWS = window.CWS;</script>
       getDependencyRoutes:()=>deepClone(UI._dependencyRoutes||[]),
       getDependencyLabelObstacles:()=>deepClone(UI._dependencyLabelObstacles||[]),
       getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null,selected:UI.selected,selectedRows:selectedRowIds()})
+    });
+    // The viewer uses exactly the active, permission-scoped schedule. Never
+    // resolve a revision task against today's live assignments.
+    const mobile = window.CWSGanttMobile({
+      t:linkedText, project:currentProjectId,
+      permissions() {
+        const projectId=currentProjectId();
+        return {
+          edit:!UI.revisionId && !isProjectGuest() && !CWS?.getCurrentUser?.()?.supportReadOnly && hasPlanningRights(),
+          shared:!!projectId && isProjectGuest(),
+          live:!!UI.revisionId,
+          print:!!projectId && !!CWS?.hasPermission?.("print_export",{projectId}),
+          share:!!projectId && !isProjectGuest() && !UI.revisionId && !!parent.CWS_ProjectAccess?.canManage?.(projectId)
+        };
+      },
+      filters:()=>({dept:UI.dept,resource:UI.resource,query:$("#searchInput").value}),
+      setFilters(dept,resource,query){
+        UI.dept=dept;UI.resource=resource;$("#searchInput").value=query;
+        if(query)UI.collapsed.clear();
+        render();$("#boardWrap").scrollTop=0;
+      },
+      showDetails(id){
+        const st=state(),pid=currentProjectId(st);
+        if(!pid||pid!==UI.projectId)return;
+        const model=activeModelForRender(modelForRender(pid,st));
+        const row=model.rows.find(r=>String(r.id)===id);
+        if(!row)return;
+        const sc=effectiveScheduleMap(model,st)[id]||{};
+        const assignments=UI.revisionId?[]:(st.planningAssignments||[]).filter(a=>a.projectId===pid && a.ganttTaskId===id);
+        const ids=[row.resourceId,...[row,...assignments].flatMap(a=>[
+          ...(a.employeeIds||[]),...(a.resourceBookings||[]).map(b=>b.resourceId)
+        ])].filter(Boolean);
+        const resourceNames=[...new Set(ids)].map(key=>st.resources?.byId?.[key]?.name||
+          st.settings?.tables?.employees?.find?.(e=>e.id===key)?.name||key);
+        const fields=["start","end","duration","hours","taskStatus","progress","department","resource","predecessor"].map(key=>{
+          const label=ALL_COLUMNS.find(col=>col.id===key).label;
+          if(key==="resource")return [label,resourceNames.join(", ")||row.resourceName||row.resource,true];
+          if(key==="predecessor")return [label,row.predecessor?predecessorTitle(row.predecessor,model):"",true];
+          return [label,textForCol({id:key},row,sc)];
+        });
+        fields.push([linkedText("Notitie","Notes","Notiz"),row.notes,true]);
+        if(row.feedback||row.why)fields.push([CWSL.t("Terugkoppeling"),row.feedback||row.why,true]);
+        return {title:row.name||id,projectName:projectLabel(st.projects.byId[pid]),fields};
+      },
+      zoom(ratio,center,commit){
+        const previous=overviewDayCount(),days=Math.min(365,Math.max(1,Math.round(previous*ratio)));
+        if(!commit||days===previous||!UI.originStart)return days;
+        const wrap=$("#boardWrap"),width=timelineViewportWidth();
+        const fraction=Math.min(1,Math.max(0,1-(wrap.getBoundingClientRect().right-center)/width));
+        const offset=wrap.scrollLeft/pxPerDay()+fraction*(previous-days);
+        UI.mobileDays=days;UI.zoom=days>=28?"month":days===1?"day":"week";
+        UI._calendarNavTarget=addDays(UI.originStart,Math.round(offset));
+        render();
+        return days;
+      },
+      render:()=>scheduleRender("mobile-mode")
     });
     restoreR02Preferences();
     bind();

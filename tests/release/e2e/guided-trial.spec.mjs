@@ -28,7 +28,18 @@ for(const [lang,width,sector]of [['nl',1440,'staalbouwer'],['en',390,'afbouw'],[
   await page.locator('[data-trial-open-gantt]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-active-app','gantt');
   await page.locator('[data-trial-first-project]').click();
   const project=page.frameLocator('#appFrame');await expect(project.locator('#npBackdrop')).toHaveAttribute('aria-hidden','false');
+  if(width<768)await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
   await expect(project.locator('#npName')).toHaveValue('');await project.locator('#npClose').click();
+  if(width<768){
+    await page.locator('[data-mobile-action=currentMode]').click();
+    await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+    await page.locator('[data-trial-first-project]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+    await expect(project.locator('#npBackdrop')).toHaveAttribute('aria-hidden','false');
+    await expect(project.locator('#npName')).toHaveValue('');
+    await project.locator('#npClose').click();
+  }
   await page.reload();await expect(page.locator('#trialStartGuide')).toBeVisible();
   await page.locator('[data-trial-finish]').click();await expect(page.locator('#trialStartGuide')).toHaveCount(0);
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#trialStartGuide')).toHaveCount(0);

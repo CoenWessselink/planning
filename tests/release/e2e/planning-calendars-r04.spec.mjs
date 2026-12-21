@@ -2,6 +2,7 @@ import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
 import {visualArea,hitVisible} from '../helpers/visual-viewport.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 const owner='calendar-owner@cws.test',CALENDAR_DATE='2026-12-08';
 const headers=(baseURL,id='',email=owner)=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
@@ -28,7 +29,17 @@ test('department, employee, machine and equipment properties expose real calenda
 });
 
 for(const language of ['en','de'])test('calendar controls remain readable and usable on a phone in '+language,async({page,context,request,baseURL})=>{
- const frame=await setup({page,context,request,baseURL});await page.locator('#appLanguage select').selectOption(language);await page.setViewportSize({width:390,height:844});await frame.locator('[data-settings-view=tables]').click();await frame.locator('[data-setting-id=afdelingen]').click();await frame.locator('.cws-modal tbody tr').filter({hasText:'Productie'}).dblclick();const properties=page.getByTestId('planning-calendar-properties');await expect(properties).toContainText('Productie');await properties.locator('[data-calendar-open]').click();const calendar=page.getByTestId('planning-calendar-dialog');await expect(calendar.locator('h2')).toContainText(language==='en'?'Own calendar':'Eigener Kalender');await exception(page,{mode:'closed',label:'Ongewijzigde bronnaam'});const rect=await calendar.boundingBox();expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(391);expect(rect.y+rect.height).toBeLessThanOrEqual(845);expect((await calendar.locator('[data-calendar-save]').boundingBox()).height).toBeGreaterThanOrEqual(44);await save(page);await properties.locator('[data-calendar-close]').click();
+ const frame=await setup({page,context,request,baseURL});await page.locator('#appLanguage select').selectOption(language);
+ await expect(frame.locator('html')).toHaveAttribute('lang',language);
+ await page.setViewportSize({width:390,height:844});
+ await expect(frame.locator('#mobileSettingsOverview')).toBeVisible();
+ await enableMobileEditing(page);
+ await frame.locator('[data-settings-view=tables]').click();
+ const departments=frame.locator('#settingsCatalog [data-setting-id=afdelingen]');
+ await expect(departments).toBeHidden();
+ await frame.locator('#settingsCatalog details').filter({has:frame.locator('[data-setting-id=afdelingen]')}).locator('summary').click();
+ await departments.click();
+ await frame.locator('.cws-modal tbody tr').filter({hasText:'Productie'}).dblclick();const properties=page.getByTestId('planning-calendar-properties');await expect(properties).toContainText('Productie');await properties.locator('[data-calendar-open]').click();const calendar=page.getByTestId('planning-calendar-dialog');await expect(calendar.locator('h2')).toContainText(language==='en'?'Own calendar':'Eigener Kalender');await exception(page,{mode:'closed',label:'Ongewijzigde bronnaam'});const rect=await calendar.boundingBox();expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.x+rect.width).toBeLessThanOrEqual(391);expect(rect.y+rect.height).toBeLessThanOrEqual(845);expect((await calendar.locator('[data-calendar-save]').boundingBox()).height).toBeGreaterThanOrEqual(44);await save(page);await properties.locator('[data-calendar-close]').click();
 });
 
 for(const shape of [{width:844,height:390,visible:195},{width:820,height:1180,visible:480},{width:1180,height:820,visible:346}]){

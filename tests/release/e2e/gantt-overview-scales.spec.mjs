@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test,expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -174,6 +175,7 @@ test.describe('Gantt mobile overview',()=>{
   test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   test('all three scales retain readable compact calendar labels and the original dates on a phone',async({page,request,baseURL},testInfo)=>{
     await seed(request,baseURL);const frame=await open(page),before=await businessState(page),observed=observe(page);
+    await enableMobileEditing(page);
     await frame.locator('[data-mobile-view="timeline"]').tap();
     for(const zoom of ['day','week','month']){
       await frame.locator(`[data-mobile-zoom="${zoom}"]`).tap();

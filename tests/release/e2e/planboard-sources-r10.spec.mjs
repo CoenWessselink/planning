@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 const ADMIN='local-admin@cws.test';
 const auth=(baseURL,id='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':ADMIN,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
@@ -54,6 +55,7 @@ test('six source tabs keep the four original lists, filters and keyboard navigat
   }
   await employees.click();await expect(search).toHaveValue('Jan');
   await page.setViewportSize({width:360,height:720});
+  await enableMobileEditing(page);
   await lists.scrollIntoViewIfNeeded();
   await lists.getByRole('tab',{name:'Teams'}).click();
   await expect(lists.getByRole('listbox').getByRole('option')).toHaveCount(1);

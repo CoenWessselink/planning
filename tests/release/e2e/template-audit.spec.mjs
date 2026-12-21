@@ -45,6 +45,14 @@ for(const format of formats){
     await row(0).dragTo(row(1));await expect(cell(0)).toHaveText('Middag');
     await row(1).click({button:'right'});
     await dialog.getByRole('menu').locator('[data-act=remove-row]').click();
+    const popup=page.getByRole('alertdialog',{name:'Rij verwijderen?',exact:true});
+    await expect(popup.locator('#cws-delete-name')).toHaveText('Ochtend');
+    await popup.locator('[data-delete-cancel]').click();
+    await expect(cell(1)).toHaveText('Ochtend');
+    await row(1).click({button:'right'});
+    await dialog.getByRole('menu').locator('[data-act=remove-row]').click();
+    await expect(popup.locator('#cws-delete-name')).toHaveText('Ochtend');
+    await popup.locator('[data-delete-confirm]').click();
     await expect(row(1)).toHaveCount(0);
     await action('undo').click();await expect(cell(1)).toHaveText('Ochtend');
     await action('redo').click();await expect(row(1)).toHaveCount(0);

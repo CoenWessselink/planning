@@ -120,8 +120,10 @@ test('project context split conserves 100 hours as 60 plus 40, reloads the actua
   const f=page.frameLocator('#appFrame');
   await expect(f.locator('#rows')).toContainText('Hal Zuid');
   await f.locator('#rows tr[data-cws-row-key="'+child.id+'"]').click({button:'right'});
-  page.once('dialog',dialog=>dialog.accept());
-  expect(await applyAndReload(page,f.getByRole('menuitem',{name:'Splitsing ongedaan maken',exact:true}),'undo')).toBe(child.id);
+  await f.getByRole('menuitem',{name:'Splitsing ongedaan maken',exact:true}).click();
+  const question=page.getByRole('alertdialog',{name:'Project verwijderen?'});
+  await expect(question).toContainText('Hal Zuid');
+  expect(await applyAndReload(page,question.locator('[data-delete-confirm]'),'undo')).toBe(child.id);
   await checkParticipantTarget(page,'P','Hal Noord');
   const restored=await projects(page);
   expect(Object.keys(restored.byId)).toEqual(['P']);

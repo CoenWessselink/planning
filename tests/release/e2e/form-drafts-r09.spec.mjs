@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
@@ -43,6 +44,7 @@ for(const [width,lang,message] of [[1440,'nl','Nog niet opgeslagen'],[390,'de','
     const {frame:f,id}=await open(args,'gantt',lang);
     const newProject=f.locator(width<761?'#mobileNewProject':'#newProject');
     const pill=page.locator('#storagePill');
+    if(width<761)await enableMobileEditing(page);
     await newProject.click();
     await expect(pill).toHaveAttribute('data-state','saved');
     await f.locator('#npName').fill('Nog na te kijken');
@@ -50,7 +52,10 @@ for(const [width,lang,message] of [[1440,'nl','Nog niet opgeslagen'],[390,'de','
     await f.locator('#npDeptHours input').first().fill('16');
     await expect(pill).toHaveText(message);
     await expect(pill).toHaveAttribute('data-time','');
-    await page.locator('.company-switch').click();
+    if(width<761){
+      await page.locator('[data-mobile-action=navigation]').click();
+      await page.locator('#mobileSheet [data-mobile-action=company]').click();
+    }else await page.locator('.company-switch').click();
     await expect(f.locator('#npName')).toHaveValue('Nog na te kijken');
     if(width>1300){
       await page.locator('[data-top-app=projecten]').click();
@@ -58,6 +63,7 @@ for(const [width,lang,message] of [[1440,'nl','Nog niet opgeslagen'],[390,'de','
     }
     await reloadWithPrompt(page);
     expect(await (await stored(args,id)).text()).not.toContain('Nog na te kijken');
+    if(width<761)await enableMobileEditing(page);
     await newProject.click();
     await expect(f.locator('#npName')).toHaveValue('Nog na te kijken');
     await expect(f.locator('#npNr')).toHaveValue('N-020');
@@ -74,6 +80,7 @@ for(const width of [1440,390])test('P14 task notes restored only on same task ·
   const args={page,context,baseURL,request};
   await page.setViewportSize({width,height:844});
   const {frame:f,id}=await open(args,'gantt');
+  if(width<700)await enableMobileEditing(page);
   async function edit(task){
     const tr=f.locator('#tableRows tr[data-id="'+task+'"]');
     if(width<700)await tr.locator('.mobile-gantt-timeline-name').click();
@@ -84,6 +91,7 @@ for(const width of [1440,390])test('P14 task notes restored only on same task ·
   await f.locator('#mNotes').fill('Concept montage');
   await expect(page.locator('#storagePill')).toHaveText('Nog niet opgeslagen');
   await reloadWithPrompt(page);
+  if(width<700)await enableMobileEditing(page);
   await edit('T-N01');await expect(f.locator('#mNotes')).toHaveValue('');
   await f.locator('#modalClose').click();
   await edit('T-N02');await expect(f.locator('#mNotes')).toHaveValue('Concept montage');

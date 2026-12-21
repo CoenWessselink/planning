@@ -70,7 +70,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         if (!res.ok) throw Object.assign(new Error(),{status:res.status});
         return res.json();
       },
-      read: () => Object.fromEntries(personalKeys.filter(k=>view[k]!==undefined).map(k=>[k,clone(view[k])])),
+      read: () => { const saved=editorView||view; return Object.fromEntries(personalKeys.filter(k=>saved[k]!==undefined).map(k=>[k,clone(saved[k])])); },
       apply: data => {
         const values = Object.fromEntries(personalKeys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
         const activeRoute = W.frameElement?.dataset?.activeApp || "";
@@ -78,7 +78,9 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
         // A dated route must remain dated even if the last general board was
         // an undated stock/sequence. Other personal presentation choices stay.
         const datedLayout=routeScale&&['work-stock','work-sequence'].includes(values.layout||view.layout)?{layout:'board'}:{};
-        view=cleanState({...view,...landingView(values),...(routeScale?{scale:routeScale}:{}),...datedLayout});
+        const restored=cleanState({...(editorView||view),...landingView(values),...(routeScale?{scale:routeScale}:{}),...datedLayout});
+        if (editorView) editorView=restored;
+        else view=restored;
         personalWarning="";
         if (Array.isArray(values.savedViews)) try { W.localStorage.setItem(presetStorageKey(),JSON.stringify(values.savedViews)); } catch {}
         render();
@@ -175,7 +177,69 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     v.leftWidth = Math.max(180, Math.min(600, Number(v.leftWidth) || 280));
     return v;
   }
+  const reader = W.CWSPlanboardReader;
+  const reading = () => reader?.viewer() === true;
+  let editorView = null, readerBusy = () => false, actionKey;
+  // Keep the mobile projection private to this frame, including its zoom.
+  // Never write a simplified layout back into the user's saved desktop view.
+  function syncReader() {
+    if (!reading()) {
+      if (editorView) {
+        view = {...editorView,date:view.date};
+        editorView = null;
+        document.querySelector("dialog.dp-reader-sheet")?.close();
+      }
+      return;
+    }
+    if (!editorView) {
+      editorView = view;
+      view = {...view,cardSize:"normal",cardDetail:"auto"};
+      closeContext();
+      // The root survives renders. Remove handlers from a previous editor.
+      for (const event of ["click","change","input","dblclick","contextmenu","keydown","pointerdown","dragstart","dragover","drop","dragend","dragleave"]) root()["on"+event]=null;
+    }
+    view = {...view,layout:"board",panel:"",timeAxis:"top",mobilePresentation:"planning",
+      groups:[view.lens==="work"?"project":view.lens],collapsed:[],cardColour:"project",
+      contentZoom:Math.max(45,view.contentZoom)};
+  }
+  function mobileActions() {
+    if (!reader || !W.parent.CWSMobileView) return;
+    const canEdit = () => !!CP()?.canEdit?.() && !api()?.getCurrentUser?.()?.supportReadOnly && !W.parent.CWSCompany?.get?.()?.supportSession;
+    const key = [reading(),canEdit(),canPublishBoard()].join("/");
+    if (actionKey===key) return;
+    actionKey=key;
+    const period = value => {
+      setState({layout:"board",scale:value==="day"?"detail":"day",datedPeriod:value==="day"?"":value,periodDays:0});
+      const area=root().querySelector("[data-dp-scroll]");
+      if(area)area.scrollLeft=0;
+    };
+    const zoom = direction => W.CWSPlanboardPresentation.action(`content-zoom-${direction}`);
+    W.CWSMobileActions = {
+      canEdit,
+      today:()=>{
+        const date=today();
+        setState({date});
+        const area=root().querySelector("[data-dp-scroll]");
+        if(!area)return;
+        const cell=area.querySelector('[data-slot-date="'+date+'"]');
+        const axis=area.querySelector(".dp-axis");
+        area.scrollLeft=cell && axis ? cell.getBoundingClientRect().left-axis.getBoundingClientRect().left : 0;
+      },
+      zoomIn:()=>zoom("in"),
+      zoomOut:()=>zoom("out"),
+      day:()=>period("day"), week:()=>period("week"), month:()=>period("month"),
+      print:()=>reading()?invoke("print",null):root().querySelector('[data-action="print"]')?.click(),
+      filters:()=>reading()?reader.filters(toolbar):root().querySelector('[data-action="filters"]')?.click(),
+      ...(reading()?{
+        settings:()=>reader.settings(cardControls(),showWeekends(),view.darkMode),
+        legend:()=>reader.legend(lastItems,projectName,cardAppearance)
+      }:{}),
+      ...(canPublishBoard()?{share:publishBoard}:{})
+    };
+    W.parent.dispatchEvent(new CustomEvent("cws:mobile-actions"));
+  }
   function saveView(patch = {}) {
+    if (reading()) return;
     if (!api()?.setUi || !view) return;
     if (personalKeys.some(key=>Object.hasOwn(patch,key))) personal?.schedule();
     const board = clone(view);
@@ -206,7 +270,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function deptId(value, st = appState()) { return String(api()?.departments?.resolve?.(value, st) || value || ""); }
   function deptName(value, st = appState()) { return api()?.departments?.label?.(value, st) || value || t("Zonder afdeling"); }
   function deptMatch(value, filter = view.departmentId) { return !filter || deptId(value) === deptId(filter); }
-  function canEdit(item) { return view?.layout !== "monitor" && !!CP()?.canEditDepartment?.(item?.departmentId ?? view.departmentId ?? ""); }
+  function canEdit(item) { return !editorView && view?.layout !== "monitor" && !!CP()?.canEditDepartment?.(item?.departmentId ?? view.departmentId ?? ""); }
   function projectName(id) { const p = appState().projects?.byId?.[id]; return p ? [p.nr, p.name].filter(Boolean).join(" · ") || id : id || t("Zonder project"); }
   function resourceName(id) { return resourceById.get(String(id))?.name || id || t("Niet toegewezen"); }
   function resourceIds(item) {
@@ -453,7 +517,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if(!await api().persistNow("planboard_publication_prepare")||api().hasPendingChanges?.())throw Error(t("Sla de bestaande wijzigingen eerst centraal op."));
       if(!active())return;
       const work=["work-stock","work-sequence"].includes(view.layout),data=work?W.CWSPlanboardWork.exportRows():null;
-      const ids=work?data.items.map(row=>String(row.id)):(selected.size?lastItems.filter(row=>selected.has(String(row.id))):lastItems).map(row=>String(row.id));
+      const ids=work?data.items.map(row=>String(row.id)):(!editorView && selected.size?lastItems.filter(row=>selected.has(String(row.id))):lastItems).map(row=>String(row.id));
       if(!ids.length)return notify(t("Geen werkzaamheden binnen deze selectie om te delen."),true);
       const keys=["date","lens","projectId","departmentId","status","query","workOwner","workStatus","myPlanning","timeAxis","weekend","workSort",...(work?["workFilter"]:[]),...(view.layout==="work-stock"?[]:["resourceId","resourceType"])],filters=Object.fromEntries(keys.filter(key=>view[key]!==undefined&&view[key]!==null).map(key=>[key,clone(view[key])]));
       filters.periodStart=lastRange.start;filters.periodEnd=lastRange.end;filters.columns=work?data.columns.map(column=>column.key):view.columns.slice();
@@ -920,7 +984,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   function paintLeaf(row,rowIndex,placements,{vertical,laneWidth,laneHeight,stacked,height,width}) {
     const bars=[];
     for(const {cluster,x,right,lane,unscheduled,ids} of placements) {
-      const item = cluster.items[0], isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
+      const item = cluster.items[0], isSelected = !editorView && ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
       const title = view.lens === "work" ? item.title || t("Los werkpakket") : `${projectName(item.projectId)} / ${item.title || t("Los werkpakket")}`;
       const hint = unscheduled ? `${t("Tijd instellen")} · ${number(item.hours)} ${t("mensuren")}` : view.scale === "detail" ? `${item.startTime}–${item.endTime} · ${employeeIds(item).map(resourceName).join(", ") || t("Geen medewerker")}${resourceIds(item).length ? ` · ${resourceIds(item).map(resourceName).join(", ")}` : ""}` : `${formatDate(cluster.start, { month: "short" })} – ${formatDate(cluster.end, { month: "short" })} · ${bookingCount(cluster.items.length)}`;
       // Project rows already name the work. On a week card, show who is
@@ -948,12 +1012,12 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       while(parent){ancestors.unshift(parent);parent=byKey.get(parent.parentKey);}
       parents='<div class="dp-axis-parents">'+ancestors.map(parent=>`<button type="button" data-action="collapse" data-value="${esc(parent.key)}" data-row-drag="${esc(parent.key)}" data-row-key="${esc(parent.key)}" draggable="true" aria-expanded="true">▾ ${projectLabel(parent)}</button>`).join('')+'</div>';
     }
-    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px;--dp-column-width:${width}px;--dp-lane-width:${laneWidth}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span>${stacked ? projectWeekLabel(row) : `<div>${parents}<strong>${objectIcon(row.resourceKind==="teams"?"team":r?.type||"work")}${esc(row.name)}</strong><small>${esc(extra)}</small></div>`}${row.resourceKind==="teams"?`<button type="button" class="dp-icon-btn" data-action="team-details" data-value="${esc(row.resourceId)}" aria-label="${esc(t("Ploeg"))}">⋯</button>`:""}${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-project-id="${esc(row.projectId||"")}" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t(CP()?.canEdit?.() ? "Sleep werk hierheen of dubbelklik om in te plannen" : "Geen werk ingepland"))}</span>` : ""}</div></div>`;
+    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px;--dp-column-width:${width}px;--dp-lane-width:${laneWidth}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span>${stacked ? projectWeekLabel(row) : `<div>${parents}<strong>${objectIcon(row.resourceKind==="teams"?"team":r?.type||"work")}${esc(row.name)}</strong><small>${esc(extra)}</small></div>`}${row.resourceKind==="teams"?`<button type="button" class="dp-icon-btn" data-action="team-details" data-value="${esc(row.resourceId)}" aria-label="${esc(t("Ploeg"))}">⋯</button>`:""}${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-project-id="${esc(row.projectId||"")}" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t(!reading() && CP()?.canEdit?.() ? "Sleep werk hierheen of dubbelklik om in te plannen" : "Geen werk ingepland"))}</span>` : ""}</div></div>`;
   }
   function timeline(allowDeferred = true) {
     gridMarkup=null;
     lastRows = buildRows();
-    const empty=!lastRows.length ? `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length || !CP()?.canEdit?.() ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${CP()?.canEdit?.() ? button("+ Inplannen", "add-assignment", "", "primary") : ""}</div>`:"";
+    const empty=!reading() && !lastRows.length ? `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length || !CP()?.canEdit?.() ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${CP()?.canEdit?.() ? button("+ Inplannen", "add-assignment", "", "primary") : ""}</div>`:"";
     const vertical=view.timeAxis==="left";
     const defer=allowDeferred && lastRows.length>40 && W.CWSPlanboardViewport?.defer;
     const rowHTMLs=lastRows.map((row,i)=>{
@@ -1162,10 +1226,14 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     row?.focus({preventScroll:true});
     row?.scrollIntoView({block:"nearest",inline:"nearest"});
   }
-  function deleteClassicLine(id){
-    if(!CP()?.canEdit?.())return;
+  async function deleteClassicLine(id){
+    const row=view.classicLines.find(item=>item.id===id);
+    if(!row||reading()||!CP()?.canEdit?.())return;
+    const name=Object.values(row.values||{}).filter(Boolean).join(' · ')||t("Vrije regel");
+    if(!await W.UI.confirmDelete({kind:"row",name})||reading()||!CP()?.canEdit?.())return;
     setState({classicLines:view.classicLines.filter(row=>row.id!==id),
       orders:{...view.orders,classic:view.orders.classic.filter(key=>key!=="l:"+id)}});
+    return true;
   }
   function editClassicCell(cell,initialText){
     if(!CP()?.canEdit?.()||!cell||cell.querySelector("input"))return;
@@ -1223,7 +1291,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     }
     const error=document.createElement("p");error.setAttribute("role","alert");form.append(help,fields,error);
     const actions=[{label:t("Annuleren"),onClick:({close})=>close()},
-      {label:t("Verwijderen"),className:"btn danger",onClick:({close})=>{deleteClassicLine(id);close();}},
+      {label:t("Verwijderen"),className:"btn danger",onClick:async({close})=>{if(await deleteClassicLine(id))close();}},
       {label:t("Opslaan"),className:"btn primary",onClick:({close})=>{
         const values={...existing.values};
         for(const [key,input] of inputs)if(input.value)values[key]=input.value;else delete values[key];
@@ -1610,6 +1678,8 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (!root() || !M() || !CP()) return;
     if (!view) view = initialState();
     if (document.activeElement?.matches?.("[data-work-edit]"))return;
+    syncReader();
+    mobileActions();
     syncWorkColumns();
     if (dragging || pendingCommit || (dateDraft && dateDraft === document.activeElement)) return;
     // Let a mouse click following a date edit reach its original control before replacing the board.
@@ -1634,6 +1704,20 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const dated = ["classic","calendar"].includes(view.layout), advanced = R02()?.advanced.has(view.layout), monitor = view.layout === "monitor";
     R02()?.beforeRender(root()); splitRows = Object.create(null);
     const workMode=["work-stock","work-sequence"].includes(view.layout);
+    if (reading()) {
+      const heading = view.scale==="detail" ? formatDate(view.date,{weekday:"short",month:"short",year:"numeric"})
+        : view.datedPeriod==="month" ? formatDate(view.date,{day:undefined,year:"numeric"})
+        : view.datedPeriod==="week" ? t("Week")+" "+week(view.date).week+" · "+formatDate(lastRange.start,{month:"short"})
+        : periodTitle();
+      root().innerHTML = `<section class="dp-board dp-reader" data-testid="dayplanning-board" data-card-size="${view.cardSize}" data-content-zoom="${view.contentZoom}" data-dp-theme="${view.darkMode?"dark":"light"}" data-ready="true" data-view="${esc(view.lens)}" data-time-axis="top" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${timeline()}</section>`;
+      readerBusy=reader.mount({root:root(),view,heading,navigate:navigateDate,toolbar,empty:!lastRows.length,
+        itemsFor:block=>getItems(getIds(block)),value:columnValue,label:columnLabel});
+      const area=root().querySelector("[data-dp-scroll]");
+      area.scrollLeft=left;
+      area.scrollTop=top;
+      W.CWSPlanboardViewport?.bind(root(),scheduleRender,{canRender:()=>!readerBusy()});
+      return;
+    }
     const content = workMode ? W.CWSPlanboardWork.render(view) : advanced ? R02().render(view.layout,r02Context()) : dated ? datedView() : view.layout === "table" ? tableView() : timeline();
     if(view.layout === "split") lastRows = Object.values(splitRows).flat();
     root().innerHTML = `<section class="dp-board ${workMode?"dp-work-mode":""} ${monitor?"dp-monitor-mode":""}" data-testid="dayplanning-board" data-dp-theme="${view.darkMode?"dark":"light"}" data-period-view="${view.scale==="day" && lastRange.count<=7?"week":esc(view.datedPeriod)}" data-card-size="${view.cardSize}" data-card-colour="${view.cardColour}" data-ready="true" data-view="${esc(view.lens)}" data-time-axis="${view.timeAxis}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${monitor||workMode?"":metricBar()+groupingBar()}<div class="dp-workspace ${view.panel&&!monitor ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="${advanced?"dp-r02-content":dated?"dp-dated-content":"dp-desktop-content"}">${content}</div>${dated||advanced||workMode||!phoneMedia.matches||view.layout==="table"||view.timeAxis==="left"||view.mobilePresentation==="planning"?"":mobileList()}</main>${monitor?"":palette()}${W.CWSPlanboardAxes?.targets(esc)||""}</div><div class="dp-selection-slot">${monitor?"":selectionBar()}</div><div class="dp-lists-slot"></div><footer class="dp-footer"><span>${esc(t(CP()?.canEdit?.()&&!monitor ? "Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties." : "Alleen lezen"))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
@@ -1806,6 +1890,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
   }
   function syncTeamBindings(item){if(!item.teamSnapshots?.length)return item;return {...item,teamIds:(item.teamIds||[]).filter(id=>{const team=item.teamSnapshots.find(team=>team.teamId===id);return team&&team.employeeIds.every(id=>employeeIds(item).includes(id))&&team.resourceBookings.every(row=>(item.resourceBookings||[]).some(booking=>booking.resourceId===row.resourceId&&booking.quantity>=row.quantity));})};}
   async function commit(items, reason = "dayplanning_board_updated", message = t("Planning gewijzigd"), removeIds = []) {
+    if (reading()) return false;
     items=items.map(syncTeamBindings);
     if (pendingCommit || !items.length && !removeIds.length) return false;
     const existing = M().list(appState());
@@ -1849,18 +1934,23 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       }}
     ]});
   }
-  function removeAssignments(ids) {
+  async function removeAssignments(ids) {
     const items = getItems(ids);
     if (!items.length || items.length !== ids.length || !items.every(canEdit)) return;
     if (items.some(item=>item.locked)) return notify(t("Ontgrendel dit werkpakket voordat je het verwijdert."),true);
     const snapshot = JSON.stringify(items);
     const fromSources = items.some(a => a.sourceAssignmentId || ["gantt", "ganttV2"].includes(a.source));
     if (fromSources) return returnToBacklog(ids);
-    const content = document.createElement("p"); content.textContent = t("Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.");
-    W.UI.openModal({title:t("Uit dagplanning halen"),contentEl:content,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Verwijderen"), className: "btn danger", onClick: async ({ close }) => {
-      if (snapshot !== JSON.stringify(getItems(ids))) { close(); return notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."), true); }
-      if (await commit([], "dayplanning_removed", t("Dagboekingen verwijderd"), ids)) close();
-    } }]});
+    const name=items.map(item=>[item.title,item.date,item.startTime].filter(Boolean).join(" · ")).join("\n");
+    if(!await W.UI.confirmDelete({title:t("Uit dagplanning halen"),name,message:t("Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.")}))return;
+    if(snapshot!==JSON.stringify(getItems(ids)))return notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."),true);
+    const action="dayplanning_removed",label=t("Dagboekingen verwijderd");
+    if(await commit([],action,label,ids)&&appState().meta?.lastAction===action&&api().canUndo?.()){
+      W.parent.CWSDelete.undo(label,()=>{
+        if(reading()||!items.every(canEdit))return;
+        root().querySelector('[data-action="undo"]')?.click();
+      },W);
+    }
   }
   function choosePeriod() {
     const form=document.createElement("div");
@@ -1945,7 +2035,10 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     const current=()=>saved[Number(select.value)],refresh=()=>{name.value=current()?.name||"";name.disabled=!current();};select.onchange=refresh;refresh();
     const run=async(action,close)=>{
       const index=Number(select.value);if(!current())return;
-      if(action==="delete")saved.splice(index,1);
+      if(action==="delete"){
+        if(!await W.UI.confirmDelete({title:t("Weergave verwijderen"),name:current().name}))return;
+        saved.splice(index,1);
+      }
       else if(action==="update")saved[index]={name:current().name,...presetSnapshot(current().dateMode||"fixed")};
       else{const value=name.value.trim();if(!value){name.focus();return;}if(saved.some((preset,i)=>i!==index&&preset.name===value)){content.querySelector('[role=status]').textContent=t("Deze weergavenaam bestaat al.");return;}saved[index]={...current(),name:value};}
       if(await storePresets(saved))close();
@@ -3040,6 +3133,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     if (initialized) return render();
     initialized = true;
     phoneMedia.addEventListener("change",scheduleRender);
+    W.addEventListener("cws:mobile-view",scheduleRender);
     document.addEventListener("pointermove", pointerMove, { passive: false });
     document.addEventListener("pointerup", pointerUp);
     document.addEventListener("pointercancel", cancelDrag);
@@ -3051,7 +3145,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if(id&&id.length<=200&&expected&&expected===company?.companyId&&!company.supportSession){params.delete('boardId');params.delete('expectedCompany');W.parent.history.replaceState(null,'',W.parent.location.pathname+'?'+params.toString()+W.parent.location.hash);W.CWSBoardGrid?.open({boardId:id});}}
     catch(_){}
   }
-  function destroy() { keyboardRun=null; phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
+  function destroy() { W.removeEventListener("cws:mobile-view",scheduleRender); keyboardRun=null; phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
   W.CWS_DayPlanningBoard = {
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
     classicPrintSnapshot,

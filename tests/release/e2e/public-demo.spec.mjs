@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test,expect} from '@playwright/test';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -228,12 +229,13 @@ for(const [width,height] of [[375,667],[390,844],[430,932]])test('phone '+width+
   try{
     await choose(page,'staalbouwer');
     const frame=page.frameLocator('#appFrame');
-    const nav=page.locator('#mobileBottomNav'),signup=page.locator('#cwsDemoBar a.demo-primary');
+    const nav=page.locator('#mobileTop'),signup=page.locator('#cwsDemoBar a.demo-primary');
     await expect(signup).toBeVisible();
     await expect(nav).toBeVisible();
     const bar=await page.locator('#cwsDemoBar').boundingBox();
     expect((await nav.boundingBox()).y).toBeGreaterThanOrEqual(bar.y+bar.height);
     await signup.click({trial:true});
+    await enableMobileEditing(page);
     await frame.locator('[data-mobile-view="list"]').click();
     await frame.locator('button.mobile-gantt-open:visible').filter({hasText:'Staalconstructie produceren'}).first().click();
     await frame.locator('#mName').fill('Constructie bewerkt');
@@ -243,7 +245,8 @@ for(const [width,height] of [[375,667],[390,844],[430,932]])test('phone '+width+
     expect(box.y+box.height).toBeLessThanOrEqual(height);
     await save.click();
     await expect(frame.locator('button.mobile-gantt-open:visible').filter({hasText:'Constructie bewerkt'}).first()).toBeVisible();
-    await page.locator('[data-mobile-app="projecten"]').click();
+    await nav.locator('[data-mobile-action=navigation]').click();
+    await page.locator('#mobileSheet [data-destination=projecten]').click();
     const board=frame.locator('[data-open-board]').first();
     await expect(board).toBeVisible();
     expect(await frame.locator('.mobile-projects-view').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);

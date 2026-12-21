@@ -31,7 +31,15 @@ async function expectPlanningOnly(page) {
     '.r02-search','#deptToggle','#notificationsButton','#helpButton','#appsBackdrop',
     '#mobileMoreSheet','#globalSearchBackdrop'];
   await expect(page.locator(navigation.map(selector=>selector+':visible').join(','))).toHaveCount(0);
-  await expect(page.locator('#logoutButton')).toBeVisible();
+  if(page.viewportSize().width<768){
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+    await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+    const nav=page.locator('#mobileSheet');
+    await expect(nav.locator('[data-destination], [data-mobile-action=apps], [data-mobile-action=company], [data-mobile-action=account]')).toHaveCount(0);
+    await expect(nav.locator('[data-mobile-action=logout]')).toBeVisible();
+    await nav.locator('[data-mobile-action=close]').click();
+    await expect(page.locator('#mobileDock [data-mobile-action=search]')).toHaveCount(0);
+  }else await expect(page.locator('#logoutButton')).toBeVisible();
   await expect(page.frameLocator('#appFrame').getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>({
     scope:CWS.getCurrentUser().accessScope,
@@ -83,12 +91,21 @@ test('acceptance preserves language and opens only the invited Gantt without com
       await page.setViewportSize({width,height:900});
       if(width===390)await page.reload();
       await expectPlanningOnly(page);
-      await expect(frame.locator('#projectGanttReader .reader-print')).toBeVisible();
+      if(width===390){
+        await page.locator('#mobileDock [data-mobile-action=more]').click();
+        await expect(page.locator('#mobileSheet [data-mobile-action=mode]')).toHaveCount(0);
+      }
+      const print=width===390?page.locator('#mobileSheet [data-mobile-action=print]'):frame.locator('#projectGanttReader .reader-print');
+      await expect(print).toBeVisible();
       await expect(frame.locator('#projectSel')).toHaveValue('P-B');
       await expect(frame.locator('[data-pa-open=people]')).toBeHidden();
       await page.keyboard.press('Control+k');
       await expect(page.locator('#globalSearchBackdrop')).toBeHidden();
-      await frame.locator('#projectGanttReader .reader-print').press('Control+k');
+      await print.press('Control+k');
+      if(width===390){
+        await page.locator('#mobileSheet [data-mobile-action=close]').click();
+        await frame.locator('#mobileProjectSel').press('Control+k');
+      }
       await expect(page.locator('#globalSearchBackdrop')).toBeHidden();
       await info.attach('invited-viewer-'+width,{body:await page.screenshot(),contentType:'image/png'});
     }
@@ -402,7 +419,8 @@ test('guest moves between two companies with the same project ID and loses only 
     await page.setViewportSize({width:390,height:844});
     const frame=await app(page,'gantt','&projectId=P-B');
     await expectPlanningOnly(page);
-    await frame.locator('[data-pa-open=shared]').click();
+    await page.locator('#mobileDock [data-mobile-action=more]').click();
+    await page.locator('#mobileSheet [data-mobile-action=shared]').click();
     const modal=page.locator('#projectAccessDialog');
     await expect(modal.locator('[data-pa-action=overview]')).toBeHidden();
     const cards=modal.locator('[data-shared-company]');
@@ -499,11 +517,20 @@ test('live viewer sees and prints only the invited department and can switch to 
     await f.locator('#cwsPrintDialog header button').click();
     await reader.locator('.reader-reset').click();
     await page.setViewportSize({width:390,height:844});
-    await expect(reader.locator('.reader-print')).toBeVisible();
+    await expect(f.locator('#mobileProjectSel')).toBeVisible();
+    await expect(f.locator('#mobileProjectSel')).toHaveValue('P-A');
+    await expect(f.locator('#tableRows .mobile-gantt-timeline-name')).toHaveText(['Eigen montagetaak']);
+    await expect(f.locator('#boardWrap')).not.toContainText('Andere engineeringtaak');
+    await page.locator('#mobileDock [data-mobile-action=more]').click();
+    await expect(page.locator('#mobileSheet [data-mobile-action=mode]')).toHaveCount(0);
+    await page.locator('#mobileSheet [data-mobile-action=print]').click();
+    await expect(f.locator('#cwsPrintDialog')).toBeVisible();
+    await expect(sheet.locator('[data-print-cell="name"]')).toHaveText('Eigen montagetaak');
+    await expect(sheet).not.toContainText('Andere engineeringtaak');
+    await f.locator('#cwsPrintDialog header button').click();
     await expect(f.locator('#mobileGanttList')).toBeHidden();
     await expect(f.locator('#mobileGanttMore')).toBeHidden();
-    await expect(f.locator('#projectSearch')).toBeVisible();
-    await expect.poll(()=>reader.evaluate(node=>node.getBoundingClientRect().right<=node.ownerDocument.documentElement.clientWidth+1)).toBe(true);
+    await expect.poll(()=>f.locator('#boardWrap').evaluate(node=>node.getBoundingClientRect().right<=node.ownerDocument.documentElement.clientWidth+1)).toBe(true);
     await info.attach('viewer-mobile',{body:await page.screenshot(),contentType:'image/png'});
     await page.setViewportSize({width:1440,height:900});
     await expect(f.locator('#projectSearch')).toBeVisible();

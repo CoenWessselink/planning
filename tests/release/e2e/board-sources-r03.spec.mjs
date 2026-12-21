@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -89,6 +90,7 @@ test('four board layouts retain searchable source lists and keyboard, pointer an
   await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-view','people');
   for(const width of [1366,1024,390]){
     await page.setViewportSize({width,height:width===1366?768:900});
+    if(width===390)await enableMobileEditing(page);
     await expect(lists.locator('section').first()).toBeVisible();
     if(width>=1024)await expect(page.locator('.r02-topnav [data-top-app=capaciteit]')).toBeInViewport();
     if(width===1366)await expect(lists.locator('section').last()).toBeInViewport({ratio:.99});

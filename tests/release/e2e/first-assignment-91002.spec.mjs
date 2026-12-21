@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 
 const translations = [
@@ -33,6 +34,11 @@ for (const [lang, manage, add, close, nameError, width] of translations) {
 
     await page.setViewportSize({width, height:940});
     await open('capaciteit-dagplanning');
+    if(width<768){
+      await expect(f.locator('.dp-reader-bar')).toBeVisible();
+      await expect(f.locator('[data-action=add-assignment]:visible')).toHaveCount(0);
+      await enableMobileEditing(page);
+    }
     await f.locator('[data-action=add-assignment]:visible').first().click();
     const draft = f.getByTestId('dp-assignment-dialog');
     await draft.locator('[name=projectId]').selectOption('BLANK-13');

@@ -96,7 +96,7 @@
       }
       await import('./planboard-fields.js?v=20261213-upgrade-r02');
       await Promise.all([import('./free-board-print.js?v=20261214-planbord-r1'),
-        import('./planboard-excel.js?v=20261219-addresses-r01'),import('./planboard-grid.js?v=20261215-menu-r1')]);
+        import('./planboard-excel.js?v=20261219-addresses-r01'),import('./planboard-grid.js?v=20261221-mobile')]);
       if(!current()||!link.isConnected||user().accessScope!=='projects')return;
       dialog.close();
       window.CWSBoardGrid.open();

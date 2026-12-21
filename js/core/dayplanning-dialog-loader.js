@@ -9,8 +9,8 @@
     'Venster laden…':{en:'Loading window…',de:'Fenster wird geladen…'},
     [failure]:{en:'This window could not be loaded. Please try again.',de:'Dieses Fenster konnte nicht geladen werden. Bitte erneut versuchen.'}
   });
-  const base=document.currentScript?.src||new URL('/js/core/dayplanning-dialog-loader.js',location.origin).href;
-  const assets=['planning-settings-dialog.js?v=20261220-r11-dialogs','activity-details-r02.js?v=20261220-r11-dialogs','dayplanning_dialogs.js?v=20261220-r11-dialogs'];
+  const base=document.currentScript?.src||new URL('/js/core/dayplanning-dialog-loader.js?v=20261221-mobile',location.origin).href;
+  const assets=['planning-settings-dialog.js?v=20261220-r11-dialogs','activity-details-r02.js?v=20261220-r11-dialogs','dayplanning_dialogs.js?v=20261221-mobile'];
   const loaded=new Map();
   let loading=null,sequence=0;
   function load(asset){

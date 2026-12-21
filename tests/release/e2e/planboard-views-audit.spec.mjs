@@ -1,6 +1,7 @@
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {readFile} from "node:fs/promises";
 import {test, expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
 import {nativeDragAcrossScroll} from '../helpers/native-drag.mjs';
@@ -26,6 +27,7 @@ async function setup({page, context, request, baseURL}, data=dayPlanningB0()) {
   await page.goto('/index.html?app=capaciteit-dagplanning',{waitUntil:'domcontentloaded'});
   const f=page.frameLocator('#appFrame');
   await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  if(page.viewportSize().width<768)await enableMobileEditing(page);
   await expect(f.locator('[data-dp=date]')).toHaveValue(DAYPLANNING_DATE);
   return {f, read, headers, layout:f.locator('[data-dp=layout]'), assignments:async()=> (await (await read()).json()).planningAssignments};
 }
@@ -247,12 +249,15 @@ for(const mode of ['kanban','heatmap','map','split']){
     const remove=async()=>{
       await item.locator('[data-action=block-menu]').click();
       await menu('remove').click();
+      const popup=page.getByRole('alertdialog',{name:'Uit dagplanning halen',exact:true});
+      await expect(popup.locator('#cws-delete-name')).toContainText(edited);
+      await expect(popup).toContainText('De projectactiviteiten blijven behouden.');
     };
     await remove();
-    await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+    await page.getByRole('alertdialog').locator('[data-delete-cancel]').click();
     expect((await assignments()).find(a=>a.id===id)).toMatchObject({title:edited});
     await remove();
-    await f.getByRole('button',{name:'Verwijderen',exact:true}).click();
+    await page.getByRole('alertdialog').locator('[data-delete-confirm]').click();
     await expect(item).toHaveCount(0);
     await expect.poll(async()=> (await assignments()).map(a=>a.id).sort()).toEqual(original.map(a=>a.id).sort());
     await page.reload({waitUntil:'domcontentloaded'});

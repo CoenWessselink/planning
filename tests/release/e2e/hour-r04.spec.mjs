@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
@@ -182,6 +183,7 @@ test.describe('H18 dense touch targets',()=>{
       return value;
     });
     const before=(await state(request,baseURL,company.id)).value.planningAssignments;
+    await enableMobileEditing(page);
     const bars=f.locator('.dp-resource-row[data-resource-id=JAN] .dp-block');
     await expect(bars).toHaveCount(4);
     for(const [width,height]of [[360,800],[800,360]]){

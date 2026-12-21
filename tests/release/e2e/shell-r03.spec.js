@@ -47,18 +47,28 @@ test("R02 Apps blijft compact en navigeert met zoeken en focusherstel", async ({
 test("R02 mobiele Meer gebruikt alle apps en één actieve navigatiebestemming", async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 });
   await open(page);
-  const nav=page.locator("#mobileBottomNav"), more=nav.locator('[data-mobile-app="more"]');
-  await expect(nav.locator("button")).toHaveCount(5);
-  await more.click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  const menu=page.locator('#mobileTop [data-mobile-action=navigation]');
+  const sheet=page.locator('#mobileSheet'),apps=sheet.locator('[data-mobile-action=apps]');
+  await menu.click();
+  await expect(sheet.locator('[aria-current=page]')).toHaveCount(1);
+  await expect(sheet.locator('[data-destination=projecten]')).toHaveAttribute('aria-current','page');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await apps.click();
   await expect(page.locator("#appsSearch")).toBeFocused();
   await expect(page.locator("#appsGrid .app-card")).toHaveCount(18);
   for(const id of ["capaciteit-dagplanning", "projectplanning", "transport", "preflight"])
     await expect(page.locator(`#appsGrid [data-app-id="${id}"]`)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
-  await more.click();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await apps.click();
   await page.locator('#appsGrid [data-app-id="transport"]').click();
   await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app", "transport");
+  const nav=page.locator("#mobileBottomNav"),more=nav.locator('[data-mobile-app="more"]');
+  await expect(nav.locator("button")).toHaveCount(5);
   await expect(more).toHaveAttribute("aria-current", "page");
   await expect(nav.locator("button.active")).toHaveCount(1);
   const targets=await nav.locator("button").evaluateAll(nodes => nodes.map(el => ({
@@ -74,7 +84,11 @@ test("R02 mobiele Meer gebruikt alle apps en één actieve navigatiebestemming",
 test("R02 korte viewport houdt dialoogtitel en acties buiten het scrollende inhoudsvlak", async ({ page }) => {
   await page.setViewportSize({ width:640, height:360 });
   await open(page);
-  await page.locator("#helpButton").click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-landscape','');
+  await page.locator('#mobileGrip').click();
+  await page.locator('#mobileDock [data-mobile-action=more]').click();
+  await page.locator('#mobileSheet [data-mobile-action=nav]').click();
+  await page.locator('#mobileSheet [data-mobile-action=help]').click();
   await expect(page.locator(".cws-modal")).toBeVisible();
   const layout=await page.locator(".cws-modal").evaluate(el => {
     const modal=el.getBoundingClientRect(), footer=el.querySelector(".cws-modal-ftr").getBoundingClientRect(), body=el.querySelector(".cws-modal-body");
@@ -89,5 +103,5 @@ test("R02 korte viewport houdt dialoogtitel en acties buiten het scrollende inho
   await expect(page.locator(".cws-modal-ftr").getByRole("button", { name:"Sluiten" })).toBeVisible();
   await page.locator('.cws-modal-hdr').getByRole('button',{name:'Sluiten',exact:true}).click();
   await expect(page.locator(".cws-modal")).toHaveCount(0);
-  await expect(page.locator("#helpButton")).toBeFocused();
+  await expect(page.locator('#mobileDock [data-mobile-action=more]')).toBeFocused();
 });

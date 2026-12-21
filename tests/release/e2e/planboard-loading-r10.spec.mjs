@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 const ADMIN='local-admin@cws.test';
 const auth=(baseURL,id='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':ADMIN,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
@@ -99,6 +100,7 @@ test('A24 publication loads only on use, recovers a failed field module and shar
 test('P31 A47 mobile week keeps a booking reachable next to or beyond the name column',async({page,context,baseURL,request})=>{
   await page.setViewportSize({width:390,height:844});
   const {f}=await open({page,context,request,baseURL});
+  await enableMobileEditing(page);
   const before=await page.evaluate(()=>CWS.getState().planningAssignments);
   await f.locator('button[data-lens="people"]').click();
   await f.locator('[data-period="week"]').click();

@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -100,7 +101,7 @@ test('ordinary task shapes survive save, reload and undo without changing planni
 test('long predecessor names and relation controls remain separate on desktop and phone, with stable dependency IDs',async({page},testInfo)=>{
   const frame=await open(page),before=await model(frame);
   for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
-    await page.setViewportSize(viewport);await edit(frame,'B');
+    await page.setViewportSize(viewport);if(viewport.width===390)await enableMobileEditing(page);await edit(frame,'B');
     const host=frame.locator('[data-pred-for="mPredSel"]');
     await host.scrollIntoViewIfNeeded();
     const geometry=await host.evaluate(node=>{
@@ -125,7 +126,7 @@ test('toolbar controls align without overlap across desktop, tablet and phone wh
   const frame=await open(page);
   for(const viewport of [{width:1440,height:1000},{width:1024,height:900},{width:390,height:844}]){
     await page.setViewportSize(viewport);
-    if(viewport.width===390)await frame.locator('#mobileGanttMore').click();
+    if(viewport.width===390){await enableMobileEditing(page);await frame.locator('#mobileGanttMore').click();}
     const result=await frame.locator('#ganttToolbar').evaluate(toolbar=>{
       const box=element=>{const r=element.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
       const items=[...toolbar.querySelectorAll('button,summary,input,select')].filter(el=>!el.classList.contains('project-native-select')&&el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&el.getClientRects().length&&el.getBoundingClientRect().width>2).map(el=>({name:el.id||el.textContent.trim(),...box(el)}));

@@ -55,7 +55,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
           setTimeout(()=>Router.loadApp("projecten"), 80);
         };
 
-        const runClearData = () => {
+        const runClearData = async () => {
           if(!CWS.hasPermission("admin_settings")){
             CWS.audit("clear_data_attempt_blocked", { reason:"permission", role:CWS.getState().user?.role || "unknown" });
             return UI.toast(CWSL.t("Alleen een beheerder kan alle data wissen."));
@@ -64,7 +64,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
           CWS.audit("clear_data_attempt", { projectCount:Number(metrics.projectCount || 0) });
           const typed = prompt(CWSL.text`Data leegmaken verwijdert de huidige planning (${metrics.projectCount || 0} projecten). Typ exact DATA LEEGMAKEN om door te gaan.`);
           if(typed !== "DATA LEEGMAKEN") return UI.toast(CWSL.t("Data leegmaken geblokkeerd; bestaande planning blijft veilig."));
-          if(!confirm(CWSL.t("Alle CWS Planning-data verwijderen? Deze actie kan niet ongedaan worden gemaakt."))) return;
+          if(!await UI.confirmDelete({message:CWSL.t("Alle CWS Planning-data verwijderen? Deze actie kan niet ongedaan worden gemaakt.")})||!CWS.hasPermission("admin_settings"))return;
           CWS.recovery?.createRecoverySnapshot?.("before_clear_all");
           CWS.clearAll();
           UI.toast(CWSL.t("Data geleegd."));

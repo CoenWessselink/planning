@@ -33,6 +33,15 @@ async function openBoard(page, baseURL, id, email = admin) {
   return frame;
 }
 
+async function enableBoardEditing(page,frame) {
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(frame.locator('.dp-reader-bar')).toBeVisible();
+  await expect(frame.locator('.dp-mobile-list')).toBeHidden();
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+}
+
 test('planning master tables create, edit, refresh and retain both kinds of record', async ({page, request, baseURL}) => {
   const id = await companyFixture(request, baseURL);
   await page.setViewportSize({width:1550,height:1000});
@@ -63,6 +72,7 @@ test('planning master tables create, edit, refresh and retain both kinds of reco
   }
   await page.reload({waitUntil:'domcontentloaded'});
   await page.setViewportSize({width:360,height:800});
+  await enableBoardEditing(page,frame);
   await frame.locator('[data-action="more-r05"]').click();
   await frame.locator('[data-action="resource-manager"]').first().click();
   const manager = frame.getByTestId('dp-resource-manager');
@@ -102,6 +112,7 @@ test('phone list shows chosen columns and keeps filtered work separate from empl
   await page.setViewportSize({width:390,height:844});
   const company = await companyFixture(request,baseURL);
   const frame = await openBoard(page,baseURL,company);
+  await enableBoardEditing(page,frame);
   const cards = frame.locator('.dp-mobile-list'), table = frame.locator('.dp-main .dp-table');
   await expect(cards).toBeVisible();
   await frame.locator('[data-dp=layout]').selectOption('table');

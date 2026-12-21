@@ -44,6 +44,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       ? { status: 403, code, error: "Uw projecttoegang is verlopen of ingetrokken." }
       : { status: 409, code: "COMPANY_CONTEXT_CHANGED", error: "Open de bedrijfsomgeving opnieuw." };
     document.body.dataset.companyBlocked = "true";
+    if (code === "TRIAL_NOT_ACTIVE") window.CWSTrialStatus?.render?.();
     window.CWSFormDrafts?.onBlocked(sameUserSwitch);
     const frame = document.getElementById("appFrame");
     if (frame) { frame.hidden = true; frame.style.display = "none"; }
@@ -169,12 +170,85 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         ) {
           block(
             payload.error ||
-              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.", payload.code, payload.code==="COMPANY_CONTEXT_CHANGED"&&!context.supportSession,
+              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.", payload.code, ["COMPANY_CONTEXT_CHANGED", "TRIAL_NOT_ACTIVE"].includes(payload.code) && !context.supportSession,
           );
         }
       }
     }
     return response;
+  }
+
+  // A loaded tab can outlive a trial. The local deadline only triggers a
+  // server check: an extension or a paid membership may already be in force.
+  function watchTrialDeadline() {
+    const current = context?.company;
+    if (context?.supportSession || current?.accessUntil || !current?.trial?.enabled ||
+        current.trial.status !== "active") return;
+    // Allow for sub-second timer skew between the browser and the server.
+    const checkAfter = endsAt => Date.parse(endsAt) + 100;
+    let timer, pending = false, deadline = checkAfter(current.trial.endsAt);
+    if (!Number.isFinite(deadline)) return;
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
+    };
+    const arm = (delay) => {
+      clearTimeout(timer);
+      if (blocked) return stop();
+      timer = setTimeout(check, Math.min(2147483647, Math.max(0, delay)));
+    };
+    function wake() {
+      if (!document.hidden && Date.now() >= deadline) check();
+    }
+    async function check() {
+      if (blocked) return stop();
+      if (pending) return;
+      if (Date.now() < deadline) return arm(deadline - Date.now());
+      pending = true;
+      let retry = 5000;
+      try {
+        const response = await scopedFetch("/api/identity", {
+          cache: "no-store", credentials: "same-origin", redirect: "error",
+          signal: AbortSignal.timeout(10000),
+        });
+        if (blocked) return stop();
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.ok || !data.company || blocked) return;
+        if (data.companyId !== context.companyId || data.company.id !== context.companyId ||
+            data.email?.toLowerCase() !== context.email.toLowerCase() || data.supportSession) {
+          stop();
+          return block(CWSL.t("Open de bedrijfsomgeving opnieuw."), "COMPANY_CONTEXT_CHANGED");
+        }
+        // Keep the existing identity, local drafts and loaded planning intact.
+        const { trial, accessUntil } = data.company;
+        context = Object.freeze({ ...context, company: { ...context.company, trial, accessUntil } });
+        window.CWSTrialStatus?.render?.();
+        if (accessUntil || !trial?.enabled) return stop();
+        if (trial.status === "expired") {
+          stop();
+          const msg = {en: "Your trial has ended.", de: "Ihr Testzeitraum ist abgelaufen."};
+          return block(msg[CWSL.get?.()] || "De proefperiode is afgelopen.", "TRIAL_NOT_ACTIVE", true);
+        }
+        const end = checkAfter(trial.endsAt);
+        if (trial.status === "active" && Number.isFinite(end)) {
+          deadline = end;
+          retry = Math.max(1000, end - Date.now());
+        }
+      } catch {
+        // A temporary network error is not proof of expiry. Retry in place.
+      } finally {
+        pending = false;
+        if (blocked || !context.company.trial?.enabled || context.company.accessUntil) stop();
+        else arm(retry);
+      }
+    }
+    document.addEventListener("visibilitychange", wake);
+    for (const event of ["pageshow","focus","online"]) window.addEventListener(event, wake);
+    arm(deadline - Date.now());
   }
 
   function fetchCompanies() {
@@ -231,6 +305,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         activeSupportSessions: payload.activeSupportSessions || [],
       });
       window.fetch = scopedFetch;
+      watchTrialDeadline();
       window.CWS?.configureCompanyContext?.(context);
       try { localStorage.setItem(noticeKey, JSON.stringify({companyId:context.companyId,email:context.email,supportSessionId:context.supportSession?.id||'',at:Date.now()})); } catch {}
       return context;

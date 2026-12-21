@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 import {setupWork} from '../helpers/mobile-work.mjs';
 
@@ -87,6 +88,7 @@ test('Mobile toolbar in German keeps the filters and full task list accessible',
   await setupWork({page,context,request,baseURL},seed);
   await page.setViewportSize({width:375,height:812});
   const f=await open(page,'de');
+  await enableMobileEditing(page);
   await f.locator('[data-mobile-view="list"]').click();await expect(f.locator('#mobileGanttList')).toBeVisible();
   await f.locator('#mobileGanttMore').click();
   const mode=f.getByLabel('Werkzeugleiste',{exact:true});

@@ -1,0 +1,43 @@
+dialog.cws-delete-dialog {
+  box-sizing:border-box; width:min(430px,calc(100vw - 28px)); max-width:none;
+  max-height:calc(100dvh - 24px); margin:auto; padding:0; overflow:hidden;
+  color:#183448; border:1px solid #dfe7ed; border-radius:18px; background:white;
+  box-shadow:0 24px 80px #102e4c33,0 6px 16px #132b3b14; text-align:left;
+  font:400 15px/1.5 "Open Sans",system-ui,sans-serif;
+}
+dialog.cws-delete-dialog[open] {display:flex;flex-direction:column}
+dialog.cws-delete-dialog::backdrop {background:rgb(8 28 44 / .45);backdrop-filter:blur(2px)}
+.cws-delete-body {padding:24px;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.cws-delete-heading {display:flex;align-items:center;gap:14px}
+.cws-delete-heading span {display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;color:#c13232;background:#fff0ee}
+.cws-delete-dialog #cws-delete-title {margin:0;color:#122f43;letter-spacing:-.3px;font:700 20px/1.25 "Open Sans",system-ui,sans-serif}
+.cws-delete-dialog #cws-delete-name {margin-top:18px;font:700 16px/1.45 "Open Sans",system-ui,sans-serif;white-space:pre-line}
+.cws-delete-dialog #cws-delete-detail {margin:10px 0 0;color:#465e70;font:400 14px/1.55 "Open Sans",system-ui,sans-serif;white-space:pre-line}
+.cws-delete-dialog :is(#cws-delete-name,#cws-delete-detail):empty {display:none}
+.cws-delete-actions {display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;background:#f7f9fb;border-top:1px solid #e8eef2}
+.cws-delete-actions button,.cws-delete-notice button {
+  appearance:none;cursor:pointer;min-height:44px;border-radius:9px;padding:9px 16px;
+  background:white;color:#1c3a50;border:1px solid #ccd8df;font:700 14px/1.3 "Open Sans",system-ui,sans-serif;
+}
+.cws-delete-actions button:hover {background:#edf3f7}
+.cws-delete-actions [data-delete-confirm] {background:#c13232;color:white;border-color:#c13232}
+.cws-delete-actions [data-delete-confirm]:hover {background:#ab2424}
+.cws-delete-actions button:focus-visible,.cws-delete-notice button:focus-visible {outline:3px solid #2689eb;outline-offset:2px}
+.cws-delete-notice {
+  display:flex;align-items:center;gap:14px;position:fixed;z-index:2147483645;left:50%;transform:translateX(-50%);
+  bottom:calc(72px + env(safe-area-inset-bottom));box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);
+  padding:6px 8px 6px 16px;border-radius:12px;background:#183448;color:white;
+  font:600 14px/1.35 "Open Sans",system-ui,sans-serif;box-shadow:0 6px 24px #102e4c33;
+}
+.cws-delete-notice button {border:none;background:transparent;color:#a6e6ff;padding:6px 8px}
+@media (max-width:460px),(max-height:430px) {
+  .cws-delete-body {padding:16px}
+  .cws-delete-actions {padding:12px 16px}
+  .cws-delete-actions button {flex:1;padding:8px 5px}
+  .cws-delete-dialog #cws-delete-title {font-size:18px}
+  .cws-delete-dialog #cws-delete-name {margin-top:12px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  dialog.cws-delete-dialog[open] {animation:cws-delete-enter .15s ease-out}
+  @keyframes cws-delete-enter {from{opacity:0;transform:translateY(6px)}}
+}

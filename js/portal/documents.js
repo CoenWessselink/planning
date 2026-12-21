@@ -60,7 +60,7 @@
         bindAudience('edit',document.getElementById('dialogBody'));
       });
       bindAction('delete-file',async(_,node)=>{
-        const file=files.find(item=>item.id===node.dataset.id);if(!file||!confirm(_t('Dit bestand definitief verwijderen?')))return;
+        const file=files.find(item=>item.id===node.dataset.id);if(!file||!await window.CWSDelete.ask({kind:'file',name:file.name,message:_t('Dit bestand definitief verwijderen?')}))return;
         await api('/api/files?id='+encodeURIComponent(file.id),{method:'DELETE'});if(files.length===1&&current.offset>0)current.offset=Math.max(0,current.offset-current.limit);await render();toast(_t('Bestand verwijderd.'));
       });
       if(current.focusId)document.querySelector('.document-highlight')?.focus({preventScroll:true});

@@ -3,6 +3,13 @@ import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
 test.use({storageState:internalCompanyStorage,viewport:{width:1700,height:1320}});
+async function removeChoice(page,title,name,approve=true){
+  const popup=page.getByRole('alertdialog',{name:title,exact:true});
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('#cws-delete-name')).toHaveText(name);
+  await popup.locator(approve?'[data-delete-confirm]':'[data-delete-cancel]').click();
+  await expect(popup).toHaveCount(0);
+}
 const frame=page=>page.frameLocator('#appFrame');
 const target=(f,id,day)=>f.locator('.pb-cell[data-row-id="'+id+'"][data-col-id=d'+day+']');
 const task=(f,id,person)=>f.locator('.pb-gridrow[data-row-id="'+person+'"] [data-assignment-id="'+id+'"]');
@@ -68,6 +75,7 @@ test('Weekbord houdt weekdagen op hun plaats na verwijderen en kopieert geen boe
   const f=frame(page),view=f.locator('#viewSel');
   await view.selectOption('overview');
   await f.locator('[data-col-del=d2]').click();
+  await removeChoice(page,'Kolom verwijderen?',/\S/);
   await f.locator('#ovBody tr[data-row-id=JAN] [data-act=dup]').click();
   await view.selectOption('week');
   await expect(f.locator('.pb-gridrow[data-row-id=JAN] .pb-cell')).toHaveCount(5,{timeout:1600});
@@ -103,7 +111,10 @@ test('Weekoverzicht bewerkt, verplaatst en verwijdert vrije rijen en kolommen zo
   await added.locator('[data-col-id=act]').dragTo(rows.first().locator('[data-col-id=act]'));
   await expect(rows.first()).toHaveAttribute('data-row-id',newId);
   await expect(rows.first().locator('[data-col-id="'+colId+'"]')).toHaveText('Boren');
-  await rows.first().locator('[data-act=del]').click();await cols.nth(1).locator('button').click();
+  await rows.first().locator('[data-act=del]').click();
+  await removeChoice(page,'Rij verwijderen?',/\S/);
+  await cols.nth(1).locator('button').click();
+  await removeChoice(page,'Kolom verwijderen?','Taak <b>1</b>');
   await expect(rows).toHaveCount(n);await expect(cols).toHaveCount(m);
   await f.locator('#undoBtn').click();await expect(cols).toHaveCount(m+1);
   await f.locator('#redoBtn').click();await expect(cols).toHaveCount(m);
@@ -124,9 +135,9 @@ test('Weekbord maakt een losse taak aan, wijzigt, annuleert en verwijdert deze e
   await modal.getByTestId('dp-save').click();
   const result=task(f,id,'PIET');await expect(result).toHaveText(/Gewijzigde controle.*2u/);
   await save(page);await page.reload();await expect(result).toBeVisible();
-  let attempts=0;page.on('dialog',d=>++attempts===1?d.dismiss():d.accept());
   for(const count of [1,0]){
     await result.click({button:'right'});await f.getByRole('button',{name:'Taak verwijderen',exact:true}).click();
+    await removeChoice(page,'Taak verwijderen?','Gewijzigde controle',count===0);
     await expect(result).toHaveCount(count);
   }
   await f.locator('#undoBtn').click();await expect(result).toBeVisible();

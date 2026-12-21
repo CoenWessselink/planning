@@ -34,10 +34,13 @@ for(const language of ['nl','de','en'])test(`all Planning modules retain ${langu
 });
 
 test('mobile selector reloads the active module safely and persists language without changing project data',async({page},testInfo)=>{
- await page.setViewportSize({width:390,height:844});await open(page,'en','capaciteit');const before=await page.evaluate(businessSnapshot),selector=page.locator('[data-cws-language]');await expect(selector).toBeVisible();const box=await selector.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);expect(box.height).toBeGreaterThanOrEqual(40);
+ await page.setViewportSize({width:390,height:844});await open(page,'en','capaciteit');const before=await page.evaluate(businessSnapshot),selector=page.locator('#mobileSheet select');
+ await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+ await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+ await expect(selector).toBeVisible();await expect(selector).toHaveValue('en');const box=await page.locator('#mobileSheet label:has(select)').boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);expect(box.height).toBeGreaterThanOrEqual(40);
  await selector.selectOption('de');await expect(page).toHaveURL(/lang=de/);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');await expect(page.frameLocator('#appFrame').locator('html')).toHaveAttribute('lang','de');expect(await page.evaluate(businessSnapshot)).toBe(before);
- await page.locator('#helpButton').click();await expect(page.locator('.cws-modal')).toContainText('Hilfe');await expect(page.locator('.cws-modal')).toContainText('Projekte, Aufgaben und Ressourcen durchsuchen');await page.locator('.cws-modal-hdr').getByRole('button',{name:'Schließen',exact:true}).click();
- await page.screenshot({path:testInfo.outputPath('planning-de-mobile.png'),fullPage:true});await open(page,'','projecten');await expect(selector).toHaveValue('de');await expect(page.locator('#moduleTitle')).toHaveText('Projekte');
+ await page.locator('#mobileTop [data-mobile-action=navigation]').click();await page.locator('#mobileSheet [data-mobile-action=help]').click();await expect(page.locator('.cws-modal')).toContainText('Hilfe');await expect(page.locator('.cws-modal')).toContainText('Projekte, Aufgaben und Ressourcen durchsuchen');await page.locator('.cws-modal-hdr').getByRole('button',{name:'Schließen',exact:true}).click();
+ await page.screenshot({path:testInfo.outputPath('planning-de-mobile.png'),fullPage:true});await open(page,'','projecten');await page.locator('#mobileTop [data-mobile-action=navigation]').click();await expect(selector).toHaveValue('de');await expect(page.locator('#moduleTitle')).toHaveText('Projekte');
 });
 
 test('an unfinished project form is preserved and the language changes after its explicit close',async({page})=>{

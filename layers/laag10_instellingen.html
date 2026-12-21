@@ -116,8 +116,10 @@
 </style>
 <link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
+<link rel="stylesheet" href="../css/mobile-overviews.css?v=20261221-01">
 </head>
 <body class="r02-settings" style="background:transparent">
+<main id="mobileSettingsOverview" hidden></main>
 <div class="panel">
   <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen" data-cws-i18n-aria-label="Instellingen onderdelen">
     <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n="Bedrijf">Bedrijf</button>
@@ -289,14 +291,14 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261218-r04-final"></script>
+<script src="../js/core/ui.js?v=20261221-mobile"></script>
 <link rel="stylesheet" href="../css/dayplanning-dialogs.css?v=20261213-upgrade-r02">
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
 <script src="../js/core/dayplanning_locale.js?v=20261219-r09-01"></script>
 <script src="../js/core/activity-details-model.js?v=20261219-r10"></script>
 <script src="../js/core/dayplanning_model.js?v=20261220-r12"></script>
 <script src="../js/core/dayplanning_commands.js?v=20261220-r11-dialogs"></script>
-<script src="../js/core/dayplanning_dialogs.js?v=20261220-r11-dialogs"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261221-mobile"></script>
 <script src="../js/core/sector-templates.js?v=20261216-revision-login-templates"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
@@ -802,9 +804,9 @@ function openTplModal(open){
   window.CWS_Settings = window.CWS_Settings || {};
   window.CWS_Settings.findDepartmentUsage = findDepartmentUsage;
 
-  function removeDepartmentFromSettings(row){
+  async function removeDepartmentFromSettings(row){
     const name = String(row?.name || row?.id || row?.code || "").trim();
-    if(!confirm(CWSL.text`Afdeling "${name || CWSL.t("zonder naam")}" uit de actieve afdelingen verwijderen?\n\nBestaande planning, projecturen en koppelingen blijven behouden.`)) return false;
+    if(!await UI.confirmDelete({kind:'department',name,message:CWSL.text`Afdeling "${name || CWSL.t("zonder naam")}" uit de actieve afdelingen verwijderen?\n\nBestaande planning, projecturen en koppelingen blijven behouden.`}))return false;
     const result = CWS.departments?.remove?.(row) || { ok:false, errors:["Afdelingenbeheer is niet beschikbaar."] };
     if(!result?.ok){
       UI.toast(CWSL.t("Afdeling verwijderen mislukt."));
@@ -927,7 +929,7 @@ function openTplModal(open){
     });
 
     tbody.querySelectorAll("button[data-act]").forEach(btn=>{
-      btn.addEventListener("click", ()=>{
+      btn.addEventListener("click", async ()=>{
         const act=btn.getAttribute("data-act");
         const pi=Number(btn.getAttribute("data-pi"));
         const ti=Number(btn.getAttribute("data-ti"));
@@ -938,11 +940,11 @@ function openTplModal(open){
           tplAddTask(pi);
         } else if(act==="delph"){
           const phase=activeTpl()?.phases?.[pi];if(!phase)return;
-          if(!confirm(CWSL.text`Fase “${phase.name}” met ${(phase.tasks||[]).length} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          if(!await UI.confirmDelete({kind:"phase",message:CWSL.text`Fase “${phase.name}” met ${(phase.tasks||[]).length} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.`})||!btn.isConnected)return;
           tplChange("deletePhase",{pi},"Fase en bijbehorende taken verwijderd.");
         } else if(act==="delt"){
           const task=activeTpl()?.phases?.[pi]?.tasks?.[ti];if(!task)return;
-          if(!confirm(CWSL.text`Taak “${task.name}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          if(!await UI.confirmDelete({kind:"task",message:CWSL.text`Taak “${task.name}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.`})||!btn.isConnected)return;
           tplChange("deleteTask",{pi,ti},"Taak verwijderd.");
         }
       });
@@ -1000,7 +1002,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
     render();
   }
 
-  function deleteCrud(){
+  async function deleteCrud(){
+    const target=editCtx;
+    if(!await UI.confirmDelete({name:document.getElementById("crudTitle").textContent})||target!==editCtx)return;
     CWS.setState(s=>{
       if(!Array.isArray(s.settings.sections)||!s.settings.sections.length)s.settings.sections=JSON.parse(JSON.stringify(sideModel()));
       const sec = s.settings.sections.find(x=>x.name===editCtx.sec);
@@ -1485,8 +1489,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
     });
 
     body.querySelectorAll("button[data-del]").forEach(btn=>{
-      btn.addEventListener("click", ()=>{
-        const id=btn.getAttribute("data-del");
+      btn.addEventListener("click", async ()=>{
+        const id=btn.getAttribute("data-del"),row=rows.find(item=>item.id===id);
+        if(!await UI.confirmDelete({kind:'row',name:row?.name||row?.title||btn.closest('tr').cells[0].textContent||id})||!btn.isConnected)return;
         dsSet((d)=>{
           d.order = (d.order||[]).filter(x=>x!==id);
           delete d.byId[id];
@@ -1609,7 +1614,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
     bd.addEventListener('click',event=>{if(event.target===bd)closeLogoModal();});
     document.getElementById('logoInput').addEventListener('change',event=>void handleLogoFile(event.target.files?.[0]));
     document.getElementById('logoDelete').onclick=async()=>{
-      if(logoBusy)return;setLogoBusy(true);
+      if(logoBusy||!await UI.confirmDelete({kind:'logo',name:CWS.getState().company?.name}))return;
+      setLogoBusy(true);
       try{
         const owner=logoOwner();if(owner?.get?.()?.companyId&&!owner.get().demoSession)await owner.removeLogo();
         CWS.setState(s=>{s.company=s.company||{};s.company.logo=null;return s;});CWS.audit('company_logo_delete',{});
@@ -1759,8 +1765,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
     for(const [title,ids] of groups){
       const matching=ids.map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([id,name])=>(name+' '+settingsText(title)+(id==="opdrachtgevers"?" "+TABLES.contactpersonen.title+" "+TABLES.adressen.title:"")).toLocaleLowerCase("nl-NL").includes(query));
       if(!matching.length)continue;
-      const section=document.createElement(title==="Geavanceerd"?"details":"section");section.dataset.settingsGroup=title;
-      const heading=document.createElement(title==="Geavanceerd"?"summary":"h2");heading.textContent=settingsText(title);if(query&&title==="Geavanceerd")section.open=true;
+      const collapsed=title==="Geavanceerd"||parent.CWSMobileView?.state().active;
+      const section=document.createElement(collapsed?"details":"section");section.dataset.settingsGroup=title;
+      const heading=document.createElement(collapsed?"summary":"h2");heading.textContent=settingsText(title);if(query&&collapsed)section.open=true;
       const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
       for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=CWSL.t("Open instellingen →");button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
       section.append(heading,grid);root.append(section);
@@ -1907,6 +1914,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     };
   }
   function openModule(moduleId,initialClient=""){
+    if(settingsViewer())return;
     if(moduleId==="eigeninstellingen")return openLegacySettings();
     if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
@@ -1991,7 +1999,58 @@ let editCtx = { mode:"new", sec:"", id:"" };
   function openNonWorkCalendarModal(){ window.parent.Router?.loadApp("nietwerkbaredagen"); }
   function openWorkweekCalendarModal(){ window.parent.Router?.loadApp("werknemerswerkweek"); }
 
+  function settingsViewer(){
+    return !window.frameElement?.cwsSettingsPopupKey && parent.CWSMobileView?.state().viewer===true;
+  }
+  function renderOverview(){
+    const root=document.getElementById("mobileSettingsOverview");
+    const opened=new Set([...root.querySelectorAll("details[open]")].map(node=>node.dataset.group));
+    const first=!root.children.length;
+    root.replaceChildren();
+    const st=CWS.getState();
+    const section=(key,title,entries)=>{
+      const group=document.createElement("details"),heading=document.createElement("summary");
+      group.dataset.group=key;
+      group.open=first?key==="company":opened.has(key);
+      heading.textContent=settingsText(title);
+      const list=document.createElement("dl");
+      for(const [label,value] of entries){
+        const name=document.createElement("dt"),info=document.createElement("dd");
+        name.textContent=label;
+        info.textContent=value||"—";
+        list.append(name,info);
+      }
+      group.append(heading,list);
+      root.append(group);
+    };
+    const preferences=st.settings?.preferences||{},week=CWS.calendar.workweek(st);
+    const weekday=new Intl.DateTimeFormat(CWSL.locale(),{weekday:"short",timeZone:"UTC"});
+    const days=[1,2,3,4,5,6,7].filter(i=>week[i]).map(i=>weekday.format(Date.UTC(2024,0,i)));
+    section("company","Bedrijf",[
+      [CWSL.t("Bedrijfsnaam"),st.company?.name||st.settings?.tables?.company?.[0]?.name],
+      [CWSL.t("Standaard werkweek"),days.join(" · ")],
+      [CWSL.t("Standaardweergave planning"),CWSL.t(({day:"Dag",month:"Maand"})[preferences.defaultPlanningView]||"Week")],
+      [CWSL.t("Dichtheid tabellen"),CWSL.t(preferences.tableDensity==="comfortable"?"Ruim":"Compact")]
+    ]);
+    if(!CWS.hasPermission("admin_settings"))return;
+    const departments=CWS.departments?.list?.(st)||[];
+    const resources=CWS_DayPlanningModel.resources(st).filter(row=>row.active);
+    const people=resources.filter(row=>row.type==="employee");
+    const departmentName=row=>row.departmentId?CWS.departments?.label?.(row.departmentId,st):"";
+    if(departments.length){
+      const counts=new Map();
+      for(const row of people)counts.set(row.departmentId,(counts.get(row.departmentId)||0)+1);
+      section("departments","Afdelingen",departments.map(row=>[row.name,CWSL.t("Medewerkers")+" · "+(counts.get(row.id)||0)]));
+    }
+    if(people.length)section("employees","Medewerkers",people.map(row=>[row.name,departmentName(row)]));
+    const equipment=resources.filter(row=>row.type!=="employee");
+    if(equipment.length)section("equipment","Middelen en machines",equipment.map(row=>[row.name,departmentName(row)]));
+  }
+
   function render(){
+    const viewer=settingsViewer();
+    document.getElementById("mobileSettingsOverview").hidden=!viewer;
+    if(viewer){renderOverview();return;}
     ensureSettings();
     renderSide();
     renderTiles();
@@ -2199,8 +2258,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
   };
 
   const __tplDelete = document.getElementById("tplDelete");
-  if(__tplDelete) __tplDelete.onclick = ()=>{
-    if(!confirm(CWSL.t("Template verwijderen?"))) return;
+  if(__tplDelete) __tplDelete.onclick = async ()=>{
+    if(!await UI.confirmDelete({kind:'template',name:activeTpl()?.name}))return;
     CWS.setState(s=>{
       const i = s.templates.taskSets.findIndex(x=>x.id===tplCtx.activeId);
       if(i>=0) s.templates.taskSets.splice(i,1);
@@ -2270,9 +2329,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
     rightsCtx.activeId=id; renderRoleList(); renderRoleEditor();
   });
   const __roleDelete=document.getElementById('roleDelete');
-  if(__roleDelete) __roleDelete.addEventListener('click', ()=>{
+  if(__roleDelete) __roleDelete.addEventListener('click', async ()=>{
     if(rightsCtx.activeId==='admin' || rightsCtx.activeId==='planner' || rightsCtx.activeId==='viewer'){ UI.toast(CWSL.t('Default rol kan niet weg')); return; }
-    if(!confirm(CWSL.t('Rol verwijderen?'))) return;
+    if(!await UI.confirmDelete({kind:'role',name:CWS.getState().roles[rightsCtx.activeId]?.name||rightsCtx.activeId}))return;
     CWS.setState(s=>{ delete s.roles[rightsCtx.activeId]; CWS.audit?.('role_delete',{id:rightsCtx.activeId}); return s; });
     rightsCtx.activeId='planner'; renderRoleList(); renderRoleEditor();
   });
@@ -2291,8 +2350,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
     UI.downloadCSV('audit_log.csv', [['Tijd','Gebruiker','Rol','Actie','Details'],...rows.map(row=>[row.ts,row.user,row.role,row.action,row.meta])]);
   });
   const __auditClear=document.getElementById('auditClear');
-  if(__auditClear) __auditClear.addEventListener('click', ()=>{
-    if(!confirm(CWSL.t('Audit log leegmaken?'))) return;
+  if(__auditClear) __auditClear.addEventListener('click', async ()=>{
+    if(!await UI.confirmDelete({title:CWSL.t('Audit log leegmaken?')}))return;
     CWS.setState(s=>{ s.auditLog=[]; CWS.audit?.('audit_clear'); return s; });
     renderAudit();
   });
@@ -2309,6 +2368,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
   bindModal();
   bindLogoModal();
   bindV36QuickSettingsButtons();
+  window.CWSMobileActions={canEdit:()=>!!CWS.hasPermission("admin_settings")};
+  let mode=parent.CWSMobileView?.state();
+  window.addEventListener("cws:mobile-view",({detail})=>{
+    if(mode?.viewer===detail.viewer&&mode?.active===detail.active)return;
+    mode=detail;
+    render();
+  });
   render();
   bindSettingsHome();
   }

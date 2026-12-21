@@ -984,6 +984,10 @@
           if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),shiftRows(draft,true),options).ok;
           return;
         }
+        if(removeIds.length){
+          const name=removeIds.map(id=>getAssignment(id)).filter(Boolean).map(row=>[row.title,row.date,row.startTime].filter(Boolean).join(' · ')).join('\n');
+          if(!await window.CWS_UI.confirmDelete({title:t('Uit dagplanning halen'),name,message:t('Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.')}))return;
+        }
         if(isNew())localCreations.add(original.id);
         saving=true;lastUnassigned=unassigned;form.inert=true;
         try{
@@ -1036,6 +1040,16 @@
   function openTeam(id){const current=M().crews(state()).find(team=>team.id===id),bookings=M().list(state()).filter(row=>(row.teamIds||[]).includes(id)),snapshot=bookings.flatMap(row=>row.teamSnapshots||[]).find(team=>team.teamId===id),names=new Map(M().resources(state()).map(row=>[row.id,row.name||row.id]));if(!current&&!snapshot)return;
     const chosen=snapshot||{name:current.name,employeeIds:current.employeeIds,resourceBookings:current.resourceBookings||[]},d=dialog('Ploeg','<h3>'+esc(chosen.name)+'</h3><p>'+esc(t('Vastgelegde ploeg'))+': '+esc(chosen.employeeIds.map(id=>names.get(id)||id).join(', '))+'</p><p>'+esc(chosen.resourceBookings.map(row=>(names.get(row.resourceId)||row.resourceId)+' × '+row.quantity).join(', '))+'</p><p>'+esc(t('Bestaande boekingen behouden hun vastgelegde ploeg. Wijzigingen aan de ploeg gelden voor nieuwe boekingen.'))+'</p>',{testid:'dp-team-properties'});d.action('Sluiten',()=>d.close());return d;
   }
+  async function confirmInactive(previous,active){
+    if(!previous||previous.active===false||active)return true;
+    const lang=L.get?.()||'nl';
+    const [title,message,confirmLabel]={
+      nl:['Inactief maken?','Dit onderdeel verdwijnt uit de actieve lijst. Bestaande boekingen blijven behouden.','Inactief maken'],
+      en:['Deactivate?','This item will disappear from the active list. Existing bookings will be kept.','Deactivate'],
+      de:['Deaktivieren?','Dieser Eintrag verschwindet aus der aktiven Liste. Bestehende Buchungen bleiben erhalten.','Deaktivieren']
+    }[lang];
+    return window.CWS_UI.confirmDelete({title,name:previous.name,message,confirmLabel});
+  }
   function openEmployee(value={}){
     if(typeof value==='string')value={id:value};const current=value.id?M().resources(state()).find(r=>r.id===value.id):null,employee=clone(current||value),readonly=!canManageEmployees();
     employee.id ||= uid('EMP');
@@ -1055,6 +1069,7 @@
     const update=()=>{$('[data-week-total]',form).textContent=t('Totaal per week')+': '+fmt(days.reduce((n,key)=>n+Number(form.elements[key].value||0),0))+' '+t('uur');};form.oninput=update;update();form.onsubmit=e=>e.preventDefault();if(readonly)$$('input,select,textarea',form).forEach(n=>n.disabled=true);d.action('Sluiten',()=>d.close());if(current){d.action('Beschikbaarheid / onderhoud',()=>openAvailability(current.id));d.action('Kalender',()=>(window.CWSPlanningCalendars||window.parent?.CWSPlanningCalendars)?.open({kind:'resource',id:current.id}));}
     if(!readonly)d.action('Opslaan',async()=>{if(!form.reportValidity())return;const v=n=>form.elements[n].value;
       if(!v('name').trim()){form.elements.namedItem('name').focus();throw new Error(t('Vul de naam van de medewerker in.'));}
+      if(!await confirmInactive(current,v('active')==='true'))return;
       const values=Object.fromEntries(days.map(key=>[key,Number(v(key))]));if(Object.values(values).some(n=>!Number.isFinite(n)||n<0||n>24))throw new Error(t('Vul per dag een aantal uren tussen 0 en 24 in.'));const row={...(M().resources(state()).find(r=>r.id===employee.id)||employee),id:employee.id,type:'employee',name:v('name').trim(),email:v('email').trim(),dept:v('dept'),departmentId:v('dept'),department:v('dept'),phone:v('phone').trim(),planningCertificates:[...list.querySelectorAll('[data-certificate]')].map(line=>({name:line.querySelector('[name=certificateName]').value.trim(),validUntil:line.querySelector('[name=certificateUntil]').value})),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),...values,totalWeek:Object.values(values).reduce((a,b)=>a+b,0),workweek:Object.fromEntries(days.map((key,i)=>[i+1,values[key]>0])),workdays:days.filter(key=>values[key]>0).map(key=>key[0].toUpperCase()+key.slice(1)).join(',')};delete row.onSaved;const update=s=>{s.settings||={};s.settings.tables||={};const rows=s.settings.tables.employees||=[];const at=rows.findIndex(e=>String(e.id||e.email||e.name)===row.id);if(at>=0)rows[at]={...rows[at],...row};else rows.push(row);s.resources||={order:[],byId:{}};s.resources.byId[row.id]={...s.resources.byId[row.id],...row};if(!s.resources.order.includes(row.id))s.resources.order.push(row.id);};validateMasterChange(update);const result=C().mutate('dayplanning_employee_saved',{employeeId:row.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));await persist('dayplanning_employee_saved');d.close();B()?.refresh?.();value.onSaved?.(row);toast(t('Werknemer opgeslagen'));},{primary:true,testid:'dp-save'});return d;
   }
   function openResource(value={}){
@@ -1073,6 +1088,7 @@
       if(v('type')==='custom'&&!v('customType').trim())throw new Error(t('Vul de eigen soort middel in.'));
       const item={...(M().resources(state()).find(r=>r.id===resource.id)||resource),id:resource.id,name:v('name').trim(),type:v('type')==='custom'?'equipment':v('type'),customType:v('type')==='custom'?v('customType').trim():'',dept:v('dept'),departmentId:v('dept'),department:v('dept'),planningMode:v('planningMode'),quantity:Number(v('quantity')),unit:v('unit').trim(),location:v('location').trim(),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),customProperties};delete item.onSaved;
       if(!item.name||!Number.isFinite(item.quantity)||item.quantity<0)throw new Error(t('Vul een geldige naam en hoeveelheid in.'));
+      if(!await confirmInactive(existing,item.active))return;
       const update=s=>{s.resources||={order:[],byId:{}};s.resources.byId[item.id]=item;if(!s.resources.order.includes(item.id))s.resources.order.push(item.id);for(const key of ['equipment','tools']){const rows=s.settings?.tables?.[key],at=rows?.findIndex(row=>String(row.id||row.name)===item.id)??-1;if(at>=0)rows[at]={...rows[at],...item};}};
       validateMasterChange(update);
       const result=C().mutate('dayplanning_resource_saved',{resourceId:item.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));

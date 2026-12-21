@@ -215,6 +215,11 @@ test('R05 mobile company with only Projecten saves normally, denies Gantt and re
 
     const frame = page.frameLocator('#appFrame');
     const projectId = `${tag}-P1`, projectName = 'Op mobiel opgeslagen met alleen Projecten';
+    await expect(frame.locator('html')).toHaveAttribute('data-mobile-mode', 'view');
+    await expect(frame.locator('#mobileNewProject')).toBeHidden();
+    await page.locator('#mobileTop [data-mobile-action=currentMode]').click();
+    await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+    await expect(frame.locator('html')).toHaveAttribute('data-mobile-mode', 'edit');
     await frame.locator('#mobileNewProject').click();
     await frame.locator('#npNr').fill(projectId);
     await frame.locator('#npName').fill(projectName);
@@ -235,7 +240,10 @@ test('R05 mobile company with only Projecten saves normally, denies Gantt and re
     const card = frame.locator('.mobile-project-card').filter({ hasText: projectId });
     await expect(card).toContainText(projectName);
 
-    await card.getByRole('button', { name: 'Gantt', exact: true }).click();
+    await expect(frame.locator('html')).toHaveAttribute('data-mobile-mode', 'view');
+    await expect(card.getByRole('button', { name: 'Gantt', exact: true })).toHaveCount(0);
+    // A direct route must be refused even though the card omits the unavailable action.
+    await page.evaluate(() => window.Router.loadApp('gantt'));
     await expect(page.locator('#toast')).toHaveText('Deze module is niet beschikbaar in je pakket.');
     await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app', 'projecten');
     await page.goto('/app/?app=gantt', { waitUntil: 'domcontentloaded' });
@@ -311,9 +319,19 @@ test('R05 company settings and private file lifecycle persist without exposing a
   await companyCard(page, a.name).getByRole('button', { name: 'Beheren', exact: true }).click();
   await page.locator('#portalNav [data-tab="bestanden"]').click();
   await expect(row).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
+  const deleteFile = row.getByRole('button', { name: 'Verwijderen', exact: true });
+  const question = page.getByRole('alertdialog', { name: 'Bestand verwijderen?' });
+  await deleteFile.click();
+  await expect(question.locator('#cws-delete-name')).toHaveText(name);
+  await question.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(row).toBeVisible();
+  expect((await context.request.get('/api/files?id=' + encodeURIComponent(file.id), {
+    headers: { 'X-CWS-Company': a.id }
+  })).ok()).toBe(true);
+  await deleteFile.click();
   const removed = apiResponse(page, '/api/files', 'DELETE');
-  await row.getByRole('button', { name: 'Verwijderen', exact: true }).click();
+  await question.getByRole('button', { name: 'Verwijderen' }).click();
   expect((await removed).ok()).toBe(true);
   await expect(row).toHaveCount(0);
   await page.reload();

@@ -55,11 +55,14 @@ test('P17 active aliases select only their roster and historical aliases and ina
   // Use the actual UI gate to verify that grouping historical references
   // together does not grant department planners any extra access.
   const source=read('capacity_r02'),CWS={hasPermission:()=>true,getCurrentUser:()=>({role:'afdelingsplanner',departmentIds:['OLD']})};
-  const guard=vm.runInNewContext(source.slice(source.indexOf('  function canEdit(dept){'),source.indexOf('  function canEditDemand(source){'))+';canEdit',{CWS,model:all});
+  const parent={},gate=source.match(/const viewing=[^;]+;/)[0];
+  const guard=vm.runInNewContext(gate+'\n'+source.slice(source.indexOf('  function canEdit(dept){'),source.indexOf('  function canEditDemand(source){'))+';canEdit',{CWS,model:all,parent});
   for(const dept of ['OLD','OFF',M.UNASSIGNED,'PR'])assert.equal(guard(dept),false);
   CWS.getCurrentUser=()=>({role:'afdelingsplanner',departmentIds:['PROD']});
   assert.equal(guard('PR'),true);
   assert.equal(guard(M.UNASSIGNED),false);
+  parent.CWSMobileView={state:()=>({viewer:true})};
+  assert.equal(guard('PR'),false);
 });
 
 test('P17 closed days and zero hours do not recreate departments and a historical override replaces the roster once',()=>{

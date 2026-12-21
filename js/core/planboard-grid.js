@@ -124,7 +124,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     const company = parent.CWSCompany, identity = company?.get?.();
     const user = parent.CWS?.getCurrentUser?.() || {};
     const guest = user.accessScope === 'projects';
-    const editable = !guest && ['admin','planner'].includes(user.role) && !identity?.supportSession;
+    const editable = !parent.CWSMobileView?.state()?.viewer && !guest && !user.supportReadOnly && ['admin','planner'].includes(user.role) && !identity?.supportSession;
     const project=projectId&&!guest&&parent.CWS?.getState?.()?.projects?.byId?.[projectId];
     const canShare = editable && user.role === 'admin';
     const heading = guest ? 'Gedeelde planborden' : 'Bedrijfsplanborden';
@@ -813,6 +813,24 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       headerAxis=header?axis:null;
       paintSelection(row,col,true);
     }
+    async function removeRange(axis,start,end){
+      if(!write())return;
+      const sheet=doc(), isRow=axis==='rows', targets=sheet[axis].slice(start,end+1);
+      const name=targets.map((entry,i)=>isRow
+        ? (readCell(entry,sheet.columns[0]?.id)||tr('Rij')+' '+(start+i+1))
+        : (entry.name||tr('Kolom')+' '+(start+i+1))).join('\n');
+      const kind=targets.length>1?'selection':isRow?'row':'column';
+      if(!await window.CWS_UI.confirmDelete({kind,name,message:tr('Celtekst wijzigt geen boekingen of uren.')}))return;
+      if(!dialog.isConnected||!board||sheet!==doc()||!contextValid()||!write())return;
+      if(!targets.every((entry,i)=>sheet[axis][start+i]===entry))return;
+      edit(d=>{
+        const ids=new Set(d[axis].splice(start,targets.length).map(x=>x.id));
+        if(isRow)return pruneMerges(d,ids,new Set());
+        delete d.groupColumns;
+        for(const row of d.rows)for(const id of ids)delete row.cells[id];
+        pruneMerges(d,new Set(),ids);
+      });
+    }
     function command(action){
       if(Object.hasOwn(moves,action))return moveAxis(moves[action][0],moves[action][1]);
       const [a,b,c,k]=bounds();
@@ -956,8 +974,8 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       if(action==='duplicate'&&doc().merges?.some(m=>m.rows.slice(1).includes(doc().rows[c+1]?.id)))return status(words[5]);
       if(action==='duplicate')return edit(d=>d.rows.splice(c+1,0,...d.rows.slice(a,c+1).map(row=>({...clone(row),id:sheetKey()}))));
-      if(action==='remove-row')return edit(d=>{const ids=new Set(d.rows.splice(a,c-a+1).map(x=>x.id));pruneMerges(d,ids,new Set());});
-      if(action==='remove-column')return edit(d=>{delete d.groupColumns;const ids=new Set(d.columns.splice(b,k-b+1).map(x=>x.id));for(const row of d.rows)for(const id of ids)delete row.cells[id];pruneMerges(d,new Set(),ids);});
+      if(action==='remove-row')return removeRange('rows',a,c);
+      if(action==='remove-column')return removeRange('columns',b,k);
       if(action==='merge')return edit(d=>{const rows=d.rows.slice(a,c+1).map(x=>x.id),columns=d.columns.slice(b,k+1).map(x=>x.id);if(!rows.length||!columns.length)return;d.merges=(d.merges||[]).filter(m=>!(m.rows.some(x=>rows.includes(x))&&m.columns.some(x=>columns.includes(x))));if(rows.length*columns.length>1)d.merges.push({rows,columns});});
       if(['bold','italic','underline','comment','color'].includes(action)){
         const value=['comment','color'].includes(action)?prompt(tr(action==='comment'?'Opmerking':'Kleur (#rrggbb)')):null;

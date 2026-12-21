@@ -70,6 +70,12 @@ test('separate personnel capacity preserves exact day week and month bounds with
 
 test('mobile hour values open the same editors and retain a separate source explanation',async({page})=>{
   await page.setViewportSize({width:390,height:844});const f=await open(page),before=await business(page);
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(f.locator('#matrixWrap')).toBeVisible();
+  await expect(f.locator('.cap-mobile-cards')).toBeHidden();
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
   await f.locator('[data-mobile-edit-planned="Productie"]').click();await demandScope(f,'2026-11-30','2027-01-10','','Productie');await expect(f.getByLabel('Uren Productie staal op 2026-12-01',{exact:true})).toBeEnabled();await cancel(f);
   await f.locator('[data-mobile-edit-available="Productie"]').click();await expect(f.locator('#modalTitle')).toHaveText('Personeelscapaciteit · Productie');await expect(f.locator('[data-capacity-scope]')).toHaveAttribute('data-start','2026-11-30');await expect(f.locator('[data-capacity-scope]')).toHaveAttribute('data-end','2027-01-10');await cancel(f);
   await f.locator('[data-mobile-why="Productie"]').click();await expect(f.locator('#modalTitle')).toContainText('WHY');await expect(f.locator('#whyTotal')).toHaveText('250 u');await f.locator('#modalClose').click();expect(await business(page)).toBe(before);

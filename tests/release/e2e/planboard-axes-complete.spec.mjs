@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
 const ADMIN='local-admin@cws.test';
@@ -135,13 +136,15 @@ test('phone touch axis switch and reload retain the personal layout and all book
   const context=await browser.newContext({baseURL,viewport:{width:390,height:844},hasTouch:true,extraHTTPHeaders:{'X-CWS-Local-User-Email':ADMIN}});
   try{
     const page=await context.newPage(),{f}=await open({page,context,request,baseURL}),before=await sourceState(page);
+    await enableMobileEditing(page);
     await f.locator('.dp-header [data-action=swap-axis]').tap();await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','left');await expect(f.locator('.dp-mobile-list')).toBeHidden();await expect(f.locator('.dp-desktop-content')).toBeVisible();
     const overflowing=await f.locator('.dp-scroll').evaluate(node=>node.scrollWidth>node.clientWidth);expect(overflowing).toBe(true);
     const planningBox=await f.locator('.dp-scroll').boundingBox();expect(Math.min(844,planningBox.y+planningBox.height)-Math.max(0,planningBox.y)).toBeGreaterThan(180);
     await expect(f.locator('.dp-scales')).toBeHidden();await f.locator('[data-action=more-r05]').tap();await expect(f.locator('.dp-scales')).toBeVisible();await expect(f.locator('[data-dp=query]')).toBeVisible();await f.locator('[data-action=more-r05]').tap();await expect(f.locator('[data-dp=query]')).toBeHidden();
     await info.attach('phone-time-left',{body:await page.screenshot({path:info.outputPath('phone-time-left.png')}),contentType:'image/png'});
     await expect.poll(async()=>{const r=await context.request.get('/api/preferences?screen=dayplanning',{headers:auth(baseURL,(await page.evaluate(()=>CWSCompany.get())).companyId)});return (await r.json()).settings?.boardLayout?.timeAxis;}).toBe('left');
-    await page.reload({waitUntil:'domcontentloaded'});await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','left');expect(await sourceState(page)).toEqual(before);
+    await page.reload({waitUntil:'domcontentloaded'});await enableMobileEditing(page);
+    await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','left');expect(await sourceState(page)).toEqual(before);
     await f.locator('[data-time-axis-handle]').tap({timeout:8000});await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-time-axis','top');await expect(f.getByTestId('dp-assignment-dialog')).toHaveCount(0);
     await f.locator('.dp-header [data-action=swap-axis]').tap();await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','left');
     await boardState(f,{lens:'people',groups:['people']});await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','top');

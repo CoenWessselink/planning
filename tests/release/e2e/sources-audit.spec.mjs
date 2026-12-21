@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
 async function setup({page, context, request, baseURL}, {viewer=false, width=1680, height=1120}={}) {
@@ -179,6 +180,7 @@ test.describe('touch controls',()=>{
   test.use({hasTouch:true,isMobile:true});
   test('phone can plan from the four lower list action menus without dragging',async({page,context,request,baseURL})=>{
     const {row,lists,f,assignments}=await setup({page,context,request,baseURL},{width:390,height:844});
+    await enableMobileEditing(page);
     const before=await assignments();
     for(const id of ['JAN','BUS','LB2','P-26042']){
       const trigger=row(id).locator('[data-actions]');

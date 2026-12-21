@@ -31,16 +31,38 @@ async function transferAndReopen(page,f,action){
 const business=page=>page.evaluate(()=>JSON.stringify({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2,bookings:CWS.getState().planningAssignments}));
 const set=(f,value)=>f.locator('#cpRoot').evaluate((_,patch)=>CWS_DayPlanningBoard.setState(patch),value);
 const view=f=>f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getState());
+async function enableBoardEditing(page,f){
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(f.locator('.dp-reader')).toBeVisible();
+  await expect(f.locator('[data-dp=layout]')).toHaveCount(0);
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.getByRole('button',{name:'Bewerken inschakelen',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  await expect(f.locator('.dp-reader')).toHaveCount(0);
+  await expect(f.locator('[data-dp=layout]')).toBeVisible();
+}
 async function saveView(f,name,dateMode){
   await openPlanboardMore(f);
   await f.locator('[data-action=save-view]').click();await f.getByRole('textbox',{name:'Naam van deze weergave'}).fill(name);
   await f.locator('[name=viewDateMode]').selectOption(dateMode);await f.getByRole('button',{name:'Opslaan',exact:true}).click();
   await expect(f.locator('.cws-modal')).toHaveCount(0);
 }
-async function manage(f,action,name){
+async function manage(f,action,name,page){
   await openPlanboardMore(f);
   await f.locator('[data-action=manage-views]').click();if(name)await f.locator('[name=viewName]').fill(name);
-  await f.getByRole('button',{name:action,exact:true}).click();await expect(f.locator('.cws-modal')).toHaveCount(0);
+  const button=f.getByRole('button',{name:action,exact:true});
+  await button.click();
+  if(action==='Weergave verwijderen'){
+    const popup=page.getByRole('alertdialog',{name:action,exact:true});
+    await expect(popup.locator('#cws-delete-name')).toHaveText(name);
+    await popup.locator('[data-delete-cancel]').click();
+    await expect(button).toBeVisible();
+    await expect(f.locator('[data-dp=preset] option')).toContainText([name]);
+    await button.click();
+    await expect(popup.locator('#cws-delete-name')).toHaveText(name);
+    await popup.locator('[data-delete-confirm]').click();
+  }
+  await expect(f.locator('.cws-modal')).toHaveCount(0);
 }
 test('A36 personal starting layouts and named relative or fixed views can be renamed, updated and removed without changing planning',async({page,context,request,baseURL})=>{
   await page.clock.setFixedTime(new Date('2027-01-05T12:00:00Z'));const {f}=await open({page,context,request,baseURL}),before=await business(page);
@@ -64,7 +86,7 @@ test('A36 personal starting layouts and named relative or fixed views can be ren
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await openPlanboardMore(f);
   await f.locator('[data-dp=preset]').selectOption({label:'Montage januari'});expect((await view(f)).contentZoom).toBe(150);
-  await manage(f,'Weergave verwijderen');await expect(f.locator('[data-dp=preset] option')).toHaveText(['Opgeslagen weergaven','Vaste controledatum']);
+  await manage(f,'Weergave verwijderen','Montage januari',page);await expect(f.locator('[data-dp=preset] option')).toHaveText(['Opgeslagen weergaven','Vaste controledatum']);
   expect(await business(page)).toBe(before);
 });
 test('A38 My planning uses the authenticated employee email and shows an explicit empty state for an unlinked account',async({page,context,request,baseURL})=>{
@@ -83,6 +105,7 @@ test('A45 six core Planbord presentations support fullscreen fallback and Escape
   await page.setViewportSize({width:390,height:844});
   await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined;});
   const {f}=await open({page,context,request,baseURL}),before=await business(page);
+  await enableBoardEditing(page,f);
   for(const layout of ['board','table','classic','calendar','work-stock','work-sequence']){
     await set(f,{layout,projectId:'P-26041',date:DAYPLANNING_DATE,contentZoom:125});await f.locator('.dp-presentation-controls [data-action=view-fullscreen]').click();
     await expect(f.locator('.cws-fullscreen-strip')).toBeVisible();if(['table','work-stock'].includes(layout))await page.keyboard.press('Escape');else await f.locator('.cws-fullscreen-strip button').click();
@@ -102,6 +125,7 @@ test('A45 phone fullscreen and both exit paths preserve booking and filters in a
     Object.assign(state.planningAssignments.find(row=>row.id==='N03'),{location:'Montage A45',details:{latitude:52.0907,longitude:5.1214}});
     return state;
   });
+  await enableBoardEditing(page,f);
   const persisted=async()=>{
     const response=await request.get('/api/state?payload=raw-state',{headers:auth(baseURL,company.id)});
     expect(response.ok()).toBe(true);
@@ -157,6 +181,7 @@ test('A45 phone fullscreen and both exit paths preserve booking and filters in a
 });
 for(const portrait of [{width:390,height:844},{width:768,height:1024}])test('A47 '+portrait.width+'px zoom, fit and rotation retain the selected booking and source hours on dated and undated boards',async({page,context,request,baseURL})=>{
   await page.setViewportSize(portrait);const {f}=await open({page,context,request,baseURL}),before=await business(page);
+  if(portrait.width<768)await enableBoardEditing(page,f);
   await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.setSelectedIds(['N03']));
   for(const layout of ['board','calendar','table','work-stock','work-sequence']){
     await set(f,{layout,mobilePresentation:'planning',contentZoom:100});
@@ -169,6 +194,7 @@ for(const portrait of [{width:390,height:844},{width:768,height:1024}])test('A47
     await page.setViewportSize({width:portrait.height,height:portrait.width});await expect(f.locator('[data-action=content-normal]')).toBeVisible();
     expect(await f.locator('meta[name=viewport]').getAttribute('content')).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1/);
     await page.setViewportSize(portrait);
+    if(portrait.width<768)await enableBoardEditing(page,f);
   }
   expect(await business(page)).toBe(before);
 });
@@ -309,7 +335,15 @@ test('A12 a series edits one occurrence or only its future scope and removes tha
   const exception=await page.evaluate(id=>CWS.getState().planningAssignments.find(row=>row.id===id),series[0].id);expect(exception.seriesException).toBe(true);await set(f,{query:''});
   await f.locator('#cpRoot').evaluate((_,id)=>CWS_DayPlanningDialogs.openAssignment({assignmentId:id}),series[1].id);d=f.getByTestId('dp-assignment-dialog');await d.locator('[name=seriesScope]').selectOption('future');await d.locator('[name=title]').fill('Nieuwe toekomst');await expect(d.locator('[data-series-scope-preview]')).toContainText('2027-01-25');await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
   let after=await page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.seriesId).sort((a,b)=>a.seriesIndex-b.seriesIndex));expect(after.map(row=>row.title)).toEqual(['Eigen uitzondering','Nieuwe toekomst','Nieuwe toekomst']);expect(after[0]).toEqual(exception);
-  await f.locator('#cpRoot').evaluate((_,id)=>CWS_DayPlanningDialogs.openAssignment({assignmentId:id}),series[1].id);d=f.getByTestId('dp-assignment-dialog');await d.locator('[name=seriesScope]').selectOption('future');await d.locator('[name=seriesAction]').selectOption('remove');await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
+  await f.locator('#cpRoot').evaluate((_,id)=>CWS_DayPlanningDialogs.openAssignment({assignmentId:id}),series[1].id);d=f.getByTestId('dp-assignment-dialog');await d.locator('[name=seriesScope]').selectOption('future');await d.locator('[name=seriesAction]').selectOption('remove');await d.getByTestId('dp-save').click();
+  const popup=page.getByRole('alertdialog',{name:'Uit dagplanning halen',exact:true});
+  await expect(popup.locator('#cws-delete-name')).toHaveText(/Nieuwe toekomst.*2027-01-18.*Nieuwe toekomst.*2027-01-25/s);
+  await popup.locator('[data-delete-cancel]').click();
+  await expect(d).toBeVisible();
+  expect(await page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.seriesId).sort((a,b)=>a.seriesIndex-b.seriesIndex))).toEqual(after);
+  await d.getByTestId('dp-save').click();
+  await popup.locator('[data-delete-confirm]').click();
+  await expect(d).toHaveCount(0);
   after=await page.evaluate(()=>CWS.getState().planningAssignments.filter(row=>row.seriesId));expect(after).toHaveLength(1);expect(after[0].id).toBe(series[0].id);expect(await page.evaluate(()=>CWS.getState().planningAssignments.find(row=>row.id==='N03'))).toEqual(source);
 });
 async function physicalMove(page,source,target){
@@ -422,6 +456,7 @@ test('A06 a project-axis team occurrence moves its captured people and machine t
 });
 test('A03 mobile resource totals and advanced unassigned views retain unknown effort or demand instead of showing a fabricated zero',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:390,height:844});const {f}=await open({page,context,request,baseURL},state=>{const unknown=state.planningAssignments.find(row=>row.id==='N03');unknown.hours=null;unknown.startTime='';unknown.endTime='';unknown.ganttTaskId='';unknown.hoursSource='manual-assignment';for(const key of ['sourceAssignmentId','sourceDate','sourceDepartmentId','sourceProjectId','sourceTaskId','sourceHours'])delete unknown[key];const model=state.ganttV2.byProject['P-26041'];model.rows=model.rows.filter(row=>row.id!=='T-N03');delete model.sched['T-N03'];return state;});
+  await enableBoardEditing(page,f);
   await set(f,{date:DAYPLANNING_DATE,layout:'board',lens:'people',groups:['people'],resourceId:'JAN',resourceType:'employee',mobilePresentation:'list',status:'all'});const header=f.locator('[data-mobile-resource-id=JAN] .dp-mobile-resource-head');await expect(header).toContainText('Uren niet ingesteld');await expect(header).not.toContainText('0 uur ingepland');
   await page.setViewportSize({width:1440,height:960});await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningDialogs.openAssignment({assignmentId:'N03'}));const d=f.getByTestId('dp-assignment-dialog');await d.locator('[name=startTime]').fill('13:00');await d.locator('[name=endTime]').fill('14:00');await expect(d.locator('[name=hours]')).toHaveValue('');await d.getByTestId('dp-save').click();await expect(d).toHaveCount(0);
   for(const layout of ['board','kanban','map','monitor']){await set(f,{layout,lens:'work',groups:['project','activity'],resourceId:'',resourceType:'',status:'unassigned',query:'Maatcontrole',mobilePresentation:'planning'});const nodes=layout==='monitor'?'[data-r02-item=N03]':'[data-assignment-id=N03]';await expect(f.locator(nodes).first()).toBeVisible();if(layout==='monitor'){await f.locator('[data-r02-action=monitor-refresh]').click();await expect(f.locator('.r02-monitor-status')).toContainText('Opgeslagen bedrijfsplanning');await expect(f.locator(nodes).first()).toBeVisible();}}
@@ -477,6 +512,7 @@ test('A33 a fresh board opens the named calendar week with readable bookings abo
   await expect(card).toBeInViewport({ratio:.98});
   await info.attach('week-1366',{body:await page.screenshot(),contentType:'image/png'});
   await page.setViewportSize({width:360,height:800});
+  await enableBoardEditing(page,f);
   await expect(f.locator('.dp-mobile-card').first()).toBeInViewport({ratio:.5});
   await expect(f.locator('[data-dp=layout]')).toBeVisible();
   await info.attach('week-360',{body:await page.screenshot(),contentType:'image/png'});

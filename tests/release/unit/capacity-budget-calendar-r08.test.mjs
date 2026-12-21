@@ -80,8 +80,13 @@ test('overview and print share soft department colors, blank zero hour cells, IS
 
 test('department planner cannot obtain rights through two inactive references mapped into the neutral display group',()=>{
   const h=harness(),model=h.M.build(h.state,{...opts,dept:''}),source=read('js/core/capacity_r02.js'),a=source.indexOf('  function canEdit(dept){'),b=source.indexOf('  function demandReadOnlyReason',a);
-  Object.assign(h.ctx,{CWS:h.window.CWS,M:h.M,model,st:()=>h.state});vm.runInContext(source.slice(a,b),h.ctx);h.window.CWS.getCurrentUser=()=>({role:'afdelingsplanner',departmentIds:['OLD']});
+  Object.assign(h.ctx,{CWS:h.window.CWS,M:h.M,model,st:()=>h.state,parent:h.window});
+  const gate=source.match(/const viewing=[^;]+;/)[0];
+  vm.runInContext(gate+'\n'+source.slice(a,b),h.ctx);h.window.CWS.getCurrentUser=()=>({role:'afdelingsplanner',departmentIds:['OLD']});
   assert.equal(vm.runInContext('canEdit("OFF")',h.ctx),false);assert.equal(vm.runInContext('canEdit("__cws_capacity_unassigned__")',h.ctx),false);assert.equal(vm.runInContext('canEditDemand({type:"assignment",dept:"OFF"})',h.ctx),false);
   h.window.CWS.getCurrentUser=()=>({role:'afdelingsplanner',departmentIds:['PROD']});assert.equal(vm.runInContext('canEdit("PR")',h.ctx),true);assert.equal(vm.runInContext('canEditDemand({type:"assignment",dept:"PR"})',h.ctx),true);assert.equal(vm.runInContext('canEditDemand({type:"task",dept:"PR"})',h.ctx),false);
   h.window.CWS.getCurrentUser=()=>({role:'admin'});assert.equal(vm.runInContext('canEditDemand({type:"task",dept:"OFF"})',h.ctx),true);assert.equal(vm.runInContext('canEdit("OFF")',h.ctx),false);
+  h.window.CWSMobileView={state:()=>({viewer:true})};
+  assert.equal(vm.runInContext('canEdit("PR")',h.ctx),false);
+  assert.equal(vm.runInContext('canEditDemand({type:"task",dept:"OFF"})',h.ctx),false);
 });

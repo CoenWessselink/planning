@@ -102,6 +102,13 @@ test('grouped day header preserves fixed column widths, complete visible numbers
       }
     }
   }
-  await page.setViewportSize({width:390,height:844});await expect(f.locator('#headRow .status-column')).toHaveCount(0);await f.locator('[data-cap-mobile-view="day"]').click();await f.locator('#capMobileMore summary').click();await f.locator('#capMobileMatrix').click();await expect(f.locator('#matrixWrap')).toBeVisible();const mobile=await geometry(f);fixedColumnsMatch(mobile,{glyphs:false});expect(mobile.groupSpan).toBe(4);expect(mobile.cellCount).toBe(mobile.periods+4);
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(f.locator('#matrixWrap')).toBeVisible();
+  await expect(f.locator('.cap-mobile-cards')).toBeHidden();
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  await expect(f.locator('#headRow .status-column')).toHaveCount(0);await f.locator('[data-cap-mobile-view="day"]').click();await f.locator('#capMobileMore summary').click();await f.locator('#capMobileMatrix').click();await expect(f.locator('#matrixWrap')).toBeVisible();const mobile=await geometry(f);fixedColumnsMatch(mobile,{glyphs:false});expect(mobile.groupSpan).toBe(4);expect(mobile.cellCount).toBe(mobile.periods+4);
   await page.setViewportSize({width:1440,height:960});await expect(f.locator('#headRow .status-column')).toHaveCount(1);await f.locator('#matrixWrap').evaluate(el=>{el.scrollLeft=0;el.scrollTop=0;});fixedColumnsMatch(await geometry(f));
 });

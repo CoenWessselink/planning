@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -110,7 +111,7 @@ test('calendar popup saves working-week and date changes, updates Gantt shading 
 });
 
 test('mobile shortcuts use the same popup editors and Escape returns to the planning',async({page},testInfo)=>{
-  await page.setViewportSize({width:390,height:844});const frame=await open(page);await frame.locator('#mobileGanttMore').click();
+  await page.setViewportSize({width:390,height:844});const frame=await open(page);await enableMobileEditing(page);await frame.locator('#mobileGanttMore').click();
   const {modal,editor}=await popup(page,frame,'departmentsBtn','afdelingen');
   const box=await modal.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(391);
   await expect(editor.locator('tbody td[data-key="name"]').first()).toHaveText('Productie');

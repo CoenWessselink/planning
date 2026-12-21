@@ -1026,7 +1026,7 @@
             }
           });
           bindAction("delete-file", async (_, node) => {
-            if (!confirm(_t("Dit bestand definitief verwijderen?"))) return;
+            if (!await window.CWSDelete.ask({kind:"file",name:files.find(file=>file.id===node.dataset.id)?.name,message:_t("Dit bestand definitief verwijderen?")})) return;
             await api(`/api/files?id=${encodeURIComponent(node.dataset.id)}`, {
               method: "DELETE",
             });

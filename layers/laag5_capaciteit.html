@@ -12,7 +12,8 @@
   <link rel="stylesheet" href="../css/capacity-r02.css?v=20261220-r11-style">
 <script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
 <script src="../js/core/project-search.js?v=20261215-project-search"></script>
-<style>.capacity-summary-value[data-usage]::after{content:attr(data-usage);font-size:10px;font-weight:500}</style></head>
+<style>.capacity-summary-value[data-usage]::after{content:attr(data-usage);font-size:10px;font-weight:500}</style><link rel="stylesheet" href="../css/mobile-overviews.css?v=20261221-01">
+</head>
 <body class="capacity-r02">
   <main class="cap-shell compact" data-testid="capacity-root">
     <nav class="cap-planning-tabs" aria-label="Capaciteit en planning"><span aria-current="page" data-cws-i18n="Capaciteit">Capaciteit</span><button type="button" id="openDayPlanning" data-testid="open-dayplanning" data-cws-i18n="Planbord">Planbord</button><button type="button" id="capacityScenario">Wat-als-scenario</button><cws-project-search id="capacityProjectSearch"></cws-project-search></nav>
@@ -54,12 +55,12 @@
   <div class="modalback" id="modalBack" hidden><section class="modal wide" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><header class="modal-head"><h2 id="modalTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Bronregels&quot;}">Bronregels</h2><button id="modalClose" aria-label="Venster sluiten" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}" data-cws-i18n-aria-label="Venster sluiten">Sluiten</button></header><div class="modal-body" id="modalBody"></div><footer class="modal-foot"><div id="modalExtra"></div><button id="modalCancel" data-cws-i18n-node="{&quot;0&quot;:&quot;Annuleren&quot;}">Annuleren</button><button class="primary" id="modalOk" data-cws-i18n-node="{&quot;0&quot;:&quot;OK&quot;}">OK</button></footer></section></div>
   <div class="toast" id="toast" role="status"></div>
   <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261220-r12"><\/script>');})();</script>
-  <script src="../js/core/ui.js?v=20261218-r04-final"></script>
+  <script src="../js/core/ui.js?v=20261221-mobile"></script>
   <script src="../js/core/dayplanning_model.js?v=20261220-r12"></script>
   <script src="../js/core/capacity-r02-model.js?v=20261220-r12"></script>
   <script src="../js/core/capacity_print_tasche_a3.js?v=20261220-r12"></script>
   <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
-  <script src="../js/core/capacity_r02.js?v=20261218-r04-final"></script>
+  <script src="../js/core/capacity_r02.js?v=20261221-01"></script>
   <script src="../js/core/dayplanning_navigation.js?v=20261204-dayplanning-r01"></script>
 <script src="../js/core/hour-r04.js?v=20261220-r11-style"></script>
 </body>

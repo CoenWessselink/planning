@@ -27,12 +27,25 @@ async function seed(request,baseURL){
   const response=await request.put("/api/state",{headers:{...headers,"X-CWS-Destructive-Intent":"import","X-CWS-Destructive-Confirm":String(baseVersion)},data:{baseVersion,state:fixture()}});
   expect(response.ok(),await response.text()).toBe(true);
 }
+async function enableEditing(page){
+  const root=page.locator('html');
+  await expect(root).toHaveAttribute('data-mobile-mode','view');
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(root).toHaveAttribute('data-mobile-mode','edit');
+  await expect(page.frameLocator('#appFrame').locator('html')).toHaveAttribute('data-mobile-mode','edit');
+}
 async function open(page,app){
   await page.addInitScript(anchor=>{if(window.top!==window||sessionStorage.getItem("cws.capacity.r02"))return;sessionStorage.setItem("cws.capacity.r02",JSON.stringify({mode:"week",anchor,weeks:8,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true}));},ANCHOR);
   await page.goto(`/index.html?app=${app}`,{waitUntil:"domcontentloaded"});
   await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
   await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app",app);
   const frame=page.frames().find(f=>f.url().includes(app==="gantt"?"laag4_gantt":"laag5_capaciteit"));
+  if(page.viewportSize().width<768){
+    await expect(frame.locator(app==='gantt'?'#boardWrap':'#matrixWrap')).toBeVisible();
+    await expect(frame.locator(app==='gantt'?'#mobileGanttList':'#capMobileCards')).toBeHidden();
+    await enableEditing(page);
+  }
   await expect(frame.locator(app==="gantt"?"[data-mobile-row]":"[data-mobile-department]").first()).toBeAttached();return frame;
 }
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
@@ -58,7 +71,20 @@ test("mobiele Gantt bewaart losse tijdschaal en lijst/tijdlijn, taaknamen en all
   await f.locator('[data-mobile-menu="A"]').click();await expect(f.locator("#ganttContextMenu.show")).toBeVisible();await f.locator('[data-ctx-action="open"]').click();await expect(f.locator("#mName")).toHaveValue("Werkvoorbereiding");await f.locator("#modalClose").click();
   await f.locator("#mobileGanttMore").click();await expect(f.locator("details.r02-menu")).toHaveCount(5);await expect(f.locator("#addTaskBtn")).toBeVisible();await f.locator("#deptSel").selectOption("Productie");await f.locator("#mobileGanttMore").click();await expect(f.locator('[data-mobile-row="A"]')).toHaveCount(0);
   await f.locator("#mobileGanttMore").click();await f.locator("#deptSel").selectOption("");await f.locator("#mobileGanttMore").click();
-  await f.evaluate(()=>CWS_GanttFrameAPI.setRevisionId("MOBILE-REV"));await expect(f.locator("#mobileGanttRevision")).toContainText("alleen lezen");await f.locator('[data-mobile-open="A"]').click();await expect(f.locator("#mName")).toBeDisabled();await expect(f.locator("#modalSave")).toHaveText("Sluiten");await f.locator("#modalSave").click();await f.locator('#mobileGanttRevision [data-trigger="liveBtn"]').click();
+  await f.evaluate(()=>CWS_GanttFrameAPI.setRevisionId("MOBILE-REV"));await expect(f.locator("#mobileGanttRevision")).toContainText("alleen lezen");
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await expect(page.locator('#mobileSheet [data-mobile-action=mode]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await f.locator('#tableRows tr[data-id=A] .mobile-gantt-timeline-name').click();
+  const reader=f.locator('#ganttViewSheet');
+  await expect(reader).toBeVisible();
+  await expect(reader.locator('#ganttViewTitle')).toHaveText('Werkvoorbereiding');
+  await expect(reader.locator('input,textarea,select,[contenteditable=true]')).toHaveCount(0);
+  await expect(f.locator('#modalSave')).toBeHidden();
+  await reader.getByRole('button',{name:'Sluiten'}).click();
+  await expect(reader).toBeHidden();
+  await f.locator('#mobileGanttRevision [data-trigger="liveBtn"]').click();
   await page.setViewportSize({width:1440,height:1000});await expect(f.locator("#ganttToolbar")).toBeVisible();await expect(f.locator("#mobileGanttList")).toBeHidden();expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi().view)).toBe("both");
   expect(writes).toEqual([]);expect(errors).toEqual([]);
 });
@@ -67,6 +93,7 @@ test("mobiele taakeditor bewaart een wijziging na serveropslag en herladen",asyn
   const f=await open(page,"gantt");await f.locator('[data-mobile-view="list"]').click();await f.locator('[data-mobile-open="A"]').click();await f.locator("#mName").fill("Werkvoorbereiding mobiel gewijzigd");await f.locator("#modalSave").click();
   await page.evaluate(()=>CWS.persistNow("mobile-edit-e2e"));await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);
   await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
+  await enableEditing(page);
   const updated=page.frameLocator("#appFrame");await expect(updated.locator('[data-mobile-open="A"]')).toContainText("Werkvoorbereiding mobiel gewijzigd");
   expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject["mobile-r03"].rows.length)).toBe(3);
 });

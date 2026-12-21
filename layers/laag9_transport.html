@@ -17,7 +17,7 @@ body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wra
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261220-r12"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261218-r04-final"></script>
+<script src="../js/core/ui.js?v=20261221-mobile"></script>
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
@@ -25,8 +25,9 @@ const $=s=>document.querySelector(s), CP=CWS_InteractivePlanning, esc=CP.esc;
 const byId=(rows,id)=>(rows || []).find(r=>r.id===id)||{};
 const hasConflict=(trip,trips)=>CP.transportConflict(trip,trips);
 function visibleTrips(){const filter=$("#dateFilter").value;return (CWS.getState().transport?.trips || []).filter(r=>!filter||r.date===filter).sort((a,b)=>`${a.date}|${a.start}`.localeCompare(`${b.date}|${b.start}`));}
-function deleteTrip(id){
-  if(!CP.canEditGeneral() || !confirm(CWSL.t("Rit verwijderen? Deze actie kan met Ongedaan maken worden hersteld.")))return;
+async function deleteTrip(id){
+  const trip=visibleTrips().find(item=>item.id===id);
+  if(!trip||!CP.canEditGeneral()||!await UI.confirmDelete({kind:'trip',name:[trip.date,trip.start,trip.end].join(' · '),message:CWSL.t("Rit verwijderen? Deze actie kan met Ongedaan maken worden hersteld.")})||!CP.canEditGeneral())return;
   CWS.mutate("transport_delete",{tripId:id},s=>{s.transport.trips=s.transport.trips.filter(r=>r.id!==id);});render();
 }
 function render(){

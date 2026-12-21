@@ -72,15 +72,18 @@ for (const layout of ['board','table','classic','calendar']) {
     await dialog.getByTestId('dp-save').click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(()=>booking(id)).toMatchObject({title:'Nameten',endTime:'14:45',hours:1.5});
+    const popup=page.getByRole('alertdialog',{name:'Uit dagplanning halen',exact:true});
     const remove = async () => {
       await entry.click({button:'right'});
       await f.locator('[data-context-action=remove]').click();
+      await expect(popup.locator('#cws-delete-name')).toContainText('Nameten');
+      await expect(popup).toContainText('De projectactiviteiten blijven behouden.');
     };
     await remove();
-    await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+    await popup.locator('[data-delete-cancel]').click();
     expect((await booking(id)).title).toBe('Nameten');
     await remove();
-    await f.getByRole('button',{name:'Verwijderen',exact:true}).click();
+    await popup.locator('[data-delete-confirm]').click();
     await expect.poll(()=>booking(id)).toBeUndefined();
     await f.locator('[data-action=undo]').click();
     await expect(entry).toBeVisible();
@@ -323,7 +326,14 @@ test('classic | immediate free row, inline cells, insert between jobs, duplicate
   await contextAction(f,lines.first(),'line-duplicate');
   await expect(lines).toHaveCount(2);
   await expect(rows.nth(2)).toContainText('Geen boeking');
+  const popup=page.getByRole('alertdialog',{name:'Rij verwijderen?',exact:true});
   await contextAction(f,lines.nth(1),'line-delete');
+  await expect(popup.locator('#cws-delete-name')).toContainText('Geen boeking');
+  await popup.locator('[data-delete-cancel]').click();
+  await expect(lines).toHaveCount(2);
+  await contextAction(f,lines.nth(1),'line-delete');
+  await popup.locator('[data-delete-confirm]').click();
+  await expect(lines).toHaveCount(1);
   await contextAction(f,rows.nth(2),'line-above');
   await expect(lines).toHaveCount(2);
   await expect(rows.nth(2).locator('.dp-line-value').first()).toBeEmpty();

@@ -39,7 +39,10 @@ test('new project becomes planned only after saved Gantt phases; completion, und
   f=await module(page,'projecten');await row(f).locator('select.select-badge').selectOption('Gereed');await saved(page);await expect(row(f)).toHaveCount(0);expect(await status(page)).toBe('Gereed');
   f=await gantt(page);await f.locator('#undoBtn').click();await saved(page);expect(await status(page)).toBe('Gereed');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id].rows.filter(r=>r.type==='summary').length,PROJECT)).toBe(1);
   f=await module(page,'projecten');await f.locator('#tabs .tab').filter({hasText:/^Gereed$/}).click();await expect(row(f)).toHaveCount(1);
-  await row(f).locator('[data-key="nr"]').dblclick();await f.locator('#npDelete').click();await f.locator('.cws-modal').getByRole('button',{name:'Project verwijderen',exact:true}).click();await saved(page);
+  await row(f).locator('[data-key="nr"]').dblclick();await f.locator('#npDelete').click();
+  const popup=page.getByRole('alertdialog',{name:'Project verwijderen?',exact:true});
+  await expect(popup.locator('#cws-delete-name')).toContainText('Status levenscyclus');
+  await popup.locator('[data-delete-confirm]').click();await saved(page);
   await f.locator('#deletedProjects').click();const recovery=f.locator('.r02-trash-item').filter({hasText:PROJECT});await recovery.getByRole('button',{name:'Herstellen',exact:true}).click();await saved(page);await f.locator('.cws-modal').getByRole('button',{name:'Sluiten',exact:true}).last().click();expect(await status(page)).toBe('Gereed');
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');f=page.frameLocator('#appFrame');await expect(row(f)).toHaveCount(1);await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(0);
   await f.locator('#tabs .tab').filter({hasText:/^Gereed$/}).click();await row(f).locator('select.select-badge').selectOption('Ingepland');await saved(page);await expect(row(f)).toHaveCount(0);

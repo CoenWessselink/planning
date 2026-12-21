@@ -18,14 +18,32 @@ for (const [width,lang,demo] of [[1440,"nl",true],[390,"nl",true]]) {
       await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);
     };
     await open('gantt');
-    const f=page.frameLocator('#appFrame'),button=f.locator(width<761?'#mobileNewProject':'#newProject');
-    const id='TEST-'+width;
+    const mobile=width<761;
+    const f=page.frameLocator('#appFrame'),button=f.locator(mobile?'#mobileNewProject':'#newProject');
+    const sheetAction=name=>page.locator('#mobileSheet [data-mobile-action='+name+']');
+    const more=page.locator('#mobileTop [data-mobile-action=currentMode]');
+    async function enableEditing(){
+      if(mobile){
+        await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+        await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+        await more.click();
+        await sheetAction('mode').click();
+        await expect(f.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+      }
+    }
+    await enableEditing();
     await expect(button).toBeVisible();
-    await expect(page.locator('#trialR03')).toBeVisible({timeout:8000});
     await expect(page.locator('#trialR03')).toHaveAttribute('href',/betalen.*company=/);
-    const save=page.locator('#globalSave'),feedback=page.locator('#saveFeedback');
+    if(mobile){
+      await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+      await expect(sheetAction('trial')).toBeVisible();
+      await expect(sheetAction('trial')).toHaveAttribute('href',/betalen.*company=/);
+      await sheetAction('close').click();
+      await more.click();
+    }else await expect(page.locator('#trialR03')).toBeVisible({timeout:8000});
+    const save=mobile?sheetAction('save'):page.locator('#globalSave'),feedback=page.locator('#saveFeedback');
     await expect(save).toBeVisible();
-    await expect(save).toHaveAttribute('data-cws-icon','save');
+    await expect(page.locator('#globalSave')).toHaveAttribute('data-cws-icon','save');
     await save.click();
     await expect(feedback).toContainText('Alles opgeslagen');
     await page.evaluate(()=>{window.originalSave=CWS.persistNow;CWS.persistNow=async()=>false;});
@@ -34,15 +52,19 @@ for (const [width,lang,demo] of [[1440,"nl",true],[390,"nl",true]]) {
     await page.evaluate(()=>{CWS.persistNow=window.originalSave;});
     await f.locator('body').press('Control+s');
     await expect(feedback).toContainText('Alles opgeslagen');
-    const menu=page.locator('#quickR03'),panel=page.locator('#panelR03');
-    await menu.click();await panel.locator('[aria-pressed=false]').first().click();
+    const panel=page.locator('#panelR03');
+    async function openQuick(){
+      if(mobile)await more.click();
+      await (mobile?sheetAction('quick'):page.locator('#quickR03')).click();
+    }
+    await openQuick();await panel.locator('[aria-pressed=false]').first().click();
     await panel.getByText('Rondleiding').click();
     for(let i=1;i<=5;i++){
       await expect(panel).toContainText(i+' / 5');
       await panel.getByRole('button',{name:i===5?'OK':'→'}).click();
     }
     await page.keyboard.press('Escape');
-    await page.reload();await expect(button).toBeVisible();await menu.click();
+    await page.reload();await enableEditing();await expect(button).toBeVisible();await openQuick();
     await expect(panel.locator('[aria-pressed=true]')).toHaveCount(1);
     await page.keyboard.press('Escape');
     if(width>800){
@@ -57,13 +79,20 @@ for (const [width,lang,demo] of [[1440,"nl",true],[390,"nl",true]]) {
       await page.keyboard.press('Control+y');await expect(rows).toHaveCount(8);
       await f.locator('#tableRows .gantt-empty-row').first().dblclick({timeout:3000});await expect(rows).toHaveCount(9);
     }
-    await menu.click();
-    page.once('dialog',dialog=>dialog.accept());
-    await panel.getByText('Voorbeeldproject verwijderen').click();
+    await openQuick();
+    const remove=panel.getByText('Voorbeeldproject verwijderen');
+    const question=page.getByRole('alertdialog',{name:'Project verwijderen?'});
+    await remove.click();
+    await expect(question.locator('#cws-delete-name')).toHaveText(await page.evaluate(()=>CWS.getState().projects.byId['CWS-DEMO-P1'].name));
+    await question.getByRole('button',{name:'Annuleren'}).click();
+    await expect(question).toHaveCount(0);
+    expect(await page.evaluate(()=>CWS.getState().projects.byId['CWS-DEMO-P1'].isDemo)).toBe(true);
+    await remove.click();
+    await question.getByRole('button',{name:'Verwijderen'}).click();
     await expect(panel.getByText('Voorbeeld openen')).toHaveCount(0);
     expect(await page.evaluate(()=>!!CWS.getState().projectTrash?.['CWS-DEMO-P1'])).toBe(true);
     expect(await page.evaluate(()=>CWS.persistNow('r03-sample-removal'))).toBe(true);
-    await page.reload();await expect(button).toBeVisible();
+    await page.reload();await enableEditing();await expect(button).toBeVisible();
     expect(await page.evaluate(()=>CWS.getState().projects.byId['CWS-DEMO-P1'])).toBeUndefined();
     expect(await page.evaluate(()=>CWS.getState().resources.byId['CWS-DEMO-E1']?.active)).toBe(false);
     expect(errors).toEqual([]);

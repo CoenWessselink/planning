@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -155,6 +156,6 @@ test('project editor keeps save actions visible on desktop and mobile while depa
   await page.setViewportSize({width:1440,height:720});const f=await open(page,'projecten');await f.locator('#newProject').click();
   await f.locator('#npDeptHours input[data-dept-id="EN"]').fill('12');await f.locator('#npDeptHours input[data-dept-id="PR"]').fill('7');await expect(f.locator('#npTotal')).toHaveText('Totaal benodigd: 19 uur');
   expect(await f.locator('#npSave').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})).toBe(true);await f.locator('#npCancel').click();
-  await page.setViewportSize({width:390,height:844});await f.locator('#mobileNewProject').click();await expect(f.locator('#npTotal')).toHaveText('Totaal benodigd: 0 uur');
+  await page.setViewportSize({width:390,height:844});await enableMobileEditing(page);await f.locator('#mobileNewProject').click();await expect(f.locator('#npTotal')).toHaveText('Totaal benodigd: 0 uur');
   expect(await f.locator('#npSave').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})).toBe(true);await f.locator('#npCancel').click();
 });

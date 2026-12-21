@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,13 +29,25 @@ async function seed(request,baseURL){
   const response=await request.put('/api/state',{headers:{...headers,Origin:new URL(baseURL).origin,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(before.version)},data:{baseVersion:before.version,state:s}});
   expect(response.ok()).toBe(true);
 }
-async function open(page,language='nl'){
+async function open(page,language='nl',mobile=false){
   await page.goto(`/index.html?app=instellingen&lang=${language}`,{waitUntil:'domcontentloaded'});
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
   const frame=page.frameLocator('#appFrame');
+  if(mobile){
+    await expect(frame.locator('#mobileSettingsOverview')).toBeVisible();
+    await expect(frame.locator('[data-settings-view="tables"]')).toBeHidden();
+    await enableMobileEditing(page);
+  }
   await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('#settingsCatalog [data-setting-id="werknemers"]').click();
+  const employees=frame.locator('#settingsCatalog [data-setting-id="werknemers"]');
+  if(mobile){
+    const group=frame.locator('#settingsCatalog details').filter({has:frame.locator('[data-setting-id="werknemers"]')});
+    await expect(employees).toBeHidden();
+    await group.locator('summary').click();
+    await expect(employees).toBeVisible();
+  }
+  await employees.click();
   return{frame,table:frame.locator('.cws-modal').filter({has:frame.locator('.cws-table-filter-tabs')})};
 }
 async function screenshot(page,name){
@@ -97,7 +110,7 @@ test('cancel and Escape discard the unsaved employee and leave the department ov
 });
 
 test('employee form works on a narrow phone and department tabs support keyboard navigation',async({page})=>{
-  await page.setViewportSize({width:390,height:844});const{frame,table}=await open(page);
+  await page.setViewportSize({width:390,height:844});const{frame,table}=await open(page,'nl',true);
   await table.getByRole('tab',{name:'Alle 5',exact:true}).focus();await table.getByRole('tab',{name:'Alle 5',exact:true}).press('ArrowRight');
   await expect(table.getByRole('tab',{name:'Productie 2',exact:true})).toHaveAttribute('aria-selected','true');
   await table.getByRole('button',{name:'+ Werknemer',exact:true}).click();const dialog=frame.getByRole('dialog',{name:'Werknemer toevoegen',exact:true});

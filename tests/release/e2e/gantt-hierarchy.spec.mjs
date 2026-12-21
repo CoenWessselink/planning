@@ -62,6 +62,13 @@ async function seed(request, baseURL, options) {
   expect(saved.ok(), await saved.text()).toBe(true);
 }
 
+async function enableMobileEditing(page) {
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode', 'view');
+  await page.locator('[data-mobile-action="currentMode"]').tap();
+  await page.locator('#mobileSheet [data-mobile-action="mode"]').tap();
+  await expect(page.frameLocator('#appFrame').locator('html')).toHaveAttribute('data-mobile-mode', 'edit');
+}
+
 async function open(page, {mobile = false, legacyColumns = false, rowCount = 4} = {}) {
   if (legacyColumns) await page.addInitScript(() => {
     localStorage.setItem('cws.gantt.visibleColumns.v20', JSON.stringify(['rowno', 'name', 'start', 'end', 'hours', 'department']));
@@ -69,6 +76,7 @@ async function open(page, {mobile = false, legacyColumns = false, rowCount = 4} 
   });
   await page.goto('/index.html?app=gantt', {waitUntil: 'domcontentloaded'});
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready', 'true');
+  if (mobile) await enableMobileEditing(page);
   const iframe = page.frameLocator('#appFrame');
   await expect(iframe.locator(mobile ? '#mobileGanttList [data-mobile-row]' : '#tableRows tr[data-id]')).toHaveCount(rowCount);
   const frame = await (await page.locator('#appFrame').elementHandle()).contentFrame();
@@ -295,13 +303,16 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
     expect(await budget(page)).toBe(beforeBudget);
 
     let cancelledMessage = '';
-    page.once('dialog', async dialog => {cancelledMessage = dialog.message(); await dialog.dismiss();});
     await action(frame, phase, 'delete').click();
+    const confirmation = page.getByRole('alertdialog', {name:'Fase verwijderen?'});
+    cancelledMessage = await confirmation.innerText();
     expect(cancelledMessage).toMatch(/3 regels.*1 fase/);
+    await confirmation.locator('[data-delete-cancel]').click();
+    await expect(confirmation).toBeHidden();
     expect(await model(frame)).toEqual(copied);
-    let acceptedMessage = '';
-    page.once('dialog', async dialog => {acceptedMessage = dialog.message(); await dialog.accept();});
     await action(frame, phase, 'delete').click();
+    const acceptedMessage = await confirmation.innerText();
+    await confirmation.locator('[data-delete-confirm]').click();
     expect(acceptedMessage).toMatch(/3 regels.*1 fase/);
     const deleted = await model(frame);
     expect(deleted.rows.map(item => item.id)).toEqual([copyPhase.id, copyA.id, copyB.id, 'C', 'D']);
@@ -478,9 +489,11 @@ test.describe('Gantt task hierarchy — real touch controls', () => {
     const copied = (await model(frame)).rows.find(item => !ORIGINAL_IDS.includes(item.id));
     expect(copied).toMatchObject({manualHours: 8, predecessor: 'AFS'});
     let confirmation = '';
-    page.once('dialog', async dialog => {confirmation = dialog.message(); await dialog.accept();});
     await mobileAction(frame, copied.id, 'delete').tap();
+    const question = page.getByRole('alertdialog', {name:'Taak verwijderen?'});
+    confirmation = await question.innerText();
     expect(confirmation).toMatch(/1 regel verwijderen/);
+    await question.locator('[data-delete-confirm]').tap();
     await expect.poll(() => ids(frame)).toEqual(ORIGINAL_IDS);
     expect(originalWork(await model(frame))).toEqual(work);
     expect(await budget(page)).toBe(beforeBudget);
@@ -490,6 +503,7 @@ test.describe('Gantt task hierarchy — real touch controls', () => {
     await persist(page);
     await page.reload({waitUntil: 'domcontentloaded'});
     await expect(page.locator('body')).toHaveAttribute('data-cws-ready', 'true');
+    await enableMobileEditing(page);
     await expect(page.frameLocator('#appFrame').locator('#mobileGanttList [data-mobile-row]')).toHaveCount(4);
     expect((await remoteState(request, baseURL)).ganttV2.byProject[PROJECT].rows.map(item => item.id)).toEqual(ORIGINAL_IDS);
   });

@@ -9,7 +9,7 @@ const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 let temporary;
 test.beforeAll(async()=>{
   temporary=await mkdtemp(path.join(os.tmpdir(),'cws-home-r11-'));
-  for(const entry of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
+  for(const entry of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
     await cp(path.join(root,entry),path.join(temporary,entry),{recursive:true,filter:file=>!file.includes(path.sep+'website'+path.sep+'public')});
   }
   const build=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temporary,env:{...process.env,CWS_PUBLIC_ORIGIN:'https://www.cws-planning.com',CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:'false'},encoding:'utf8'});

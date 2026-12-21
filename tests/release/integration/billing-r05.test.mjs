@@ -1328,3 +1328,65 @@ test('P19 a simulated paid upgrade keeps the trial company, project, settings an
   assert.equal(paid.invoices.length,1);
   assert.equal((await requireCompanyContext(f.ctx('/api/state'))).tenantId,id);
 });
+
+for(const repeats of [0,1,3])test('replaying a verified payment preserves the next invoice number (replays: '+repeats+')',async t=>{
+  const f=await paidAnnual(t);
+  const documents=()=>f.db.sqlite.prepare('SELECT id,kind FROM cws_billing_invoices ORDER BY id').all();
+  const first=documents()[0];
+  for(let n=0;n<repeats;n++)assert.equal((await f.notify(f.p.id)).status,200);
+  assert.equal(documents().length,1);
+  const payment=renewal(f,{id:'tr_renewcounter01',date:'2027-12-01T10:00:00.000Z'});
+  f.sub.nextPaymentDate='2028-12-01';
+  assert.equal((await f.notify(payment.id)).status,200);
+  assert.deepEqual(documents().map(row=>[row.kind,row.id]),[['invoice',first.id],['invoice',first.id+1]]);
+});
+
+test('two independent payments and concurrent retries consume two invoice numbers',async t=>{
+  const f=await fixture(t);
+  const a=await f.begin();
+  const b=await f.begin({idempotencyKey:'invoice-counter-company-b',billing:{...f.body().billing,name:'Bedrijf B',email:'b@example.test'}},{company:'company_b'});
+  assert.equal(a.response.status,200);assert.equal(b.response.status,200);
+  const pa=await f.markPaid(a.data.orderId),pb=await f.markPaid(b.data.orderId);
+  assert.notEqual(pa.id,pb.id);
+  const result=await Promise.all([pa,pb,pa,pb].map(p=>f.notify(p.id)));
+  assert.ok(result.every(r=>r.status===200));
+  const rows=f.db.sqlite.prepare('SELECT id,company_id,order_id FROM cws_billing_invoices ORDER BY company_id').all();
+  assert.deepEqual(rows.map(r=>[r.company_id,r.order_id]),[['company_a',a.data.orderId],['company_b',b.data.orderId]]);
+  assert.deepEqual(rows.map(r=>r.id).sort((a,b)=>a-b),[1,2]);
+  assert.equal(f.db.sqlite.prepare("SELECT seq FROM sqlite_sequence WHERE name='cws_billing_invoices'").get().seq,2);
+});
+
+test('a shared invoice and credit counter advances only for a new document and retains existing numbers',async t=>{
+  const f=await fixture(t);
+  const issue=async key=>{
+    const b=await f.begin({idempotencyKey:key});assert.equal(b.response.status,200);
+    const p=await f.markPaid(b.data.orderId);
+    assert.equal((await f.notify(p.id)).status,200);
+    return p;
+  };
+  const rows=()=>f.db.sqlite.prepare('SELECT * FROM cws_billing_invoices ORDER BY id').all();
+  const p=await issue('invoice-counter-original');
+  const original=Buffer.from(invoicePdf(rows()[0]));
+  for(const amount of ['60.00',p.amount.value]){
+    p.amountRefunded={currency:'EUR',value:amount};
+    const result=await Promise.all([f.notify(p.id),f.notify(p.id)]);
+    assert.ok(result.every(r=>r.status===200));
+  }
+  assert.equal(rows().reduce((sum,r)=>sum+r.total_cents,0),0);
+  await issue('invoice-counter-replacement');
+  assert.deepEqual(rows().map(r=>[r.id,r.kind]),[[1,'invoice'],[2,'credit'],[3,'credit'],[4,'invoice']]);
+  assert.deepEqual(Buffer.from(invoicePdf(rows()[0])),original);
+});
+
+test('replaying an old invoice preserves any historical counter gap without reusing numbers',async t=>{
+  const f=await paidAnnual(t);
+  const first=f.db.sqlite.prepare('SELECT * FROM cws_billing_invoices').get();
+  f.db.sqlite.exec("UPDATE sqlite_sequence SET seq=9 WHERE name='cws_billing_invoices'");
+  assert.equal((await f.notify(f.p.id)).status,200);
+  const payment=renewal(f,{id:'tr_renewcounter02',date:'2027-12-01T10:00:00.000Z'});
+  f.sub.nextPaymentDate='2028-12-01';
+  assert.equal((await f.notify(payment.id)).status,200);
+  const rows=f.db.sqlite.prepare('SELECT * FROM cws_billing_invoices ORDER BY id').all();
+  assert.deepEqual(rows[0],first);
+  assert.deepEqual(rows.map(row=>row.id),[first.id,10]);
+});

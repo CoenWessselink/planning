@@ -65,8 +65,21 @@ test('grouped settings destinations and the preserved legacy item dialog open wi
   expect(errors).toEqual([]);const after=await state(request);expect(after.version).toBe(before.version);expect(after.state).toEqual(before.state);
 });
 
+async function removeSetting(page,button){
+  const confirmation=page.getByRole('alertdialog');
+  const previous=await page.evaluate(()=>CWS.getState().meta);
+  await button.click();
+  await expect(confirmation).toHaveAccessibleName(/verwijderen/i);
+  await confirmation.getByRole('button',{name:'Annuleren',exact:true}).click();
+  await expect(confirmation).toHaveCount(0);
+  expect(await page.evaluate(()=>CWS.getState().meta)).toEqual(previous);
+  await button.click();
+  await confirmation.getByRole('button',{name:'Verwijderen',exact:true}).click();
+  await expect(confirmation).toHaveCount(0);
+}
+
 for(const [id,key,field,pdfPage]of tables)test(`settings ${id}: create, edit, CSV, reload and delete preserve other records`,async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());let {dialog}=await table(page,id);
+  let {dialog}=await table(page,id);
   const before=await state(request),existing=before.state.settings.tables[key]||[];
   if(id==='werknemers'){
     await dialog.getByRole('button',{name:'+ Werknemer',exact:true}).click();
@@ -84,7 +97,7 @@ for(const [id,key,field,pdfPage]of tables)test(`settings ${id}: create, edit, CS
   if(id==='kalender'){expect(saved.state.settings.tables[key].at(-1).isWorking).toBe(true);expect(await page.evaluate(()=>CWS.calendar.isNonWorkingDate(CWS.getState(),'2026-12-24'))).toBe(false);}
   const download=page.waitForEvent('download');await dialog.getByRole('button',{name:'Export CSV',exact:true}).click();expect((await download).suggestedFilename()).toContain('.csv');
   ({dialog}=await table(page,id));await expect(dialog.locator(`tbody td[data-key="${field}"]`).last()).toHaveText(value);await screenshot(page,`p${pdfPage}-${id}-saved`);
-  await dialog.locator('tbody tr').last().getByRole('button',{name:'Verwijder',exact:true}).click();await persist(page);
+  await removeSetting(page,dialog.locator('tbody tr').last().getByRole('button',{name:'Verwijder',exact:true}));await persist(page);
   saved=await state(request);expect(saved.state.settings.tables[key].length).toBe(existing.length);
   if(id==='afdelingen')expect(saved.state.projects.byId.KEEP).toMatchObject(before.state.projects.byId.KEEP);else expect(saved.state.projects.byId.KEEP).toEqual(before.state.projects.byId.KEEP);expect(saved.state.settings.calendar.overrides).toEqual(before.state.settings.calendar.overrides);
 });
@@ -144,7 +157,7 @@ for(const [id,key,field]of [['algemeen','locale','language'],['weergave','displa
   let data=(await state(request)).state.settings.datasets[key];const addedId=data.order[0];expect(data.byId[addedId][field]).toBe(`QA ${id}`);
   const download=page.waitForEvent('download');await frame.locator('#dsExport').click();expect((await download).suggestedFilename()).toContain('.csv');
   frame=await catalog(page);await chooseSetting(frame,id);if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
-  await expect(frame.locator('#dsRows tr').first()).toContainText(`QA ${id}`);await frame.locator('#dsRows tr').first().getByRole('button',{name:'Verwijder',exact:true}).click();await persist(page);
+  await expect(frame.locator('#dsRows tr').first()).toContainText(`QA ${id}`);await removeSetting(page,frame.locator('#dsRows tr').first().getByRole('button',{name:'Verwijder',exact:true}));await persist(page);
   data=(await state(request)).state.settings.datasets[key];expect(data.order).not.toContain(addedId);expect(data.byId[addedId]).toBeUndefined();
 });
 
@@ -158,25 +171,25 @@ test('preference forms update canonical display preferences and the calendar wee
 });
 
 test('legacy role records and audit export controls bind after their dialog markup exists',async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();
+  let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();
   await frame.locator('#roleNew').click();await frame.locator('#roleName').fill('QA rollenbeschrijving');await frame.locator('#roleSaveName').click();await persist(page);
   const saved=(await state(request)).state,roleId=Object.keys(saved.roles).find(id=>saved.roles[id].name==='QA rollenbeschrijving');expect(roleId).toBeTruthy();
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();await frame.locator('#roleList .pitem').filter({hasText:'QA rollenbeschrijving'}).click();await frame.locator('#roleDelete').click();await persist(page);expect((await state(request)).state.roles[roleId]).toBeUndefined();
+  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();await frame.locator('#roleList .pitem').filter({hasText:'QA rollenbeschrijving'}).click();await removeSetting(page,frame.locator('#roleDelete'));await persist(page);expect((await state(request)).state.roles[roleId]).toBeUndefined();
   frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="audit"]').click();const download=page.waitForEvent('download');await frame.locator('#auditExport').click();expect((await download).suggestedFilename()).toBe('audit_log.csv');await frame.locator('#auditClose').click();await expect(frame.locator('#auditBackdrop')).toBeHidden();
 });
 
 test('custom settings item can be created, renamed and removed after reload',async({page,request})=>{
   let frame=await catalog(page);await expect(frame.locator('#tilegrid')).toBeHidden();await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#addBtn').click();await frame.locator('#fTitle').fill('QA eigen instelling');await frame.locator('#fDesc').fill('Bewaarde beschrijving');await frame.locator('#saveBtn').click();await persist(page);
   frame=await catalog(page);await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling'}).click();await frame.locator('#fTitle').fill('QA eigen instelling gewijzigd');await frame.locator('#saveBtn').click();await persist(page);
-  frame=await catalog(page);await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling gewijzigd'}).click();await frame.locator('#deleteBtn').click();await persist(page);
+  frame=await catalog(page);await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling gewijzigd'}).click();await removeSetting(page,frame.locator('#deleteBtn'));await persist(page);
   expect((await state(request)).state.settings.sections.flatMap(section=>section.items).some(item=>item.title?.startsWith('QA eigen instelling'))).toBe(false);
 });
 
 test('template name, phases, tasks and predecessor picker persist while another template keeps its custom colors',async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplNew').click();await frame.locator('#tplName').fill('QA template');await frame.locator('#tplSaveName').click();await frame.locator('#phAdd').click();await frame.locator('#taskAdd').click();
+  let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplNew').click();await frame.locator('#tplName').fill('QA template');await frame.locator('#tplSaveName').click();await frame.locator('#phAdd').click();await frame.locator('#taskAdd').click();
   await frame.locator('#tplRows [data-act="predpick"]').nth(1).click();await frame.locator('.tpl-pred-select').selectOption(['1']);await screenshot(page,'p64-template-predecessor-dialog');await frame.locator('.modal-backdrop.show').last().getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
   const saved=(await state(request)).state,created=saved.templates.taskSets.find(item=>item.name==='QA template');expect(created.phases).toHaveLength(2);expect(created.phases[0].tasks).toHaveLength(2);expect(created.phases[0].tasks[1].pred).toBeTruthy();expect(saved.templates.taskSets.find(item=>item.id==='TPL').phases[0].color).toBe('#123456');
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplList .pitem').filter({hasText:'QA template'}).click();await frame.locator('#tplDelete').click();await persist(page);expect((await state(request)).state.templates.taskSets.some(item=>item.id===created.id)).toBe(false);
+  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplList .pitem').filter({hasText:'QA template'}).click();await removeSetting(page,frame.locator('#tplDelete'));await persist(page);expect((await state(request)).state.templates.taskSets.some(item=>item.id===created.id)).toBe(false);
 });
 
 test('company logo upload, reload and removal preserve the company record',async({page,request,baseURL})=>{
@@ -184,6 +197,6 @@ test('company logo upload, reload and removal preserve the company record',async
     let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();const before=(await state(request)).state.company.name;
     await frame.locator('#logoInput').setInputFiles({name:'qa-logo.png',mimeType:'image/png',buffer:await fs.readFile(new URL('../../../assets/tasche-logo.png',import.meta.url))});
     await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo?.name)).toBe('qa-logo.png');await persist(page);
-    frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await frame.locator('#logoDelete').click();await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
+    frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await removeSetting(page,frame.locator('#logoDelete'));await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
   });
 });

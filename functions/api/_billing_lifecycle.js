@@ -61,8 +61,12 @@ async function recordInvoice(db,env,order,kind='invoice',refundedTotal=0){
     await dispatchOrderMail(db,env,order);
     return;
   }
-  await db.prepare('INSERT OR IGNORE INTO cws_billing_invoices(company_id,order_id,kind,mode,source_key,amount_cents,tax_cents,total_cents,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)')
-    .bind(order.company_id,order.id,kind,order.mode,'payment:'+order.payment_id,order.amount_cents,order.tax_cents,order.total_cents,JSON.stringify(snapshot)).run();
+  // An ignored duplicate can still advance SQLite AUTOINCREMENT. Check the
+  // unique source in the same write statement, before allocating a number.
+  const sourceKey='payment:'+order.payment_id;
+  await db.prepare(`INSERT INTO cws_billing_invoices(company_id,order_id,kind,mode,source_key,amount_cents,tax_cents,total_cents,snapshot_json)
+    SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM cws_billing_invoices WHERE source_key=?)`)
+    .bind(order.company_id,order.id,kind,order.mode,sourceKey,order.amount_cents,order.tax_cents,order.total_cents,JSON.stringify(snapshot),sourceKey).run();
   await dispatchOrderMail(db,env,order);
 }
 async function dispatchOrderMail(db,env,order){

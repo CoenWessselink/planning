@@ -1,4 +1,5 @@
 import {openPlanboardMore} from '../helpers/planboard-more.mjs';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
@@ -56,7 +57,9 @@ test('capacity cells retain hidden occupancy; map uses saved coordinates and eve
   await expect(f.locator('.r02-map-pin')).toHaveCount(1);await expect(f.locator('.r02-location-list')).toContainText('Weststraat 2, Utrecht');await expect(f.locator('.r02-location-list')).toContainText('Coördinaten ontbreken');
   await expect(f.locator('a[href*="destination=52.0907%2C5.1214"]')).toBeVisible();
   await printed(f,'Weststraat 2, Utrecht');
-  await page.setViewportSize({width:390,height:844});await expect(f.locator('.r02-location-map')).toBeVisible();await expect(f.locator('.r02-location-list')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await enableMobileEditing(page);
+  await expect(f.locator('.r02-location-map')).toBeVisible();await expect(f.locator('.r02-location-list')).toBeVisible();
   await layout.selectOption('kanban');await expect(f.locator('.r02-kanban')).toBeVisible();
   expect((await serverState(request,baseURL,company)).state.planningAssignments).toHaveLength(5);
 });

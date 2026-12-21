@@ -59,7 +59,19 @@ test('a real uploaded company logo survives reload, replaces the portal logo and
       const pdf=await printed.pdf({preferCSSPageSize:true,printBackground:true});expect(pdf.subarray(0,5).toString()).toBe('%PDF-');
       fs.writeFileSync(testInfo.outputPath(`logo-${app}.pdf`),pdf);await testInfo.attach(`logo-${app}.pdf`,{body:pdf,contentType:'application/pdf'});await printed.close();
     }
-    frame=await logoSettings(page);await frame.locator('#logoDelete').click();await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();
+    frame=await logoSettings(page);
+    const removeLogo=frame.locator('#logoDelete');
+    const confirmation=page.getByRole('alertdialog',{name:'Logo verwijderen?'});
+    await removeLogo.click();
+    await expect(confirmation.locator('#cws-delete-name')).toHaveText(await page.evaluate(()=>CWS.getState().company.name));
+    await confirmation.getByRole('button',{name:'Annuleren'}).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(frame.locator('#logoPreview img')).toHaveAttribute('src',uploaded.data);
+    expect(await page.evaluate(()=>CWSCompany.get().company.settings.logoFileId)).toBe(uploaded.id);
+    await removeLogo.click();
+    await confirmation.getByRole('button',{name:'Verwijderen'}).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();
     frame=await open(page,'projecten');await frame.locator('#printBtn').click();await expect(frame.locator('#cwsPrintConfirm')).toBeEnabled();await expect(frame.frameLocator('#cwsPrintPreview').locator('img.print-logo')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

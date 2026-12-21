@@ -1,5 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
+async function openMobileInbox(page){
+ await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+ await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+ await page.locator('#mobileSheet [data-mobile-action=alerts]').click();
+}
 const owner='notification-owner@cws.test',reader='notification-reader@cws.test';
 const scoped=(baseURL,email,id='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
 for(const labels of [
@@ -27,10 +32,10 @@ for(const labels of [
  const recipient=await browser.newContext({viewport:{width:390,height:844},extraHTTPHeaders:{'X-CWS-Local-User-Email':reader}});
  try{
   expect((await recipient.request.post(baseURL+'/api/companies',{headers:scoped(baseURL,reader),data:{action:'select',companyId:id}})).ok()).toBe(true);const inboxPage=await recipient.newPage();inboxPage.on('pageerror',error=>errors.push(error.message));
-  await inboxPage.goto(baseURL+'/index.html?app=capaciteit-dagplanning&lang='+labels.lang);await expect(inboxPage.locator('body')).toHaveAttribute('data-cws-ready','true');await inboxPage.locator('#notificationsButton').click();const inbox=inboxPage.locator('[data-task-notification-inbox]');await expect(inbox.locator('article')).toHaveCount(2);await expect(inbox).toContainText(labels.mentioned);await expect(inbox).toContainText(labels.hours);await expect(inbox).toContainText(labels.channel);
+  await inboxPage.goto(baseURL+'/index.html?app=capaciteit-dagplanning&lang='+labels.lang);await expect(inboxPage.locator('body')).toHaveAttribute('data-cws-ready','true');await openMobileInbox(inboxPage);const inbox=inboxPage.locator('[data-task-notification-inbox]');await expect(inbox.locator('article')).toHaveCount(2);await expect(inbox).toContainText(labels.mentioned);await expect(inbox).toContainText(labels.hours);await expect(inbox).toContainText(labels.channel);
   await inbox.getByRole('button',{name:labels.mark,exact:true}).first().click();await expect(inbox.getByText(labels.read,{exact:true})).toHaveCount(1);
   await info.attach('mobile-task-notifications',{body:await inboxPage.screenshot({path:info.outputPath('mobile-task-notifications-'+labels.lang+'.png')}),contentType:'image/png'});
   await inbox.getByRole('button',{name:labels.open,exact:true}).first().click();const recipientFrame=inboxPage.frameLocator('#appFrame'),details=recipientFrame.getByTestId('dp-assignment-dialog');await expect(details).toBeVisible();await expect(details.getByTestId('dp-save')).toHaveCount(0);await details.locator('[data-activity-tab=comments]').click();await expect(details.locator('[data-activity-comment-post]')).toHaveCount(0);await expect(details.locator('[data-activity-comments]')).toContainText('Controleer de maatvoering');await details.getByRole('button',{name:labels.close,exact:true}).click();
-  await inboxPage.locator('#notificationsButton').click();await expect(inbox.locator('article')).toHaveCount(2);await expect(inbox.getByText(labels.read,{exact:true})).toHaveCount(1);expect(errors).toEqual([]);
+  await openMobileInbox(inboxPage);await expect(inbox.locator('article')).toHaveCount(2);await expect(inbox.getByText(labels.read,{exact:true})).toHaveCount(1);expect(errors).toEqual([]);
  }finally{await recipient.close();}
 });

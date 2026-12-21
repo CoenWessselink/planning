@@ -130,6 +130,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "growth",
     "local-pages-server.mjs",
     "media",
+    "r07.mjs",
     "restore-d1-backup.mjs",
     "review-deployment.mjs",
     "review-production-copy.mjs",

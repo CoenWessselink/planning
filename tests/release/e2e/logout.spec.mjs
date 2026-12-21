@@ -40,6 +40,38 @@ test('Uitloggen stays by the account on desktop and mobile and navigates to the 
   await open(page);const before=await snapshot(request),visits=await captureLogout(page);
   for(const width of [1440,1280,1024,768,390,320]){
     await page.setViewportSize({width,height:844});
+    if(width<768){
+      await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+      await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+      const sheet=page.locator('#mobileSheet');
+      const logout=sheet.getByRole('button',{name:'Uitloggen',exact:true});
+      await expect(logout).toBeEnabled();
+      const controls=[logout,sheet.locator('select'),sheet.locator('[data-mobile-action=help]')];
+      if(await page.locator('[data-account-menu]').count())controls.push(sheet.locator('[data-mobile-action=account]'));
+      const boxes=[];
+      for(const control of controls){
+        await expect(control).toBeVisible();
+        const box=await control.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x+box.width).toBeLessThanOrEqual(width);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y+box.height).toBeLessThanOrEqual(844);
+        expect(await control.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+        })).toBe(true);
+        for(const other of boxes)expect(box.x+box.width<=other.x || box.x>=other.x+other.width || box.y+box.height<=other.y || box.y>=other.y+other.height).toBe(true);
+        boxes.push(box);
+      }
+      expect(boxes[0].height).toBeGreaterThanOrEqual(40);
+      expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(width+1);
+      if(width===390){
+        await testInfo.attach('uitloggen-'+width,{body:await page.screenshot(),contentType:'image/png'});
+        await page.keyboard.press('Escape');
+        await expect(sheet).toBeHidden();
+      }
+      continue;
+    }
     const button=page.getByRole('button',{name:'Uitloggen',exact:true});
     await expect(button).toBeVisible();await expect(button).toBeEnabled();
     const layout=await button.evaluate(el=>{
@@ -58,8 +90,7 @@ test('Uitloggen stays by the account on desktop and mobile and navigates to the 
     expect(languageBox.x).toBeGreaterThanOrEqual(0);expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(layout.x);
     expect(languageBox.y).toBeGreaterThanOrEqual(0);expect(languageBox.y+languageBox.height).toBeLessThanOrEqual(52);
     expect(await language.evaluate(el=>{const box=el.getBoundingClientRect();return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===el;})).toBe(true);
-    if(width<=767)expect(layout.height).toBeGreaterThanOrEqual(40);
-    if([1440,390].includes(width))await testInfo.attach('uitloggen-'+width,{body:await page.screenshot(),contentType:'image/png'});
+    if(width===1440)await testInfo.attach('uitloggen-'+width,{body:await page.screenshot(),contentType:'image/png'});
   }
   const beforeClick=await snapshot(request);expect(beforeClick.version).toBe(before.version);
   await page.getByRole('button',{name:'Uitloggen',exact:true}).focus();await page.keyboard.press('Enter');

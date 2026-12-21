@@ -2,6 +2,18 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 
 const UI = (() => {
   const uiScriptUrl = typeof document !== 'undefined' ? document.currentScript?.src : '';
+  // The host dialog makes both the navigation and the editor inert. Direct
+  // layer URLs have no shell, so load the same component on first use.
+  async function confirmDelete(options) {
+    if (!window.parent.CWSDelete) {
+      if (window.parent !== window) return false;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet'; link.href = '/css/delete-dialog.css?v=20261221';
+      document.head.append(link);
+      await import('/js/core/delete-dialog.js?v=20261221');
+    }
+    return window.parent.CWSDelete.ask({...options, owner:window});
+  }
   const toastEl = () => document.getElementById("toast");
   let tmr = null;
   const toast = (msg) => {
@@ -1002,20 +1014,33 @@ const UI = (() => {
         return [vcols.map(c => typeof c.valueGetter === 'function' ? c.valueGetter(row, { rowIndex:index, rows:all, state }) : (row?.[c.key] ?? ''))];
       })];
     };
-    const deleteRow = key => {
+    const deleteRow = async key => {
       if (!editable()) return;
       const rows = readRows();
       reconcileKeys(rows);
       const index = rowKeys.indexOf(key);
       if (index < 0) return;
       if (typeof onDelete === 'function') {
-        const handled = onDelete({ row:rows[index], index, rows, render, writeRows });
+        const handled = await onDelete({ row:rows[index], index, rows, render, writeRows });
         if (handled !== false) render();
         return;
       }
-      if (!confirm(CWSL.t('Rij verwijderen?'))) return;
-      writeRows(arr => { arr.splice(index, 1); return arr; });
+      const row = rows[index];
+      const name = row.name || row.title || row.label || [row.projectId,row.dept].filter(Boolean).join(' · ') || row.id || title;
+      const kind = tableKey==='settings.employees' ? 'employee' : 'row';
+      if (!await confirmDelete({kind, name}) || !editable()) return;
+      const current = readRows();
+      reconcileKeys(current);
+      const target = rowKeys.indexOf(key);
+      if (target < 0 || JSON.stringify(current[target]) !== JSON.stringify(row)) return;
+      if(!writeRows(arr => { arr.splice(target, 1); return arr; })) return;
       render();
+      if(readRows().length!==current.length-1)return;
+      window.parent.CWSDelete.undo(CWSL.t('Rij verwijderd'),()=>{
+        if(!editable()||!table.isConnected)return;
+        writeRows(arr=>{arr.splice(target,0,row);return arr;});
+        render();
+      },window);
     };
     const colorApi = () => (typeof CWS !== 'undefined' && CWS.colors) ? CWS.colors : null;
     const colorMap = () => colorApi()?.map || {};
@@ -1249,7 +1274,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printFrame, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, confirmDelete, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printFrame, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

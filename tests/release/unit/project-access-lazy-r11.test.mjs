@@ -25,7 +25,7 @@ test('permission decisions and project role text are synchronous before any dial
 
 test('explicit opens share one download and preserve each selected project and action',async()=>{
   const h=harness(),first=h.api.open('P','invite'),second=h.api.open('Q','people');
-  assert.equal(h.scripts.length,1);assert.equal(h.scripts[0].src,'/js/core/project-access-dialogs.js?v=20261220-r11-speed');assert.equal(h.calls.length,0);
+  assert.equal(h.scripts.length,1);assert.equal(h.scripts[0].src,'/js/core/project-access-dialogs.js?v=20261221-mobile');assert.equal(h.calls.length,0);
   h.resolve();assert.equal(await first,'opened');assert.equal(await second,'opened');assert.deepEqual(h.calls,[['P','invite'],['Q','people']]);
   await h.api.open('R','tasks');assert.equal(h.scripts.length,1);assert.deepEqual(h.calls.at(-1),['R','tasks']);
 });

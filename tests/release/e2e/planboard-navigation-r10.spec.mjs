@@ -1,4 +1,5 @@
 import {selectPlanningLens} from '../helpers/planboard-perspective.mjs';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 import {openPracticeBoard} from '../helpers/p32-planboard.mjs';
 
@@ -40,6 +41,7 @@ for (const language of ['nl','en','de']) test('R10 calendar periods, stock, sequ
   }
   for(const [width,height] of [[1366,768],[744,1024],[390,844]]){
     await page.setViewportSize({width,height});
+    if(width===744)await enableMobileEditing(page);
     await expect(control('[data-action=more-r05]')).toBeVisible();
     await control('[data-action=more-r05]').click();
     await expect(control('[data-action=manage-views]')).toBeVisible();
@@ -58,6 +60,8 @@ for (const language of ['nl','en','de']) test('R10 calendar periods, stock, sequ
 for(const language of ['nl','en','de'])test('H04 compact mobile controls keep the first booking accessible '+language,async({page,context,baseURL})=>{
   await page.setViewportSize({width:390,height:844});
   const {frame:f}=await openPracticeBoard({page,context,baseURL},language);
+  await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await enableMobileEditing(page);
   const header=f.locator('.dp-header.dp-r10');
   for(const [width,height] of [[390,844],[320,640],[410,884]]){
     await page.setViewportSize({width,height});

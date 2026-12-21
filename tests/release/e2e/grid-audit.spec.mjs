@@ -17,10 +17,19 @@ async function openGrid({page,context,request,baseURL},project=false){
   const cell=(r,c=0)=>dialog.locator('td[data-r="'+r+'"][data-c="'+c+'"]');
   const row=r=>dialog.locator('th[data-row="'+r+'"]'),col=c=>dialog.locator('th[data-col="'+c+'"]');
   const act=id=>dialog.locator('.pb-actions [data-act="'+id+'"]');
-  const menu=async (target,id,input)=>{
+  const menu=async (target,id,input,approve=true)=>{
     await target.click({button:'right'});
     if(input!=null)page.once('dialog',d=>d.accept(input));
     await dialog.getByRole('menu').locator('[data-act="'+id+'"]').click();
+    if(id==='remove-row'||id==='remove-column'){
+      const popup=page.getByRole('alertdialog');
+      if(project){await expect(popup).toHaveCount(0);return;}
+      await expect(popup).toHaveAccessibleName(id==='remove-row'?/^(Rij|Selectie) verwijderen[?]$/:/^(Kolom|Selectie) verwijderen[?]$/);
+      await expect(popup.locator('#cws-delete-name')).toHaveText(/\S/);
+      await expect(popup).toContainText('Celtekst wijzigt geen boekingen of uren.');
+      await popup.locator(approve?'[data-delete-confirm]':'[data-delete-cancel]').click();
+      await expect(popup).toHaveCount(0);
+    }
   };
   await expect(cell(0)).toHaveText('Noord');
   return {dialog,cell,row,col,act,menu};
@@ -105,6 +114,9 @@ test('koppen selecteren een zichtbare reeks, contextmenu verwijdert die reeks, O
   await row(1).click();
   await row(2).click({modifiers:['Shift']});
   await expect(dialog.locator('td[aria-selected="true"]')).toHaveCount(6,{timeout:1500});
+  await menu(row(1),'remove-row',null,false);
+  await expect(dialog.locator('th[data-row]')).toHaveCount(3);
+  await expect(dialog.locator('td[aria-selected="true"]')).toHaveCount(6);
   await menu(row(1),'remove-row');
   await expect(dialog.locator('th[data-row]')).toHaveCount(1);
   await expect(cell(0)).toHaveText('Noord');

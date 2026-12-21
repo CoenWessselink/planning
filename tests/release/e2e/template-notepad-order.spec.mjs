@@ -33,7 +33,14 @@ async function open(page,count=5){
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
   const frame=page.frameLocator('#appFrame');
+  if(page.viewportSize().width<768){
+    await expect(frame.locator('html')).toHaveAttribute('data-mobile-mode','view');
+    await page.locator('#mobileTop [data-mobile-action=currentMode]').click();
+    await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+    await expect(frame.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  }
   await frame.locator('[data-settings-view="tables"]').click();
+  if(page.viewportSize().width<768)await frame.locator('#settingsCatalog details:has([data-setting-id=fasen]) > summary').click();
   await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();
   await expect(frame.locator('#tplRows .tpl-task-row')).toHaveCount(count);
   return frame;
@@ -93,6 +100,8 @@ test('real drag handles reorder tasks, phase groups and templates and survive re
   frame=await open(page);expect(await taskOrder(frame)).toEqual(['D','E','C','A','B']);
   await screenshot(page,testInfo,'template-order-drag');
   await page.setViewportSize({width:390,height:844});
+  frame=await open(page);
+  expect(await taskOrder(frame)).toEqual(['D','E','C','A','B']);
   const controls=frame.locator('#tplRows .tpl-task-row .tpl-order-controls').first();await controls.scrollIntoViewIfNeeded();
   const table=frame.locator('#tplBackdrop .template-table-wrap');await table.evaluate(node=>{node.scrollLeft=0;});
   const box=await controls.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(391);
@@ -103,13 +112,26 @@ test('real drag handles reorder tasks, phase groups and templates and survive re
 });
 
 test('populated phase and task deletion remove dangling references after explicit confirmation',async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());const before=(await snapshot(request)).state;
+  const before=(await snapshot(request)).state;
   let frame=await open(page);
-  await frame.getByRole('button',{name:'Fase Engineering verwijderen',exact:true}).click();
+  async function remove(kind,name){
+    const button=frame.getByRole('button',{name:kind+' '+name+' verwijderen',exact:true});
+    const question=page.getByRole('alertdialog',{name:kind+' verwijderen?'});
+    const previous=await page.evaluate(()=>CWS.getState().templates.taskSets);
+    await button.click();
+    await expect(question.locator('#cws-delete-detail')).toContainText(name);
+    await question.getByRole('button',{name:'Annuleren'}).click();
+    await expect(question).toHaveCount(0);
+    expect(await page.evaluate(()=>CWS.getState().templates.taskSets)).toEqual(previous);
+    await button.click();
+    await question.getByRole('button',{name:'Verwijderen'}).click();
+    await expect(question).toHaveCount(0);
+  }
+  await remove('Fase','Engineering');
   await expect(frame.locator('.tpl-phase-row')).toHaveCount(1);await expect(frame.locator('.tpl-task-row')).toHaveCount(2);
   await persist(page);let tpl=(await snapshot(request)).state.templates.taskSets.find(t=>t.id==='TPL');
   expect(tpl.phases[0].tasks[0]).toMatchObject({id:'D',pred:'',predecessorExplicit:true});expect(tpl.phases[0].tasks[1].pred).toBe('DFS');
-  await frame.getByRole('button',{name:'Taak Maken verwijderen',exact:true}).click();await persist(page);
+  await remove('Taak','Maken');await persist(page);
   const saved=(await snapshot(request)).state;tpl=saved.templates.taskSets.find(t=>t.id==='TPL');
   expect(tpl.phases[0].tasks).toHaveLength(1);expect(tpl.phases[0].tasks[0]).toMatchObject({id:'E',pred:'',predecessorExplicit:true});
   expect(saved.ganttV2.byProject.KEEP).toEqual(before.ganttV2.byProject.KEEP);expect(saved.projects).toEqual(before.projects);

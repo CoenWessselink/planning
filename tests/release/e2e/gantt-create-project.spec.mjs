@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 
 for (const [width,lang,demo] of [[1440,'nl',true],[390,'nl',true],[1024,'en',false],[360,'de',true]]) {
@@ -19,6 +20,10 @@ for (const [width,lang,demo] of [[1440,'nl',true],[390,'nl',true],[1024,'en',fal
     };
     await open('gantt');
     const f=page.frameLocator('#appFrame'),button=f.locator(width<761?'#mobileNewProject':'#newProject');
+    if(width<761){
+      await expect(button).toBeHidden();
+      await enableMobileEditing(page);
+    }
     const id='TEST-'+width;
     await expect(button).toBeVisible({timeout:5000});
     await expect(button).toContainText({nl:'Nieuw project',en:'New project',de:'Neues Projekt'}[lang]);

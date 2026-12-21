@@ -1,0 +1,40 @@
+/* The scrolling timeline remains the only content beneath the date strip. */
+@media screen {
+  #cpRoot .dp-board.dp-reader {height:100dvh;min-height:0;padding:0;display:flex;flex-direction:column;position:relative;background:var(--dp-panel,#fff)}
+  #cpRoot .dp-reader .dp-scroll {flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;border-width:1px 0 0;border-radius:0}
+  #cpRoot .dp-reader :is(.dp-scroll,.dp-scroll *) {touch-action:pan-x pan-y!important}
+  #cpRoot .dp-reader .dp-timeline[data-time-axis=top] {--dp-left:calc(clamp(118px,35vw,184px) / var(--reader-scale))!important}
+  #cpRoot .dp-reader .dp-timeline[data-time-axis=top] :is(.dp-row-label,.dp-axis-title) {position:sticky;left:0;padding:6px!important}
+  #cpRoot .dp-reader .dp-axis-row {position:sticky;top:0}
+  #cpRoot .dp-reader :is(.dp-row-grip,.dp-resize,.dp-icon-btn,.dp-block-actions,.dp-time-axis-handle,.dp-left-resizer) {display:none!important}
+  #cpRoot .dp-reader .dp-block :is(.dp-block-label,.dp-block-sub) {margin-inline:5px!important}
+  #cpRoot .dp-reader .dp-block {cursor:pointer}
+  #cpRoot .dp-reader .dp-row-label :is(strong,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cpRoot .dp-reader .dp-row-label strong {display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.26}
+  #cpRoot .dp-reader .dp-project-label small {margin-top:2px;font-size:11px}
+  #cpRoot .dp-reader .dp-reader-bar {display:grid;grid-template-columns:minmax(86px,1fr) 40px minmax(110px,1.7fr) 40px;align-items:center;padding:2px 6px;gap:2px}
+  #cpRoot .dp-reader-bar :is(button,select) {height:40px;min-height:0;min-width:0;border:0;border-radius:6px;background:transparent;color:var(--dp-blue);font:600 22px/1.2 "Open Sans",sans-serif;text-align:center;padding:0 4px;box-shadow:none}
+  #cpRoot .dp-reader-bar :is(.dp-reader-period,select) {font-size:13px;font-weight:650;color:var(--dp-ink)}
+  #cpRoot .dp-reader-bar select {background:var(--dp-bg);text-align:left}
+  #cpRoot .dp-reader-bar .is-filtered::after {content:"";display:inline-block;background:var(--dp-blue);border-radius:50%;width:7px;height:7px;margin-left:4px}
+  .dp-reader-empty {position:absolute;inset:50% 0 auto;display:grid;justify-items:center;gap:12px;font-size:15px}
+  .dp-reader-empty button {padding:10px 24px;color:var(--dp-blue);background:#fff;border:1px solid var(--dp-border);border-radius:8px}
+  dialog.dp-reader-sheet {position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-width:100%;max-height:92dvh;background:#fff;color:#142b44;padding:0;border:0;border-radius:20px 20px 0 0;box-shadow:0 0 38px #091a362b;font:14px/1.42 "Open Sans",sans-serif;overscroll-behavior:contain}
+  .dp-reader-sheet::backdrop {background:#0b1c3659}
+  .dp-reader-sheet .dp-reader-title {position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:12px 12px 6px 18px;background:#fff;border-bottom:1px solid #dfe7ef;font-size:16px;touch-action:none}
+  .dp-reader-sheet .dp-reader-title:before {content:"";position:absolute;top:5px;left:calc(50% - 21px);height:4px;width:42px;background:#c5d0dc;border-radius:4px}
+  .dp-reader-sheet .dp-reader-title button {margin-left:auto;background:#f2f6fc;border:0;font-size:22px;border-radius:50%;min-width:40px;height:40px;color:#142b44}
+  .dp-reader-sheet>div:last-child {padding:16px 18px max(22px,env(safe-area-inset-bottom))}
+  .dp-reader-sheet dl {margin:0;display:grid;grid-template-columns:minmax(94px,34%) 1fr;gap:11px}
+  .dp-reader-sheet :is(dd,dt,strong) {overflow-wrap:anywhere;white-space:pre-line;margin:0}
+  .dp-reader-sheet dt {color:#505f75}
+  .dp-reader-sheet>div>select {margin-bottom:16px}
+  .dp-reader-sheet form {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .dp-reader-sheet form label {display:grid;gap:4px;grid-column:span 2;font-size:13px;color:#41536a}
+  .dp-reader-sheet :is(input,select,form button) {box-sizing:border-box;width:100%;min-width:0;padding:8px;font-size:16px;color:#142b44;min-height:44px;background:white;border-radius:8px;border:1px solid #c7d4e4}
+  .dp-reader-sheet label:has(input[type=checkbox]) {display:flex;align-items:center;gap:12px;min-height:40px}
+  .dp-reader-sheet input[type=checkbox] {width:20px;height:20px;min-height:0}
+  .dp-reader-sheet .dp-legend-row {border-left:6px solid var(--dp-card-accent,#1465e4);padding-left:12px;overflow-wrap:anywhere}
+  .dp-reader-sheet form button[type=submit] {background:#176be8;color:white;border:0}
+}
+@media print {.dp-reader-bar,.dp-reader-sheet,.dp-reader-empty {display:none!important}}

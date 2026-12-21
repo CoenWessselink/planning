@@ -25,6 +25,14 @@ async function open(page){
   const frame=await(await page.locator('#appFrame').elementHandle()).contentFrame();
   await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(18);return frame;
 }
+async function enableEditing(page){
+  const root=page.locator('html');
+  await expect(root).toHaveAttribute('data-mobile-mode','view');
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(root).toHaveAttribute('data-mobile-mode','edit');
+  await expect(page.frameLocator('#appFrame').locator('html')).toHaveAttribute('data-mobile-mode','edit');
+}
 async function geometry(frame){
   return frame.evaluate(()=>{
     const wrap=document.querySelector('#boardWrap'),pane=document.querySelector('.table-pane'),axis=document.querySelector('#timeline');
@@ -43,6 +51,13 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   expect((await frame.locator('#boardWrap').boundingBox()).height).toBeGreaterThan(260);
   const before=await business(page),first=await geometry(frame);
+  await expect(frame.locator('#mobileNewProject')).toBeHidden();
+  await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
+  await expect(frame.locator('#ganttViewTitle')).toHaveText('Werkpakket 1');
+  await expect(frame.locator('#ganttViewSheet :is(input,textarea,[contenteditable=true])')).toHaveCount(0);
+  await frame.locator('#ganttViewSheet .gantt-sheet-head button').tap();
+  expect(await business(page)).toBe(before);
+  await enableEditing(page);
   for(const [zoom,days]of [['day',1],['month',28],['week',7]]){
     await frame.locator(`[data-mobile-zoom=${zoom}]`).click();
     await expect.poll(async()=>Math.abs((await geometry(frame)).days-days)).toBeLessThan(.4);
@@ -74,10 +89,12 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   await expect(summary).toBeHidden();
   await expect(frame.locator('#boardWrap')).toBeInViewport({ratio:.9});
   expect(Math.abs((await geometry(frame)).left-next.left)/86400000).toBeLessThan(1.1);
-  await page.locator('#workspaceFullscreen').click();
-  await expect(frame.locator('.cws-fullscreen-strip')).toBeVisible();
-  await frame.locator('.cws-fullscreen-strip button').click();
-  await expect(frame.locator('.cws-fullscreen-strip')).toBeHidden();
+  await page.locator('#mobileGrip').tap();
+  await page.locator('#mobileDock [data-mobile-action=full]').tap();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-full','');
+  await page.locator('#mobileGrip').tap();
+  await page.locator('#mobileDock [data-mobile-action=full]').tap();
+  await expect(page.locator('html')).not.toHaveAttribute('data-mobile-full','');
   expect(await business(page)).toBe(before);
   await page.setViewportSize({width:390,height:844});
   await frame.locator('#boardWrap').evaluate(wrap=>{wrap.scrollTop=0;});
@@ -97,6 +114,7 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   expect(model.rows.find(row=>row.id==='T0').notes).toBe('Levering vooraf controleren.');
   expect(model.rows.find(row=>row.id==='T0').feedback||'').toBe('');
   expect(model.sched).toEqual(JSON.parse(before).gantt.byProject[pid].sched);
+  await enableEditing(page);
   const actions=frame.locator('#pa-project-toolbar [data-pa-open]');
   await expect(actions).toHaveCount(2);
   const selector=await frame.locator('#mobileProjectSel').boundingBox();
@@ -110,6 +128,7 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
 
 test('short landscape phone retains the project action, schedule and translated button name',async({page},testInfo)=>{
   const frame=await open(page),before=await business(page);
+  await enableEditing(page);
   await page.setViewportSize({width:667,height:375});
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   const create=frame.locator('#mobileNewProject');
@@ -131,6 +150,7 @@ test('translated view labels, zoom controls and import symbol fit narrow phones'
     await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
     const chart=page.frameLocator('#appFrame');
     await expect(chart.locator('#tableRows tr[data-id]')).toHaveCount(18);
+    await enableEditing(page);
     await expect.poll(()=>page.locator('#workspaceImport').evaluate(node=>getComputedStyle(node,'::before').maskImage)).toContain('image/svg+xml');
     for(const width of [361,390]){
       await page.setViewportSize({width,height:844});
@@ -151,6 +171,7 @@ test('translated view labels, zoom controls and import symbol fit narrow phones'
 
 test('phone keyboard in a task dialog keeps the note and actions reachable and cancel discards the draft',async({page})=>{
   const frame=await open(page),before=await business(page);
+  await enableEditing(page);
   await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
   const note=frame.locator('#mNotes');
   await note.fill('Testnotitie, nog niet opgeslagen');
@@ -180,6 +201,7 @@ test('phone keyboard in a task dialog keeps the note and actions reachable and c
 
 test('project cancellation and paste cancellation with a phone keyboard preserve all business data and native zoom',async({page})=>{
   const frame=await open(page),before=await business(page);
+  await enableEditing(page);
   await frame.locator('#mobileNewProject').tap();
   const name=frame.locator('#npName');
   await name.fill('Geen echte klant');
@@ -191,7 +213,8 @@ test('project cancellation and paste cancellation with a phone keyboard preserve
   await hitVisible(frame.locator('#npSave'),20,320,44);
   await frame.locator('#npCancel').tap();await visualArea(page,null);
   await expect(frame.locator('#npBackdrop')).toBeHidden();
-  await page.locator('#workspaceImport').tap();
+  await page.locator('[data-mobile-action=currentMode]').tap();
+  await page.locator('#mobileSheet [data-mobile-action=import]').tap();
   const importer=page.locator('.cws-smart-import'),paste=importer.locator('[data-si-paste]');
   await paste.fill('Projectnummer\tProjectnaam\n123\tVoorbeeld');
   await visualArea(page,322,24);
@@ -204,6 +227,7 @@ test('project cancellation and paste cancellation with a phone keyboard preserve
 
 test('touch plus and minus use whole days, keep the same anchor and never change task data',async({page})=>{
   const frame=await open(page),before=await business(page),first=await geometry(frame);
+  await enableEditing(page);
   const plus=frame.locator('[data-mobile-step="1"]'),minus=frame.locator('[data-mobile-step="-1"]');
   for(const [button,days]of [[plus,4],[minus,7],[minus,14],[plus,7]]){
     await hitVisible(button,0,844,44);await button.tap();
@@ -223,6 +247,7 @@ test('tap details, collapse a phase, choose custom zoom and reload preserves the
   await seed(request,baseURL,true);
   let f=await open(page);
   const original=await business(page);
+  await enableEditing(page);
   const row=f.locator('#tableRows tr[data-id=T2] .mobile-gantt-timeline-name');
   await row.tap();
   await expect(f.locator('#modalBack')).toBeVisible();

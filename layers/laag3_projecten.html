@@ -13,8 +13,8 @@
 <script defer src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
 <script defer src="../js/core/dayplanning_model.js?v=20261220-r12"></script>
 <script defer src="../js/core/dayplanning_commands.js?v=20261220-r11-dialogs"></script>
-<script defer src="../js/core/dayplanning_dialogs.js?v=20261220-r11-dialogs"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261219-r08-final"></script>
+<script defer src="../js/core/dayplanning_dialogs.js?v=20261221-mobile"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261221-mobile"></script>
 <link rel="stylesheet" href="../css/personal-work.css?v=20261213-upgrade-r02"/>
 <script defer src="../js/core/personal-work.js?v=20261213-upgrade-r02"></script>
 <style>
@@ -55,7 +55,7 @@
     .projects-infinite-panel .table-wrap{max-height:calc(100vh - 300px);}
   }
   .mobile-projects-view{display:none}
-  @media (max-width:760px){
+  @media (max-width:767px), (pointer:coarse) and (max-width:1000px) and (max-height:540px), (pointer:coarse) and (max-width:1024px) and (orientation:portrait){
     body{background:#f3f7fc!important;padding:0!important}
     .projects-infinite-panel{min-height:100dvh;border:0!important;border-radius:0!important;box-shadow:none!important;background:#f3f7fc!important}
     .projects-infinite-panel>.panel-head,.projects-infinite-panel>.tabs,.projects-infinite-panel>.table-toolbar,.projects-infinite-panel>.table-wrap,.projects-infinite-panel>.footerbar{display:none!important}
@@ -95,6 +95,7 @@
   }
 </style><link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
+<link rel="stylesheet" href="../css/mobile-overviews.css?v=20261221-01">
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -176,7 +177,7 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261218-r04-final"></script>
+<script src="../js/core/ui.js?v=20261221-mobile"></script>
 <script src="../js/core/project-dialog.js?v=20261219-r09-01"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
@@ -528,34 +529,44 @@ var CWS = window.CWS;</script>
     return 0;
   }
 
+  const mobileViewer=()=>parent.CWSMobileView?.state().viewer===true;
   function renderMobileCards(st, active, idsAll){
+    const viewing=mobileViewer();
     const summary=document.getElementById("mobileProjectSummary");
     const chips=document.getElementById("mobileStatusChips");
     const cards=document.getElementById("mobileProjectCards");
     const mobileSearch=document.getElementById("mobileProjectSearch");
     if(!summary || !chips || !cards) return;
     summary.textContent = CWSL.text`${idsAll.length} projecten in ${active.toLowerCase()}`;
-    chips.innerHTML = TABS.map(t=>CWSL.html`<button type="button" data-mobile-tab="${t}" class="${t===active?"active":""}">${CWSL.t(t)}</button>`).join("");
+    chips.innerHTML = TABS.map(t=>CWSL.html`<button type="button" data-mobile-tab="${t}" aria-pressed="${t===active}" class="${t===active?"active":""}">${CWSL.t(t)}</button>`).join("");
     chips.querySelectorAll("[data-mobile-tab]").forEach(btn=>btn.onclick=()=>{
       CWS.setUi(s=>{ s.lastTab=btn.dataset.mobileTab; });
       page=1;
       render();
     });
-    const boardAllowed=window.parent.CWSCompany?.moduleAllowed?.("capaciteit-dagplanning")!==false;
+    const allowed=key=>window.parent.CWSCompany?.moduleAllowed?.(key)!==false;
+    const boardAllowed=allowed("capaciteit-dagplanning"),ganttAllowed=allowed("gantt"),capacityAllowed=allowed("capaciteit");
     cards.innerHTML = idsAll.length ? idsAll.map(id=>{
       const p=st.projects.byId[id] || {};
       const pct=projectProgress(p);
       const deptBudgets=new Map();Object.entries(p.deptHours||{}).forEach(([dept,hours])=>{if(Number(hours)>0){const id=CWS.departments?.displayId?.(dept,st)||CWS.departments?.resolve?.(dept,st)||'';deptBudgets.set(id,(deptBudgets.get(id)||0)+Number(hours));}});
-      const deptEntries=[...deptBudgets].slice(0,2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||CWSL.t('Zonder afdeling'))} ${esc(h)}u`).join(" | ");
+      const deptEntries=[...deptBudgets].slice(0,viewing?undefined:2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||CWSL.t('Zonder afdeling'))} ${esc(h)}${CWSL.t(" u")}`).join(" | ");
       return CWSL.html`<article class="mobile-project-card" data-project-id="${esc(id)}">
         <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div>${p.parentProjectId?CWSL.html`<div class="mobile-project-client" data-project-parent="${esc(p.parentProjectId)}">${esc(importedProjectParent(st,p))}</div>`:""}</div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
-        <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
-        <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">${canEditProjects?CWSL.t('Bewerk'):CWSL.t('Projectgegevens')}</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}<button type="button" data-project-menu aria-label="Projectacties" aria-haspopup="menu">⋯</button></div>
+        ${viewing?"":CWSL.html`<div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>`}
+        <div class="mobile-card-actions">
+          ${viewing?"":CWSL.html`<button type="button" data-open-project="${esc(id)}">${canEditProjects?CWSL.t('Bewerk'):CWSL.t('Projectgegevens')}</button>`}
+          ${ganttAllowed?CWSL.html`<button type="button" data-open-gantt="${esc(id)}">Gantt</button>`:""}
+          ${capacityAllowed?CWSL.html`<button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>`:""}
+          ${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}
+          ${viewing?"":CWSL.html`<button type="button" data-project-menu aria-label="Projectacties" aria-haspopup="menu">⋯</button>`}
+        </div>
       </article>`;
     }).join("") : CWSL.html`<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
     cards.querySelectorAll("[data-project-id]").forEach(card=>{
       const trigger=card.querySelector("[data-project-menu]");
+      if(!trigger)return;
       trigger.onclick=()=>projectSelection.openRowMenu(card.dataset.projectId,null,trigger);
       card.oncontextmenu=event=>{
         event.preventDefault();
@@ -569,7 +580,7 @@ var CWS = window.CWS;</script>
       if(destination)return destination.action();
       window.parent.Router?.loadApp?.("gantt");
     });
-    cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openCapacity; s.ui.lastProjectId=btn.dataset.openCapacity; return s; }); window.parent?.Router?.loadApp?.("capaciteit"); });
+    cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openCapacity).find(item=>item.key==="capaciteit")?.action());
     if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
   }
 
@@ -811,7 +822,11 @@ var CWS = window.CWS;</script>
   if(prevPageBtn) prevPageBtn.addEventListener("click", (e)=>{ e.preventDefault(); page=1; render(); });
   if(nextPageBtn) nextPageBtn.addEventListener("click", (e)=>{ e.preventDefault(); page=1; render(); });
 
-  window.CWS_Projecten_OpenNew = () => openProjectModal(null);
+  window.CWS_Projecten_OpenNew = () => {
+    if (!CWS.projects?.canEdit() || parent.document.body.dataset.companyBlocked === "true") return;
+    if (mobileViewer() && !parent.CWSMobileView?.requestProjectEdit?.()) return;
+    if (!mobileViewer() && CWS.projects.canEdit()) openProjectModal(null);
+  };
   document.getElementById("newProject").addEventListener("click", (e)=>{ e.preventDefault(); openProjectModal(null); });
   document.getElementById("mobileNewProject")?.addEventListener("click", (e)=>{ e.preventDefault(); openProjectModal(null); });
 
@@ -957,21 +972,43 @@ var CWS = window.CWS;</script>
     });
   }
 
-  function confirmProjectRemoval(ids){
+  async function confirmProjectRemoval(ids){
     if(!CWS.projects?.canEdit())return UI.toast(CWSL.t("Geen rechten om projecten te verwijderen."));
     const impacts=ids.map(id=>({id,impact:CWS.projects.impact(id)})).filter(x=>x.impact);
     if(!impacts.length)return;
-    const content=document.createElement('div');content.className='r02-impact';
-    const text=document.createElement('p');text.textContent=impacts.length===1 ? CWSL.text`Project ${impacts[0].impact.project.nr||impacts[0].id} — ${impacts[0].impact.project.name} verwijderen?` : CWSL.text`${impacts.length} geselecteerde projecten verwijderen?`;content.append(text);
-    const detail=document.createElement('p');detail.textContent=CWSL.text`Hierbij verdwijnen ${impacts.reduce((n,x)=>n+x.impact.tasks,0)} taak-/faseregels en ${impacts.reduce((n,x)=>n+x.impact.linkedRows,0)} gekoppelde regels uit de actieve planning. Projectgegevens, planning, uren en gekoppelde ritten blijven samen beschikbaar onder Verwijderde projecten.`;content.append(detail);
-    const list=document.createElement('ul');for(const item of impacts){const li=document.createElement('li');li.textContent=`${item.impact.project.nr||item.id} — ${item.impact.project.name}`;list.append(li);}if(impacts.length>1)content.append(list);
-    UI.openModal({title:CWSL.t('Project verwijderen'),subtitle:CWSL.t('U kunt deze actie later herstellen.'),contentEl:content,actions:[{label:CWSL.t('Annuleren'),onClick:({close})=>close()},{label:impacts.length===1?CWSL.t('Project verwijderen'):CWSL.text`${impacts.length} projecten verwijderen`,className:'btn danger',onClick:async({close})=>{
-      const failures=[];for(const {id} of impacts){const result=CWS.projects.remove(id);if(!result.ok)failures.push(...(result.errors||[]));}
-      close();projectDialog.close();render();
-      if(failures.length)return UI.toast(failures.join(' '));
-      UI.toast(CWSL.t('Project verwijderd; opslag wordt bevestigd…'));
-      const saved=await CWS.persistNow('project_removed');UI.toast(saved?CWSL.t('Project verwijderd en opgeslagen.'):CWSL.t('De wijziging is nog niet gedeeld. Zie Meldingen.'));
-    }}]});
+    const many=impacts.length>1;
+    const name=impacts.map(({id,impact})=>[impact.project.nr||id,impact.project.name].filter(Boolean).join(' · ')).join('\n');
+    const counts=impacts.reduce((sum,{impact})=>[sum[0]+impact.tasks,sum[1]+impact.linkedRows],[0,0]);
+    const [tasks,links,restore]={
+      nl:['Taken en fasen','Gekoppelde regels','Je kunt de volledige planning met uren en ritten herstellen via ‘Verwijderde projecten’.'],
+      en:['Tasks and phases','Linked rows','You can restore the full schedule, hours and trips from Deleted projects.'],
+      de:['Aufgaben und Phasen','Verknüpfte Zeilen','Den gesamten Plan mit Stunden und Fahrten kannst du unter „Gelöschte Projekte“ wiederherstellen.']
+    }[CWSL.get()];
+    const details=[tasks,links].flatMap((label,i)=>counts[i]?[label+' · '+counts[i]]:[]);
+    const message=[details.join('\n'),restore].filter(Boolean).join('\n\n');
+    if(!await UI.confirmDelete({kind:many?'projects':'project',name,message})||!CWS.projects.canEdit())return;
+    const failures=[];
+    for(const {id} of impacts){
+      const result=CWS.projects.remove(id);
+      if(!result.ok)failures.push(...(result.errors||[]));
+    }
+    projectDialog.close();render();
+    if(failures.length)return UI.toast(failures.join(' '));
+    const saved=await CWS.persistNow('project_removed');
+    if(!saved)return UI.toast(CWSL.t('De wijziging is nog niet gedeeld. Zie Meldingen.'));
+    const label=many?CWSL.t('Selectie verwijderd'):CWSL.t('Project verwijderd en opgeslagen.');
+    if(!impacts.every(({id})=>CWS.getState().projectTrash?.[id]))return;
+    window.parent.CWSDelete.undo(label,async()=>{
+      if(!CWS.projects.canEdit())return;
+      // Reverse deletion order so the original project positions are recovered.
+      for(const {id} of impacts.slice().reverse()){
+        const result=CWS.projects.restore(id);
+        if(!result.ok)failures.push(...result.errors);
+      }
+      render();
+      const restored=await CWS.persistNow('project_restored');
+      UI.toast(failures.join(' ')||(restored?CWSL.t('Project hersteld en opgeslagen.'):CWSL.t('Hersteld; opslag nog niet bevestigd.')));
+    },window);
   }
   function showDeletedProjects(){
     const content=document.createElement('div');content.className='r02-trash-list';let dialog;
@@ -1005,6 +1042,27 @@ var CWS = window.CWS;</script>
         return [cols.map(col=>col.key.startsWith('dept:') ? (project.deptHours?.[col.key.slice(5)] ?? 0) : (project[col.key] ?? ''))];
       })];
     }
+  });
+  window.CWSMobileActions={
+    canEdit:()=>!!CWS.projects?.canEdit(),
+    filters:()=>{
+      const active=document.querySelector("#mobileStatusChips .active");
+      active?.scrollIntoView({block:"center",inline:"center"});
+      active?.focus({preventScroll:true});
+    },
+    print:()=>document.getElementById("printBtn").click()
+  };
+  let projectsViewing=mobileViewer();
+  window.addEventListener("cws:mobile-view",()=>{
+    if(projectsViewing===mobileViewer())return;
+    projectsViewing=mobileViewer();
+    if(projectsViewing){
+      mobileMoreSheet.classList.remove("show");
+      mobileMoreSheet.setAttribute("aria-hidden","true");
+      projectDialog.close();
+      projectSelection.clear?.();
+    }
+    render();
   });
   let lastProjectRef=CWS.getState().projects,lastProjectTab=CWS.getState().ui.lastTab;
   if(CWS?.subscribe){const unsubscribe=CWS.subscribe(()=>{const state=CWS.getState();if(state.projects===lastProjectRef && state.ui.lastTab===lastProjectTab)return;lastProjectRef=state.projects;lastProjectTab=state.ui.lastTab;try{render();}catch(e){console.error("Projecten render na statewijziging mislukt",e);}});window.addEventListener('pagehide',unsubscribe,{once:true});}

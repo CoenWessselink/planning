@@ -85,7 +85,14 @@ test('working calendars, overrides, exact date boundaries, grouping and mobile u
   await f.locator('[data-cap-view="day"]').click();await custom(f,'2027-01-08','2027-01-10');await metrics(f,'0','157,57','-157,57');
   await expect(summaryCell(f,'capacity','2027-01-08')).toHaveAttribute('data-value','0');await expect(summaryCell(f,'needed','2027-01-08')).toHaveAttribute('data-value','157.57');await expect(summaryCell(f,'capacity','2027-01-08')).toHaveClass(/nonworking/);
   await expect(summaryCell(f,'difference','2027-01-09')).toHaveAttribute('data-value','0');
-  await page.setViewportSize({width:390,height:844});await expect(f.locator('.capacity-kpis')).toBeVisible();await metrics(f,'0','157,57','-157,57');
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(f.locator('#matrixWrap')).toBeVisible();
+  await expect(f.locator('.cap-mobile-cards')).toBeHidden();
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  await expect(f.locator('.capacity-kpis')).toBeVisible();await metrics(f,'0','157,57','-157,57');
   await expect(f.locator('[data-mobile-edit-available="PR"]')).toHaveText('0 u');await expect(f.locator('[data-mobile-edit-planned="PR"]')).toHaveText('157,57 u');
   await f.locator('[data-mobile-edit-planned="PR"]').click();await expect(f.locator('#modalTitle')).toHaveText('Daguren wijzigen');await expect(f.locator('[data-demand-scope]')).toHaveAttribute('data-start','2027-01-08');await expect(f.locator('[data-demand-scope]')).toHaveAttribute('data-end','2027-01-10');await expect(f.locator('[data-demand-source]')).toHaveCount(3);await expect(f.getByLabel('Uren Productiewerk op 2027-01-08',{exact:true})).toHaveValue('157,57');for(const day of ['2027-01-09','2027-01-10'])await expect(f.getByLabel('Uren Productiewerk op '+day,{exact:true})).toHaveValue('0');await expect(f.getByLabel('Uren Productiewerk op 2027-01-11',{exact:true})).toHaveCount(0);await f.locator('#modalCancel').click();
   expect(await business(page)).toBe(before);await page.screenshot({path:testInfo.outputPath('capacity-period-summary-mobile.png')});

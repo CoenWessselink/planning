@@ -1,3 +1,4 @@
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
@@ -57,6 +58,7 @@ for(const [lang,unset] of [['nl','Status niet ingesteld'],['en','Status not set'
     await page.setViewportSize({width:390,height:844});
     await page.reload();
     await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    await enableMobileEditing(page);
     const open=async key=>{
       await row(key).locator('.mobile-gantt-timeline-name').tap();
       await expect(f.locator('#modalBack')).toBeVisible();
@@ -79,6 +81,7 @@ for(const [lang,unset] of [['nl','Status niet ingesteld'],['en','Status not set'
       expect(updated.progress).toBe(task(state,key).progress);
     }
     await page.reload();
+    await enableMobileEditing(page);
     await expect(summary).toHaveAttribute('data-count','2');
     await open('T-N02');
     await f.locator('#mStatus').selectOption('Gereed');

@@ -39,6 +39,11 @@ test('R05 desktop icons, original revision actions and mobile access',async ({pa
   await expect(more).toHaveAttribute('aria-expanded','false');
   await expect(secondary).toBeHidden();
   await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(f.locator('[data-action=add-assignment]').first()).toBeHidden();
+  await page.locator('#mobileTop [data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
   await expect(more).toBeVisible();
   await expect(f.locator('[data-action=add-assignment]').first()).toBeVisible();
   const toolbar=f.locator('.dp-header');
@@ -80,6 +85,13 @@ test('R05 mobile Gantt keeps all four scales on one row',async({page,context,req
   await page.goto('/index.html?app=gantt');
   for(const width of [320,360,390,412]){
     await page.setViewportSize({width,height:844});
+    if(width===320){
+      await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+      await page.locator('#mobileTop [data-mobile-action=currentMode]').click();
+      for(const scale of ['day','week','month'])await expect(page.locator('#mobileSheet [data-mobile-action='+scale+']')).toBeVisible();
+      await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+    }
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
     const scales=f.locator('.mobile-gantt-segments:has([data-hour-r04]) button');
     await expect(scales.first()).toBeVisible();
     await expect(scales).toHaveCount(4);

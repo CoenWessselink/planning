@@ -155,6 +155,12 @@ test('tablet touch drag uses the same canonical commit and day timeline', async 
 test('phone lenses show people and means first without changing canonical totals; machine filter excludes other means', async ({page,context,request,baseURL},info) => {
   await page.setViewportSize({width:390,height:844});
   const {frame}=await open({page,context,request,baseURL});
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(frame.locator('.dp-reader-bar')).toBeVisible();
+  await expect(frame.locator('.dp-mobile-list')).toBeHidden();
+  await page.locator('[data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
   await frame.locator('.dp-mobile-card[data-assignment-id="N02"] [data-select-id]').check();
   await frame.locator('button[data-lens="people"]').click();
   const jan=frame.locator('[data-mobile-resource-id="JAN"]'),piet=frame.locator('[data-mobile-resource-id="PIET"]');

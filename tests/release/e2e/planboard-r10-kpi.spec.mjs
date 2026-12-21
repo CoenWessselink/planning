@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {openPracticeBoard} from '../helpers/p32-planboard.mjs';
 import {dayPlanningB0} from "../helpers/dayplanning-fixture.mjs";
 
@@ -41,6 +42,7 @@ for (const [lang,alert,workload] of [['de','Tageskonflikt','Auslastung'],['en','
   test('R10 KPI: visible mobile warning and workload in '+lang,async ({page,context,baseURL})=>{
     await page.setViewportSize({width:390,height:844});
     const {frame:f}=await openPracticeBoard({page,context,baseURL},lang);
+    await enableMobileEditing(page);
     const warning=f.getByTestId('dp-day-conflicts');
     await expect(warning).toContainText(alert);
     await warning.scrollIntoViewIfNeeded();

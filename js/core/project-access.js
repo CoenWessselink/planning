@@ -114,7 +114,7 @@
     dialogsPending=(async()=>{
       if(!window.CWSProjectDialogs)await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='/js/core/project-access-dialogs.js?v=20261220-r11-speed';
+        script.src='/js/core/project-access-dialogs.js?v=20261221-mobile';
         script.onload=resolve;
         script.onerror=()=>{script.remove();reject(new Error(t('error')));};
         document.head.append(script);

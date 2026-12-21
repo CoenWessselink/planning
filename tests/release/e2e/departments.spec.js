@@ -104,13 +104,17 @@ async function activeNames(page) {
 async function removeDepartment(page, dialog, name) {
   const row = dialog.locator("tbody tr").filter({ hasText: name });
   await expect(row).toHaveCount(1);
-  const confirmation = page.waitForEvent("dialog");
-  const click = row.getByRole("button", { name: "Verwijder", exact: true }).click();
-  const question = await confirmation;
-  expect(question.type()).toBe("confirm");
-  expect(question.message()).toContain(name);
-  await question.accept();
-  await click;
+  const remove = row.getByRole('button', { name: 'Verwijder', exact: true });
+  const question = page.getByRole('alertdialog', { name: 'Afdeling verwijderen?' });
+  await remove.click();
+  await expect(question.locator('#cws-delete-name')).toHaveText(name);
+  await expect(question.locator('#cws-delete-detail')).toContainText(name);
+  await question.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(question).toHaveCount(0);
+  expect(await activeNames(page)).toContain(name);
+  await remove.click();
+  await expect(question.locator('#cws-delete-name')).toHaveText(name);
+  await question.getByRole('button', { name: 'Verwijderen' }).click();
   await expect(dialog.locator('td[data-key="name"]').getByText(name, { exact: true })).toHaveCount(0);
   await persist(page);
 }

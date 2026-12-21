@@ -57,6 +57,12 @@ test('dark mode is a personal, screen-only option on all nine views and the four
   await page.setViewportSize({width:390,height:844});
   for(const [lang,name] of [['en','Dark mode'],['de','Dunkler Modus']]){
     await page.goto('/index.html?app=capaciteit-dagplanning&lang='+lang,{waitUntil:'domcontentloaded'});
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+    await expect(f.locator('.dp-reader-bar')).toBeVisible();
+    await expect(f.locator('.dp-mobile-list')).toBeHidden();
+    await page.locator('[data-mobile-action=currentMode]').click();
+    await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
     await openPlanboardMore(f);
     await expect(theme).toHaveAccessibleName(name);
     await expect(theme).toHaveAttribute('aria-pressed','false');

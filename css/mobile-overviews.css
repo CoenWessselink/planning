@@ -1,0 +1,175 @@
+/* The top-level viewport selects the mode, even when the frame is shorter. */
+@media screen {
+  html[data-mobile-mode] .projects-infinite-panel {
+    overflow:auto!important;
+    height:100%;
+    border:0;
+  }
+  html[data-mobile-mode] .projects-infinite-panel > :is(.panel-head,.tabs,.table-toolbar,.table-wrap,.footerbar,.cws-table-selectionbar),
+  html[data-mobile-mode=view] .projects-infinite-panel :is(.mobile-projects-hero,.mobile-filter-btn,.mobile-project-more) {
+    display:none!important;
+  }
+  html[data-mobile-mode] .mobile-projects-view {
+    display:block;
+    padding:8px;
+    min-width:0;
+  }
+  html[data-mobile-mode] .mobile-project-list {
+    display:grid;
+    gap:10px;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+  }
+  html[data-mobile-mode] .mobile-project-card {
+    display:flex;
+    flex-direction:column;
+    border-radius:9px;
+    box-shadow:none;
+    padding:12px;
+  }
+  html[data-mobile-mode] .mobile-card-actions {margin-top:auto}
+  html[data-mobile-mode] .mobile-card-actions button {border-radius:7px;min-height:42px}
+  html[data-mobile-mode] .mobile-project-sheet {max-height:95dvh;overflow:auto}
+  html[data-mobile-mode=view] .mobile-project-card .mobile-project-meta {
+    margin:10px 0;
+    grid-template-columns:minmax(90px,1fr) minmax(68px,.7fr) 1.4fr;
+    gap:5px;
+  }
+  html[data-mobile-mode=view] .mobile-project-meta div {padding:6px;border-radius:6px}
+  html[data-mobile-mode=view] .mobile-project-meta b {font-weight:600;font-size:12px}
+  html[data-mobile-mode=view] .mobile-project-name {font-size:16px!important;font-weight:700!important}
+  html[data-mobile-mode=view] .mobile-search-card {grid-template-columns:1fr;margin:0 0 6px}
+  html[data-mobile-mode=view] .mobile-search-card input {height:40px;border-radius:7px;font-size:16px;box-shadow:none}
+  html[data-mobile-mode=view] .mobile-status-chips {padding-bottom:8px}
+  html[data-mobile-mode=view] .mobile-status-chips button {font-weight:600}
+  html[data-mobile-mode=view][data-mobile-landscape] .mobile-projects-view {
+    display:grid;
+    grid-template-columns:minmax(160px,.8fr) minmax(0,1.3fr);
+    gap:8px;
+  }
+  html[data-mobile-mode=view][data-mobile-landscape] .mobile-project-list {grid-column:1/-1}
+
+  html[data-mobile-mode=view] body.r02-settings > :not(#mobileSettingsOverview) {display:none!important}
+  html[data-mobile-mode] body.r02-settings {overflow:auto;padding:8px!important}
+  html[data-mobile-mode] #mobileSettingsOverview:not([hidden]) {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));
+    gap:10px;
+    align-items:start;
+  }
+  html[data-mobile-mode] .r02-settings :is(#mobileSettingsOverview,#settingsCatalog) details {
+    border:1px solid var(--border,#d6e4ef);
+    border-radius:8px;
+    background:var(--panel,#fff);
+    padding:0 12px;
+  }
+  html[data-mobile-mode] .r02-settings summary {
+    cursor:pointer;
+    padding:14px 0;
+    font-weight:700;
+    font-size:15px;
+  }
+  #mobileSettingsOverview dl {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+    margin:0;
+    font-size:13px;
+    overflow-wrap:anywhere;
+  }
+  #mobileSettingsOverview :is(dt,dd) {margin:0;border-top:1px solid var(--border,#d6e4ef);padding:10px 0}
+  #mobileSettingsOverview dd {padding-left:12px;text-align:right;font-weight:600}
+  html[data-mobile-mode] #settingsCatalog .r02-settings-catalog-grid {margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+  html[data-mobile-mode] .r02-settings-card {padding:14px}
+}
+
+/* Only the name column is frozen on a phone. Project budgets and sources
+   remain available by opening a period cell. */
+@media screen {
+  html[data-mobile-mode=view] .capacity-r02 :is(.capacity-titlebar,.cap-planning-tabs,.cap-tools,.capacity-kpi-scope,.capacity-kpis,.cap-mobile-scope:empty,.cap-scope-explanation,.cap-footer,.cap-selection,.cap-mobile-cards,[data-hour-r04],#capMobileEditHours,#capMobileStaffing,#capMobileToday,#capMobileMatrix,.row-menu,.row-check,.capacity-summary-label span,#headRow .sticky span) {display:none!important}
+  html[data-mobile-mode=view] .capacity-r02 .cap-shell {padding:4px 5px}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-tools {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(105px,.55fr);
+    gap:4px 6px;
+    align-items:center;
+    padding:0 0 4px;
+    flex:none;
+  }
+  html[data-mobile-mode=view] .cap-mobile-modebar,
+  html[data-mobile-mode=view] .cap-mobile-period,
+  html[data-mobile-mode=view] .cap-mobile-range-controls {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:5px;
+    margin:0;
+  }
+  html[data-mobile-mode=view] .cap-mobile-period {grid-column:1/-1}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-period button {width:40px;height:34px;padding:0;min-height:34px;font-size:22px}
+  html[data-mobile-mode=view] .cap-mobile-period strong {font-size:12px}
+  html[data-mobile-mode=view] .cap-mobile-modebar .segmented {display:flex;flex:1}
+  html[data-mobile-mode=view] .cap-mobile-modebar .segmented button {padding:0 4px;flex:1;min-height:32px;font-size:12px}
+  html[data-mobile-mode=view] .cap-mobile-range-controls label {display:none}
+  html[data-mobile-mode=view] .capacity-r02 #capMobilePeriodPreset {width:100%;min-width:0;padding:0 5px;font-size:12px}
+  html[data-mobile-mode=view] #capMobileMore summary {display:grid;place-items:center;list-style:none;border:1px solid #d6e4ef;border-radius:6px;min-width:36px;font-size:20px;cursor:pointer;height:36px}
+  html[data-mobile-mode=view] #capMobileMore .cap-mobile-options {
+    position:fixed;inset:50px 6px auto auto;z-index:90;display:flex;flex-direction:column;gap:6px;
+    width:min(300px,95vw);max-height:calc(100dvh - 60px);overflow:auto;padding:12px;
+    border:1px solid #d6e4ef;border-radius:8px;background:var(--panel,#fff);box-shadow:0 10px 30px #10233824;
+  }
+  html[data-mobile-mode=view] #capMobileMore .cap-mobile-options label {display:flex;flex-direction:column;gap:4px;font-size:12px}
+  html[data-mobile-mode=view] .capacity-r02 #matrix {--total-width:0px;--status-width:0px;font-size:12px}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-scope {grid-column:1/-1;text-align:center;margin:0;font-size:12px;font-weight:600}
+  html[data-mobile-mode=view] #matrix #weekGroupRow .calendar-group-lead {overflow:hidden;text-overflow:ellipsis}
+  html[data-mobile-mode=view] #matrix #weekGroupRow .week-group {text-align:left;overflow:visible}
+  html[data-mobile-mode=view] #matrix #weekGroupRow .week-group b {display:inline-block;vertical-align:middle;max-width:100%;overflow:hidden;text-overflow:ellipsis;position:sticky;left:calc(var(--label-width) + 10px);font-weight:600}
+  html[data-mobile-mode=view][data-theme=dark] .mobile-project-card,
+  html[data-mobile-mode=view][data-theme=dark] .mobile-project-meta div,
+  html[data-mobile-mode=view][data-theme=dark] .mobile-search-card input,
+  html[data-mobile-mode=view][data-theme=dark] .mobile-card-actions button,
+  html[data-mobile-mode=view][data-theme=dark] .mobile-status-chips button:not(.active) {background:var(--panel);border-color:var(--border);color:#e2eaf4}
+  html[data-mobile-mode=view][data-theme=dark] :is(.mobile-project-name,.mobile-project-meta b) {color:#e2eaf4}
+  html[data-mobile-mode=view][data-theme=dark] :is(.mobile-project-client,.mobile-project-nr,.mobile-project-meta span) {color:#afcde8}
+  html[data-mobile-mode=view] #matrix .row-label>span {overflow-wrap:anywhere;white-space:normal;flex:auto;min-width:0}
+  html[data-mobile-mode=view] #matrix .row-label {gap:4px}
+  html[data-mobile-mode=view] #matrix .row-label .toggle {min-width:24px;padding:0}
+  html[data-mobile-mode=view] #matrix :is(.sticky,td,th) {padding:5px}
+  html[data-mobile-mode=view] #matrix tr.subrow .sticky {padding-left:12px}
+  html[data-mobile-mode=view] #matrix .capacity-summary-label strong {min-width:0;white-space:normal;overflow-wrap:anywhere}
+  html[data-mobile-mode=view] #matrix .capacity-summary-value::after {display:none}
+  html[data-mobile-mode=view] .cap-notice {max-height:46px;overflow:auto}
+  html[data-mobile-mode=view] .cap-custom-period {max-height:40dvh;overflow:auto}
+}
+@media screen and (min-width:650px) {
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-tools {grid-template-columns:1fr minmax(100px,.5fr) 1.4fr}
+  html[data-mobile-mode=view] .cap-mobile-period {grid-column:auto}
+}
+@media screen {
+  html[data-mobile-mode=view] .projects-infinite-panel :is(#pa-project-toolbar,[data-pa-row]) {display:none!important}
+  html[data-mobile-mode=view] .projects-infinite-panel #mobileStatusChips {
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    gap:4px!important;
+  }
+  html[data-mobile-mode=view] .projects-infinite-panel #mobileStatusChips button {
+    width:auto!important;
+    min-width:0!important;
+    padding-inline:8px;
+    flex:1 0 auto;
+    font-size:12px!important;
+    white-space:nowrap!important;
+  }
+  html[data-mobile-mode=view] .mobile-project-card .mobile-card-actions button {font-size:13px!important}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-modebar button[data-cws-icon]::before {display:none!important}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-modebar {min-width:0}
+  html[data-mobile-mode=view] #capMobileMore summary {height:44px;width:40px}
+  html[data-mobile-mode=view] .capacity-r02 .cap-mobile-period button {font-size:20px!important}
+  html[data-mobile-mode=view] .capacity-r02 #headRow .sticky {white-space:normal}
+}
+@media screen and (max-width:375px) {
+  html[data-mobile-mode=view] .mobile-project-card .mobile-card-actions button {padding-inline:6px}
+  html[data-mobile-mode=view] .mobile-card-actions [data-cws-icon]::before {display:none!important}
+  html[data-mobile-mode=view] .cap-mobile-modebar .segmented button {font-size:11px!important;padding-inline:3px!important}
+  html[data-mobile-mode=view] .capacity-r02 #capMobilePeriodPreset {font-size:13px!important}
+  html[data-mobile-mode=view] .projects-infinite-panel #mobileStatusChips {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-mobile-mode=view] #mobileSettingsOverview dl {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+}

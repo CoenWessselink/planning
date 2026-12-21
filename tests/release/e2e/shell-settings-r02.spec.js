@@ -62,7 +62,17 @@ test('R02 pending same-size edit survives a failed save and reload then merges f
 });
 test('R02 shell and settings remain reachable at 390px and 200 percent-equivalent viewport',async({page})=>{
   await page.setViewportSize({width:390,height:844});await open(page,'instellingen');
-  const frame=page.frameLocator('#appFrame');await expect(frame.locator('#r02SettingsSave')).toBeVisible();await expect(page.locator('#openApps')).toBeVisible();
+  const frame=page.frameLocator('#appFrame');
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await expect(frame.locator('#mobileSettingsOverview')).toBeVisible();
+  await expect(frame.locator('#r02SettingsSave')).toBeHidden();
+  await page.locator('#mobileTop [data-mobile-action=navigation]').click();
+  await expect(page.locator('#mobileSheet [data-mobile-action=apps]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#mobileTop [data-mobile-action=currentMode]').click();
+  await page.locator('#mobileSheet [data-mobile-action=mode]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  await expect(frame.locator('#r02SettingsSave')).toBeVisible();
   expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(391);
   await page.setViewportSize({width:640,height:360});await expect(frame.locator('[data-settings-view="tables"]')).toBeVisible();await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog')).toBeVisible();await expect(frame.locator('#side')).toBeHidden();
 });

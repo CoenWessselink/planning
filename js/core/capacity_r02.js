@@ -10,6 +10,8 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   const inputHours=v=>String(M.round(v)).replace(".",",");
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
+  const viewing=()=>parent.CWSMobileView?.state().viewer===true;
+  const mayEdit=()=>!!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));
   const PERIOD_CHOICES={day:[2,4,8,16,26],week:[6,8,12,26],month:[2,4,6,12],year:[12]};
   const pref={mode:"week",anchor:M.iso(M.monday(today())),range:"preset",dayWeeks:2,weeks:8,months:6,status:"Ingepland",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
   const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null,inlineEdit=null,periodDraft=null;
@@ -94,6 +96,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     storePrefs();
   }
   function canEdit(dept){
+    if(viewing())return false;
     if(!CWS.hasPermission?.("edit_planning")&&!CWS.hasPermission?.("admin_settings"))return false;
     if(!model.isActiveDepartment(dept))return false;
     const user=CWS.getCurrentUser?.()||{};
@@ -101,6 +104,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     return Array.isArray(user.departmentIds)&&user.departmentIds.some(id=>model.isActiveDepartment(id)&&model.canonical(id)===model.canonical(dept));
   }
   function canEditDemand(source){
+    if(viewing())return false;
     if(!source||source.locked||(!CWS.hasPermission?.("edit_planning")&&!CWS.hasPermission?.("admin_settings")))return false;
     // Match the server's existing department-planner contract. This role may
     // edit own manual assignments; canonical Gantt and linked source hours are read-only.
@@ -171,6 +175,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     if(!$("#modalBack").hidden)return;
     const target=event?.target?.closest?.("button,[role=button]")||event?.target?.closest?.("[data-hour-action]")?.querySelector("button");
     target?.focus({preventScroll:true});
+    if(viewing())action="sources";
     if(action==="budget")openBudgetEditor(row);else if(action==="available")openAvailability(row,col);else if(action==="planned")openDemandEditor(row,col);else showWhy(row,col);
     if(event?.detail>0)hourPointer={x:event.clientX,y:event.clientY,at:performance.now(),generation:modalGeneration};
   }
@@ -244,7 +249,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       const i=model.columns.findIndex(c=>c.start<=f.date&&c.end>=f.date);
       if(i>=0&&f.hours)projects[i].add(st().projects.byId[f.projectId]?.name||f.projectId);
     }
-    $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${showStatus?5:4}"><strong>${metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
+    $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${viewing()?1:showStatus?5:4}"><strong>${viewing()&&metric.key==="difference"?CWSL.t("Verschil"):metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
       const column=model.columns[index],sign=metric.key==="difference"?(value<0?" capacity-negative":value>0?" capacity-positive":" capacity-zero"):"";
       return CWSL.html`<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end)+" · "+percent(stats[1].values[index],stats[0].values[index])+" · "+[...projects[index]].join(", "))}" data-usage="${metric.key==="capacity"?" · "+percent(stats[1].values[index],value):metric.key==="difference"&&value<0?" h":""}">${fmt(value)}</td>`;
     }).join("")}</tr>`).join("");
@@ -267,31 +272,34 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   function renderTable(){
     captureInlineEditor();
     const table=$("#matrix");
-    const showStatus=window.matchMedia("(min-width:761px)").matches;
+    const reader=viewing();
+    const showStatus=!reader&&window.matchMedia("(min-width:761px)").matches;
     // Fixed table layout reads colgroup before the first (grouped week) row.
     // Declare the real columns so a colspan cannot redistribute sticky widths.
-    $("#matrixColumns").innerHTML=`<col class="matrix-label-col">${showStatus?'<col class="matrix-status-col">':""}<col class="matrix-total-col" span="3">${model.columns.map(()=>'<col class="matrix-period-col">').join("")}`;
+    $("#matrixColumns").innerHTML=`<col class="matrix-label-col">${showStatus?'<col class="matrix-status-col">':""}${reader?"":'<col class="matrix-total-col" span="3">'}${model.columns.map(()=>'<col class="matrix-period-col">').join("")}`;
     const dayView=pref.mode==="day",group=$("#weekGroupRow");group.hidden=!dayView;table.classList.toggle("has-day-weeks",dayView);
-    group.innerHTML=dayView?CWSL.html`<th colspan="${showStatus?5:4}" class="calendar-group-lead">Projecttotalen · daguren in de gekozen periode</th>${M.weekGroups(model.columns).map(g=>CWSL.html`<th scope="colgroup" colspan="${g.span}" class="week-group${g.nonWorking?" nonworking":""}" data-iso-week="${g.key}">${esc(g.label)}</th>`).join("")}`:"";
+    group.innerHTML=dayView?CWSL.html`<th colspan="${viewing()?1:showStatus?5:4}" class="calendar-group-lead">${reader?CWSL.t("Uren"):"Projecttotalen · daguren in de gekozen periode"}</th>${M.weekGroups(model.columns).map(g=>CWSL.html`<th scope="colgroup" colspan="${g.span}" class="week-group${g.nonWorking?" nonworking":""}" data-iso-week="${g.key}">${reader?`<b>${esc(g.label)}</b>`:esc(g.label)}</th>`).join("")}`:"";
     table.style.setProperty("--period-width",`${pref.columnWidth}px`);
-    table.style.width=`max(100%, calc(var(--label-width) + var(--status-width) + var(--total-width) + var(--total-width) + var(--total-width) + ${model.columns.length*pref.columnWidth}px))`;
-    $("#headRow").innerHTML=CWSL.html`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?CWSL.html('<th class="status-column" scope="col">Status</th>'):""}<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>${model.columns.map(c=>CWSL.html`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
+    const totalsWidth=reader?"":"var(--status-width) + var(--total-width) + var(--total-width) + var(--total-width) + ";
+    table.style.width=`max(100%, calc(var(--label-width) + ${totalsWidth}${model.columns.length*pref.columnWidth}px))`;
+    $("#headRow").innerHTML=CWSL.html`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?CWSL.html('<th class="status-column" scope="col">Status</th>'):""}${reader?"":CWSL.html`<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>`}${model.columns.map(c=>CWSL.html`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
     renderPeriodSummary(showStatus);
     const palette=reportCellPalette(),html=rows.map((r,ri)=>{
       const expandable=r.kind==="project",sub=r.kind==="projectDept";
       const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
-      const label=CWSL.html`<div class="row-label">${r.kind==="project"?CWSL.html`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?CWSL.html`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
+      const label=CWSL.html`<div class="row-label">${!reader&&r.kind==="project"?CWSL.html`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?CWSL.html`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
       const cells=r.values.map((v,i)=>{
         const c=model.columns[i],action=r.kind==="unlinked"?"sources":"planned";
         let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de uren direct in dit veld te wijzigen.`;
+        if(reader)title=[r.label,c.label,fmt(v)+" "+CWSL.t("uur")].join(" · ");
         if(v>0)cn+=" has-hours "+(r.summary.remaining<0?"over-budget":"within-budget");
         const colors=palette(r,i),color=colors.background;if(colors.labels)title+=` Afdeling: ${colors.labels}.`;
         if(c.nonWorking){cn+=" nonworking";title="Geen werkdagen volgens de bedrijfskalender. "+title;}
-        return CWSL.html`<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${action}" title="${esc(title)}">${hourButton(v?fmt(v):"",hourCellLabel(action,r,i))}</td>`;
+        return CWSL.html`<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${reader?"sources":action}" title="${esc(title)}">${hourButton(v?fmt(v):"",reader?title:hourCellLabel(action,r,i))}</td>`;
       }).join("");
       const summary=r.summary,availableButton=r.kind!=="unlinked",plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":"positive";
       const availableText=summary.available===null?"—":fmt(summary.available),plannedText=summary.planned===null?"—":fmt(summary.planned);
-      return CWSL.html`<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?CWSL.html`<td class="status-column">${esc(CWSL.t(r.status||""))}</td>`:""}<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
+      return CWSL.html`<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?CWSL.html`<td class="status-column">${esc(CWSL.t(r.status||""))}</td>`:""}${reader?"":CWSL.html`<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>`}${cells}</tr>`;
     }).join("");
     $("#bodyRows").innerHTML=html;
     sizeProjectColumn();
@@ -299,6 +307,13 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   }
   function sizeProjectColumn(){
     const table=$("#matrix"),wrap=$("#matrixWrap");if(!table||!wrap||!table.getBoundingClientRect().width)return;
+    if(viewing()){
+      const width=Math.min(210,Math.max(112,Math.round(wrap.clientWidth*.36)));
+      table.style.setProperty("--label-width",width+"px");
+      table.dataset.labelWidth=String(width);
+      table.classList.remove("prefix-scrolls");
+      return;
+    }
     const numeric=value=>Number.parseFloat(value)||0,textWidth=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().width;};
     let needed=0;
     for(const cell of $$("#headRow>.sticky,#bodyRows>tr>.sticky")){
@@ -338,7 +353,14 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     $("#capMobileStatus").value=pref.status;$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
     $("#capMobilePeriod").textContent=datesLabel(model.start,model.end);
     $("#capMobileScope").textContent=CWSL.text`${model.columns.length} ${pref.mode==="day"?CWSL.t("dagen"):pref.mode==="week"?CWSL.t("weken"):CWSL.t("maanden")} · ${pref.status==="Alle"?CWSL.t("Alle projectstatussen"):pref.status} · ${model.projects.length} projecten`;
-    $(".cap-shell").classList.toggle("cap-mobile-matrix",pref.mobileView==="matrix");
+    if(viewing()){
+      // Keep narrowed scopes visible while the filters are closed.
+      $("#capMobileScope").textContent=[
+        pref.dept?deptLabel(pref.dept):"",
+        pref.status==="In te plannen"?CWSL.t("Prognose"):""
+      ].filter(Boolean).join(" · ");
+    }
+    $(".cap-shell").classList.toggle("cap-mobile-matrix",viewing()||pref.mobileView==="matrix");
     $("#capMobileMatrix").textContent=pref.mobileView==="matrix"?CWSL.t("Afdelingskaarten tonen"):CWSL.t("Projectmatrix tonen");
     $$("[data-cap-mobile-view]").forEach(button=>{const active=button.dataset.capMobileView===pref.mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
     $("#capMobileCards").innerHTML=model.departments.length?model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0||(model.supply.get(d.id)||[]).some(hours=>hours>0)).map(d=>{
@@ -410,7 +432,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       const source=String(f.hoursSource||f.allocationMode||"").includes("manual")?"Handmatig":f.hoursSource==="gantt-override"?"Verplaatste Gantt-taak":f.unlinked?"Ongekoppelde bron":"Auto / projecturen";
       return CWSL.html`<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${taskLink(f)}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
     }).join("");
-    openModal({title:CWSL.text`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):CWSL.t("Alle afdelingen")} · ${period.label}`,kind:"why",html:CWSL.html`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(CWSL.t(pref.status))} · ${esc(CWSL.t(row?.projectId?"projectscope":"afdelingsscope"))}</p><div class="cap-kpi-detail"><span>${CWSL.t(row?.periodScope?"Capaciteit in selectie":"Projectbudget")} <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>${CWSL.t(row?.periodScope?"Verschil in selectie":"Verschil hele planning")} <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?CWSL.html`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:CWSL.html("<p>Geen Gantt-bronregels binnen deze selectie.</p>")}`,extra:[{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:CWSL.t("Personeelscapaciteit"),fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
+    openModal({title:CWSL.text`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):CWSL.t("Alle afdelingen")} · ${period.label}`,kind:"why",html:CWSL.html`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(CWSL.t(pref.status))} · ${esc(CWSL.t(row?.projectId?"projectscope":"afdelingsscope"))}</p><div class="cap-kpi-detail"><span>${CWSL.t(row?.periodScope?"Capaciteit in selectie":"Projectbudget")} <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>${CWSL.t(row?.periodScope?"Verschil in selectie":"Verschil hele planning")} <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?CWSL.html`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:CWSL.html("<p>Geen Gantt-bronregels binnen deze selectie.</p>")}`,extra:viewing()?[]:[{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:CWSL.t("Personeelscapaciteit"),fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
   }
   function plannedScope(row,col){
     const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status};
@@ -441,6 +463,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     if(!positive){session.choices=inlineSourceGroups(editable);session.needsChoice=session.choices.length>1;if(!session.needsChoice)session.choice=session.choices[0]?.key||"";}
   }
   function openInlineEditor(cell,row,col,action,typed=""){
+    if(viewing())return typed?undefined:activateHours("sources",row,col);
     if(action!=="budget"&&action!=="planned")return activateHours(action,row,col);
     if(inlineEdit?.rowId===row.id&&inlineEdit.col===col&&inlineEdit.action===action){$("[data-cap-inline-hours]",inlineEdit.editor)?.focus({preventScroll:true});return;}
     if(inlineEdit&&!commitInlineEditor())return;
@@ -627,7 +650,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       closeModal();render();toast(CWSL.t("Daguren bijgewerkt in Gantt en capaciteit. Opslag wordt automatisch bevestigd."));
     }catch(e){error(String(e.message||e));}
   }
-  function canEditBudget(){return !!(CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));}
+  function canEditBudget(){return !viewing()&&!!(CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));}
   function openBudgetEditor(row=null){
     if(inlineEdit&&!commitInlineEditor())return;
     const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status},sources=M.budgetEditSources(st(),scope),editable=canEditBudget();
@@ -707,6 +730,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   }
   function popupAt(popup,x,y){popup.hidden=false;popup.style.left=Math.max(8,Math.min(x,innerWidth-popup.offsetWidth-8))+"px";popup.style.top=Math.max(8,Math.min(y,innerHeight-popup.offsetHeight-8))+"px";}
   function openContext(row,col,x,y){
+    if(viewing())return showWhy(row,col);
     if(inlineEdit&&!commitInlineEditor())return;
     row=row.periodScope?mobileDepartmentRow(row.dept):rows.find(item=>item.id===row.id)||row;
     resetMenus();const popup=$("#contextMenu"),actions=[{label:CWSL.t("Bronregels / WHY"),fn:()=>showWhy(row,col)},{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"},{label:CWSL.t("Projectbudget wijzigen"),fn:()=>openBudgetEditor(row),disabled:row.kind==="unlinked"}];if(row.dept&&model.isActiveDepartment(row.dept))actions.push({label:CWSL.t("Personeelscapaciteit wijzigen"),fn:()=>openAvailability(row,col)});
@@ -787,7 +811,41 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     }
     area.querySelector('#scenarioSupply').oninput=compare;area.querySelectorAll('[data-scenario-project]').forEach(box=>box.onchange=compare);compare();
   }
+  function installMobileActions(){
+    const wrap=$("#matrixWrap");
+    const scale=step=>{
+      const widths=[64,88,112,144,176];
+      const index=Math.max(0,Math.min(widths.length-1,widths.indexOf(pref.columnWidth)+step));
+      const position=wrap.scrollLeft/pref.columnWidth;
+      if(choose(()=>{pref.columnWidth=widths[index];pref.mobileView="matrix";}))wrap.scrollLeft=position*pref.columnWidth;
+    };
+    const mode=value=>choose(()=>{pref.mode=value;wrap.scrollLeft=0;});
+    window.CWSMobileActions={
+      canEdit:mayEdit,
+      today:()=>{moveToToday();wrap.scrollLeft=0;},
+      day:()=>mode("day"),week:()=>mode("week"),month:()=>mode("month"),
+      print:showPrint,zoomIn:()=>scale(1),zoomOut:()=>scale(-1),
+      filters:()=>{
+        if($("#capMobileMore").offsetWidth){
+          $("#capMobileMore").open=true;
+          $("#capMobileDept").focus({preventScroll:true});
+        }else $("#deptSel").focus();
+      }
+    };
+    let viewer=viewing();
+    window.addEventListener("cws:mobile-view",()=>{
+      if(viewer===viewing())return;
+      viewer=viewing();
+      resetMenus();
+      if(viewer){
+        if(inlineEdit)cancelInlineEditor(false);
+        if(modalKind&&modalKind!=="print")closeModal();
+      }
+      scheduleRender();
+    });
+  }
   function bind(){
+    installMobileActions();
     $("#capacityScenario").onclick=capacityScenario;
     const picker = $("#capacityProjectSearch");
     picker.setAttribute("placeholder",CWSL.t("Zoek project"));
