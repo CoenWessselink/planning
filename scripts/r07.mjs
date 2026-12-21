@@ -1,3 +1,4 @@
+import {applyR08} from './r08.mjs'
 const pages = [
   [
     "/functies/praktijkgids/projectplanning-software-kiezen/",
@@ -78,4 +79,5 @@ export function enrich(dir){
  if(!html.includes(tag))throw Error(f)
  fs.writeFileSync(f,html.replace(tag,()=>'<aside style="max-width:68ch;margin:2rem auto;padding:1rem"><h2>'+['Uit de praktijk','Practical examples','Praxisbeispiele'][lang]+'</h2>'+links+'</aside>'+tag))
  }
+ applyR08(dir)
 }
