@@ -18,18 +18,22 @@ export async function addCustomerProof(out) {
     const file = path.join(out, language === 'nl' ? '' : language, 'index.html');
     let html = await readFile(file, 'utf8');
     // Inside the opening copy, before its main actions. The complete customer
-    // statement remains available later on the page and on its own case page.
+    // statement remains available on the linked customer case page.
     const lead = /(<div class="hero-copy">[\s\S]*?<p class="lead"[^>]*>[\s\S]*?<\/p>)/;
     if (!lead.test(html) || html.includes('data-customer-proof=')) throw Error('Customer proof anchor changed: ' + language);
     html = html.replace(lead, '$1' + customerProof(language)).replace('</head>', '<link rel="stylesheet" href="/assets/cws-growth/customer-proof.css?v=20261220-r01"></head>');
     await writeFile(file, html);
   }
-  const updated = new Set(languages.flatMap(l => [(l === 'nl' ? '/' : '/' + l + '/'), practicePath(l, specialSlugs[l][0])]));
+  const updated = new Map(languages.flatMap(l => [
+    [l === 'nl' ? '/' : '/' + l + '/', '2026-12-21'],
+    [practicePath(l, specialSlugs[l][0]), '2026-12-20']
+  ]));
   const sitemapFile = path.join(out, 'sitemap.xml');
   let sitemap = await readFile(sitemapFile, 'utf8');
   sitemap = sitemap.replace(/<url>([\s\S]*?)<\/url>/g, (all, body) => {
     const loc = body.match(/<loc>(.*?)<\/loc>/)?.[1];
-    return loc && updated.has(new URL(loc).pathname) ? '<url>' + body.replace(/<lastmod>.*?<\/lastmod>/, '').replace('</loc>', '</loc><lastmod>2026-12-20</lastmod>') + '</url>' : all;
+    const date = loc && updated.get(new URL(loc).pathname);
+    return date ? '<url>' + body.replace(/<lastmod>.*?<\/lastmod>/, '').replace('</loc>', '</loc><lastmod>' + date + '</lastmod>') + '</url>' : all;
   });
   await writeFile(sitemapFile, sitemap);
   await writeFile(path.join(out, 'assets/cws-growth/customer-proof.css'), `

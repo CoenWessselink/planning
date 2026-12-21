@@ -18,7 +18,7 @@ test('opening uses the exact approved first sentence and identifies translated s
   }
 });
 
-test('build places proof before the opening actions, retains the complete review, and dates only changed sitemap pages', async t => {
+test('build places proof before the opening actions and dates home and customer pages separately', async t => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'customer-proof-'));
   t.after(() => rm(out, {recursive:true, force:true}));
   await mkdir(path.join(out, 'assets/cws-growth'), {recursive:true});
@@ -36,7 +36,9 @@ test('build places proof before the opening actions, retains the complete review
     assert.equal([...html.matchAll(/data-customer-proof=/g)].length, 1);
   }
   const sitemap = await readFile(path.join(out,'sitemap.xml'),'utf8');
-  assert.equal([...sitemap.matchAll(/2026-12-20/g)].length, 6);
+  assert.equal([...sitemap.matchAll(/2026-12-20/g)].length, 3);
+  assert.equal([...sitemap.matchAll(/2026-12-21/g)].length, 3);
+  for (const prefix of ['/', '/en/', '/de/']) assert.ok(sitemap.includes(prefix+'</loc><lastmod>2026-12-21'));
   assert.ok(sitemap.includes('/tarieven/</loc><lastmod>2026-12-19'));
   await assert.rejects(() => addCustomerProof(out), /anchor changed/);
 });

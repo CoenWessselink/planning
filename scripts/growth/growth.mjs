@@ -76,8 +76,20 @@ for(let [i,l] of langs.entries()){
  const shareHeadline=t('Vergelijk software. Deel je planning.|Compare software. Share your schedule.|Software vergleichen. Planung teilen.')
  const shareLinks='<section data-cws-sharing="1" class="section tight"><div class="container"><h2>'+shareHeadline+'</h2><p>'+t('Kies software op basis van jouw projecten en samenwerking. Ontdek hoe collega’s, opdrachtgevers en onderaannemers gericht kunnen meekijken.|Choose software for your projects and collaboration. See how colleagues, clients and subcontractors can access relevant work.|Software passend zu Projekten und Zusammenarbeit auswählen. Gezielten Einblick für Kollegen, Auftraggeber und Nachunternehmer ermöglichen.')+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+collaboration.links.map((a,j)=>'<a class="'+(j===0?'button':'text-link')+'" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
  const nav='<a class="cws-seo-nav" href="'+collaboration.links[0].url+'">'+t('Vergelijken|Compare|Vergleich')+'</a><a class="cws-seo-nav" href="'+collaboration.links[1].url+'">'+t('Planning delen|Share schedule|Planung teilen')+'</a>'
- const navStyle='<style>@media(min-width:761px) and (max-width:1199px){.nav-links .cws-seo-nav{display:none}}</style>'
- for(const suffix of featurePaths){ const route=home+suffix+'index.html';let page=read(abs(route));if(!page.includes('</main>'))throw Error(route);if(page.includes('id="hoofdnavigatie"')){page=page.replace(/(<nav\b[^>]*id="hoofdnavigatie"[^>]*>[\s\S]*?)(<\/nav>)/,(_,start,end)=>start+nav+end).replace('</head>',navStyle+'</head>')}if(suffix==='')page=page.replace('</section>','</section>'+shareLinks);else page=page.replace('</main>',shareLinks+'</main>');write(route,page.replace('</main>',resources(suffix===''||suffix==='functies/')+'</main>')) }
+ // Keep five main destinations in the header. Discovery links live alongside
+ // pricing and demos in the footer, also on generated guides.
+ for(const suffix of featurePaths){
+  const route=home+suffix+'index.html'
+  let page=read(abs(route))
+  if(!page.includes('</main>'))throw Error(route)
+  const anchor='<a href="'+home+'tarieven/"'
+  page=page.replace(/<footer\b[\s\S]*?<\/footer>/,footer=>{
+   if(!footer.includes(anchor))throw Error('Missing footer pricing link '+route)
+   return footer.replace(anchor,nav+anchor)
+  })
+  if(suffix==='')page=page.replace('</section>','</section>'+shareLinks);else page=page.replace('</main>',shareLinks+'</main>')
+  write(route,page.replace('</main>',resources(suffix===''||suffix==='functies/')+'</main>'))
+ }
  }
 }
 if(index){

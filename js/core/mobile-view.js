@@ -171,9 +171,14 @@
     return element('section',sheet);
   }
   const $ = id => document.getElementById(id);
+  function addWorkspace(section) {
+    const overview = window.CWSWorkspaceR16;
+    if (!guest() && overview?.available()) button(section,'overview',overview.label(),()=>overview.open());
+  }
   function openNav() {
     const section = begin(t('nav'));
     if (!guest()) {
+      addWorkspace(section);
       for (const app of document.querySelectorAll('.r02-topnav [data-top-app]')) {
         const id = app.dataset.topApp;
         if (app.hidden || !CWSCompany.moduleAllowed(id) || !Permissions.can(null,'switch_app',{appId:id})) continue;
@@ -218,6 +223,7 @@
   function openMore() {
     const section = begin(t('more'));
     if (edit || authorized()) button(section,'mode',t(edit?'viewMode':'editMode'),switchMode,edit?'view':'edit');
+    addWorkspace(section);
     button(section,'nav',t('nav'),openNav);
     addActions(section,['live','shared','day','week','month','filters','settings','legend','print','share']);
     if (window.CWSProjectQR?.canShow()) button(section,'qr',window.CWSProjectQR.label(),()=>window.CWSProjectQR.open());

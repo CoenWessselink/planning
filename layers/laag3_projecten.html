@@ -108,7 +108,7 @@
   @media(max-width:480px){.r02-trash-item .btn{flex:1 1 100%}}
 </style>
 <link rel="stylesheet" href="../css/personal-planning.css?v=20261221-r15">
-<script src="../js/core/personal-planning.js?v=20261221-r15"></script>
+<script src="../js/core/personal-planning.js?v=20261221-r16"></script>
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -578,6 +578,20 @@ var CWS = window.CWS;</script>
         </div>
       </article>`;
     }).join("") : CWSL.html`<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
+    if (!idsAll.length && !Object.keys(st.projects?.byId||{}).length && canEditProjects && parent.CWSWorkspaceR16?.available() && !parent.CWSDemo) {
+      const blank=cards.querySelector('.mobile-project-card');
+      const lang=CWSL.get();
+      blank.querySelector('.mobile-project-name').textContent=({en:'Start your first project',de:'Erstes Projekt starten'})[lang]||'Begin met je eerste project';
+      blank.querySelector('.mobile-project-client').textContent=({en:'Follow the steps to create a schedule.',de:'Folgen Sie den Schritten zu Ihrer Planung.'})[lang]||'Volg de stappen om je planning in te richten.';
+      const entry=document.createElement('button');
+      entry.type='button';
+      entry.className='btn primary';
+      entry.style.cssText='min-height:44px;margin-top:12px';
+      entry.dataset.firstSteps='';
+      entry.textContent=({en:'Get started',de:'Erste Schritte'})[lang]||'Aan de slag';
+      entry.onclick=()=>parent.CWSWorkspaceR16.open();
+      blank.append(entry);
+    }
     cards.querySelectorAll("[data-project-id]").forEach(card=>{
       const trigger=card.querySelector("[data-project-menu]");
       if(!trigger)return;

@@ -88,3 +88,5 @@ button.cws-personal-action[data-personal="favorite"][aria-pressed=true] svg {fil
 @media print {
   .cws-personal-tools,button.cws-personal-action[data-personal="favorite"] {display:none!important}
 }
+.cws-personal-tools:has([data-personal=all-projects]) {flex-wrap:wrap}
+.cws-personal-tools [data-personal=all-projects] {color:#1258af}

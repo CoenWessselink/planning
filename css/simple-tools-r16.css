@@ -1,0 +1,38 @@
+/* The mobile viewer, print layouts and existing Focus toolbar keep their own controls. */
+html body button[data-simple-expand] {display:none!important}
+@media screen and (min-width:768px) {
+  html[data-simple-tools]:not([data-mobile-mode]) body:not(.printing) :is(.r02-project-actions,.cap-tools,#ganttToolbar:not([data-mode=focus])) button[data-simple-expand] {
+    display:inline-flex!important; align-items:center; gap:9px; white-space:nowrap; cursor:pointer;
+    color:#16569e; background:#edf5ff; border:1px solid #bdcff0; padding:6px 12px; border-radius:6px;
+  }
+  button[data-simple-expand]::after {
+    content:""; width:6px; height:6px; border-right:2px solid currentColor;
+    border-bottom:2px solid currentColor; transform:translateY(-2px) rotate(45deg);
+  }
+  button[data-simple-expand][aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+  button[data-simple-expand]:focus-visible {outline:2px solid #176be8;outline-offset:2px}
+  html[data-theme=dark][data-simple-tools] button[data-simple-expand] {
+    color:#e4eeff!important; background:#253950!important; border-color:#4c6987!important;
+  }
+  /* The reset button is added after the project and department selectors. */
+  html[data-simple-tools=basic]:not([data-mobile-mode]) body:not(.printing,.project-reader-mode) #ganttToolbar:not([data-mode=focus]) .r13-context-filters {
+    display:flex; flex-wrap:wrap;
+  }
+
+  html[data-simple-tools=basic]:not([data-mobile-mode]) body:not(.printing) :is(
+    .r02-project-actions :is(#colsBtn,#openBron,#openDeptHours,#deletedProjects,#exportBtn),
+    .projects-infinite-panel > .cws-table-selectionbar:not(.has-selection),
+    .cap-tools :is(#exportBtn,#back26Btn,#forward26Btn,#afterTodayBtn,#staffingBtn,#viewMenuBtn),
+    #ganttToolbar:not([data-mode=focus]) :is(.r02-menu,#generateBtn:not(.gantt-preview-action),#saveRevisionBtn,#revisionsBtn,#ganttManagement,.gantt-toolbar-choice,#columnsBtn,#labelsBtn,#r02Range),
+    #ganttToolbar:not([data-mode=focus]) #ganttDisplay .r02-toggle:not(.active),
+    #ganttToolbar:not([data-mode=focus]) #ganttDisplay:not(:has(.r02-toggle.active)):has([data-view=both].active),
+    #cpRoot .dp-board:not(.dp-monitor-mode) .dp-header.dp-r10:not(.more-open) :is(.dp-view-tools,[data-action=columns],[data-action=publish-board])
+  ) {
+    display:none!important;
+  }
+}
+@media screen and (min-width:768px) and (max-width:980px) {
+  html[data-simple-tools=basic]:not([data-mobile-mode]) body:not(.printing) .r02-project-actions #importExcelBtn {
+    display:none!important;
+  }
+}

@@ -1620,9 +1620,9 @@
 }
 </style>
   <link rel="stylesheet" href="../css/gantt-mobile-view.css?v=20261221-r15">
-  <link rel="stylesheet" href="../css/personal-planning.css?v=20261221-r15">
+  <link rel="stylesheet" href="../css/personal-planning.css?v=20261221-r16">
   <link rel="stylesheet" href="../css/task-files-r15.css?v=20261221">
-  <script src="../js/core/personal-planning.js?v=20261221-r15"></script>
+  <script src="../js/core/personal-planning.js?v=20261221-r16"></script>
   <script src="../js/core/task-files-r15.js?v=20261221"></script>
   <script src="../js/core/gantt-mobile-view.js?v=20261221-r15"></script>
 </head>
@@ -1950,7 +1950,7 @@ var CWS = window.CWS;</script>
       if(col.id==="progress") return `${Number(row.progress||0)} %`;
       if(col.id==="taskStatus") return CWSL.t(window.CWSPlanningProgress.statuses.includes(row.status)?row.status:window.CWSPlanningProgress.unknown);
       if(col.id==="feedback") return row.feedback || row.why || "";
-      if(col.id==="hours") return `${displayHours(row)} u`;
+      if(col.id==="hours") return `${displayHours(row)} ${CWSL.get()==="nl"?"u":"h"}`;
       if(col.id==="predecessor") return predecessorDisplay(row.predecessor);
       if(col.id==="department") return visibleDepartmentLabel(row.department,state());
       if(col.id==="resource") { const st=state(); const r=(st.resources?.byId||{})[row.resourceId]; return r?(r.name||r.id):(row.resourceId||"—"); }

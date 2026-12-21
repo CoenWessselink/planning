@@ -48,3 +48,38 @@ for(const [language,route,width] of [['nl','/',1440],['en','/en/',390],['de','/d
  }
  expect(errors).toEqual([]);
 });
+
+for (const [locale,route,width] of [['nl','/',1380],['nl','/',390],['de','/de/',360],['en','/en/',768]]) {
+ test('R16 homepage shows the day list and week from a single mobile project · '+locale+' '+width, async({page,baseURL})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+  await page.setViewportSize({width,height:844});await page.goto(route);
+  expect(await page.locator('.site-header .nav-links > a:not(.trial-menu)').count()).toBe(5);
+  await expect(page.locator('.site-footer .cws-seo-nav')).toHaveCount(2);
+  await expect(page.locator('.hx-project-overview .case-plan > .case-actions')).toBeHidden();
+  await page.locator('.hx-project-overview .case-zoom').click();
+  await expect(page.locator('.case-plan dialog .case-actions a')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  for(const kind of ['agenda','wide']){
+   if(width<=640 && kind==='wide'){
+    await page.locator('label[for="hx-week"]').click();
+    await expect(page.locator('.hx-phone-agenda')).toBeHidden();
+   }
+   const link=page.locator('.hx-phone-'+kind);
+   const asset='/assets/website/mobile-r15-'+kind+'-'+locale+'.png';
+   await link.scrollIntoViewIfNeeded();
+   await expect(link).toBeVisible();
+   await expect(link).toHaveAttribute('href',asset);
+   await expect.poll(()=>link.locator('img').evaluate(i=>i.naturalWidth)).toBe(kind==='agenda'?780:1748);
+   await link.click();
+   await expect(page.locator('.screen-dialog')).toBeVisible();
+   await expect(page.locator('.screen-dialog img')).toHaveAttribute('src',asset);
+   await page.keyboard.press('Escape');
+   await expect(link).toBeFocused();
+  }
+  await page.locator('.hx-steps summary').click();
+  await expect(page.locator('.hx-steps .cws-wf-step a:visible')).toHaveCount(4);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  expect(errors).toEqual([]);
+ });
+}

@@ -21,6 +21,8 @@
     const email = clean(identity.email || user.email);
     const company = identity.companyId || window.CWS?.storageStatus?.companyId;
     if (!company || !email || identity.supportSession || user.supportReadOnly ||
+        user.active===false || user.active===0 || window.CWS?.storageStatus?.accessMissing ||
+        window.CWS?.storageStatus?.projectAccessChanged || parent.document?.body?.dataset.companyBlocked==='true' ||
         (identity.email && user.email && clean(user.email)!==email)) return null;
     return {email,key:'cws.personal.v1.'+stamp([company,email,identity.demoSector || ''])};
   }
@@ -31,16 +33,112 @@
     try {localStorage.setItem(key,JSON.stringify(value)); return true;} catch {return false;}
   }
   const notify = message => (parent.UI || window.UI)?.toast?.(message);
+  // Preferences contain opaque R15 comparison tokens only. Company.fetch supplies
+  // the current tenant/identity headers; never fall back to an unscoped request.
+  const valid = value => typeof value==='string' && /^[a-z0-9]{1,7}-[a-z0-9]{1,7}$/.test(value);
+  const tokens = value => list(value).filter(valid);
+  function online(key) {
+    const identity = parent.CWSCompany?.get?.(), user = window.CWS?.getCurrentUser?.();
+    const status = window.CWS?.storageStatus;
+    return key && key===owner()?.key && identity?.companyId && identity.email &&
+      user?.email && user.active!==false && !user.supportSessionId &&
+      !identity.demoSector && !identity.demoSession && !parent.CWSDemo &&
+      !window.CWS?.recovery?.isLocalTestMode?.() && !window.CWS?.getState?.()?.meta?.fictitious &&
+      !status?.projectAccessChanged && (!status?.companyId || status.companyId===identity.companyId) &&
+      parent.document?.body?.dataset.companyBlocked!=='true' && typeof parent.CWSCompany.fetch==='function';
+  }
+  async function request(key,screen,body) {
+    if (!online(key)) throw Error('Inactive account');
+    const data = body && JSON.stringify(body);
+    // All values are checked ASCII tokens. Bound writes below the API and keepalive limits.
+    if (data && data.length>64000) throw Error('Preference too large');
+    const response = await parent.CWSCompany.fetch('/api/preferences?screen='+screen,{
+      method:data?'PUT':'GET',credentials:'same-origin',cache:'no-store',
+      ...(data?{headers:{'Content-Type':'application/json'},body:data,keepalive:true}:{})
+    });
+    const result = await response.json();
+    if (!online(key) || !response.ok || !Number.isSafeInteger(result.version) || result.version<0)
+      throw Object.assign(Error('Preference unavailable'),{conflict:response.status===409 && result.code==='VERSION_CONFLICT'});
+    return result;
+  }
+
   let pref = {};
+  const equal = (a,b) => a.size===b.size && [...a].every(token=>b.has(token));
+  function refreshPins(p) {
+    if (p!==pref || p.key!==owner()?.key) return;
+    if (p.host?.isConnected!==false) p.render?.();
+    if (typeof window.dispatchEvent==='function') window.dispatchEvent(new Event('cws:favorites-changed'));
+  }
+  // Diff against the last confirmed state. The first run imports existing R15
+  // pins; later an unpin on a different device cannot be undone by stale storage.
+  async function syncPins(p) {
+    const key=p.key;
+    for (let attempt=0;attempt<4 && p===pref && online(key);attempt++) {
+      const current=await request(key,'personal-favorites');
+      if (p!==pref || !online(key)) return;
+      const remote=new Set(tokens(current.settings?.favorites));
+      const desired=new Set(remote);
+      for (const token of p.base) if (!p.favorites.has(token)) desired.delete(token);
+      for (const token of p.favorites) if (!p.base.has(token)) desired.add(token);
+      const changed=!equal(desired,p.favorites);
+      p.favorites=desired;
+      p.base=remote;
+      write(key+'.pins.base',[...remote]);
+      write(key+'.pins',[...desired]);
+      if (changed) refreshPins(p);
+      if (equal(remote,p.favorites)) return;
+      const sent=new Set(p.favorites);
+      try {
+        await request(key,'personal-favorites',{version:current.version,settings:{favorites:[...sent]}});
+      } catch (error) {
+        if (error.conflict) continue;
+        throw error;
+      }
+      if (p!==pref || !online(key)) return;
+      p.base=sent;
+      write(key+'.pins.base',[...sent]);
+      if (equal(sent,p.favorites)) return;
+    }
+    if (p===pref && !equal(p.base,p.favorites)) throw Error('Concurrent preference updates');
+  }
+  function refresh() {
+    const p=pref;
+    if (!online(p.key)) return;
+    if (!p.busy) p.busy=syncPins(p).catch(()=>{
+      if (p===pref && online(p.key) && !equal(p.base,p.favorites)) notify(t(
+        'Favorieten worden later opnieuw gesynchroniseerd.','Favorites will sync again later.','Favoriten werden später erneut synchronisiert.'));
+    }).finally(()=>{p.busy=null;});
+    return p.busy;
+  }
   function preferences() {
     const key = owner()?.key;
-    if (pref.key!==key) pref = key ? {key,favorites:new Set(list(read(key+'.pins')))} : {};
+    if (pref.key!==key) {
+      pref = key ? {key,favorites:new Set(tokens(read(key+'.pins'))),base:new Set(tokens(read(key+'.pins.base')))} : {};
+      if (key) void refresh();
+    }
     return pref;
   }
   window.addEventListener('storage',e=>{
-    if (e.key===null || e.key===pref.key+'.pins') pref = {};
+    if (!pref.key || pref.key!==owner()?.key) return;
+    if (e.key===null) {pref={}; return;}
+    if (e.key===pref.key+'.pins.base') pref.base=new Set(tokens(read(e.key)));
+    if (e.key===pref.key+'.pins') {
+      const pins=new Set(tokens(read(e.key)));
+      if (!equal(pins,pref.favorites)) {
+        pref.favorites=pins;
+        refreshPins(pref);
+      }
+    }
   });
+  function resume() {
+    if (document.hidden) return;
+    void refresh();
+    if (view?.live && view.pending) syncVisit(view);
+  }
+  window.addEventListener('online',resume);
+  document.addEventListener?.('visibilitychange',resume);
   const projectKey = item => stamp(String(item?.id ?? item));
+  const isFavorite = item => !!preferences().favorites?.has(projectKey(item));
   function sort(items) {
     const pins = preferences().favorites;
     if (!pins?.size) return items;
@@ -59,7 +157,7 @@
     button.title = label;
     button.onclick = event => {
       event.stopPropagation();
-      button.closest('dialog')?.close();
+      button.closest('dialog#ganttViewSheet')?.close();
       handler();
     };
     host.append(button);
@@ -68,6 +166,9 @@
   function pin(host,id,render) {
     const {key,favorites} = preferences();
     if (!key || !host || !id) return;
+    // The parent dashboard listens for updates. Its click callback also moves
+    // focus, which should never happen during a background synchronization.
+    if (window!==parent) {pref.host=host; pref.render=render;}
     const token = projectKey(id), pinned = favorites.has(token);
     const title = pinned ? t('Uit favorieten verwijderen','Remove from favorites','Aus Favoriten entfernen') :
       t('Project bovenaan vastzetten','Pin project to top','Projekt oben anheften');
@@ -77,6 +178,7 @@
       if (current.has(token)) current.delete(token);
       else current.add(token);
       if (!write(key+'.pins',[...current])) notify(t('Alleen in dit venster bewaard.','Saved in this window only.','Nur in diesem Fenster gespeichert.'));
+      void refresh();
       render();
     });
     const ns = 'http://www.w3.org/2000/svg', star = document.createElementNS(ns,'svg'), path = document.createElementNS(ns,'path');
@@ -130,6 +232,82 @@
       list(row.taskFileIds).slice().sort(),row.startTime,row.endTime,sc?.start,sc?.end,sc?.workdays,people(row).sort(),people(meta).sort(),meta.workStatus,
       links.map(a=>[a.date,a.startTime,a.endTime,a.hours,a.status,people(a).sort()]).sort()]);
   }
+  // Each pair of checksums is at most 36 JSON bytes. For large plans put
+  // overflow pages in an alternating slot and publish the version list last.
+  // Never compare a partial snapshot after an interrupted or competing save.
+  const pageSize=1600, maxPages=64;
+  const visitPage=(screen,slot,index)=>screen+'-'+slot+'-'+index;
+  function validRows(rows) {
+    return rows && typeof rows==='object' && !Array.isArray(rows) &&
+      Object.entries(rows).every(([key,value])=>valid(key) && valid(value));
+  }
+  async function readVisit(account,screen,layout,active) {
+    if (!validRows(layout?.rows)) return null;
+    const rows=Object.assign(Object.create(null),layout.rows);
+    if (!layout.pages) return rows;
+    if (![1,2].includes(layout.slot) || !Array.isArray(layout.pages) || layout.pages.length>=maxPages) return null;
+    for (const [index,version] of layout.pages.entries()) {
+      if (!active()) return null;
+      const part=await request(account,visitPage(screen,layout.slot,index));
+      const extra=part.settings?.boardLayout?.rows;
+      if (part.version!==version || !validRows(extra)) return null;
+      Object.assign(rows,extra);
+    }
+    return rows;
+  }
+  async function writeVisit(account,screen,remote,rows,active) {
+    const entries=Object.entries(rows), version=remote.version;
+    if (entries.length>pageSize*maxPages) throw Error('Visit too large');
+    const boardLayout={rows:entries.length<=pageSize ? rows : Object.fromEntries(entries.slice(0,pageSize))};
+    if (entries.length>pageSize) {
+      boardLayout.pages=[];
+      boardLayout.slot=remote.settings?.boardLayout?.slot===1?2:1;
+      for (let offset=pageSize;offset<entries.length;offset+=pageSize) {
+        if (!active()) return;
+        const id=visitPage(screen,boardLayout.slot,boardLayout.pages.length);
+        const part=await request(account,id);
+        if (!active()) return;
+        const page=Object.fromEntries(entries.slice(offset,offset+pageSize));
+        const result=await request(account,id,{version:part.version,settings:{boardLayout:{rows:page}}});
+        boardLayout.pages.push(result.version);
+      }
+    }
+    if (active()) await request(account,screen,{version,settings:{boardLayout}});
+  }
+  // A separate versioned record per project avoids sending all previous visits.
+  // Never replay an older visit over another device's concurrent acknowledgement.
+  function syncVisit(v) {
+    if (v.busy || !online(v.account) || document.hidden) return;
+    const active=()=>view===v && online(v.account) && !document.hidden;
+    v.busy=(async()=>{
+      while (active() && v.pending) {
+        const screen='personal-visit-'+projectKey(v.pid);
+        const remote=await request(v.account,screen);
+        if (!active()) return;
+        const prior=await readVisit(v.account,screen,remote.settings?.boardLayout,active);
+        if (!active()) return;
+        if (!v.loaded) {
+          v.loaded=true;
+          if (prior && stamp(v.baseline)!==stamp(prior)) {
+            v.baseline=prior;
+            v.render();
+          }
+        }
+        if (!active()) return;
+        const rows=v.pending;
+        v.pending=null;
+        if (prior && stamp(prior)===stamp(rows)) continue;
+        try {
+          await writeVisit(v.account,screen,remote,rows,active);
+        } catch (error) {
+          // A competing write wins. A future visit will read its newer baseline.
+          if (!error.conflict) throw error;
+        }
+      }
+    })().catch(()=>{
+      if (active()) notify(t('Bezoek alleen lokaal bewaard.','Visit saved on this device only.','Besuch nur lokal gespeichert.'));
+    }).finally(()=>{v.busy=null;});
+  }
   // An old revision must never acknowledge changes in the live plan.
   function prepare({st,pid,model,scheduleMap,viewing,render,clear}) {
     const account = owner();
@@ -139,7 +317,7 @@
     if (view?.key!==key || view.live!==live) {
       reset();
       const last = live && read(key);
-      view = {key,live,pid,baseline:last?.rows,render,clear};
+      view = {key,account:account.key,live,pid,baseline:last?.rows,render,clear};
     }
     const employees = parent.CWS_DayPlanningModel?.resources?.(st) || list(st.settings?.tables?.employees);
     const ids = new Set(employees.filter(r=>(r.type || 'employee')==='employee' &&
@@ -180,7 +358,10 @@
           }
           write(index,recent.slice(0,32));
         }
-        if (write(key,{rows:snapshot})) view.saved = signature;
+        write(key,{rows:snapshot});
+        view.saved=signature;
+        view.pending=snapshot;
+        syncVisit(view);
       }
     }
     const tools = document.getElementById('ganttPersonalTools');
@@ -204,6 +385,13 @@
       view.render();
     });
     own.textContent = ownLabel;
+    if (mine && view.live && parent.CWSWorkspaceR16?.available()) {
+      const title = t('Alle projecten','All projects','Alle Projekte');
+      const all = action(group,'all-projects',title,false,()=>parent.CWSWorkspaceR16.open('work'));
+      all.removeAttribute('aria-pressed');
+      all.setAttribute('aria-haspopup','dialog');
+      all.textContent = title;
+    }
     if (view.changed.size) {
       const label = t('Gewijzigd sinds vorig bezoek','Changed since last visit','Seit letztem Besuch geändert');
       const count = view.changed.size;
@@ -226,5 +414,5 @@
       row.title = label;
     }
   }
-  window.CWSPersonalPlanning = Object.freeze({sort,pin,cards,prepare,controls,decorate,matches,active,reset,empty,agendaDays,linkedBookings,people});
+  window.CWSPersonalPlanning = Object.freeze({sort,isFavorite,refresh:()=>preferences().busy || refresh(),pin,cards,prepare,controls,decorate,matches,active,reset,empty,agendaDays,linkedBookings,people});
 })();
