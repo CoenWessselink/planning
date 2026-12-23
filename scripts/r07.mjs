@@ -1,3 +1,4 @@
+import {applyR09} from './r09.mjs'
 import {applyR08} from './r08.mjs'
 const pages = [
   [
@@ -80,4 +81,5 @@ export function enrich(dir){
  fs.writeFileSync(f,html.replace(tag,()=>'<aside style="max-width:68ch;margin:2rem auto;padding:1rem"><h2>'+['Uit de praktijk','Practical examples','Praxisbeispiele'][lang]+'</h2>'+links+'</aside>'+tag))
  }
  applyR08(dir)
+ applyR09(dir)
 }
