@@ -61,6 +61,8 @@ import {addAnalytics} from './growth/analytics.mjs';
 await addAnalytics(out);
 import {enrich} from './r07.mjs';
 enrich(out);
+import {grow} from './growth/r11/growth.mjs';
+grow(out);
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}
 await walk(out);

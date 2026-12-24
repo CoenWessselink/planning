@@ -10,19 +10,19 @@ import {WEBSITE_LANGUAGES,localizedPath} from '../../../website/i18n.mjs';
 import {sections} from '../../../scripts/growth/home-focus.mjs';
 const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
-test('growth website publishes 288 searchable pages with localized resources and safe preview behavior',async t=>{
+test('growth website publishes 300 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
- for(const f of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
+ for(const f of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
  }
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
  const get=p=>readFile(path.join(temp,'dist-website',p),'utf8');
  build(true);
- const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,288);assert.equal(new Set(urls).size,288);
+ const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,300);assert.equal(new Set(urls).size,300);
  const manifest=JSON.parse(await readFile(path.join(temp,'website/pages.json'),'utf8'));
  const rendered=manifest.flatMap(p=>WEBSITE_LANGUAGES.map(l=>({...p,path:localizedPath(p.path,l)})));
  reviewSitemap(urls,expectedSitemap(rendered,host,true));
- assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,288*4);
+ assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,300*4);
  let fullWorkflows=0,compactWorkflows=0;
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');

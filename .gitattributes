@@ -1,1 +1,4 @@
 migrations/*.sql text eol=lf
+
+scripts/growth/r11/resources/*.pdf binary
+scripts/growth/r11/resources/*.xlsx binary

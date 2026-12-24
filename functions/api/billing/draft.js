@@ -1,3 +1,4 @@
+import {queueOrganic} from '../_organic.js';
 import {catalog, hash, normalizeBillingAddress, startCheckout, checkoutUrl} from '../_billing.js';
 import {draftLookup, newDraftId, sealDraft} from '../_checkout_draft.js';
 import {assertSameOrigin, errorResponse, json, optionsResponse} from '../_shared.js';
@@ -12,7 +13,7 @@ async function purchaseKey(token){
   if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw httpError('Ongeldige betaalreferentie.',400,'INVALID_RECEIPT');
   return 'guest-'+await hash('planning:payment:'+token);
 }
-async function receipt(db,token){
+async function receipt(db,token,context,signal){
   const key=await purchaseKey(token);
   const row=await db.prepare(`SELECT o.status,o.mode,o.company_id,o.chargeback_cents,o.refunded_cents,o.total_cents,
     c.status AS company_status, mail.status AS mail_status, m.active
@@ -24,8 +25,10 @@ async function receipt(db,token){
   if(!row)throw httpError('Betaling niet gevonden.',404,'RECEIPT_UNKNOWN');
   if(['canceled','failed','expired'].includes(row.status)||row.chargeback_cents>0||row.refunded_cents>=row.total_cents)
     return json({ok:true,status:'stopped'});
-  if(row.mode==='live' && row.status==='paid' && row.company_status==='active' && row.active===1)
+  if(row.mode==='live' && row.status==='paid' && row.company_status==='active' && row.active===1){
+    queueOrganic(context,key,signal);
     return json({ok:true,status:'paid',companyId:row.company_id,mailed:row.mail_status==='sent'});
+  }
   return json({ok:true,status:'pending'});
 }
 
@@ -63,11 +66,12 @@ async function pay(env,body,offer,billing,accountEmail,bucket,now){
   return json({ok:true,checkoutUrl:checkoutUrl(result.checkoutUrl,body.method)});
 }
 
-export async function onRequestPost({request, env}) {
+export async function onRequestPost(context) {
+  const {request,env}=context;
   try {
     assertSameOrigin(request,env);
     const body = await readJsonBody(request,8192);
-    if(body?.action==='receipt')return await receipt(env.DB,body.receipt);
+    if(body?.action==='receipt')return await receipt(env.DB,body.receipt,context,body.organic);
     if (!body?.billing || typeof body.billing !== 'object' || Array.isArray(body.billing) ||
         Object.values(body.billing).some(value => typeof value !== 'string') || typeof body.accountEmail !== 'string') {
       throw httpError('Controleer uw gegevens voordat u verdergaat.',400,'CHECKOUT_DRAFT_INVALID');

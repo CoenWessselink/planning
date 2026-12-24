@@ -14,7 +14,7 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261221-demo-choice-r13';
+const SITE_JS_URL = '/assets/website/site.js?v=20261224-r11';
 const SITE_CSS_URL = '/assets/website/site.css?v=20261218-r04-final';
 // These localized tools and guides are built after website/pages.json. Keep the
 // expected public paths independent of whichever sitemap the live site returns.
@@ -67,6 +67,7 @@ export function expectedSitemap(renderedPages, publicOrigin, production) {
     ['en','worked-examples','customer-experience-tasche-staalbouw','choose-and-migrate','steel-fabrication','contractor','installation-contractor','property-development','machine-building','interior-fitout','prefabrication','roof-and-facade','civil-engineering','engineering','maintenance','production-and-installation','renovation','carpentry-and-timber','concrete','masonry','fitout-and-drylining','painting','groundworks','selective-demolition','restoration','insulation-and-retrofit','windows-and-glazing','paving-and-external-works'],
   ];
   for(const [language,hub,...slugs] of examples){const base=publicOrigin+localizedPath('/functies/',language)+hub+'/';expected.push(base,...slugs.map(slug=>base+slug+'/'));}
+  for (const prefix of ['/','/de/','/en/']) for (const slug of ['evenementen','schoonmaak','logistiek','verhuur']) expected.push(publicOrigin+prefix+'voor-wie/'+slug+'/');
   assert.equal(new Set(expected).size, expected.length, 'Dubbele publieke sitemaproute.');
   return expected;
 }

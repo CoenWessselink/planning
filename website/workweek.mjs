@@ -105,5 +105,5 @@ export function renderWorkweek(content, {page, language, branches, translate}) {
     throw new Error('Missing workweek placement in ' + page.file);
   }
   return content.replace(insertBefore, () => week + insertBefore).replace(lead, text => text + launch)
-    .replace('</head>', '<link rel="stylesheet" href="/assets/website/workweek.css?v=20261213-1"><script defer src="/assets/website/workweek.js?v=20261221-demo-choice-r13"></script></head>');
+    .replace('</head>', '<link rel="stylesheet" href="/assets/website/workweek.css?v=20261213-1"><script defer src="/assets/website/workweek.js?v=20261224-r11"></script></head>');
 }

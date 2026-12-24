@@ -182,7 +182,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
   const version = '20261216-revision-login-templates';
-  const expectedVersion = asset => asset.endsWith('/site.js') ? '20261221-demo-choice-r13' : asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
+  const expectedVersion = asset => asset.endsWith('/site.js') ? '20261224-r11' : asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {

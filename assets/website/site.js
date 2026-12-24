@@ -1199,6 +1199,23 @@
     const setupHelp=()=>tr("Na betaling ontvangt u een bevestiging. Log daarna met dit adres in om uw bedrijf in te stellen.","After payment you will receive confirmation. Sign in with this address to set up your company.","Nach der Zahlung erhalten Sie eine Bestätigung. Melden Sie sich mit dieser Adresse an, um Ihr Unternehmen einzurichten.");
     if(publicEntry && location.hash.startsWith("#receipt=")){
       const receipt=location.hash.slice(9);
+      // Only a public landing path may accompany a first-party status poll.
+      // No tracking code or third-party requests run on this payment page.
+      function consentedLanding(){
+        try{
+          if(location.origin!=="https://www.cws-planning.com")return;
+          const now=Date.now(),grant=JSON.parse(localStorage.getItem("cws.analytics-consent.v2"));
+          const entry=JSON.parse(sessionStorage.getItem("cws.organic.v1"));
+          if(grant?.value==="granted"&&Number.isFinite(grant.at)&&now-grant.at<180*86400000&&
+             entry?.grant===grant.at&&Number.isFinite(entry.at)&&entry.at>=grant.at&&entry.at<=now&&now-entry.at<86400000&&
+             typeof entry.landing==="string"&&entry.landing.length<=160&&/^\/[a-z0-9/-]*$/.test(entry.landing)){
+            return {consent:true,landing:entry.landing};
+          }
+          sessionStorage.removeItem("cws.organic.v1");
+        }catch{}
+      }
+      window.addEventListener("storage",e=>{if(e.key==="cws.analytics-consent.v2"||e.key===null)consentedLanding();});
+
       content.hidden=true;message.hidden=false;
       const area=document.createElement("section");area.className="checkout-stage";message.after(area);
       const note=document.createElement("p"),action=document.createElement("a");
@@ -1207,8 +1224,9 @@
         messageText.textContent=tr("Betaling controleren…","Checking payment…","Zahlung wird geprüft…");
         action.hidden=true;
         try{
-          const result=await api("/api/billing/draft",{method:"POST",body:JSON.stringify({action:"receipt",receipt})});
+          const result=await api("/api/billing/draft",{method:"POST",body:JSON.stringify({action:"receipt",receipt,organic:consentedLanding()})});
           if(result.status==="paid"){
+            try{sessionStorage.removeItem("cws.organic.v1");}catch{}
             messageText.textContent=tr("Betaling ontvangen","Payment received","Zahlung eingegangen");
             note.textContent=tr("Uw abonnement is actief. Log in met het e-mailadres van uw bestelling om uw bedrijf in te stellen.","Your subscription is active. Sign in with your order email to set up your company.","Ihr Abonnement ist aktiv. Melden Sie sich mit der E-Mail-Adresse Ihrer Bestellung an.");
             const next="/beheer/?"+new URLSearchParams({tab:"instellingen",expectedCompany:result.companyId,lang:L.get()});
