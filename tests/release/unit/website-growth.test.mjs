@@ -68,7 +68,7 @@ test('growth website publishes 300 searchable pages with localized resources and
   const landing=await get(prefix+'index.html');const hub=await get(prefix+'functies/'+guide+'/index.html');assert.ok(landing.includes('/'+prefix+'functies/'+guide+'/'));
   for(const [j,slug] of shareRoutes[i].entries()){const route=prefix+'functies/'+slug+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(landing.includes('/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.equal((html.match(/<h1\b/g)||[]).length,1);if(j===0){assert.equal((html.match(/data-product=/g)||[]).length,10);assert.equal((html.match(/data-pick\b/g)||[]).length,10);assert.equal((html.match(/data-cost-product=/g)||[]).length,10);assert.ok(html.includes('comparison.js?v=20261215-seo-r02'));assert.deepEqual([...html.matchAll(/data-rank="(\d+)"/g)].map(m=>Number(m[1])),[1,2,3,4,5,6,7,8,9,10]);assert.match(html,/data-rank="1"[^>]*>[\s\S]*?<span class="rank-number">1<\/span><span>CWS Planning<\/span>/);assert.deepEqual([...html.matchAll(/data-score="(\d+)"/g)].map(m=>Number(m[1])),[5,5,5,5,5,5,4,4,4,4]);assert.equal((html.match(/class="rank-stars"/g)||[]).length,10);assert.equal((html.match(/class="rank-evidence"/g)||[]).length,10);assert.ok(html.includes('reading.css?v=20261217-shell-r01'));assert.ok(!html.includes('"aggregateRating"'));assert.ok(html.includes('https://www.float.com/resources/resource-management-software-tools'));}}
   for(const a of guides){const route=prefix+'functies/'+guide+'/'+a.localizedSlugs[i]+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.equal((html.match(/<h1\b/g)||[]).length,1);assert.match(html,/application\/ld\+json/);}
-  for(const [j,slug] of routes[i].entries()){const route=prefix+'functies/'+tools+'/'+slug+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(landing.includes('/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.ok(html.includes('tools.js?v=20261219-practice-r02'));assert.ok(html.includes(['id="gantt"','id="hours-net"','id="excel-template"','id="week-plan"'][j]));}
+  for(const [j,slug] of routes[i].entries()){const route=prefix+'functies/'+tools+'/'+slug+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(landing.includes('/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.ok(html.includes('tools.js?v=20261227-practice-r12'));assert.ok(html.includes(['id="gantt"','id="hours-net"','id="excel-template"','id="week-plan"'][j]));}
  }
  // All worked examples are crawlable in each language, with truthful labels and
  // the same inputs as the interactive tools. Check every source, not a sample.
@@ -145,6 +145,8 @@ test('growth website publishes 300 searchable pages with localized resources and
    const route=hub+c.slugs[language]+'/';
    assert.ok(urls.includes(host+'/'+route));assert.ok(directory.includes('href="/'+route+'"'));
    const html=await get(route+'index.html');
+   assert.ok(html.includes('/#voorbeeld='+encodeURIComponent(c.id)+'"'),route);
+   assert.doesNotMatch(html,/href="[^"]*\?voorbeeld=/);
    assert.ok(html.includes(noindex[language]));assert.ok(html.includes(c.constraint[language]));
    assert.equal((html.match(/<h1\b/g)||[]).length,1);assert.ok(html.includes('class="brand-mark"'));
    assert.ok(html.includes('rel="canonical" href="'+host+'/'+route+'"'));
@@ -158,6 +160,19 @@ test('growth website publishes 300 searchable pages with localized resources and
    const data=JSON.parse(html.match(/<script id="practice-data" type="application\/json">([^<]+)/)[1]);
    assert.equal(data.length,24);assert.equal(new Set(data.map(c=>c.id)).size,24);
    assert.ok(html.includes('id="practice-load"'));assert.ok(html.includes('id="practice-example"'));
+  }
+ }
+ for(const prefix of ['', 'de/', 'en/']){
+  for(const path of ['voor-wie/staalbouwer/', 'functies/capaciteitsplanning/']){
+   const doc=await get(prefix+path+'index.html');
+   const title=doc.match(/<title>(.*?)<\/title>/)[1];
+   const description=doc.match(/<meta name="description" content="([^"]+)"/)[1];
+   const graph=JSON.parse(doc.match(/<script type="application\/ld\+json">([^<]+)/)[1])['@graph'];
+   const page=graph.find(n=>n['@type']==='WebPage');
+   assert.equal(page.name,title);
+   assert.equal(page.description,description);
+   assert.ok(doc.includes('property="og:title" content="'+title+'"'));
+   assert.ok(doc.includes('name="twitter:description" content="'+description+'"'));
   }
  }
  build(false);

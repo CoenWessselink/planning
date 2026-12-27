@@ -1,0 +1,7 @@
+main .r12{box-sizing:border-box;grid-column:1/-1;width:min(100% - 32px,68rem);margin:2rem auto;padding:clamp(1rem,3vw,2rem);text-align:left;border-left:4px solid #087771;border-radius:4px 14px 14px 4px;background:#f2f8fa;color:#103751;overflow-wrap:anywhere}
+main .r12 h2{color:#103751;margin:0 0 .65rem;font-size:clamp(1.2rem,2vw,1.55rem);line-height:1.28}
+main .r12 p{font-size:1rem;line-height:1.6;max-width:76ch;color:#294a5f;margin:.5rem 0 1rem}
+main .r12 div{display:flex;flex-wrap:wrap;gap:.45rem 1.15rem}
+main .r12 a{display:inline-flex;align-items:center;color:#055377;line-height:1.45;min-height:44px;font-size:.95rem;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+main .r12 a:is(:hover,:focus-visible){color:#00634f}
+main article .r12{width:100%}

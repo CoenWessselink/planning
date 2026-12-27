@@ -56,11 +56,16 @@ if($('#entries')){
 }
 if($('#practice-data')){
  const examples=JSON.parse($('#practice-data').textContent),select=$('#practice-example'),kind=Number($('.practice-picker').dataset.exampleKind)
- const requested=new URLSearchParams(location.search).get('voorbeeld')
- if(examples.some(c=>c.id===requested))select.value=requested
+ // A fragment keeps all trade presets on one canonical tool page. Legacy bookmarks still work.
+ const readPreset=()=>{
+  const requested=new URLSearchParams(location.hash.slice(1)).get('voorbeeld') || new URLSearchParams(location.search).get('voorbeeld')
+  if(examples.some(c=>c.id===requested))select.value=requested
+ }
+ readPreset()
  const selected=()=>examples.find(c=>c.id===select.value)
  const updateLink=()=>{$('#practice-link').href=selected().href}
  select.addEventListener('change',updateLink);updateLink()
+ window.addEventListener('hashchange',()=>{readPreset();updateLink()})
  $('#practice-load').onclick=()=>{
   const c=selected()
   if(kind===1){const f=$('#hours-net');[...f.querySelectorAll('input')].forEach((a,j)=>a.value=c.capacity[j]);calc(f)}
