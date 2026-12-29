@@ -73,6 +73,68 @@
     'Samengevoegde kolomkoppen als losse kolomnamen geïmporteerd':{en:'Merged headers imported as separate column names',de:'Verbundene Überschriften als einzelne Spaltennamen importiert'},
     'Grafieken, afbeeldingen en draaitabellen niet geïmporteerd':{en:'Charts, images and pivot tables not imported',de:'Diagramme, Bilder und Pivot-Tabellen nicht importiert'}
   });
+  window.CWSLocale?.register?.({
+    "Dezelfde cel is gewijzigd":{"en":"The same cell has changed","de":"Dieselbe Zelle wurde geändert"},
+    "Cel verwijderd":{"en":"Cell removed","de":"Zelle entfernt"},
+    "Mijn invoer gebruiken":{"en":"Use my entry","de":"Meine Eingabe verwenden"},
+    "Versie van collega gebruiken":{"en":"Use colleague’s version","de":"Version des Kollegen verwenden"},
+    "Kies per cel. Je invoer blijft staan tot je een keuze maakt.":{"en":"Choose a value for each cell. Your entry stays visible until you choose.","de":"Wählen Sie für jede Zelle einen Wert. Ihre Eingabe bleibt bis zur Auswahl sichtbar."},
+    "Controleer je wijzigingen en kies Opslaan.":{"en":"Review your changes and select Save.","de":"Prüfen Sie Ihre Änderungen und wählen Sie Speichern."},
+    "Veel gelijktijdige wijzigingen. Je invoer staat er nog. Kies opnieuw Opslaan.":{"en":"Many simultaneous edits. Your entry is still here. Select Save again.","de":"Viele gleichzeitige Änderungen. Ihre Eingabe bleibt erhalten. Wählen Sie erneut Speichern."},
+    "Het bord is gewijzigd. Je invoer blijft staan. Exporteer vóór herladen of probeer opnieuw.":{"en":"The board changed. Your entry is still here. Export before reloading or retry.","de":"Der Plan hat sich geändert. Ihre Eingabe bleibt erhalten. Vor dem Neuladen exportieren oder erneut versuchen."},
+    "De indeling is gewijzigd of het bord is vol. Bewaar je invoer via Excel exporteren vóór herladen.":{"en":"The layout changed or the board is full. Use Export to Excel before reloading to keep your entry.","de":"Das Layout hat sich geändert oder der Plan ist voll. Sichern Sie Ihre Eingabe vor dem Neuladen per Excel-Export."}
+  });
+  // Three-way merge for snapshots of the same board. A whole cell (including
+  // comments, links and style) is the smallest indivisible editable value.
+  function mergeBoard(base, local, remote) {
+    const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+    const own=(object,key)=>Object.hasOwn(object,key)?object[key]:undefined;
+    const layout=({rows,...rest})=>rest;
+    const rowMetadata=({cells,...rest})=>rest;
+    if(![base,local,remote].every(d=>d&&Array.isArray(d.rows)&&Array.isArray(d.columns))||
+       !same(layout(base),layout(local))||!same(layout(base),layout(remote)))return null;
+    const rows=d=>new Map(d.rows.map(row=>[row.id,row]));
+    const origin=rows(base), mine=rows(local), theirs=rows(remote);
+    if(origin.size!==base.rows.length||mine.size!==local.rows.length||theirs.size!==remote.rows.length)return null;
+    // Allow independent insertions. Deletions, sorts and layout changes require
+    // review. Never transfer text to a new booking or to a different column.
+    const originalIds=[...origin.keys()];
+    const aligned=ids=>same([...ids.keys()].filter(id=>origin.has(id)),originalIds);
+    if(!aligned(mine)||!aligned(theirs))return null;
+    if(base.merges?.length&&(mine.size!==origin.size||theirs.size!==origin.size))return null;
+    const before=new Map();
+    let pending=[];
+    for(const [id,row] of mine){
+      if(!origin.has(id)){
+        if(theirs.has(id))return null;
+        pending.push(structuredClone(row));
+      }else if(pending.length){before.set(id,pending);pending=[];}
+    }
+    const combined={...structuredClone(layout(remote)),rows:[]}, conflicts=[];
+    for(const [rowId,remoteRow] of theirs){
+      if(before.has(rowId))combined.rows.push(...before.get(rowId));
+      const i=combined.rows.length,row=structuredClone(remoteRow);
+      combined.rows.push(row);
+      if(!origin.has(rowId))continue;
+      const was=origin.get(rowId), edit=mine.get(rowId);
+      if(same(edit,was)||same(edit,remoteRow))continue;
+      if(same(remoteRow,was)){combined.rows[i]=structuredClone(edit);continue;}
+      if(!same(rowMetadata(was),rowMetadata(edit))||!same(rowMetadata(was),rowMetadata(remoteRow)))return null;
+      for(const columnId of new Set([...Object.keys(was.cells),...Object.keys(edit.cells)])){
+        const previous=own(was.cells,columnId), value=own(edit.cells,columnId), current=own(remoteRow.cells,columnId);
+        if(same(value,previous)||same(value,current))continue;
+        if(!same(previous,current)){
+          conflicts.push({index:i,rowId,columnId,local:value,remote:current});
+        }else applyBoardCell(row.cells,columnId,value);
+      }
+    }
+    combined.rows.push(...pending);
+    return {combined,conflicts};
+  }
+  function applyBoardCell(cells,key,value) {
+    if(value===undefined)delete cells[key];
+    else Object.defineProperty(cells,key,{value:structuredClone(value),enumerable:true,writable:true,configurable:true});
+  }
   const uid = () => crypto.randomUUID();
 // Retain 128 random bits in a compact key for repeated row and column references.
 const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
@@ -212,7 +274,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     const doc = () => board.document;
     const write = () => editable && board && !board.locked && !busy && !conflicted && contextValid();
     function leave() { return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen verlaten?')); }
-    function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); second?.dispose(); dialog.close(); host.remove(); } }
+    function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); window.removeEventListener('beforeunload',protectDraft); second?.dispose(); dialog.close(); host.remove(); } }
     dialog.oncancel = e => { e.preventDefault(); close(); };
     async function request(query = '', body, endpoint='/api/planboards') {
       if (!identity?.companyId || !identity.email || !contextValid()) throw Error(tr('Open de bedrijfsomgeving opnieuw.'));
@@ -231,14 +293,14 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           }
           throw Error(tr('Dit planbord is niet meer met je gedeeld.'));
         }
-        if (response.status===409 && body && endpoint==='/api/planboards') conflicted=true;
+        if (response.status===409 && body && body.action!=='save' && endpoint==='/api/planboards') conflicted=true;
         throw Object.assign(Error(result.error || tr('Bedrijfsplanborden zijn niet beschikbaar.')),{code:result.code});
       }
       return result;
     }
     function adopt(value) {
       baseline=editable&&!value.locked?clone(value.document):null;
-      combination=null;
+      clearChoices();
       if(guest && (board?.boardId!==value.boardId || board?.version!==value.version))closePreview();
       if(board?.boardId!==value.boardId||board?.version===0){
         if(project){selectedAssignments=projectRows();projectOnly=value.document.rows.some(row=>!row.hidden&&selectedAssignments.has(row.assignmentId));}
@@ -249,24 +311,106 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       render();
       status(tr('Opgeslagen')+' · v'+board.version);
     }
+    // Keep drafts in this editor only. A 409 never deletes the local snapshot.
+    const conflictPanel=document.createElement('section');
+    conflictPanel.hidden=true;conflictPanel.setAttribute('aria-live','polite');
+    conflictPanel.style.cssText='padding:.55rem;border-inline-start:4px solid #d48716;overflow-wrap:anywhere;white-space:pre-wrap;max-height:28vh;overflow:auto';
+    toolbar.after(conflictPanel);
+    const protectDraft=e=>{if(dirty&&dialog.isConnected){e.preventDefault();e.returnValue='';}};
+    window.addEventListener('beforeunload',protectDraft);
+    function clearChoices(){
+      combination=null;
+      conflictPanel.hidden=true;
+      conflictPanel.replaceChildren();
+    }
+    function reviewConflict(){
+      const {latest,combined,conflicts,index}=combination;
+      const clash=conflicts[index];
+      const column=combined.columns.find(col=>col.id===clash.columnId);
+      const describe=value=>value===undefined?tr('Cel verwijderd'):typeof value==='string'?value:JSON.stringify(value);
+      conflictPanel.hidden=false;
+      const title=document.createElement('strong');
+      title.textContent=tr('Dezelfde cel is gewijzigd')+' · '+(index+1)+'/'+conflicts.length+' · '+tr('Rij')+' '+(clash.index+1)+' · '+(column?.name||clash.columnId)+' · v'+latest.version;
+      const local=document.createElement('button'),remote=document.createElement('button');
+      local.type=remote.type='button';
+      local.dataset.act='resolve-local';remote.dataset.act='resolve-remote';
+      local.textContent=tr('Mijn invoer gebruiken');remote.textContent=tr('Versie van collega gebruiken');
+      conflictPanel.replaceChildren(title);
+      for(const [button,value] of [[local,clash.local],[remote,clash.remote]]){
+        const row=document.createElement('div'),detail=document.createElement('span');
+        row.style.marginTop='.4rem';detail.textContent=describe(value);
+        row.append(button,'  ',detail);conflictPanel.append(row);
+      }
+      conflictPanel.scrollTop=0;
+      status(tr('Kies per cel. Je invoer blijft staan tot je een keuze maakt.'));
+    }
+    function resolveCell(useLocal){
+      if(!combination||!dirty||!conflicted||!editable||!contextValid()||board.locked||
+         board.boardId!==combination.latest.boardId)return;
+      const {latest,combined,conflicts,index}=combination;
+      const cell=conflicts[index];
+      if(useLocal)applyBoardCell(combined.rows[cell.index].cells,cell.columnId,cell.local);
+      if(index+1<conflicts.length){combination.index++;reviewConflict();return;}
+      if(!sizeOK(combined)){
+        combination.index=0;
+        for(const c of conflicts)applyBoardCell(combined.rows[c.index].cells,c.columnId,c.remote);
+        reviewConflict();status(words[4]);return;
+      }
+      adopt(latest);
+      if(JSON.stringify(combined)!==JSON.stringify(latest.document)){
+        edit(()=>{board.document=combined;});
+        status(tr('Controleer je wijzigingen en kies Opslaan.'));
+      }else status(tr('Opgeslagen')+' · v'+board.version);
+    }
     async function saveAction(action) {
       const body={action,boardId:board.boardId,version:board.version};
-      if (['create','save'].includes(action)) Object.assign(body,{name:board.name,document:doc()});
+      if(['create','save'].includes(action))Object.assign(body,{name:board.name,document:doc()});
       const signature=JSON.stringify(body);
-      if (retry?.signature!==signature) retry={signature,requestId:uid()};
-      try {
-        adopt((await request('',{...body,requestId:retry.requestId})).board);
-      } catch(error) {
-        if(action!=='save'||!conflicted||error.code!=='BOARD_VERSION_CONFLICT'||!baseline||!dirty)throw error;
-        // Fetch once, without mutating the draft or retrying the write. A subsequent
-        // save still checks the exact version we inspected here.
-        const {board:latest}=await request('?id='+encodeURIComponent(body.boardId));
-        if(latest.boardId!==body.boardId||latest.version<=body.version||latest.name!==body.name||
-           latest.locked||latest.operation!=='save')throw error;
-        const combined=fields.combineCells(baseline,body.document,latest.document);
-        if(!combined||!sizeOK(combined))throw error;
-        combination={latest,combined};
-        status(tr('Andere cellen zijn gewijzigd. Je kunt beide wijzigingen combineren en controleren voordat je opslaat.'));
+      // A retry after an interrupted response must replay the exact previous
+      // request, including the version and the automatically combined payload.
+      if(retry?.signature!==signature)retry={signature,payload:{...body,requestId:uid()}};
+      const started=Date.now();
+      for(let attempt=0;;attempt++){
+        const payload=retry.payload;
+        try{
+          const response=await request('',payload);
+          adopt(response.board);
+          status(tr('Opgeslagen')+' · v'+board.version);
+          return;
+        }catch(error){
+          if(action!=='save'||error.code!=='BOARD_VERSION_CONFLICT'||!baseline||!dirty)throw error;
+          if(attempt>=23||Date.now()-started>15000){
+            retry=null;
+            throw Error(tr('Veel gelijktijdige wijzigingen. Je invoer staat er nog. Kies opnieuw Opslaan.'));
+          }
+          // Jitter before reading the head reduces repeated collisions. Each retry
+          // uses the original user delta, never a previously fetched remote delta.
+          if(attempt)await new Promise(resolve=>setTimeout(resolve,20+Math.random()*Math.min(600,60*2**attempt)));
+          const {board:latest}=await request('?id='+encodeURIComponent(body.boardId));
+          if(latest.boardId!==body.boardId||latest.version<=payload.version||latest.name!==body.name||
+             latest.locked||latest.archived||latest.operation!=='save'){
+            retry=null;
+            throw Error(tr('Het bord is gewijzigd. Je invoer blijft staan. Exporteer vóór herladen of probeer opnieuw.'));
+          }
+          const result=mergeBoard(baseline,body.document,latest.document);
+          if(!result||!sizeOK(result.combined)){
+            retry=null;
+            throw Error(tr('De indeling is gewijzigd of het bord is vol. Bewaar je invoer via Excel exporteren vóór herladen.'));
+          }
+          if(result.conflicts.length){
+            conflicted=true;
+            combination={latest,...result,index:0};
+            retry=null;
+            reviewConflict();
+            return;
+          }
+          if(JSON.stringify(result.combined)===JSON.stringify(latest.document)){
+            adopt(latest);
+            status(tr('Opgeslagen')+' · v'+board.version);
+            return;
+          }
+          retry={signature,payload:{...body,version:latest.version,document:result.combined,requestId:uid()}};
+        }
       }
     }
     function seed(name,template) {
@@ -612,9 +756,6 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           actionButton('undo','Ongedaan',board.locked||conflicted||!past.length&&(dirty||!board.canUndo))+actionButton('redo','Opnieuw',board.locked||conflicted||!future.length&&(dirty||!board.canRedo))+
           actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
       if(board&&canShare)toolbar.insertAdjacentHTML('beforeend',actionButton('participants','Deelnemers',dirty||conflicted||!board.version)+actionButton('rename-board','Bordnaam wijzigen',dirty||conflicted||board.locked)+actionButton('duplicate-board','Indeling dupliceren',dirty||conflicted)+actionButton(board.archived?'restore-board':'archive-board',board.archived?'Bord herstellen':'Bord archiveren',dirty||conflicted));
-      if(combination&&conflicted&&editable&&dirty){
-        toolbar.querySelector('[data-act="save"]')?.insertAdjacentHTML('afterend',actionButton('combine-changes','Wijzigingen combineren'));
-      }
       if(board){toolbar.insertAdjacentHTML('beforeend',actionButton('excel-export','Excel exporteren'));if(write())toolbar.insertAdjacentHTML('beforeend',actionButton('excel-import','Excel importeren')+actionButton('conditional','Voorwaardelijke opmaak',!doc().columns.length));}
       if(board&&write()&&doc().columns.length){
         toolbar.insertAdjacentHTML('beforeend',actionButton('continue-sheet',words[0],dirty));
@@ -1352,15 +1493,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(id==='conditional')return formatRules();
       if(id==='excel-import')return importExcel();
       if(id==='excel-export')return exportExcel();
-      if(id==='combine-changes'){
-        if(!combination||!dirty||!conflicted||!editable||!contextValid()||board.locked||
-           board.boardId!==combination.latest.boardId)return;
-        const {latest,combined}=combination;
-        adopt(latest);
-        edit(()=>{board.document=combined;});
-        status(tr('Wijzigingen gecombineerd. Controleer het bord en kies Opslaan.'));
-        return;
-      }
+      if(id==='resolve-local'||id==='resolve-remote')return resolveCell(id==='resolve-local');
       if(['copy','cut','paste'].includes(id)){
         if(id!=='copy'&&!write())return;
         // A clipboard permission prompt can outlive the selection or the board.
@@ -1652,8 +1785,8 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         }
       }catch(error){if(!contextValid())close();else if(guest&&!board)status(error.message);}finally{refreshing=false;}
     }
-    timer=setInterval(refreshBoard,15000);
-    if(guest)document.addEventListener('visibilitychange',refreshBoard);
+    timer=setInterval(refreshBoard,5000);
+    document.addEventListener('visibilitychange',refreshBoard);
     busy=true;tools();status(tr('Laden…'));
     request().then(async data=>{
       boards=data.boards;
@@ -1665,4 +1798,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       .catch(err=>status(err.message)).finally(()=>{busy=false;render();});
   }
   window.CWSBoardGrid={open};
+  // This layer can paint before its deferred bundle has finished loading.
+  if(typeof document!=="undefined"){
+    const ready=()=>document.querySelectorAll?.("[data-company-board-launch]").forEach(button=>{button.disabled=false;});
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});
+    else ready();
+  }
 })();

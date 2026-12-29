@@ -1805,6 +1805,133 @@ window.CWS = window.CWS || {};
     }, delay);
   }
 
+  // Keep the original write lock throughout comparison, validation and
+  // retry. A second edit is queued by the existing drain and is never
+  // overwritten by an older GET response.
+  const collaborationOwner=()=>JSON.stringify([storageStatus.companyId,currentUser.email,currentUser.role,companyCachePrefix]);
+  const canCollaborate=()=>!!storageStatus.companyId && storageStatus.stateSource==="remote-d1" &&
+    storageStatus.mode==="api" && storageStatus.bootReady && !!remoteBaseSnapshot &&
+    !!window.CWS_StateConflict && !isLocalTestMode() && !storageStatus.projectAccessChanged &&
+    !currentUser.supportSessionId && !isScopedProjectUser() && !isScopedDepartmentUser() && !hasScopedProjectWrite();
+  const matchesCollaborator=(owner,remote)=>canCollaborate()&&owner===collaborationOwner()&&
+    remote.exists&&!remote.unrecoverableInvalidChunks&&remote.state&&remote.version>remoteVersion&&
+    String(remote.user?.email||"").toLowerCase()===String(currentUser.email||"").toLowerCase()&&
+    remote.user.role===currentUser.role&&remote.user.accessScope!=="projects";
+  const adoptComparedState=(remote,incoming,candidate)=>{
+    const snapshot=createRemoteSaveSnapshot(incoming);
+    const safety={...stateMetrics(incoming),version:remote.version,bytes:remote.bytes,loadedAt:new Date().toISOString()};
+    state=candidate;
+    remoteBaseSnapshot=snapshot;
+    remoteVersion=storageStatus.remoteVersion=remote.version;
+    remoteSafetySnapshot=safety;
+    // Whole-state history from the old version could undo another user's work.
+    undoStack.length=0;redoStack.length=0;
+  };
+  const automaticCompare=async(error,attempt,owner)=>{
+    if(!isVersionConflict(error)||!canCollaborate()||owner!==collaborationOwner()||
+       !["admin","planner"].includes(currentUser.role)||storageStatus.conflictActionRequired)return false;
+    const startVersion=remoteVersion;
+    await new Promise(resolve=>setTimeout(resolve,20+Math.floor(Math.random()*Math.min(1050,330*2**attempt))));
+    if(owner!==collaborationOwner()||!canCollaborate()||remoteVersion!==startVersion)return false;
+    const remote=await storageAdapter.load({adoptVersion:false,background:true});
+    if(!matchesCollaborator(owner,remote)||startVersion!==remoteVersion||remote.version<Number(error.currentVersion||0))return false;
+    const incoming=normalizeState(deepClone(remote.state));
+    if(!stateIsValidRemoteDocument(incoming))return false;
+    if(!await preserveConflictSnapshot("automatic-comparison"))return false;
+    if(!matchesCollaborator(owner,remote)||startVersion!==remoteVersion)return false;
+    const cmp=window.CWS_StateConflict;
+    // Do not automatically replay a reset, import, removed project or a
+    // changed task collection on top of a different project's structure.
+    const projectIds=s=>Object.keys(s.projects?.byId||{}).sort();
+    if(!cmp.equal(projectIds(remoteBaseSnapshot),projectIds(state))||
+       !cmp.equal(projectIds(remoteBaseSnapshot),projectIds(incoming)))return false;
+    const result=cmp.merge(remoteBaseSnapshot,state,incoming);
+    if(!result.ok){storageStatus.conflictFields=result.conflicts;return false;}
+    const candidate=normalizeState(result.state);
+    rebuildGanttHoursByDay(candidate);
+    if(!validateState(candidate).valid)return false;
+    candidate.meta.dirty=true;
+    adoptComparedState(remote,incoming,candidate);
+    storageStatus.autoComparisons=(storageStatus.autoComparisons||0)+1;
+    safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:remoteBaseSnapshot}));
+    writeLocalSnapshot(state);
+    return true;
+  };
+
+  // Only update idle, visible editors. Never advance the version under a
+  // dialog, keyboard edit, drag, pending save or local recovery operation.
+  let liveCheckEnabled=false,liveCheckBusy=false,liveTimer=0;
+  const livePointers=new Set(),liveDocs=new WeakSet();
+  function protectLiveDocument(doc){
+    if(!doc||liveDocs.has(doc))return;
+    liveDocs.add(doc);
+    doc.addEventListener("pointerdown",e=>livePointers.add(e.pointerId),true);
+    for(const event of ["pointerup","pointercancel","lostpointercapture"])
+      doc.addEventListener(event,e=>livePointers.delete(e.pointerId),true);
+    doc.defaultView?.addEventListener("blur",()=>livePointers.clear());
+  }
+  function idleForLiveCheck(){
+    if(!canCollaborate()||document.hidden||livePointers.size||window.CWS?.hasPendingChanges?.()||
+       storageStatus.pendingFromPreviousSession||storageStatus.remoteSaveRetryScheduled)return false;
+    const frame=document.getElementById("appFrame");
+    if(!frame||!["projecten","capaciteit","gantt","planbord"].includes(frame.dataset.loadedApp))return false;
+    for(const doc of [document,frame.contentDocument]){
+      if(!doc||doc.readyState==="loading")return false;
+      protectLiveDocument(doc);
+      if(doc.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return false;
+      for(const el of doc.querySelectorAll("dialog[open],[aria-modal=true],[role=dialog],.modal-back.show,.modalBack.show,#modalBack.show,[data-dragging=true]")){
+        if(el.getClientRects().length&&doc.defaultView.getComputedStyle(el).visibility!=="hidden")return false;
+      }
+    }
+    return true;
+  }
+  async function checkColleagueChanges(){
+    if(liveCheckBusy||!idleForLiveCheck())return;
+    liveCheckBusy=true;
+    try{
+      const version=remoteVersion,owner=collaborationOwner();
+      const available=()=>owner===collaborationOwner()&&version===remoteVersion&&idleForLiveCheck();
+      const head=await fetchWithTimeout(API_STATE+"?payload=planning-version",{cache:"no-store",headers:{"Accept":"application/json"}},6000,"Planning version");
+      if(!head.ok)return;
+      const meta=await head.json();
+      if(!meta.ok||meta.companyId!==storageStatus.companyId||!Number.isSafeInteger(meta.version)||
+         meta.version<=version||!available())return;
+      const remote=await storageAdapter.load({adoptVersion:false,background:true});
+      if(!available()||!matchesCollaborator(owner,remote)||remote.version<meta.version||
+         !samePlanning(state,remoteBaseSnapshot))return;
+      const incoming=normalizeState(deepClone(remote.state));
+      if(!stateIsValidRemoteDocument(incoming))return;
+      const candidate=deepClone(incoming);
+      for(const key of ["ui","uiState","sessionState","user"])
+        if(state[key]!==undefined)candidate[key]=deepClone(state[key]);
+      for(const key of ["ui","expanded"])
+        if(state.ganttV2?.[key]!==undefined&&candidate.ganttV2)candidate.ganttV2[key]=deepClone(state.ganttV2[key]);
+      candidate.meta={...candidate.meta,dirty:false};
+      rebuildGanttHoursByDay(candidate);
+      if(!validateState(candidate).valid||!available())return;
+      adoptComparedState(remote,incoming,candidate);
+      storageStatus.lastLiveVersion=remote.version;
+      storageStatus.lastSuccessfulD1LoadAt=new Date().toISOString();
+      storageStatus.lastSuccessfulRemoteVersion=remote.version;
+      notify();
+    }finally{liveCheckBusy=false;}
+  }
+  function startLiveChecks(){
+    if(liveCheckEnabled||!canCollaborate()||typeof document.querySelector!=="function")return;
+    liveCheckEnabled=true;
+    protectLiveDocument(document);
+    const schedule=delay=>{
+      if(liveTimer)clearTimeout(liveTimer);
+      liveTimer=setTimeout(async()=>{
+        liveTimer=0;
+        try{await checkColleagueChanges();}catch(_){/* Keep offline work intact. */}
+        if(!liveTimer)schedule(4000+Math.floor(Math.random()*1200));
+      },delay);
+    };
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule(350);});
+    schedule(4000+Math.floor(Math.random()*1200));
+  }
+
   const runRemoteSaveOnce = async (reason="user-mutation") => {
     const snapshot = createRemoteSaveSnapshot(state);
     const intentionalDestructive = reason === "clear-all" || reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
@@ -1819,12 +1946,35 @@ window.CWS = window.CWS || {};
       await storageAdapter.reset();
       remoteBaseSnapshot = deepClone(snapshot);
     }else{
-      const result = await storageAdapter.save(snapshot, { reason });
-      if(result?.local || !result?.ok) throw new Error(CWSL.t("De gedeelde opslag heeft deze wijziging niet bevestigd."));
+      const owner=collaborationOwner(),began=Date.now();
+      let sending=snapshot;
+      for(let attempt=0;;attempt++){
+        try{
+          const result = await storageAdapter.save(sending, { reason });
+          if(result?.local || !result?.ok) throw new Error(CWSL.t("De gedeelde opslag heeft deze wijziging niet bevestigd."));
+          break;
+        }catch(error){
+          // A lost response for a booking can mean that the reservation was
+          // already committed. Keep the existing explicit comparison of the
+          // original IDs before confirming another booking or issuing a copy.
+          const uncertainBooking=reason==="remote-save-retry" && (!remoteBaseSnapshot ||
+            !window.CWS_StateConflict?.equal(remoteBaseSnapshot.planningAssignments||[],sending.planningAssignments||[]));
+          if(intentionalDestructive||uncertainBooking||reason==="conflict-action-retry"||attempt>=24||Date.now()-began>20000||
+             !await automaticCompare(error,attempt,owner).catch(()=>false))throw error;
+          sending=createRemoteSaveSnapshot(state);
+          // The preceding comparison may have incorporated a pending drag.
+          // Leave newer queued work untouched and keep the CAS check enabled.
+        }
+      }
     }
     clearRemoteSaveRetry();
     // The response confirms the sent snapshot, never edits made while awaiting it.
     const pending = !samePlanning(state, remoteBaseSnapshot);
+    if(!pending && remoteSaveQueued && !/^(?:clear-all|reset-demo|import:)|restore|repair|recovery/i.test(remoteSaveQueuedReason)){
+      // The toolbar and the editor can request the very same save. No
+      // second version is needed if the acknowledged document is identical.
+      remoteSaveQueued=false;remoteSaveQueuedReason="";storageStatus.remoteSaveQueued=false;
+    }
     if(pending){
       // A newer drag is already part of the next queue iteration. The local
       // snapshot below covers it, so do not send it again when its timer fires.
@@ -4569,6 +4719,7 @@ window.CWS = window.CWS || {};
       markBootPhase("app-ready", { booting:false, bootReady:true, bootDurationMs:storageStatus.bootDurationMs });
       notify();
       schedulePostBootIntegrityCheck("after-app-ready");
+      startLiveChecks();
 
 
       if(!storageStatus.identityPresent) identityPromise=storageAdapter.identity();

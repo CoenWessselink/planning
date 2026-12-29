@@ -113,6 +113,20 @@
     return MISSING;
   }
 
+  // Row position is part of the task hierarchy. Only combine edits to a
+  // stable list. A move, insertion, deletion or ambiguous ID requires review.
+  function mergeTaskRows(base, local, remote, path, conflicts){
+    const sameLayout=[base,local,remote].every(rows=>Array.isArray(rows)&&rows.length===base.length);
+    const ids=new Set();
+    if(!sameLayout || !base.every((row,i)=>{
+      if(!object(row)||typeof row.id!=="string"||!row.id.trim()||ids.has(row.id))return false;
+      ids.add(row.id);
+      return [local[i],remote[i]].every(other=>object(other)&&other.id===row.id&&
+        (other.level??0)===(row.level??0)&&(other.parent??null)===(row.parent??null)&&other.type===row.type);
+    }))return conflict(path,base,local,remote,conflicts,"De taakindeling is gewijzigd. Controleer de nieuwe volgorde.");
+    return base.map((row,i)=>mergeValue(row,local[i],remote[i],[...path,row.id],conflicts));
+  }
+
   function mergeValue(base, local, remote, path, conflicts){
     if(path.length === 2 && path[0] === "projects" && path[1] === "deptHours" &&
        Array.isArray(base) && Array.isArray(local) && Array.isArray(remote) &&
@@ -131,6 +145,14 @@
     if(equal(local, remote)) return clone(local);
     if(equal(local, base)) return clone(remote);
     if(equal(remote, base)) return clone(local);
+    if(path.length===4 && path[0]==="ganttV2" && path[1]==="byProject" &&
+       path[3]==="rows" && Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)){
+      return mergeTaskRows(base,local,remote,path,conflicts);
+    }
+    // A schedule's start, end and duration form one range, even if the
+    // individual fields that changed are different.
+    if(path.length===5&&path[0]==="ganttV2"&&path[1]==="byProject"&&path[3]==="sched")
+      return conflict(path,base,local,remote,conflicts);
     if(object(base) && object(local) && object(remote)){
       const result = {};
       const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
@@ -232,6 +254,19 @@
         }
         records.forEach(record => { delete record.needHours; });
       }
+      // A deleted task and a concurrent date-only edit are in separate
+      // branches. Do not let a successful field merge orphan its schedule.
+      const models=projected.map(s=>s.ganttV2?.byProject||{});
+      for(const id of Object.keys(models[0])){
+        const [b,l,r]=models.map(group=>group[id]);
+        if(!b||!l||!r||!Array.isArray(b.rows)||!Array.isArray(l.rows)||!Array.isArray(r.rows))continue;
+        if(equal(b,l)||equal(b,r))continue;
+        const rowIds=rows=>rows.map(row=>row?.id);
+        if(!equal(rowIds(b.rows),rowIds(l.rows))||!equal(rowIds(b.rows),rowIds(r.rows))){
+          if(!equal(l,r))conflict(["ganttV2","byProject",id,"rows"],b.rows,l.rows,r.rows,conflicts,"De taakindeling is intussen gewijzigd.");
+        }
+      }
+      if(conflicts.length)return {ok:false,state:null,conflicts};
       const result = mergeValue(...projected, [], conflicts);
       if(conflicts.length || result === MISSING) return { ok:false, state:null, conflicts };
       for(const id of changedHours){

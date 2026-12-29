@@ -149,6 +149,13 @@ export async function onRequestGet(context) {
   try {
     const { db, user, tenantId } = await authenticate(context);
     const url = new URL(context.request.url);
+    // Keep passive co-editing checks scoped to the current membership.
+    // Avoid reading, decompressing and filtering an entire model for each poll.
+    if(url.searchParams.get("payload")==="planning-version" && !url.searchParams.has("chunkIndex")){
+      const head = await db.prepare("SELECT version FROM app_state WHERE tenant_id = ? AND state_key = ?")
+        .bind(tenantId, STATE_KEY).first();
+      return json({ok:true,companyId:tenantId,version:Number(head?.version || 0)},200,{"Cache-Control":"private, no-store"});
+    }
     let resolved = await readActiveState(db, { recover: true });
     const scoped = isProjectScoped(user);
     if (scoped) {

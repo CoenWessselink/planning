@@ -119,16 +119,14 @@ async function holdNextStateRead(page) {
 
 test.beforeEach(async ({ request }) => { await seedPlanning(request); });
 
-test("onafhankelijke wijzigingen uit twee browsers blijven na conflictherstel en reload bewaard", async ({ page, browser, request }) => {
+test("onafhankelijke wijzigingen uit twee browsers blijven na automatisch samenvoegen en herladen bewaard", async ({ page, browser, request }) => {
   await openPlanning(page);
   const peer = await peerPage(browser);
   try {
     await changeProject(page, "conflict-a", "name", "Wijziging collega");
     await expectSynced(page);
     await changeProject(peer.page, "conflict-b", "name", "Mijn lokale wijziging");
-    await expectConflict(peer.page);
-
-    await peer.page.getByRole("button", { name: "Opnieuw vergelijken", exact: true }).click();
+    expect(await peer.page.evaluate(()=>CWS.storageStatus.conflictActionRequired)).toBe(false);
     await expectSynced(peer.page);
     const saved = await serverState(request);
     expect(saved.state.projects.byId["conflict-a"].name).toBe("Wijziging collega");
@@ -180,8 +178,7 @@ test("echte urencellen van verschillende afdelingen worden samengevoegd met klop
     const productionInput = secondRow.locator('[data-key="dept:Productie"] input');
     await productionInput.fill("44");
     await productionInput.press("Tab");
-    await expectConflict(peer.page);
-    await peer.page.getByRole("button", { name: "Opnieuw vergelijken", exact: true }).click();
+    await expect.poll(async () => (await serverState(request)).state.projects.byId["conflict-a"].deptHours.Productie).toBe(44);
     await expectSynced(peer.page);
 
     const saved = await serverState(request);
@@ -371,12 +368,18 @@ test("IndexedDB bewaart de herstelkopie na reload wanneer localStorage vol is", 
   } finally { await peer.context.close(); }
 });
 
+// A failed automatic comparison must leave the manual recovery flow usable.
+async function interruptComparison(page){
+  await page.route("**/api/state?payload=raw-state*",route=>route.fulfill({status:503,json:{error:"Offline tijdens vergelijken"}}),{times:1});
+}
+
 test("wijziging tijdens de tweede IndexedDB-herstelkopie gaat mee in de uiteindelijke merge", async ({ page, browser, request }) => {
   await openPlanning(page);
   const peer = await peerPage(browser);
   try {
     await changeProject(page, "conflict-a", "name", "Wijziging collega");
     await expectSynced(page);
+    await interruptComparison(peer.page);
     await changeProject(peer.page, "conflict-b", "name", "Mijn lokale wijziging");
     await expectConflict(peer.page);
     const recoveryKeys = await recoveryStorageKeys(peer.page);
@@ -427,6 +430,7 @@ test("wijzigingen tijdens het ophalen van de serverversie blijven behouden bij s
   try {
     await changeProject(page, "conflict-a", "name", "Wijziging collega");
     await expectSynced(page);
+    await interruptComparison(peer.page);
     await changeProject(peer.page, "conflict-b", "name", "Mijn eerdere wijziging");
     await expectConflict(peer.page);
     heldRead = await holdNextStateRead(peer.page);
@@ -458,6 +462,7 @@ test("nieuwe serversave tussen vergelijken en opslaan blijft door CAS beschermd 
   try {
     await changeProject(page, "conflict-a", "name", "Eerste serverwijziging");
     await expectSynced(page);
+    await interruptComparison(peer.page);
     await changeProject(peer.page, "conflict-b", "name", "Mijn lokale wijziging");
     await expectConflict(peer.page);
     heldRead = await holdNextStateRead(peer.page);

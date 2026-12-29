@@ -78,7 +78,9 @@ test('een tweede browser leest het vrije bord en behoudt een lopende celbewerkin
     await action(second, 'save').click();
     expect((await conflict).status()).toBe(409);
     await expect(cell).toHaveText('Eigen concept');
-    await expect(second.getByRole('status')).toContainText('gewijzigd');
+    await expect(action(second, 'resolve-local')).toBeVisible();
+    await expect(action(second, 'resolve-remote')).toBeVisible();
+    await expect(second.getByRole('status')).toContainText('Kies per cel');
     await expect(action(second, 'save')).toBeDisabled();
 
     secondPage.once('dialog', prompt => prompt.dismiss());
