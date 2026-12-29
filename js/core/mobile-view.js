@@ -173,6 +173,7 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) sheet.close();
   });
   function begin(title) {
+    delete sheet.dataset.more;
     sheet.replaceChildren();
     const row = element('div',sheet);
     element('h2',row,title).id = 'mobileSheetTitle';
@@ -231,6 +232,7 @@
   }
   function openMore() {
     const section = begin(t('more'));
+    sheet.dataset.more='true';
     if (edit || authorized()) button(section,'mode',t(edit?'viewMode':'editMode'),switchMode,edit?'view':'edit');
     addWorkspace(section);
     button(section,'nav',t('nav'),openNav);
@@ -246,7 +248,7 @@
     }
     if (!guest() && $('workspaceExport') && !$('workspaceExport').hidden) button(section,'export',t('export'),()=>$('workspaceExport').click());
     if (!guest()) button(section,'status',$('storagePill').textContent || t('status'),()=>$('storagePill').click());
-    sheet.showModal();
+    if (!sheet.open) sheet.showModal();
   }
   function collapseDock() {
     clearTimeout(timer);
@@ -276,6 +278,10 @@
   document.addEventListener('fullscreenchange',()=>{ if (full && !document.fullscreenElement) leaveFull(); });
   function render() {
     if (!state().active) return;
+    // The Gantt frame can finish loading while the More menu is already open.
+    // Re-evaluate the menu through its normal permission checks.
+    if (sheet.open && sheet.dataset.more &&
+        !!sheet.querySelector('[data-mobile-action="mode"]') !== (edit || authorized())) openMore();
     const signature = [frame.dataset.activeApp, $('moduleTitle').textContent, edit, full, guest(),
       !!actions().today, !!actions().zoomIn, !!actions().zoomOut,
       $('storagePill').dataset.state === 'attention' && $('storagePill').textContent].join('/');
