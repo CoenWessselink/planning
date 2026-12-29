@@ -16,7 +16,10 @@ const original = CanvasRenderingContext2D.prototype.fillText;
 CanvasRenderingContext2D.prototype.fillText = function(...args) {
   labels.push(args); return original.apply(this,args);
 };
-const v = createViewer(host, id => picks.push(id));
+const events={camera:[],box:[],context:[],measure:[],pick:[]};
+const v = createViewer(host, (id,how) => {picks.push(id); events.pick.push(how)},
+ {box:(ids,add)=>events.box.push([ids,add]),measure:value=>events.measure.push(value),
+ context:(...args)=>events.context.push(args),camera:cam=>events.camera.push(cam)});
 // Two overlapping, optically distinguishable plates, each made of two independent meshes.
 const point = (x,y,z) => [98512+x, 3114+y, 812+z];
 const plate = (id,z) => ({id, meshes: [-1,0].map(x => ({
@@ -27,7 +30,7 @@ const objects = [plate('lower',0),plate('upper',.1)];
 const axes = [{label:'K-4',points:[point(.3,-1,0),point(.3,0,0),point(.3,1,0)]}];
 const state = (a,b,sel) => v.update(new Map([['lower',a],['upper',b]]),sel);
 v.load(objects,axes);
-Object.assign(window, {v,picks,objects,axes,labels,state});
+Object.assign(window, {v,picks,objects,axes,labels,state,events,point,plate});
 </script>"""
 
 def exercise(browser, backend):
@@ -67,9 +70,12 @@ def exercise(browser, backend):
     assert r>g+80 and r>b+80, (backend,r,g,b)
     p.touchscreen.tap(256,150)
     assert p.evaluate('picks.at(-1)') == 'upper'
-    step("state('hidden','review')")
+    step("state('hidden','soon')")
     r,g,b = pixel()
     assert r>g>b+60, (backend,r,g,b)
+    step("state('hidden','review')")
+    r,g,b = pixel()
+    assert b>r>g+25, (backend,r,g,b)
     step("state('hidden','review','upper')")
     r,g,b = pixel()
     assert g>r+80 and b>r+80, (backend,r,g,b)
@@ -96,7 +102,92 @@ def exercise(browser, backend):
     p.mouse.wheel(0,-200)
     p.wait_for_timeout(225)
     assert before != screenshot().tobytes()
+    # One section across both meshes, retaining only the left-hand side.
+    step("v.home();v.view('top');state('built','active');v.clip({axis:'x',value:98512.25})")
+    def at(x,y,z=.1):
+        return p.evaluate('xyz=>v.project(point(...xyz))',[x,y,z])
+    assert at(.6,0) is None
+    r,g,b = screenshot().getpixel((225,155))
+    assert b>g>r+50
+    assert min(screenshot().getpixel((312,150)))>210
+    p.mouse.click(312,150)
+    assert p.evaluate('picks.length')==3
+    p.keyboard.down('Control')
+    p.mouse.click(225,155)
+    p.keyboard.up('Control')
+    assert p.evaluate('events.pick.at(-1).additive && picks.at(-1)==="upper"')
+    p.mouse.click(225,155,button='right')
+    assert p.evaluate('events.context.at(-1)')==['upper',225,155]
+    step("v.clip({axis:'y',value:3114,reverse:true})")
+    assert at(0,.5) and at(0,-.5) is None
+    p.mouse.click(225,180)
+    assert p.evaluate('picks.length')==4
+    step("v.clip({axis:'z',value:812.05})")
+    p.mouse.click(225,155)
+    assert p.evaluate("picks.at(-1)==='lower'")
+    r,g,b=pixel()
+    assert g>r and g>b
+    step("v.clip(null)")
+    assert p.evaluate("v.occluded(point(0,0,0),'lower')&&!v.occluded(point(0,0,.1),'upper')")
+    step("v.mode('box');v.clip({axis:'x',value:98512})")
+    p.keyboard.down('Control')
+    p.mouse.move(110,40);p.mouse.down();p.mouse.move(328,190,steps=2);p.mouse.up()
+    p.keyboard.up('Control')
+    assert p.evaluate("events.box.at(-1)")==[['lower','upper'],True]
+    p.mouse.move(290,50);p.mouse.down();p.mouse.move(405,210);p.mouse.up()
+    assert p.evaluate("events.box.at(-1)")==[[],False]
+    step("v.clip(null);v.mode('measure')")
+    # Slightly off corners, snap to exact mesh points, never a point on the raster.
+    x,y=at(-1,1)
+    p.mouse.click(x+3,y+3)
+    first=p.evaluate("events.measure.at(-1)")
+    assert first['b'] is None and first['distance'] is None
+    assert first['a'][:2]==[98511,3115]
+    x,y=at(1,1)
+    p.mouse.click(x-3,y+3)
+    second=p.evaluate("events.measure.at(-1)")
+    assert abs(second['distance']-2)<1e-5,second
+    assert p.locator('canvas').last.is_visible()
+    step("v.mode('orbit')")
+    assert p.locator('canvas').last.is_hidden()
+    step("v.update(new Map([['lower','hidden'],['upper','built']]),null,new Set(),new Map([['upper',0xff00ff]]))")
+    r,g,b=pixel()
+    assert r>160 and b>160 and g<20
+    # Freshly rendered frame available synchronously, including with a discarded WebGL backbuffer.
+    frame=p.evaluate("""()=>{const c=document.createElement('canvas');c.width=640;c.height=400;
+      const ctx=c.getContext('2d');const ok=v.capture(ctx,10,10,600,380);
+      return [ok,...ctx.getImageData(330,200,1,1).data]}""")
+    assert frame[0] and frame[1]>160 and frame[3]>160 and frame[2]<20 and frame[4]==255,frame
+    step("v.update(new Map(),null,new Set(['upper']))")
+    r,g,b=pixel()
+    assert g>r+80 and b>r+80
+    p.mouse.dblclick(276,168)
+    assert p.evaluate('Math.abs(v.camera().pivot[0]-98512)>.1')
+    step('v.pivot(point(.5,0,.1));v.lockPivot(true);window.cam=v.camera();v.rotate(33)')
+    x,y=at(.5,0)
+    assert abs(x-240)<.001 and abs(y-150)<.001
+    p.mouse.dblclick(250,150)
+    assert p.evaluate('v.camera().pivot.join()===cam.pivot.join()')
+    p.keyboard.down('Shift')
+    p.mouse.move(250,140);p.mouse.down();p.mouse.move(270,170);p.mouse.up()
+    assert p.evaluate('v.camera().x===0 && v.camera().y===0')
+    step('v.lockPivot(false)')
+    p.mouse.move(250,140);p.mouse.down();p.mouse.move(270,170);p.mouse.up()
+    p.keyboard.up('Shift')
+    assert p.evaluate('v.camera().x===20 && v.camera().y===30')
+    step("v.restore(JSON.parse(JSON.stringify(cam)))")
+    assert p.evaluate('v.camera().yaw===cam.yaw&&v.camera().tilt===cam.tilt&&v.camera().x===0')
+    for name in ['front','back','right','left','top','bottom','iso']:
+        step("v.view('"+name+"')")
+        assert p.evaluate('events.camera.at(-1).tilt===v.camera().tilt')
+    step("""v.load([objects[0],{id:'far',meshes:plate('far',0).meshes.map(m=>({...m,
+       positions:m.positions.map((a,i)=>i%3===0?a+22:a)}))}]);v.view('top');v.focus(['far'])""")
+    assert p.evaluate("v.camera().zoom>1 && Math.abs(v.camera().pivot[0]-98534)<1e-4")
+    p.mouse.click(240,150)
+    assert p.evaluate("picks.at(-1)==='far'")
+    last_count=p.evaluate('events.camera.length')
     p.set_viewport_size({'width':350,'height':260})
+    p.wait_for_function('events.camera.length>'+str(last_count))
     step('v.home();v.setGrids(true);v.load(objects)')
     assert p.locator('canvas').last.is_hidden()
     step("v.load(objects,axes);state('active','future')")

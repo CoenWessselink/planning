@@ -1,5 +1,8 @@
+import {studio} from './studio.js';
+import {progressState,setupData} from './process.js';
+import {library} from './store-panel.js';
 import {createViewer} from './viewer.js';
-import {match,totals,phaseAt,days,plus,effort,gridLevels} from './planning.js';
+import {match,totals,days,plus,effort,gridLevels} from './planning.js';
 import {review} from './review.js';
 import {readModel} from './reader.js';
 
@@ -22,8 +25,8 @@ function localData(scope,value){
   });
 }
 export function mount(host,initial,api){
-  let ctx=initial, data=null,links=new Map(),index=new Map(),rows=new Map();
-  let selected='',date=ctx.today,first,last,timer,viewer,dialog,reader,disposed=false,saved=false;
+  let tools,ctx=initial, data=null,links=new Map(),index=new Map(),rows=new Map();
+  let selected='',date=ctx.today,first,last,timer,viewer,dialog,reader,disposed=false,saved=false,hasLocal=false;
   const t=(nl,en,de)=>({en,de})[ctx.lang]||nl;
   const fmt=n=>n==null?'—':Number(n).toLocaleString(ctx.lang,{maximumFractionDigits:2});
   function node(tag,parent,text,cls){
@@ -39,7 +42,7 @@ export function mount(host,initial,api){
     node('span',label,text);return input;
   }
   function modal(title,wide=false){
-    pause();dialog?.remove();
+    pause();tools?.stop();tools?.dismiss();dialog?.remove();
     const d=dialog=node('dialog',document.body,null,'fd-dialog'+(wide?' fd-wide':''));
     const head=node('header',d);node('strong',head,title);btn(head,'×',()=>d.close()).title=t('Sluiten','Close','Schließen');
     const body=node('div',d,null,'fd-body'),foot=node('footer',d),error=node('div',foot,null,'fd-error');
@@ -52,19 +55,20 @@ export function mount(host,initial,api){
   const problem=()=>api.notice(t('Lokale opslag mislukt. Controleer de vrije ruimte.','Local storage failed. Check free space.','Lokales Speichern fehlgeschlagen. Speicherplatz prüfen.'));
   async function remember(value){
     if(!ctx.storage||disposed)return;
-    try{await localData(ctx.scope,value?data:null);saved=value;}
+    try{const source=data;await localData(ctx.scope,value?data:null);hasLocal=value;if(data===source)saved=value;}
     catch{problem();}
   }
   function importModel(){
     const {d,body,foot,error}=modal(t('4D Gantt · Model openen','4D Gantt · Open model','4D Gantt · Modell öffnen'));
     node('b',body,ctx.project);
-    node('p',body,t('Het model blijft in deze browser. Alleen taken die je zelf toevoegt komen in de gedeelde planning.','Geometry stays in this browser. Only tasks you add enter the shared schedule.','Das Modell bleibt im Browser. Nur hinzugefügte Aufgaben gelangen in den gemeinsamen Plan.'));
+    node('p',body,t('Lokaal openen houdt het model op dit apparaat. Alleen via Projectmodellen kun je een versie delen. Toegevoegde taken komen in de planning.','Models open locally. Use Project models to share a version. Added tasks enter the schedule.','Modelle öffnen lokal. Versionen lassen sich über Projektmodelle teilen. Hinzugefügte Aufgaben werden im Plan gespeichert.'));
     const fileInput=(text,accept)=>{
       const label=node('label',body,text,'fd-file'),input=node('input',label);
       input.type='file';input.accept=accept;return input;
     };
     const file=fileInput('IFC · Tekla · Revit · STEP','.ifc,.stp,.step,.json,.rvt');
     const csv=fileInput(t('Stuklijst met materiaal en arbeid · optioneel','Parts list with materials and labour · optional','Stückliste mit Material und Arbeit · optional')+' (CSV)','.csv');
+    if(env.canStore())btn(body,t('Projectmodellen','Project models','Projektmodelle'),()=>{d.close();library(env);}).id='fs-open-project';
     const details=node('details',body);
     node('summary',details,t('Revit openen of een stuklijst koppelen','Open Revit or link a parts list','Revit öffnen oder Stückliste verknüpfen'));
     node('p',details,t('Exporteer een RVT als IFC met stramienen, of installeer de extensie in pyRevit. Open de 3D-weergave en kies CWS → Planning → Exporteer 4D. Open hier het .cws4d.json-bestand.','Export RVT as IFC with grids or install the pyRevit extension. In a 3D view select CWS → Planning → Exporteer 4D. Open the .cws4d.json here.','RVT als IFC mit Achsen exportieren oder pyRevit-Erweiterung installieren. In der 3D-Ansicht CWS → Planning → Exporteer 4D wählen. Hier die .cws4d.json öffnen.'));
@@ -73,7 +77,7 @@ export function mount(host,initial,api){
     node('code',details,'GUID;Merknummer;Stramien;Fase;Materiaal;kg;Activiteit;Arbeidsuren');
     node('p',details,'IFC ≤ 100 MiB · STEP ≤ 60 MiB · Revit JSON ≤ 64 MiB · CSV ≤ 12 MiB');
     const keep=ctx.storage&&check(body,t('Voor dit project op dit apparaat bewaren','Remember for this project on this device','Für dieses Projekt auf dem Gerät speichern'),saved,()=>{});
-    const replace=saved&&!data?.sample&&check(body,t('Mijn lokaal bewaarde model en koppelingen mogen worden vervangen.','Replace my saved model and links on this device.','Gespeichertes Modell und Zuordnungen auf diesem Gerät ersetzen.'),false,()=>{});
+    const replace=hasLocal&&(!saved||!data?.sample)&&check(body,t('Mijn lokaal bewaarde model en koppelingen mogen worden vervangen.','Replace my saved model and links on this device.','Gespeichertes Modell und Zuordnungen auf diesem Gerät ersetzen.'),false,()=>{});
     const progress=node('progress',body);progress.hidden=true;
     async function load(sample=false){
       const abort=reader=new AbortController();
@@ -82,7 +86,7 @@ export function mount(host,initial,api){
         let f=file.files[0];
         if(!sample&&!f)throw Error(t('Kies een model.','Select a model.','Modell auswählen.'));
         if(!sample&&/\.rvt$/i.test(f.name)){details.open=true;throw Error(t('Exporteer eerst vanuit Revit.','Export from Revit first.','Zuerst aus Revit exportieren.'));}
-        if(replace&&!replace.checked){
+        if(replace&&(saved||keep?.checked)&&!replace.checked){
           replace.focus();
           throw Error(t('Bevestig eerst dat je de lokale kopie wilt vervangen.','Confirm replacement of the local copy first.','Bitte das Ersetzen der lokalen Kopie bestätigen.'));
         }
@@ -108,7 +112,7 @@ export function mount(host,initial,api){
             if(old&&old.phase===o.phase&&old.mark===o.mark&&old.grid===o.grid&&old.activity===o.activity&&f.name.split(".").pop().toLowerCase()===data.filename.split(".").pop().toLowerCase()&&data.manual.has(o.id))manual.set(o.id,data.manual.get(o.id));
           }
         }
-        present({...model,filename:f.name,manual,sample,rate:0,unit:'piece'});
+        present({...model,filename:f.name,manual,sample,rate:0,unit:'piece',file:f,csv:sample?null:csv.files[0]});
         if(keep?.checked||saved)void remember(!!keep?.checked);
         d.close();
       }catch(e){if(!abort.signal.aborted)error.textContent=e.message;}
@@ -123,7 +127,7 @@ export function mount(host,initial,api){
   const info=node('aside',body),head=node('div',info,null,'fd-head'),project=node('b',head,null,'fd-project'),title=node('strong',head);
   const badge=node('div',body,null,'fd-badge');
   const closeTitle=t('4D sluiten','Close 4D','4D schließen');
-  const close=()=>{pause();if(host.hidden)return;host.hidden=true;api.date(null);api.expanded(false);host.classList.remove('fd-large');};
+  const close=()=>{pause();tools?.stop();tools?.dismiss();if(host.hidden)return;host.hidden=true;api.date(null);api.expanded(false);host.classList.remove('fd-large');};
   const item=node('div',info,null,'fd-item');
   const counts=node('div',info,null,'fd-counts');
   const resources=node('div',info,null,'fd-resources');
@@ -191,7 +195,7 @@ export function mount(host,initial,api){
     level.hidden=!grid.checked||levels.length<2;
     level.onchange=()=>{
       const current=level.value==='all'?axes:levels[Number(level.value)][1];
-      viewer.setAxes(current);
+      viewer.setAxes(current);tools.axes(current);
       const count=current===axes?String(axes.length):current.length+'/'+axes.length;
       grid.nextElementSibling.textContent=t('Assen','Grids','Achsen')+' ('+count+')';
     };
@@ -200,7 +204,7 @@ export function mount(host,initial,api){
   function mapping(){
     review({data,ctx,links,selected,t,fmt,node,modal,btn,check,api,update(){
       rebuild();paint();if(saved)void remember(true);
-    },show(id){pick(id);}});
+    },show(id){env.reveal();tools.selectPick(id);}});
   }
   btn(actions,t('Koppelingen','Links','Zuordnung'),mapping,'fd-primary').id='fd-links';
   btn(actions,t('Model','Model','Modell'),importModel);
@@ -214,7 +218,13 @@ export function mount(host,initial,api){
       const pts=[axis.points[0],axis.points.at(-1)].map(p=>p.map(x=>Number(x.toFixed(4))).join(', '));
       node('p',grids,axis.label+' · XYZ (m) '+pts.join(' → '));
     }
-    if(ctx.storage)check(body,t('Op dit apparaat bewaren','Keep on this device','Auf Gerät speichern'),saved,remember);
+    if(ctx.storage){
+      const overwrite=hasLocal&&!saved&&check(body,t('Mijn eerdere lokale kopie mag worden vervangen.','Allow replacing my previous local copy.','Ersetzen meiner lokalen Kopie erlauben.'),false,()=>{});
+      const keep=check(body,t('Op dit apparaat bewaren','Keep on this device','Auf Gerät speichern'),saved,async on=>{
+        if(on&&overwrite&&!overwrite.checked){keep.checked=false;overwrite.focus();return;}
+        keep.disabled=true;await remember(on);keep.checked=saved;keep.disabled=false;
+      });
+    }
     btn(foot,t('Model verwijderen','Remove model','Modell entfernen'),async()=>{
       if(saved)await remember(false);
       if(saved)return;
@@ -223,22 +233,35 @@ export function mount(host,initial,api){
   }).title=t('Modelgegevens en opslag','Model details and storage','Modelldaten und Speicher');
   function rebuild(){
     rows=new Map(ctx.rows.map(r=>[r.id,r]));
-    links=match(data.objects,ctx.preview?[]:ctx.rows,data.manual);
+    links=match(data.objects,ctx.preview?[]:ctx.rows,data.manual);tools.rebuild(links);
     const dates=ctx.rows.filter(r=>!r.unscheduled&&r.start&&r.end).flatMap(r=>[r.start,r.end]).sort();
     first=dates.length?plus(dates[0],-1):ctx.first;
     last=dates.length?plus(dates.at(-1),1):plus(first,30);
     range.max=days(first,last);
   }
-  function pick(id){
-    selected=id||'';
-    if(selected&&!links.get(id)?.row)inspect.checked=true;
-    const row=links.get(id)?.row;
-    if(row)api.pick(row.id);paint();
-  }
+  const env={node,btn,check,t,fmt,modal,host,body,canvas,api,paint,pause,rebuild,
+    get ctx(){return ctx;},get data(){return data;},get viewer(){return viewer;},
+    get index(){return index;},get actual(){return actual.checked;},get future(){return future.checked;},
+    get date(){return date;},get first(){return first;},get last(){return last;},
+    get caption(){return title.textContent+'   ·   '+[...counts.children].map(c=>c.textContent).join('   ·   ');},
+    get selected(){return selected;},get grids(){return grid.checked;},
+    alive:()=>!disposed,select(id){selected=id;},persist(){if(saved)void remember(true);},
+    reveal(){future.checked=true;inspect.checked=true;},
+    time:()=>({date,actual:actual.checked,future:future.checked,inspect:inspect.checked}),
+    goto(v){date=v;actual.checked=false;paint(true);},
+    restoreTime(snapshot){
+      if(disposed||!data||!snapshot)return;
+      date=snapshot.date;actual.checked=snapshot.actual;future.checked=snapshot.future;inspect.checked=snapshot.inspect;
+      paint(true);
+    },
+    canStore:()=>!!ctx.storage&&!ctx.preview&&!window.parent.CWS_DEMO,
+    openStored(model){saved=false;present(model);}
+  };
+  tools=studio(env);
   function present(model){
-    data=model;index=new Map(data.objects.map(o=>[o.id,o]));selected='';
+    data=setupData(model);index=new Map(data.objects.map(o=>[o.id,o]));selected='';
     if(host.hidden){host.hidden=false;api.expanded(true);}
-    viewer??=createViewer(canvas,pick);
+    viewer??=createViewer(canvas,tools.selectPick,tools.handlers);tools.load();
     viewer.load(data.objects,data.grids);viewer.setGrids(grid.checked);
     grid.disabled=!data.grids.length;chooseLevel(data.grids);
     rebuild();
@@ -248,26 +271,29 @@ export function mount(host,initial,api){
   }
   function paint(follow=false){
     if(!data||host.hidden)return;
-    const active=[],states=new Map(),total={built:0,active:0,future:0,review:0,late:0};
-    for(const [id,link] of links){
-      const state=phaseAt(link.row,date,actual.checked);total[state]++;
+    const active=[],states=new Map(),total={built:0,active:0,future:0,review:0,late:0,soon:0};
+    const displayLinks=tools.links();
+    for(const [id,link] of displayLinks){
+      const state=progressState(link.row,date,actual.checked);total[state]++;
       if(state==='active')active.push(index.get(id));
-      states.set(id,(state==='future'&&!future.checked)||(state==='review'&&!inspect.checked)?'hidden':state);
+      states.set(id,((state==='future'||state==='soon')&&!future.checked)||(state==='review'&&!inspect.checked)?'hidden':state);
     }
-    viewer.update(states,selected);
+    const style=tools.viewState(states);
     calendar.value=date;range.value=days(first,date);api.date(date,follow);
     title.textContent=actual.checked?t('Gemelde voortgang','Reported progress','Gemeldeter Fortschritt'):t('Volgens planning','As scheduled','Laut Zeitplan');
+    if(style.special)title.textContent=style.name;
     project.textContent=ctx.project;zooms.forEach((b,i)=>b.classList.toggle('fd-primary',['day','week','month'][i]===ctx.zoom));
-    const metrics=totals(active,data.rate,data.unit);
+    const visible=(style.special?data.objects:active).filter(o=>states.get(o.id)!=='hidden');
+    const metrics=totals(visible,data.rate,data.unit);
     resources.replaceChildren();
     node('b',resources,t('Materiaal en arbeid','Materials and labour','Material und Arbeit'));
-    node('small',resources,t('Voor alle actieve onderdelen','Across active parts','Für alle aktiven Bauteile'));
-    if(active.length){
+    node('small',resources,style.special?t('In beeld','Visible','Sichtbar'):t('Actieve onderdelen in beeld','Visible active parts','Sichtbare aktive Bauteile'));
+    if(visible.length){
       node('div',resources,[...metrics.materials].slice(0,3).map(([m,n])=>n+' × '+(m||'—')).join(' · ')+(metrics.materials.size>3?' …':''));
-      node('div',resources,(metrics.weighed?fmt(metrics.kg)+' kg · ':'')+(metrics.estimates?'≈ ':'')+(metrics.unknown===active.length?'—':fmt(metrics.hours))+' h'+(metrics.unknown?' · '+metrics.unknown+' '+t('onbekend','unknown','unbekannt'):''));
+      node('div',resources,(metrics.weighed?fmt(metrics.kg)+' kg · ':'')+(metrics.estimates?'≈ ':'')+(metrics.unknown===visible.length?'—':fmt(metrics.hours))+' h'+(metrics.unknown?' · '+metrics.unknown+' '+t('onbekend','unknown','unbekannt'):''));
     }else node('div',resources,'—');
     title.title=ctx.project+' · '+data.filename;
-    const obj=index.get(selected),row=links.get(selected)?.row;
+    const obj=index.get(selected),row=displayLinks.get(selected)?.row;
     if(obj){
       const work=effort(obj,data.rate,data.unit);
       item.textContent=[obj.mark,obj.name,obj.phase&&t('Fase ','Phase ','Phase ')+obj.phase,obj.grid,obj.material,obj.kg!=null&&fmt(obj.kg)+' kg',obj.activity,work.hours!=null&&(work.source==='estimate'?'≈ ':'')+fmt(work.hours)+' h',row?.name].filter(Boolean).join(' · ');
@@ -275,8 +301,11 @@ export function mount(host,initial,api){
     item.title=item.textContent;
     badge.textContent=obj?item.textContent:ctx.project+' · '+title.textContent;
     counts.replaceChildren();
-    for(const [id,label] of [['built',t('Gereed','Done','Fertig')],['active',t('In uitvoering','In progress','In Arbeit')],['future',t('Later','Later','Später')],['review',t('Controleren','Review','Prüfen')],['late',t('Te laat','Late','Verspätet')]]){
+    for(const [id,label] of [['built',t('Gereed','Done','Fertig')],['active',t('In uitvoering','In progress','In Arbeit')],['soon',t('Binnen 7 dagen','Within 7 days','Binnen 7 Tagen')],['future',t('Later','Later','Später')],['review',t('Controleren','Review','Prüfen')],['late',t('Te laat','Late','Verspätet')]]){
       if(total[id]||id==='built'||id==='active')node('span',counts,total[id]+' '+label,'fd-'+id);
+    }
+    if(style.special){
+      counts.replaceChildren();node('span',counts,style.visible+' / '+data.objects.length+' '+t('in beeld','visible','sichtbar'));
     }
     notes.textContent=(!data.grids.length?t('Geen modelassen. ','No model grids. ','Keine Achsen. '):'')+
       (actual.checked?t('Huidige taakpercentages.','Current task percentages.','Aktuelle Prozentwerte.'):
@@ -285,6 +314,7 @@ export function mount(host,initial,api){
   }
   function pause(){clearInterval(timer);timer=null;play.textContent='▶︎';}
   function playback(){
+    tools.stop();
     if(timer){pause();return;}
     actual.checked=false;
     if(date>=last||date<first)date=first;
@@ -296,7 +326,7 @@ export function mount(host,initial,api){
     pause();actual.checked=false;
     const r=rows.get(id);
     date=target||r?.start||date;
-    selected=id?[...links].find(([,link])=>link.row?.id===id)?.[0]||'':'';
+    tools.seek(id);
     paint(true);
   }
   let restoring=false;
@@ -307,7 +337,7 @@ export function mount(host,initial,api){
       if(restoring)return;
       if(ctx.storage){
         restoring=true;
-        try{const entry=await localData(ctx.scope);if(entry&&!disposed){saved=true;present(entry);return;}}
+        try{const entry=await localData(ctx.scope);if(entry&&!disposed){hasLocal=saved=true;present(entry);return;}}
         catch{problem();}
         finally{restoring=false;}
       }
@@ -318,6 +348,6 @@ export function mount(host,initial,api){
       rebuild();paint();
     },
     seek,
-    destroy(){disposed=true;splitSize.disconnect();reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
+    destroy(){disposed=true;tools.destroy();splitSize.disconnect();reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
   };
 }

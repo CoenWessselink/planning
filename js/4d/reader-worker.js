@@ -31,6 +31,9 @@ const aliases = {
   grid:'assemblycastunitpositioncode assemblypositioncode positioncode stramienpositie stramiencode stramien stramienen gridposition gridlocation gridcode grid raster aspositie assen achse',
   name:'naam name objectname benaming omschrijving description bezeichnung',
   kind:'ifcclass ifctype ifcentity ifcentiteit kind type objecttype categorie category',
+  profile:'assemblycastunitmainpartprofile mainpartprofile profilename profielnaam profile profiel sectionname sectionprofile section doorsnede querschnitt profil',
+  position:'partpositioncode onderdeelpositie position locatie location',
+  length:'length lengte lange lengthm lengtem lengthmm lengtemm lengthcm lengtecm partlength cutlength snijlengte netlength boltlength',
   material:'materiaal materiaaltekla materiaalnaam materiaalkwaliteit material materialname materialgrade grade staalsoort staalkwaliteit structuralmaterial werkstoff',
   kg:'assemblycastunitweight netweight netweightkg nettogewicht gewichtkg weightkg masskg massakg kg gewicht weight mass massa grossweight brutogewicht gewichtton weightton',
   hours:'arbeidsuren werkuren montageuren manuren uren uur laborhours labourhours manhours workhours plannedhours worktime laborhour labourhour labourtime labortime hours hour arbeidsduur tijduren minuten minutes stunden',
@@ -54,7 +57,8 @@ function amount(v,field,unit='') {
   let str=m[1];
   if (str.includes('.')&&str.includes(',')) str=str.lastIndexOf('.')>str.lastIndexOf(',')?str.replaceAll(',',''):str.replaceAll('.','');
   const n=Number(str.replace(',','.'));
-  const factor=field==='kg' ? ({'':1,kg:1,kilogram:1,g:.001,gram:.001,t:1000,ton:1000,tonne:1000,lb:.45359237,lbs:.45359237})[u] :
+  const factor=field==='length' ? (typeof u==='number'?u:({m:1,meter:1,metre:1,cm:.01,mm:.001,ft:.3048,in:.0254})[u]) :
+    field==='kg' ? ({'':1,kg:1,kilogram:1,g:.001,gram:.001,t:1000,ton:1000,tonne:1000,lb:.45359237,lbs:.45359237})[u] :
     ({'':1,h:1,u:1,uur:1,uren:1,hr:1,hrs:1,hour:1,hours:1,min:1/60,minuten:1/60,minutes:1/60,minute:1/60,s:1/3600,second:1/3600,seconds:1/3600})[u];
   return Number.isFinite(n*factor) && n>=0 ? n*factor : null;
 }
@@ -67,9 +71,14 @@ function assign(bag,attr,v,unit='') {
   if (!def || !text(v)) return;
   let {field,priority}=def;
   if(field==='material'&&!(v=materialText(v)))return;
+  if(field==='profile'&&['undefined','notdefined','null'].includes(key(v)))return;
+  if(['partpositionnumber','partpos','partmark','deelnummer','posnummer','positie','positienummer'].includes(k))bag.partMark??={priority,value:text(v)};
   if (['labor','labour','arbeid'].includes(k) && amount(v,'hours')!==null) {field='hours';priority=40;}
   if (bag[field]?.priority<=priority) return;
-  if (field==='kg'||field==='hours') {
+  if (field==='length'){
+    v=amount(v,field,k.match(/(mm|cm|m)$/)?.[1]||unit);
+    if(v===null)return;
+  } else if (field==='kg'||field==='hours') {
     unit=k.endsWith('kg')?'kg':k.endsWith('ton')?'ton':k==='minuten'||k==='minutes'?'min':unit;
     v=amount(v,field,unit);
     if (v===null){warn('Enkele gewichten of arbeidsuren hadden een onbekende eenheid of waarde. Ze zijn leeg gelaten.');return;}
@@ -78,7 +87,7 @@ function assign(bag,attr,v,unit='') {
 }
 function values(bag){return Object.fromEntries(Object.entries(bag).map(([field,item])=>[field,item.value]));}
 function product(id,name,kind,attrs,meshes) {
-  return {id:text(id),name:text(name)||text(kind),kind:text(kind),mark:'',phase:'',grid:'',material:'',activity:'',kg:null,hours:null,...attrs,meshes};
+  return {id:text(id),name:text(name)||text(kind),kind:text(kind),mark:'',phase:'',grid:'',material:'',profile:'',activity:'',kg:null,hours:null,...attrs,meshes};
 }
 
 // A quote-aware parser is needed for Excel exports with decimal commas or embedded delimiters.
@@ -168,18 +177,17 @@ function mesh(vertex,index,matrix=null) {
   return {positions,indices};
 }
 
-// Grid axes use IFC project units and local placements. They are never inferred from marks.
-function readAxes(get,each,unit) {
-  function scale(u,depth=0){
-    if(depth>4||!u)return NaN;
-    if(u.ConversionFactor){
-      const f=get(u.ConversionFactor);
-      return Number(f.ValueComponent.value)*scale(get(f.UnitComponent),depth+1);
-    }
-    const prefix=new Map([['',1],['MILLI',.001],['CENTI',.01],['DECI',.1],['MICRO',1e-6],['KILO',1000]]);
-    return text(u.Name)==='METRE'?prefix.get(text(u.Prefix)):NaN;
+function lengthScale(get,u,depth=0){
+  if(depth>4||!u)return NaN;
+  if(u.ConversionFactor){
+    const f=get(u.ConversionFactor);
+    return Number(f?.ValueComponent?.value)*lengthScale(get,get(f?.UnitComponent),depth+1);
   }
-  const metres=scale(unit);
+  const prefix=new Map([['',1],['MILLI',.001],['CENTI',.01],['DECI',.1],['MICRO',1e-6],['KILO',1000]]);
+  return text(u.Name)==='METRE'?prefix.get(text(u.Prefix)):NaN;
+}
+// Grid axes use IFC project units and local placements. They are never inferred from marks.
+function readAxes(get,each,metres) {
   // IFC2x3 directions are plain numbers, IFC4 wraps them in IfcReal.
   const coords=a=>[Number(a[0]?.value??a[0]),Number(a[1]?.value??a[1]),Number(a[2]?.value??a[2]??0)];
   const point=ref=>coords(get(ref).Coordinates);
@@ -266,7 +274,8 @@ function readIFC(api,model){
       if(u)units.set(text(u.UnitType),u);
     }
   });
-  const grids=readAxes(get,each,units.get('LENGTHUNIT'));
+  const metres=lengthScale(get,units.get('LENGTHUNIT'));
+  const grids=readAxes(get,each,metres);
   each(W.IFCRELDEFINESBYPROPERTIES,r=>{
     const refs=[r.RelatingPropertyDefinition].flat();
     for(const item of r.RelatedObjects||[])for(const ref of refs)link(sets,item.value,ref?.value);
@@ -303,16 +312,35 @@ function readIFC(api,model){
     const set=get(id),bag={},assembly={};
     for(const ref of set?.HasProperties||set?.Quantities||[]){
       const p=get(ref);if(!p)continue;
-      const v=p.NominalValue??p.WeightValue??p.TimeValue??p.EnumerationValues?.[0]??p.ListValues?.[0];
+      const v=p.NominalValue??p.WeightValue??p.TimeValue??p.LengthValue??p.EnumerationValues?.[0]??p.ListValues?.[0];
       if(v==null)continue;
       const unit=get(p.Unit)||units.get(v.name==='IFCMASSMEASURE'?'MASSUNIT':v.name==='IFCTIMEMEASURE'?'TIMEUNIT':'');
       // Tekla can repeat the entire assembly mass on every member.
-      const total=key(text(p.Name).split(/[.:]/).pop())==='assemblycastunitweight';
-      assign(total?assembly:bag,p.Name,v,key(text(unit?.Prefix)+text(unit?.Name)));
+      const k=key(text(p.Name).split(/[.:]/).pop()),total=k==='assemblycastunitweight';
+      const scale=fields.get(k)?.field==='length'?(unit?lengthScale(get,unit):metres):key(text(unit?.Prefix)+text(unit?.Name));
+      assign(total?assembly:bag,p.Name,v,scale);
     }
     if(assembly.kg)bag.assemblyKg=assembly.kg;
     propCache.set(id,bag);
     return bag;
+  }
+  // Follow mapped representations and boolean base solids to their swept section.
+  const profileCache=new Map();
+  function section(ref,depth=0){
+    if(!ref||depth>12)return '';
+    const id=ref.value;
+    if(profileCache.has(id))return profileCache.get(id);
+    profileCache.set(id,'');
+    // Tessellated geometry has no swept profile. Avoid reading large index lists twice.
+    const type=api.GetLineType(model,id);
+    if(type===W.IFCTRIANGULATEDFACESET||type===W.IFCPOLYGONALFACESET)return '';
+    const line=get(ref);
+    if(!line)return '';
+    const refs=line.Representations||line.Items||[line.MappingSource||line.MappedRepresentation||line.FirstOperand||line.SweptArea];
+    const values=new Set(refs.slice(0,40).map(r=>section(r,depth+1)).filter(Boolean));
+    const name=materialText(line.ProfileName)||(values.size===1?[...values][0]:'');
+    profileCache.set(id,name);
+    return name;
   }
   const fallbackTags=new Set();
   function metadata(entity){
@@ -323,9 +351,9 @@ function readIFC(api,model){
       for(const ref of refs)for(const [field,item] of Object.entries(properties(ref?.value??ref))){
         const priority=item.priority+bias, old=bag[field];
         if(!old||old.priority>priority)bag[field]={priority,value:item.value};
-        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg','assemblyKg'].includes(field)){
+        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg','assemblyKg','length','profile','position','partMark'].includes(field)){
           // Never silently choose between two equally authoritative quantities or keys.
-          bag[field]={priority,value:['hours','kg','assemblyKg'].includes(field)?null:''};
+          bag[field]={priority,value:['hours','kg','assemblyKg','length'].includes(field)?null:''};
           warn('Tegenstrijdige eigenschappen gevonden. Controleer lege fasen, merken, stramiencodes en hoeveelheden.');
         }
       }
@@ -337,6 +365,11 @@ function readIFC(api,model){
       else if(attrs.kg==null)warn('Samenstellingsgewicht zonder bovenliggende samenstelling is niet als stukgewicht gebruikt.');
     }
     const name=label||text(entity.Name)||text(entity.ObjectType)||text(type?.Name);
+    if(!bag.profile&&[W.IFCBEAM,W.IFCCOLUMN,W.IFCPLATE,W.IFCMEMBER,W.IFCPILE].includes(entity.type)){
+      const desc=text(entity.Description);
+      attrs.profile=section(entity.Representation)||(/^(?:HE[ABM]|IPE|IPN|UPE|UPN|UNP|RHS|SHS|CHS|PL|L|Ø)\d[\d.,*x× -]*$/i.test(desc)?desc:'');
+    }
+    if(!attrs.profile)attrs.objectType=text(entity.ObjectType)||text(type?.Name);
     const kind=entity.constructor.name;
     const tag=text(entity.Tag)||text(type?.Tag);
     if(!bag.mark&&tag){
@@ -391,8 +424,15 @@ function readIFC(api,model){
   for(const [id,members]of groups){
     if(members.length===1&&id===members[0]) {objects.push(loaded.get(id));continue;}
     const obj=metadata(get(id)),children=members.filter(m=>!ancestors.has(m)).map(m=>loaded.get(m));
-    for(const child of children)for(const m of child.meshes)obj.meshes.push(m);
-    for(const k of ['phase','grid','mark','activity','material']){
+    for(const child of children){
+      // Share a single descriptor across a member's meshes. Assembly quantities
+      // stay on the parent and cannot be summed once per triangle group.
+      const member={id:child.id,mark:child.partMark||child.mark,name:child.name,kind:child.kind,profile:child.profile,
+        material:child.material,phase:child.phase,kg:child.kg,length:child.length??null,
+        position:child.position||child.partMark||'',grid:child.grid};
+      for(const m of child.meshes){m.member=member;obj.meshes.push(m);}
+    }
+    for(const k of ['phase','grid','mark','activity','material','profile']){
       const seen=new Set(children.map(c=>c[k]).filter(Boolean));
       if(!obj[k]&&seen.size===1)obj[k]=[...seen][0];
       if(k==='material'&&!obj[k])obj[k]=text([...seen].join(' / '));
@@ -533,6 +573,7 @@ self.onmessage=async({data:{file,format,csv}})=>{
     check(new Set(objects.map(o=>o.id)).size===objects.length,'Dubbele objectcodes gevonden. Controleer de export om onjuiste koppelingen te voorkomen.');
     progress(.9);
     if(csv)joinCSV(objects,new Uint8Array(await csv.arrayBuffer()));
+    for(const o of objects){o.position ||= o.partMark||'';o.length ??= null;}
     const transfers=[];
     for(const o of objects)for(const m of o.meshes)transfers.push(m.positions.buffer,m.indices.buffer);
     progress(.98);
