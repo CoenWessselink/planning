@@ -146,6 +146,12 @@ try{
   throw e;
 }finally{
   await browser?.close();
-  db?.close();server.kill();
+  db?.close();
+  // On Windows the SQLite file stays locked until the child releases its handles.
+  if(server.exitCode===null && server.signalCode===null){
+    const exited=new Promise(resolve=>server.once('exit',resolve));
+    server.kill();
+    await exited;
+  }
   for(const suffix of ['','-wal','-shm'])await rm(filename+suffix,{force:true});
 }

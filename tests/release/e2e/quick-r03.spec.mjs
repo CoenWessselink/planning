@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {startModuleTrial} from '../helpers/module-trial.mjs';
 
 for (const [width,lang,demo] of [[1440,"nl",true],[390,"nl",true]]) {
   test('R03 quick menu  '+lang+' '+width, async ({page,baseURL},info)=>{
@@ -9,6 +10,8 @@ for (const [width,lang,demo] of [[1440,"nl",true],[390,"nl",true]]) {
       action:'create',requestId:crypto.randomUUID(),name:'Gantt test',startTrial:true,starterDemo:demo,language:lang
     }});
     expect(created.status()).toBe(201);
+    // The sample employee is private until a resource-bearing module is active.
+    await startModuleTrial(page.request, {...headers, Origin:baseURL}, (await created.json()).company, 'capaciteit');
     await page.setExtraHTTPHeaders(headers);
     await page.setViewportSize({width,height:width<500?780:900});
     const errors=[];

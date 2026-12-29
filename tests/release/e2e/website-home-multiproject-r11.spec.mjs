@@ -9,7 +9,9 @@ const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 let temporary;
 test.beforeAll(async()=>{
   temporary=await mkdtemp(path.join(os.tmpdir(),'cws-home-r11-'));
-  for(const entry of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
+  for(const entry of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs',
+    'node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/jspdf/LICENSE','js/core/import_excel.js',
+    'scripts/growth','functions/_website-routing.js','_headers','package.json']){
     await cp(path.join(root,entry),path.join(temporary,entry),{recursive:true,filter:file=>!file.includes(path.sep+'website'+path.sep+'public')});
   }
   const build=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temporary,env:{...process.env,CWS_PUBLIC_ORIGIN:'https://www.cws-planning.com',CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:'false'},encoding:'utf8'});
@@ -45,6 +47,8 @@ for(const language of ['nl','en','de'])for(const width of [320,360,390,1366]){
     const overview=board.locator('[data-example-schedule]'),zoom=overview.locator('.case-zoom'),panel=overview.locator('dialog');
     await page.evaluate(()=>document.fonts.ready);
     if(width<=390){
+      // The product gallery follows the introductory sections on the R20 homepage.
+      await zoom.scrollIntoViewIfNeeded();
       await expect(zoom.locator('.case-expand')).toBeInViewport({ratio:.95});
       await expect(zoom.locator('.case-track i').first()).toBeInViewport({ratio:.95});
     }

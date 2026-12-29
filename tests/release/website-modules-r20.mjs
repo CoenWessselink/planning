@@ -65,6 +65,11 @@ try{
     const fits=async selector=>{
       for(const width of [1366,820,375,320]){
         await page.setViewportSize({width,height:920});
+        // Let Chromium apply responsive rules and fonts before measuring geometry.
+        await page.evaluate(async()=>{
+          await document.fonts.ready;
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        });
         const overflow=await page.locator(selector).evaluateAll(els=>els.filter(el=>el.scrollWidth>el.clientWidth+1||el.getBoundingClientRect().right>innerWidth+2).map(el=>el.innerText.slice(0,55)));
         assert.deepEqual(overflow,[],lang+' '+selector+' at '+width+'px');
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
