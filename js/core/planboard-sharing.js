@@ -2,6 +2,10 @@
   'use strict';
   const labels = {
     'Delen met projectgasten': ['Share with project guests', 'Mit Projektgästen teilen'],
+    'Partner uitnodigen': ['Invite partner', 'Partner einladen'],
+    'Gekoppeld Gantt-project': ['Linked Gantt project', 'Verknüpftes Gantt-Projekt'],
+    'Kies een project': ['Choose a project', 'Projekt auswählen'],
+    'Kies in de volgende stap de werkzaamheden en rechten. Deze uitnodiging deelt het planbord niet.': ['Choose tasks and permissions in the next step. This invitation does not share the board.', 'Wählen Sie im nächsten Schritt Aufgaben und Rechte aus. Die Plantafel wird dabei nicht freigegeben.'],
     'Gedeelde planborden': ['Shared boards', 'Freigegebene Plantafeln'],
     'Er zijn geen planborden met je gedeeld.': ['No boards have been shared with you.', 'Es wurden keine Plantafeln für Sie freigegeben.'],
     'Dit planbord is niet meer met je gedeeld.': ['This board is no longer shared with you.', 'Diese Plantafel ist nicht mehr für Sie freigegeben.'],
@@ -18,7 +22,31 @@
   window.CWSLocale?.register(Object.fromEntries(Object.entries(labels).map(([key,[en,de]])=>[key,{en,de}])));
   const t = key => window.CWSLocale?.t(key) || key;
 
-  function open(board, request) {
+  // Board text is free-form. Resolve projects exclusively through saved
+  // row links and current company bookings, never a project name or a cell.
+  function projectsFor(board, stillCurrent) {
+    const app = window.parent, user = app.CWS?.getCurrentUser?.();
+    if (!stillCurrent() || board.archived || user?.role !== 'admin' || user.accessScope === 'projects' ||
+        user.supportReadOnly || app.CWSMobileView?.state()?.viewer || app.CWSCompany?.get?.()?.supportSession ||
+        !app.CWSCompany?.moduleAllowed?.('gantt') || !app.CWSChain?.supported?.() || !app.CWSChain.open) return [];
+    const state = app.CWS.getState(), projects = state?.projects?.byId || {};
+    const links = new Set((board.document?.rows || []).filter(r=>!r.hidden && r.assignmentId).map(r=>r.assignmentId));
+    const ids = new Set((state?.planningAssignments || []).filter(a=>links.has(a.id) && !a.deleted &&
+      !a.deletedAt && a.status !== 'geannuleerd').map(a=>a.projectId));
+    return [...ids].flatMap(id=>{
+      if (!id || !Object.hasOwn(projects,id) || !app.CWS_ProjectAccess?.canManage?.(id)) return [];
+      const project=projects[id], model=state.ganttV2?.byProject?.[id];
+      if (!project || project.deleted || project.deletedAt || project.isDeleted || project.status === 'Gereed' ||
+          !model || model._previewOnly || !model.rows?.some(row=>{
+            const sc=model.sched?.[row.id];
+            return !['phase','summary'].includes(row.type) && !row.unscheduled && !row.deleted && !row.deletedAt &&
+              !row.isDeleted && sc?.start && sc.end && sc.start<=sc.end;
+          })) return [];
+      return [{id,name:[project.nr,project.name].filter(Boolean).join(' · ') || id}];
+    });
+  }
+
+  function open(board, request, stillCurrent = () => false) {
     const dialog = document.createElement('dialog');
     window.CWSBoardPublication?.style?.();
     dialog.className = 'pb-sharing cws-sharing';
@@ -53,7 +81,36 @@
     close.onclick = () => dialog.close();
     const header=element('header'), count=element('h3');
     header.append(title,close);explanation.className='share-notice';
-    dialog.append(header, name, explanation, form, count, members, status, retry);
+    const partner=element('section');
+    partner.className='share-history';
+    partner.hidden=true;
+    function renderInvite() {
+      partner.replaceChildren();
+      const projects=projectsFor(board,stillCurrent);
+      partner.hidden=!projects.length;
+      if (!projects.length) return;
+      const choices=element('select'), route=element('form'), field=element('div');
+      const label=element('label',t('Gekoppeld Gantt-project'));
+      label.htmlFor=choices.id='pb-chain-project';
+      if (projects.length>1) choices.add(new Option(t('Kies een project'),''));
+      for (const project of projects) choices.add(new Option(project.name,project.id));
+      const invite=element('button',t('Partner uitnodigen'));
+      invite.disabled=!choices.value;
+      choices.onchange=()=>{invite.disabled=!choices.value;};
+      route.onsubmit=async event=>{
+        event.preventDefault();
+        if (pending || !choices.value) return;
+        if (document.fullscreenElement) await document.exitFullscreen();
+        const id=choices.value;
+        if (!dialog.open || !projectsFor(board,stillCurrent).some(p=>p.id===id)) return renderInvite();
+        dialog.close();
+        window.parent.CWSChain.open(id,{view:'invite'});
+      };
+      field.append(label,choices);
+      route.append(field,invite);
+      partner.append(element('p',t('Kies in de volgende stap de werkzaamheden en rechten. Deze uitnodiging deelt het planbord niet.')),route);
+    }
+    dialog.append(header, name, explanation, form, count, members, status, retry, partner);
     document.body.append(dialog);
     dialog.onclose = () => dialog.remove();
     dialog.showModal();
@@ -83,10 +140,12 @@
       }
       if (!active.size) members.append(element('li',t('Geen projectgasten met leestoegang.')));
       status.textContent = '';
+      renderInvite();
     }
     async function update(action, email) {
       if (pending) return;
       pending = true;
+      partner.hidden=true;
       retry.hidden = true;
       disabled(true);
       status.textContent = t('Laden…');

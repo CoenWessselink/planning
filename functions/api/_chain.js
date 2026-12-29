@@ -4,8 +4,71 @@ import {httpError} from './_shared.js';
 import {projectManagementGate,availableProject} from './_project_members.js';
 import {GANTT_PACKAGE_SQL} from './_module_scope.js';
 import {scopedDatabase} from './_tenancy.js';
-import {readActiveState} from './_state_storage.js';
+import {readActiveState,readCommittedState} from './_state_storage.js';
 import {listChainTasks,saveChainStates} from './_chain_sync.js';
+
+const defaultRights={comment:true,respond:true,counter:true,print:false};
+export function settingsOf(row){
+  const options=JSON.parse(row.settings_json||'{}');
+  return {
+    permissions:{...defaultRights,...options.permissions},
+    message:options.message||'',respondBy:options.respondBy||'',
+    mailActions:options.mailActions!==false,
+    contextTaskIds:options.contextTaskIds||[]
+  };
+}
+export function canRequestReply(row){
+  const {respond,counter}=settingsOf(row).permissions;
+  return respond||counter;
+}
+export function publicActor(row,actor,displayName=''){
+  const recipient=actor===row.email;
+  return {
+    actorName:recipient?row.display_name:displayName||actor,
+    actorCompany:recipient?row.external_company:row.company_name,
+    actorRole:recipient?'guest':'manager'
+  };
+}
+
+// A source edit can be followed by a different planner's unrelated save
+// before the worker gets to it. Trace each affected task to its own edit.
+// Never guess a person's name when the earlier commit has expired.
+async function attributeChanges(db,row,source,tasks,events){
+  const tenant=scopedDatabase(db,row.company_id);
+  const items=new Map(tasks.map(t=>[t.id,t]));
+  const edits=new Map(events.map(e=>[e.taskId,{by:source.row.updated_by,time:source.row.updated_at}]));
+  const pending=new Set(edits.keys());
+  for(let version=source.version-1;version>row.observed_version&&pending.size;version--){
+    let prev;
+    try{prev=await readCommittedState(tenant,version);}
+    catch(err){
+      if(err.code!=='RECOVERY_NOT_FOUND')throw err;
+      for(const id of pending)edits.set(id,{by:'',time:''});
+      break;
+    }
+    const before=availableProject(prev.state.projects?.byId,row.project_id)?
+      new Map(listChainTasks(prev.state,row.project_id).map(t=>[t.id,t])):new Map();
+    for(const id of pending){
+      const a=before.get(id),b=items.get(id);
+      if(!a&&b.unavailable||a&&!b.unavailable&&a.start===b.start&&a.end===b.end&&a.title===b.title&&!!a.milestone===!!b.milestone){
+        edits.set(id,{by:prev.row.created_by,time:prev.row.created_at});
+      }else pending.delete(id);
+    }
+  }
+  const names=new Map();
+  for(const event of events){
+    const {by,time}=edits.get(event.taskId);
+    if(by&&!names.has(by)){
+      const membership=await db.prepare('SELECT display_name FROM cws_memberships WHERE company_id=? AND email=? COLLATE NOCASE').bind(row.company_id,by).first();
+      names.set(by,membership?.display_name||by);
+    }
+    const ts=time&&(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(time)?time.replace(' ','T')+'Z':time);
+    const stamp={actor:by||'',actorName:names.get(by)||'',actorCompany:row.company_name,actorRole:'manager',
+      at:ts||event.at,...(!by?{recordedAtOnly:true}:{})};
+    Object.assign(event,stamp);
+    Object.assign(items.get(event.taskId),stamp);
+  }
+}
 
 export const now=()=>new Date().toISOString();
 export const due=()=>new Date(Date.now()+72*3600000).toISOString();
@@ -86,10 +149,12 @@ export async function refresh(db,row,source){
     await commit(db,gates,[db.prepare('UPDATE cws_chain SET observed_version=? WHERE id=?').bind(source.version,row.id)]);
     return {...row,observed_version:source.version};
   }
-  const next={...row,revision:row.revision+1,observed_version:source.version,tasks_json:JSON.stringify(tasks),changed_at:now(),remind_at:needsReply(tasks)?due():null};
+  await attributeChanges(db,row,source,tasks,events);
+  const next={...row,revision:row.revision+1,observed_version:source.version,tasks_json:JSON.stringify(tasks),changed_at:row.changed_at||now(),
+    changed_revision:row.changed_at?(row.changed_revision||row.revision):row.revision+1,remind_at:canRequestReply(row)&&needsReply(tasks)?due():null};
   await commit(db,gates,[
-    db.prepare('UPDATE cws_chain SET revision=?,observed_version=?,tasks_json=?,changed_at=?,remind_at=? WHERE id=?')
-      .bind(next.revision,source.version,next.tasks_json,next.changed_at,next.remind_at,row.id),
+    db.prepare('UPDATE cws_chain SET revision=?,observed_version=?,tasks_json=?,changed_at=?,changed_revision=?,remind_at=? WHERE id=?')
+      .bind(next.revision,source.version,next.tasks_json,next.changed_at,next.changed_revision,next.remind_at,row.id),
     eventRecord(db,row.id,next.revision,events)
   ]);
   return next;

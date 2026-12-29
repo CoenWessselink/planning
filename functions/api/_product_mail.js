@@ -1,3 +1,4 @@
+import {chainTaskHtml} from './_chain_template.js';
 import contract from './product-mail.json' with {type:'json'};
 
 const escape=value=>String(value??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
@@ -95,7 +96,7 @@ export function productTextMail(product,title,text){
   const brand=brandFor(product);
   const parts=String(text).replace(/\r\n?/g,'\n').trim().split(/\n{2,}/);
   const action=parts.at(-1).match(/^([^:\n]+): (https:\/\/[^\s<>"]+)$/);
-  let cta='';
+  let cta='',guestButton=null;
   if(product==='planning'&&action&&parts.length>1){
     const url=officialUrl(product,action[2]);
     let destination=url;
@@ -111,6 +112,7 @@ export function productTextMail(product,title,text){
       cta=button(brand,url,action[1]);
       if(destination.pathname==='/ketenplanning/'){
         const lang=destination.searchParams.get('lang');
+        guestButton={base:url.href,lang};
         const [trial,order]={nl:['14 dagen gratis proberen','Abonnement afsluiten'],en:['Start a 14-day trial','Subscribe'],de:['14 Tage kostenlos testen','Abonnement abschließen']}[lang];
         const register=new URL('/inloggen/','https://www.cws-planning.com');
         register.searchParams.set('next','/beheer/?trial=1&guided=1&lang='+lang);
@@ -119,7 +121,7 @@ export function productTextMail(product,title,text){
       parts.pop();
     }
   }
-  const paragraphs=parts.map(part=>paragraph(product,part));
+  const paragraphs=parts.map(part=>(guestButton&&chainTaskHtml(part,guestButton.base,guestButton.lang,escape))||paragraph(product,part));
   const intro=paragraphs.length>1?'<p style="margin:0 0 16px">'+paragraphs.shift()+'</p>':'';
   const details='<div style="background:#eff3f6;border-radius:8px;padding:16px;overflow-wrap:anywhere">'+paragraphs.join('<br><br>')+'</div>';
   return productMailShell(product,title,intro+details+cta);

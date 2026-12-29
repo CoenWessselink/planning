@@ -1372,7 +1372,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         return;
       }
       if(id==='participants'&&canShare&&board?.version&&!dirty&&!conflicted){window.CWSBoardParticipants?.open({board});return;}
-      if(id==='share' && canShare){window.CWSBoardSharing.open(board,request);return;}
+      if(id==='share' && canShare){
+        const saved=board;
+        window.CWSBoardSharing.open(saved,request,()=>contextValid()&&board===saved&&!!saved?.version&&
+          !dirty&&!conflicted&&!busy&&dialog.open);
+        return;
+      }
       if(id==='split' && !guest){split();return;}
       if(id==='link'){linkRow();return;}
       if(id==='formula')return editFormula(doc().columns[selection[3]]);
