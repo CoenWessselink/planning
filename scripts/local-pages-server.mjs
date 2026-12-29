@@ -138,6 +138,7 @@ const apiModules = new Map([
   ["/api/d1-cleanup", "functions/api/d1-cleanup.js"],
   ["/api/gantt-save", "functions/api/gantt-save.js"],
   ["/api/health", "functions/api/health.js"],
+  ["/api/chain-planning", "functions/api/chain-planning.js"],
   ["/api/personal-work","functions/api/personal-work.js"],
   ["/api/identity", "functions/api/identity.js"],
   ["/api/revision-delete", "functions/api/revision-delete.js"],

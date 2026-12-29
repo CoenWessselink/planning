@@ -159,3 +159,27 @@ test('mobile visitor must request the demo before any protected page and can the
     await mobile.page.screenshot({path:testInfo.outputPath('real-demo-app-mobile.png'),fullPage:true});
   }finally{await mobile.context.close();}
 });
+
+test('Undated task note survives a real demo import and reload without opening a reschedule prompt',async({browser})=>{
+ const u=await visitor(browser);const {page}=u;
+ await page.goto(harness.publicOrigin+'/demo/aanvragen/');await requestAccess(page,'aznote');
+ await selectSector(page,'staalbouwer');await addLocalProject(page);
+ await page.locator('#workspaceImport').click();
+ const dialog=page.locator('.cws-smart-import'),next=()=>dialog.locator('[data-si-next]').click();
+ await dialog.locator('[data-si-paste]').fill('Projectnummer\tTaak-ID\tTaak\tUren\nGW-ONLY\tUNDATED\tNog uitwerken\t40');
+ await dialog.locator('[data-si-use-paste]').click();await next();
+ await dialog.locator('[data-si-option=target]').selectOption('tasks');for(let i=0;i<4;i++)await next();
+ await dialog.locator('[data-si-open]').click();const f=page.frameLocator('#appFrame');
+ const row=f.locator('#tableRows tr[data-id] input.taskname').first();
+ await row.dblclick();expect(await f.locator('#mStart').inputValue()).toEqual('');
+ await f.locator('#mNotes').fill('Datum volgt later');await f.locator('#modalSave').click();
+ await expect(f.locator('#modalBack')).toBeHidden();
+ const inspect=p=>p.evaluate(()=>Object.values(CWS.getState().ganttV2.byProject).flatMap(d=>d.rows).filter(r=>r.name==='Nog uitwerken').map(r=>[r.notes,r.unscheduled,r.manualHours]));
+ const expected=[['Datum volgt later',true,40]];
+ expect(await inspect(page)).toEqual(expected);
+ expect(await page.evaluate(()=>CWS.persistNow('demo-undated-note'))).toBe(true);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+ expect(await inspect(page)).toEqual(expected);
+ expect(u.errors).toEqual([]);
+ await u.context.close();
+});

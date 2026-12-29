@@ -189,7 +189,7 @@
     const host=$('[data-si-gantt]'),plan=session.plan;if(!host||!plan?.ok||!['tasks','mixed','hierarchy'].includes(session.target))return;
     host.textContent=t('Ganttvoorbeeld laden…');
     try{
-      if(!window.CWS_GanttSheet)await script('/js/core/gantt-r02-print.js?v=20261217-import-r04');
+      if(!window.CWS_GanttSheet)await script('/js/core/gantt-r02-print.js?v=20261229-az1');
       if(!window.CWS_GanttReader)await script('/js/core/gantt-reader.js?v=20261217-import-r04');
       if(!document.querySelector('[data-si-reader-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/gantt-reader.css?v=20261217-import-r04';link.dataset.siReaderCss='';document.head.append(link);}
       if(!host.isConnected||session.plan!==plan)return;

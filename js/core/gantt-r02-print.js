@@ -6,7 +6,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261215-reader1";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261229-az1";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#176be8","#00b050","#b57a28"];
@@ -261,6 +261,40 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const shown=full.slice(0,low).trimEnd()+'…';return {value:shown,width:printTextWidth(shown,size,weight)};
   }
 
+  function compactCell(x,cy,value,width,size,weight,attrs){
+    // Numbering, durations and short column headers must stay unambiguous on A4.
+    const limit=Math.max(.1,width-size*.4);
+    if(printTextWidth(value,size,weight)>limit)attrs+=` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`;
+    return text(x,cy,value,size,weight,"middle",attrs);
+  }
+  function taskNameCell(x,cy,name,width,height,size,weight){
+    const value=clean(name),attrs=`data-print-cell="name" data-full-text="${esc(value)}" data-cell-width="${width}"`;
+    const available=width-size*.65;
+    if(printTextWidth(value,size,weight)<=available)
+      return text(x,cy,value,size,weight,"start",attrs);
+    // Keep every character on the original row. Balance the two lines at a
+    // word boundary, with a centre split for a long, unbroken identifier.
+    const words=value.split(" ");
+    let first="",second="",best=Infinity;
+    for(let i=1;i<words.length;i++){
+      const left=words.slice(0,i).join(" "),right=words.slice(i).join(" ");
+      const widest=Math.max(printTextWidth(left,size,weight),printTextWidth(right,size,weight));
+      if(widest>=best)break;
+      best=widest;first=left+" ";second=right;
+    }
+    if(!first){
+      const chars=Array.from(value),mid=Math.ceil(chars.length/2);
+      first=chars.slice(0,mid).join("");second=chars.slice(mid).join("");
+    }
+    const fs=Math.min(size,height*.34);
+    const line=(label,y)=>{
+      const limit=Math.max(.1,width-fs*.7);
+      const fit=printTextWidth(label,fs,weight)>limit?` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`:"";
+      return `<tspan x="${x}" y="${y}"${fit}>${esc(label)}</tspan>`;
+    };
+    return text(x,cy,"",fs,weight,"start",attrs).replace("</text>",()=>line(first,cy-fs*.61)+line(second,cy+fs*.61)+"</text>");
+  }
+
   function printTypography(data){
     const [width,height]=PAPER_SIZE[data.printSettings?.paper]||PAPER_SIZE.A3;
     // Undo the SVG's physical paper scale for readable text and fixed row sizes.
@@ -411,8 +445,16 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
     const {readable,scale:fontScale,font}=printTypography(data);
     const W=420,H=297,m=4,headerH=24,calendarH=readable?24:18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
-    const legendRows=[],seen=new Set();
-    data.rows.forEach(row=>{if(isSummary(row))return;const key=`${row.dept}|${row.color}`;if(!seen.has(key)){seen.add(key);legendRows.push(row);}});
+    // A department may use a different task colour for each project phase.
+    // Keep those colours in one swatch beside a single department name.
+    const departments=new Map();
+    for(const row of data.rows){
+      if(isSummary(row))continue;
+      const key=clean(row.dept).toLowerCase();
+      if(!departments.has(key))departments.set(key,{dept:row.dept,colors:new Set()});
+      departments.get(key).colors.add(row.color.toLowerCase());
+    }
+    const legendRows=[...departments.values()];
     const legendLines=Math.max(1,Math.ceil(legendRows.length/5));
     const legendH=Math.min(42,(9+legendLines*5)*fontScale),legendTitleH=Math.min(7*fontScale,legendH/3);
     const legendRowH=(legendH-legendTitleH-1)/legendLines,legendFs=Math.min(font(2.5),legendRowH*.55),visibleRows=data.rows.length+1;
@@ -430,15 +472,19 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(data.pageCount>1)out+=text(W-m-3,m+22,CWSL.text`Blad ${data.pageNumber} / ${data.pageCount} · regels ${data.rowStart+1}–${data.rowStart+data.rows.length} van ${data.totalRows}`,font(1.4),700,"end");
     out+=rect(m,calendarY,leftW,calendarH)+calendarSvg(data,chartX,calendarY,chartW);cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
     if(data.meta?.printSelection){const selection=data.meta.printSelection;out+=text(m+leftW/2,calendarY+6,fitPrintLabel(selection.departmentLabel,leftW-4,font(2.5),800).value,font(2.5),800,"middle",`data-print-department="${esc(selection.department)}"`);if(selection.resource||selection.search)out+=text(m+leftW/2,calendarY+12,CWSL.t("Huidige resource- en zoekfilters"),font(2.5),600);}
-    [[m+5,CWSL.t("Regel")],[m+35,CWSL.t("Naam")],[m+74,CWSL.t("Bouwkundig")],[m+108.5,CWSL.t("Resource")],[m+135.5,CWSL.t("Dagen")]].forEach((item,index)=>out+=text(item[0],calendarY+calendarH-(readable?font(2.5):1.8),readable?fitPrintLabel(item[1],cols[index]-.8,font(1.5),900).value:item[1],font(1.5),900,"middle",'data-print-header="1"'));
+    [[m+5,CWSL.t("Regel")],[m+35,CWSL.t("Naam")],[m+74,CWSL.t("Bouwkundig")],[m+108.5,CWSL.t("Resource")],[m+135.5,CWSL.t("Dagen")]].forEach((item,index)=>out+=compactCell(item[0],calendarY+calendarH-font(2.5),item[1],cols[index]-.8,font(1.5),900,'data-print-header="1"'));
     for(let index=0;index<visibleRows;index++){
       const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#eaf3ff":index%2?"#f4f8fc":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",rowStroke));
       if(row){
         const taskFs=Math.min(font(2.7),rowH*.58),cellFs=Math.min(font(2.5),rowH*.55),indent=clamp(Number(row.level||0)*2,0,8);
         // Chrome may paint long left-aligned text up to 0.56 em beyond its
         // advance. Reserve room for that ink without reducing the print font.
-        const cell=(kind,x,value,available,size,weight=700,anchor="start")=>text(x,y+rowH/2,readable?fitPrintLabel(value,available,size,weight,anchor==="start" ? .65 : .2).value:value,size,weight,anchor,`data-print-cell="${kind}" data-full-text="${esc(value)}" data-cell-width="${available}"`);
-        out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+cell("name",m+12+indent,readable?row.name:shorten(row.name,44),46-indent,taskFs,isSummary(row)?900:700)
+        const cell=(kind,x,value,available,size,weight=700,anchor="start")=>{
+          const attrs=`data-print-cell="${kind}" data-full-text="${esc(value)}" data-cell-width="${available}"`;
+          if(anchor==="middle")return compactCell(x,y+rowH/2,value,available,size,weight,attrs);
+          return text(x,y+rowH/2,fitPrintLabel(value,available,size,weight,.65).value,size,weight,anchor,attrs);
+        };
+        out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+taskNameCell(m+12+indent,y+rowH/2,row.name,46-indent,rowH,taskFs,isSummary(row)?900:700)
           +cell("department",m+62,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",m+90,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",m+135.5,row.durationText,11,cellFs,700,"middle");
       }
     }
@@ -448,7 +494,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);
     out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+legendTitleH/2,CWSL.t("Legenda"),Math.min(font(2.5),legendTitleH*.65),900,"start");
     if(hasToday)out+=text(W-m-3,legendY+legendTitleH/2,CWSL.t("Vandaag"),Math.min(font(2.5),legendTitleH*.65),900,"end",'fill="#176be8"');
-    legendRows.forEach((row,index)=>{const x=m+3+(index%5)*81,y=legendY+legendTitleH+Math.floor(index/5)*legendRowH,swatchH=Math.min(2.3*fontScale,legendRowH*.6);out+=rect(x,y+(legendRowH-swatchH)/2,10,swatchH,row.color,"#000",Math.min(.15,swatchH*.1))+text(x+12,y+legendRowH/2,fitPrintLabel(row.dept,65,legendFs,700).value,legendFs,700,"start",`data-print-legend="1" data-full-text="${esc(row.dept)}"`);});
+    legendRows.forEach((row,index)=>{
+      const x=m+3+(index%5)*81,y=legendY+legendTitleH+Math.floor(index/5)*legendRowH,swatchH=Math.min(2.3*fontScale,legendRowH*.6);
+      const top=y+(legendRowH-swatchH)/2,step=10/row.colors.size;
+      [...row.colors].forEach((color,i)=>{out+=rect(x+i*step,top,step,swatchH,color,"none",0);});
+      out+=rect(x,top,10,swatchH,"none","#000",Math.min(.15,swatchH*.1))
+        +text(x+12,y+legendRowH/2,fitPrintLabel(row.dept,65,legendFs,700).value,legendFs,700,"start",`data-print-legend="1" data-full-text="${esc(row.dept)}"`);
+    });
     return `${out}</svg>`;
   }
 

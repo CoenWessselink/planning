@@ -68,6 +68,8 @@ test('undated task imports use the real Gantt preview and keep dates empty throu
   await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');await dialog.locator('[data-si-open]').click();
   let f=page.frameLocator('#appFrame');await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(1);await expect(f.locator('#lanes')).toContainText('Nog in te plannen');
   await f.locator('#tableRows tr[data-id] input.taskname').dblclick();await expect(f.locator('#mStart')).toHaveValue('');await expect(f.locator('#mEnd')).toHaveValue('');await f.locator('#mNotes').fill('Datum volgt later');await f.locator('#modalSave').click();
+  await expect(f.locator('#modalBack')).toBeHidden();
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP.rows[0].notes)).toBe('Datum volgt later');
   expect(await page.evaluate(()=>CWS.persistNow())).toBe(true);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   const model=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);expect(model.sched).toEqual({});expect(model.rows[0]).toMatchObject({unscheduled:true,manualHours:40,notes:'Datum volgt later'});
 });

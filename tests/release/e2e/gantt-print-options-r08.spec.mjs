@@ -31,6 +31,36 @@ async function close(f){await f.getByRole('button',{name:'Afdrukvoorbeeld sluite
 test.use({viewport:{width:1440,height:960}});
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
+test('Gantt prints complete task titles and one swatch per department across phase colours',async({page},info)=>{
+  const {frame}=await open(page);
+  const names=['Contract en constructiestukken beoordelen','Eindcontrole en certificatenboek opleveren','Staalconstructie en windverband monteren','Levering & montage van een lange wand <fase 2>','Constructiewerkplaatsonderdeelnummer1234567890'];
+  const output=await page.context().newPage();
+  for(const paper of ['A4','A3','A0']){
+    const html=await frame.evaluate(({paper,names})=>{
+      const api=CWS_BWS_A3_PRINT,model=api.buildPrintModel();
+      model.rows=names.map((name,i)=>({...model.rows[2],id:'n'+i,dept:'Werkplaats',name,color:i%2?'#176be8':'#aa5500'}));
+      model.dependencies=[];
+      return api.buildPrintHtml(model,{paper,scale:'week'});
+    },{paper,names});
+    await output.setContent(html);
+    await output.evaluate(()=>document.fonts.ready);
+    await expect(output.locator('[data-print-legend]')).toHaveText(['Werkplaats']);
+    const cells=output.locator('[data-print-cell="name"]');
+    await expect(cells).toHaveText(names);
+    await expect(output.locator('[data-print-header]')).toHaveText(['Regel','Naam','Bouwkundig','Resource','Dagen']);
+    const numbers=output.locator('[data-print-cell="number"]');
+    expect(await numbers.evaluateAll(nodes=>nodes.every(n=>n.textContent===n.dataset.fullText))).toBe(true);
+    const overflow=await cells.evaluateAll(nodes=>nodes.filter(node=>{
+      const box=node.getBBox(),mid=Number(node.getAttribute('y'));
+      const h=Number(node.ownerSVGElement.querySelector('rect[stroke="#555"]').getAttribute('height'));
+      return box.width>Number(node.dataset.cellWidth)+.05||box.y<mid-h/2||box.y+box.height>mid+h/2;
+    }).map(n=>n.textContent));
+    expect(overflow).toEqual([]);
+    await output.pdf({preferCSSPageSize:true,printBackground:true,path:info.outputPath('full-task-names-'+paper+'.pdf')});
+  }
+  await output.close();
+});
+
 test('department and other filters independently update the pinned Gantt preview, exact range and one-page output',async({page},testInfo)=>{
   const {f,frame}=await open(page),writes=[],errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',r=>{if(r.method()==='PUT'&&new URL(r.url()).pathname==='/api/state')writes.push(r.url());});
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState()));

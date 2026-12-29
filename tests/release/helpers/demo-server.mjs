@@ -170,7 +170,10 @@ export async function startDemoGatewayHarness(){
       mkdir(path.join(buildRoot,'assets'),{recursive:true})
     ]);
     await Promise.all([
-      cp(path.join(ROOT,'scripts/r07.mjs'),path.join(buildRoot,'scripts/r07.mjs')),
+      // Copy the same source modules and PDF assets that the website builder imports.
+      ...['scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs','js/core/import_excel.js',
+          'node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/jspdf/LICENSE']
+        .map(file=>cp(path.join(ROOT,file),path.join(buildRoot,file))),
       cp(path.join(ROOT,'scripts/build-website.mjs'),path.join(buildRoot,'scripts/build-website.mjs')),
       cp(path.join(ROOT,'scripts/growth'),path.join(buildRoot,'scripts/growth'),{recursive:true}),
       cp(path.join(ROOT,'functions/_website-routing.js'),path.join(buildRoot,'functions/_website-routing.js')),

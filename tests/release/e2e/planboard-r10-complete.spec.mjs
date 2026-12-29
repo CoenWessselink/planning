@@ -191,7 +191,12 @@ for(const portrait of [{width:390,height:844},{width:768,height:1024}])test('A47
       expect((await view(f)).date).toBe(DAYPLANNING_DATE);
       expect(await f.locator('#cpRoot').evaluate(()=>CWS_DayPlanningBoard.getSelectedIds())).toEqual(['N03']);
     }
-    await page.setViewportSize({width:portrait.height,height:portrait.width});await expect(f.locator('[data-action=content-normal]')).toBeVisible();
+    await page.setViewportSize({width:portrait.height,height:portrait.width});
+    // Wait for the shell to apply landscape before rotating back. Chromium may
+    // otherwise coalesce the two resize events into a single portrait update.
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.hasAttribute('data-mobile-landscape')||
+      !document.documentElement.hasAttribute('data-mobile-mode'))).toBe(true);
+    await expect(f.locator('[data-action=content-normal]')).toBeVisible();
     expect(await f.locator('meta[name=viewport]').getAttribute('content')).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1/);
     await page.setViewportSize(portrait);
     if(portrait.width<768)await enableBoardEditing(page,f);

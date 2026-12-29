@@ -36,8 +36,17 @@
     else delete html.dataset.mobileMode;
     html.toggleAttribute('data-mobile-landscape',s.active && s.landscape);
   }
+  let lastBoardLandscape = false;
   function sync(force = false) {
     const doc = frame.contentDocument;
+    // On the phone board, return to its reader after turning back upright.
+    // Keep an open editor and its draft intact, including when a keyboard resizes the viewport.
+    const board = frame.dataset.activeApp === 'capaciteit-dagplanning';
+    const portrait = innerWidth < innerHeight;
+    if (edit && board && lastBoardLandscape && portrait && innerWidth < 768 &&
+        !doc?.querySelector('dialog[open], .cws-modal-overlay, #modalBack.show, .modal-backdrop.show') &&
+        !doc?.activeElement?.matches('input,textarea,select,[contenteditable=true]')) edit = false;
+    lastBoardLandscape = board && innerWidth > innerHeight && innerHeight <= 540;
     const s = state();
     const key = [s.active,s.viewer,s.landscape,frame.dataset.activeApp].join('/');
     if (!force && previous === key && currentDocument === doc) return;
