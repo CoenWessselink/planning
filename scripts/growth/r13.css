@@ -1,0 +1,19 @@
+.r13{box-sizing:border-box;scroll-margin-top:7rem;line-height:1.55;overflow-wrap:anywhere;color:#15394a}
+.r13.r13-steel{max-width:51rem;margin:clamp(1.25rem,4vw,3rem) auto;padding:clamp(1rem,3vw,2rem);background:#f4fafb;border:1px solid #bdd5d8;border-radius:1rem}
+.r13.r13-steel h2{color:inherit;font-size:clamp(1.45rem,3vw,2rem);max-width:32ch;margin:0 0 1rem;line-height:1.17}
+.r13.r13-steel p,.r13.r13-steel li{line-height:1.6;color:inherit;margin:1rem 0}
+.r13-control:not([hidden]),.r13-links{display:flex;align-items:center;gap:.7rem 1rem;flex-wrap:wrap}
+.r13-control label{flex:1 1 11rem;font-weight:650}
+.r13-control select{font:inherit;background:#fff;padding:.55rem .9rem;border-radius:.45rem;border:1px solid #396770;color:inherit}
+.r13 table{font-variant-numeric:tabular-nums;width:100%;margin:1rem 0 0;table-layout:fixed;border-collapse:collapse;font-size:clamp(.8rem,2.1vw,1rem)}
+.r13 table caption{text-align:left;font-weight:650;padding-bottom:.6rem}
+.r13 table :is(td,th){border-bottom:1px solid #bdd5d8;text-align:right;padding:.45rem .25rem;white-space:normal;overflow-wrap:anywhere}
+.r13 table th:first-child{text-align:left;width:20%}
+.r13 table thead{background:#15394a;color:white}
+.r13 table tfoot,.r13 output{font-weight:700}
+.r13 output{display:block;color:#154f55;background:#d9efef;padding:.75rem}
+.r13 output:empty{display:none}
+.r13 .r13-links a{font-weight:650;text-decoration:underline;text-underline-offset:.18em;color:#075c73}
+.r13 .r13-links a[download]{background:#075c73;color:white;padding:.65rem .95rem;text-decoration:none;border-radius:.55rem}
+.r13 .r13-links a:hover{text-decoration:underline}
+@media(max-width:410px){.r13 table :is(th,td){padding:.5rem .1rem}.r13 table thead{font-size:.73rem}}

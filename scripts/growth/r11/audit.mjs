@@ -23,9 +23,15 @@ for(const route of pages){
  }
 }
 console.log('inventory',titles.size,descs.size,downloadRefs.size,'issues',errors.slice(0,6));
-assert.equal(downloadRefs.size,21);
+assert.equal(downloadRefs.size,24);
 assert.equal(titles.size,300);
-const browser=await chromium.launch();
+for(const lang of ['nl','en','de']){
+ const base=lang==='nl'?'/':'/'+lang+'/';
+ const rental=read(base+'voor-wie/verhuur/');
+ assert(rental.includes('/downloads/verhuur-'+lang+'.xlsx')&&!rental.includes('/downloads/montage-'));
+ assert(read(base+'voor-wie/staalbouwer/').includes('id="serie-84"'));
+}
+const browser=await chromium.launch(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {});
 const all=['/','/en/','/de/','/voor-wie/staalbouwer/','/voor-wie/aannemer/','/en/functies/capaciteitsplanning/','/de/functies/praxiswissen/multiprojektplanung/','/functies/gratis-tools/excel-planning-template/','/functies/praktijkgids/bouwplanning-aannemer/','/en/functies/field-guide/steel-fabrication-workshop-planning/',...pages.filter(x=>/voor-wie\/(logistiek|schoonmaak|verhuur|evenementen)\//.test(x))];
 try{
 for(const width of live?[390]:[360,1366]){
@@ -55,7 +61,7 @@ for(const width of live?[390]:[360,1366]){
     assert.notEqual(await page.locator('.g24-plan output').innerText(),a,p);
   }
   if(p==='/')assert.equal(await page.locator('nav.r11-home a').count(),9);
-  if(p.includes('excel-planning-template'))assert.equal(await page.locator('#downloads a[download]').count(),7);
+  if(p.includes('excel-planning-template'))assert.equal(await page.locator('#downloads a[download]').count(),8);
   if(!live&&p==='/voor-wie/evenementen/'){
    await page.evaluate(()=>document.querySelector('[data-analytics-preferences]').click());
    await page.locator('[data-analytics-accept]').click({timeout:3000});

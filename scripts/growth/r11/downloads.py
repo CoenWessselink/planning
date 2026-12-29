@@ -15,7 +15,7 @@ from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4, landscape
 
 LANGS = ('nl','de','en')
-TYPES = ('gantt','montage','events','capacity','personnel','production')
+TYPES = ('gantt','montage','events','capacity','personnel','production','verhuur')
 ROWS = [
     ('Werkvoorbereiding|Arbeitsvorbereitung|Preconstruction',1,3,0),
     ('Inkoop en levertijden|Einkauf und Lieferzeiten|Procurement and lead times',2,7,0),
@@ -103,6 +103,11 @@ def validate(path):
         assert root.findall('.//{*}f') and root.findall('.//{*}conditionalFormatting')
         assert not root.findall('.//{*}c[@t="e"]')
         assert root.find('.//{*}pane').get('topLeftCell')=='C10'
+        if path.name.startswith('verhuur-'):
+            assert len(root.findall('.//{*}f')) > 200
+            assert root.find('.//{*}c[@r="G10"]/{*}v').text
+            assert root.find('.//{*}c[@r="J5"]/{*}v').text != root.find('.//{*}c[@r="L5"]/{*}v').text
+            return
         timeline=path.name.split('-')[0] in TYPES[:3]
         for cell,expected in ([('C8',6),('E8',1),('G8',2),('H10',1)] if timeline else [('L28',{'capacity':4,'personnel':0,'production':-15}[path.name.split('-')[0]])]):
             assert float(root.find('.//{*}c[@r="'+cell+'"]/{*}v').text)==expected, (path,cell)
@@ -116,7 +121,7 @@ def build(dest):
             validate(src)
             (out/src.name).write_bytes(src.read_bytes())
         housing(out/f'housing-{lang}.pdf',lang)
-    print('CWS Planning: verified 18 workbooks and generated 3 housing schedules.')
+    print('CWS Planning: verified 21 workbooks and generated 3 housing schedules.')
 
 if __name__=='__main__':
     build(Path(sys.argv[1]))

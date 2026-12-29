@@ -9,6 +9,7 @@ import {articles} from './articles.mjs';
 const dir=fileURLToPath(new URL('.',import.meta.url));
 const downloads={
  gantt:'Bouwplanning · 12 weken|Construction schedule · 12 weeks|Bauzeitenplan · 12 Wochen',
+ verhuur:'Verhuur · reservering en retour|Rental · booking and return|Vermietung · Buchung und Rückgabe',
  montage:'Montage · 12 dagen|Installation · 12 days|Montage · 12 Tage',
  personnel:'Personeel · 7 dagen|Staff · 7 days|Personal · 7 Tage',
  capacity:'Capaciteit · 7 dagen|Capacity · 7 days|Kapazität · 7 Tage',
@@ -16,7 +17,7 @@ const downloads={
  events:'Evenement · 12 dagen|Event · 12 days|Veranstaltung · 12 Tage',
  housing:'Woningbouw · 24 weken|House construction · 24 weeks|Wohnungsbau · 24 Wochen'
 };
-const sectors={evenementen:['Evenementen|Events|Veranstaltungen','events'],verhuur:['Verhuur|Rental|Vermietung','montage'],logistiek:['Logistiek|Logistics|Logistik','capacity'],schoonmaak:['Schoonmaak|Cleaning|Reinigung','personnel']};
+const sectors={evenementen:['Evenementen|Events|Veranstaltungen','events'],verhuur:['Verhuur|Rental|Vermietung','verhuur'],logistiek:['Logistiek|Logistics|Logistik','capacity'],schoonmaak:['Schoonmaak|Cleaning|Reinigung','personnel']};
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 function meta(html,title,desc){
  const oldTitle=html.match(/<title>(.*?)<\/title>/s)[1];
@@ -47,7 +48,7 @@ export function grow(out){
    const anchor=(url,label)=>'<a href="'+url+'">'+escape(t(label))+'</a>';
    const dl=k=>{const ext=k==='housing'?'pdf':'xlsx';return '<a download href="/downloads/'+k+'-'+l+'.'+ext+'">'+t(downloads[k])+' <span>'+ext.toUpperCase()+' ↓</span></a>'};
    const refs=anchor(steel,'Zes lasuren te veel|Six welding hours over capacity|Sechs Schweißstunden zu viel')+anchor(housing,'Vier woningen opleveren|Handing over four homes|Vier Wohnungen übergeben');
-   const all=anchor(library+'#downloads','Alle 7 downloads|All 7 downloads|Alle 7 Downloads');
+   const all=anchor(library+'#downloads','Alle 8 downloads|All 8 downloads|Alle 8 Downloads');
    const block=(q,p,links,id='')=>'<aside class="r11-box" '+(id?'id="'+id+'"':'')+'><h2>'+t(q)+'</h2>'+(p?'<p>'+t(p)+'</p>':'')+'<div class="r11-links">'+links+'</div></aside>';
    const append=(html,box)=>html.replace('</main>',box+'</main>');
    const access=anchor(base+'voor-wie/staalbouwer/','Staalbouw|Steel fabrication|Stahlbau')+anchor(base+'voor-wie/aannemer/','Aannemers|Contractors|Bauunternehmen')+anchor(fn+'capaciteitsplanning/','Capaciteitsplanning|Collaborative capacity planning|Kapazitätsplanung')+anchor(base+'voor-wie/productie-montage/','Montageplanning|Installation scheduling|Montageplanung')+Object.entries(sectors).map(([k,[name]])=>anchor(base+'voor-wie/'+k+'/',name)).join('');
@@ -77,7 +78,8 @@ export function grow(out){
      fs.writeFileSync(path.join(out,src),script.slice(8,-9));
      return '<script defer src="'+src+'"></script>';
     });
-    return append(html,block('Zelf verder plannen|Plan your own week|Selbst weiterplanen','',dl(key)+all));
+    const guide=key==='verhuur'?'Gebruik voor iedere machine een eigen code. De retourdag telt mee als bezet. Leg ook onderhoud vast. Vul de code in cel F5 in om de beschikbaarheid voor twaalf dagen te bekijken. Een dubbele boeking? Verplaats de volgende uitgifte of kies een andere machine.|Give each machine its own ID. The return date counts as booked. Include maintenance and enter the ID in F5 to see availability over twelve days. If bookings overlap, move the next collection or assign another machine.|Verwenden Sie für jede Maschine eine eigene Kennung. Der Rückgabetag zählt als belegt. Erfassen Sie auch Wartungstage. Geben Sie die Kennung in F5 ein, um die Verfügbarkeit für zwölf Tage zu sehen. Bei einer Doppelbuchung verschieben Sie die nächste Ausgabe oder wählen eine andere Maschine.':'';
+    return append(html,block('Zelf verder plannen|Plan your own week|Selbst weiterplanen',guide,dl(key)+all));
    });
    const focus=[
     [tools+t('weekplanning-maken|weekly-planner|wochenplan-erstellen'),'personnel','Plan per persoon|Plan by person|Nach Person planen','Bereken per persoon hoeveel uren na verlof overblijven. Vergelijk dit met de ingeplande uren voordat je de week deelt.|Deduct leave for each person. Compare the remaining hours with assigned work before sharing the week.|Ziehen Sie je Person den Urlaub ab und vergleichen Sie die Reststunden vor der Freigabe mit der Belegung.'],
