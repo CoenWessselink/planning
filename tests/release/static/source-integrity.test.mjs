@@ -117,6 +117,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   const scripts = fs.readdirSync(path.join(root, "scripts")).sort();
   assert.deepEqual(scripts, [
     "activate-modules-r20.sql",
+    "build-4d.mjs",
     "build-demo.mjs",
     "build-legal-documents.py",
     "build-release.mjs",
@@ -131,6 +132,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "growth",
     "local-pages-server.mjs",
     "media",
+    "occt-static.mjs",
     "offline-reader.mjs",
     "r07.mjs",
     "r08.mjs",
@@ -139,6 +141,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "review-deployment.mjs",
     "review-production-copy.mjs",
     "review-website-lab.mjs",
+    "revit",
     "security-static-check.mjs",
     "serve.mjs",
     "split-app-catalogs.mjs",

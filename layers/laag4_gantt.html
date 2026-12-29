@@ -1633,6 +1633,7 @@
   <script src="../js/core/personal-planning.js?v=20261221-r16"></script>
   <script src="../js/core/task-files-r15.js?v=20261221"></script>
   <script src="../js/core/gantt-mobile-view.js?v=20261221-r15"></script>
+<link rel="stylesheet" href="../css/gantt-4d.css?v=22">
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1642,7 +1643,7 @@
       <div class="status"><span class="badge" id="storageBadge" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslag controleren…&quot;}">Opslag controleren…</span><span class="badge ok" id="saveBadge" data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}">Gereed</span></div>
     </div>
     <div class="mobile-gantt-workbar cws-mobile-page" data-testid="mobile-gantt-workbar">
-      <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project" data-cws-i18n-aria-label="Project"></select><button type="button" class="btn gantt-new-project" id="mobileNewProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar ganttExecutionSummary" aria-expanded="false" data-cws-i18n-aria-label="Alle Gantt-acties">⋯</button></div>
+      <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project" data-cws-i18n-aria-label="Project"></select><button type="button" class="btn gantt-new-project" id="mobileNewProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button><button type="button" class="btn" data-open4d id="cws4DMobile" aria-expanded="false" aria-controls="cws4DHost" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7.5v10L12 23l10-5.5v-10ZM2 7.5 12 13l10-5.5M12 13v10"/></svg>4D</button><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar ganttExecutionSummary" aria-expanded="false" data-cws-i18n-aria-label="Alle Gantt-acties">⋯</button></div>
       <div id="ganttPersonalTools"></div>
       <button type="button" class="btn r17-mobile" data-r17="tools" aria-haspopup="dialog" hidden></button>
       <div class="mobile-gantt-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button type="button" class="btn" data-hour-r04>◷ Uren</button><button data-mobile-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button data-mobile-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button data-mobile-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
@@ -1663,7 +1664,7 @@
           <button type="button" class="btn gantt-new-project" id="newProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button>
           <select class="select" id="deptSel" aria-label="Afdeling selecteren" data-cws-i18n-aria-label="Afdeling selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle afdelingen&quot;}">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren" data-cws-i18n-aria-label="Resource selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle resources&quot;}">Alle resources</option></select>
         </div>
-        <div class="r13-toolbar-group r13-period-controls">
+        <div class="r13-toolbar-group r13-period-controls"><button type="button" class="btn" data-open4d id="cws4DQuick" aria-expanded="false" aria-controls="cws4DHost" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7.5v10L12 23l10-5.5v-10ZM2 7.5 12 13l10-5.5M12 13v10"/></svg>4D</button>
           <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode" data-cws-i18n-aria-label="Vorige periode" data-cws-i18n-aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vandaag&quot;}">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode" data-cws-i18n-aria-label="Volgende periode" data-cws-i18n-aria-label="Volgende periode">›</button></div>
           <div class="r02-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button type="button" class="btn" data-hour-r04>◷ Uren</button><button class="btn" data-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button class="btn active" data-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button class="btn" data-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
         </div>
@@ -1716,7 +1717,7 @@
         </div>
       </div>
       <div class="r02-toolbar-row r02-display-row" id="ganttDisplay" role="group" aria-label="Weergave" data-cws-i18n-aria-label="Weergave">
-        <div class="r13-toolbar-group"><div class="r02-segments"><button class="btn" data-view="table" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabel&quot;}">Tabel</button><button class="btn active" data-view="both" data-cws-i18n-node="{&quot;0&quot;:&quot;Beide&quot;}">Beide</button><button class="btn" data-view="diagram" data-cws-i18n-node="{&quot;0&quot;:&quot;Diagram&quot;}">Diagram</button></div>
+        <div class="r13-toolbar-group"><div class="r02-segments"><button class="btn" data-view="table" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabel&quot;}">Tabel</button><button class="btn active" data-view="both" data-cws-i18n-node="{&quot;0&quot;:&quot;Beide&quot;}">Beide</button><button class="btn" data-view="diagram" data-cws-i18n-node="{&quot;0&quot;:&quot;Diagram&quot;}">Diagram</button><button type="button" class="btn" data-open4d data-view="4d" id="cws4DOpen" aria-expanded="false" aria-controls="cws4DHost" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7.5v10L12 23l10-5.5v-10ZM2 7.5 12 13l10-5.5M12 13v10"/></svg>4D</button></div>
         <button class="btn" id="columnsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button><button class="btn" id="labelsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tekst balken&quot;}">Tekst balken</button>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Weergave&quot;}">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabelkolommen (16 velden)&quot;}">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tekst vóór / in / achter balk&quot;}">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vandaag tonen&quot;}">Vandaag tonen</button><button class="btn" id="r02ExpandAll" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle fasen uitklappen&quot;}">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle fasen inklappen&quot;}">Alle fasen inklappen</button></div></details></div>
         <div class="r13-toolbar-group"><button class="btn r02-toggle" id="depsBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden&quot;}">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad&quot;}">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline&quot;}">Baseline</button></div><span id="r02Range"></span>
@@ -1729,7 +1730,8 @@
     <section id="mobileAgenda" hidden></section>
     <section id="mobileGanttList" class="mobile-gantt-list" aria-label="Gantt takenlijst" data-cws-i18n-aria-label="Gantt takenlijst"></section>
     <section id="ganttExecutionSummary" aria-label="Voortgang per status" hidden></section>
-    <div class="board-wrap" id="boardWrap"><div class="print-calendar print-calendar-top" id="printCalendarTop" aria-hidden="true"></div><div class="board" id="board"><div class="table-pane"><table class="gantt-table" id="ganttTable"><thead><tr id="ganttHead"></tr></thead><tbody id="tableRows"></tbody><tfoot id="ganttCalendarFoot" aria-hidden="true"></tfoot></table></div><div id="ganttSplitter" role="separator" tabindex="0" aria-label="Breedte takentabel" aria-orientation="vertical" data-cws-i18n-aria-label="Breedte takentabel"></div><div class="print-task-table" id="printTaskTable" aria-hidden="true"></div><div class="chart-pane" id="chartPane"><div class="timeline" id="timeline"></div><div id="lanes"></div><div class="timeline gantt-bottom-timeline" id="timelineBottom" aria-label="Tijdschaal onderzijde" data-cws-i18n-aria-label="Tijdschaal onderzijde"></div><svg class="dep-svg" id="depSvg"></svg><div class="today-line" id="todayLine" aria-hidden="true"></div></div></div><div class="print-calendar print-calendar-bottom" id="printCalendarBottom" aria-hidden="true"></div></div><div class="print-legend" id="printLegend"></div>
+    <section id="cws4DHost" hidden></section>
+    <div class="board-wrap" id="boardWrap"><div class="print-calendar print-calendar-top" id="printCalendarTop" aria-hidden="true"></div><div class="board" id="board"><div class="table-pane"><table class="gantt-table" id="ganttTable"><thead><tr id="ganttHead"></tr></thead><tbody id="tableRows"></tbody><tfoot id="ganttCalendarFoot" aria-hidden="true"></tfoot></table></div><div id="ganttSplitter" role="separator" tabindex="0" aria-label="Breedte takentabel" aria-orientation="vertical" data-cws-i18n-aria-label="Breedte takentabel"></div><div class="print-task-table" id="printTaskTable" aria-hidden="true"></div><div class="chart-pane" id="chartPane"><div class="timeline" id="timeline"></div><div id="lanes"></div><div class="timeline gantt-bottom-timeline" id="timelineBottom" aria-label="Tijdschaal onderzijde" data-cws-i18n-aria-label="Tijdschaal onderzijde"></div><svg class="dep-svg" id="depSvg"></svg><div id="cws4DDate" hidden aria-hidden="true"></div><div class="today-line" id="todayLine" aria-hidden="true"></div></div></div><div class="print-calendar print-calendar-bottom" id="printCalendarBottom" aria-hidden="true"></div></div><div class="print-legend" id="printLegend"></div>
 <div class="bulk-group" id="r02Bulk" data-v86-bulk-actions="1"><button type="button" class="btn" id="bulkMoreBtn" aria-expanded="false" data-cws-i18n="Acties">Acties</button><span class="bulk-count" id="bulkCount" data-cws-i18n-node="{&quot;0&quot;:&quot;0 geselecteerd&quot;}">0 geselecteerd</span><span class="hierarchy-selection-actions" role="group" aria-label="Geselecteerde taken indelen" data-cws-i18n-aria-label="Geselecteerde taken indelen"><button class="btn" data-hierarchy-selection="outdent" title="Selectie uitspringen" data-cws-i18n-title="Selectie uitspringen">←</button><button class="btn" data-hierarchy-selection="indent" title="Selectie inspringen" data-cws-i18n-title="Selectie inspringen">→</button><button class="btn" data-hierarchy-selection="up" title="Selectie omhoog" data-cws-i18n-title="Selectie omhoog">↑</button><button class="btn" data-hierarchy-selection="down" title="Selectie omlaag" data-cws-i18n-title="Selectie omlaag">↓</button><button class="btn" data-hierarchy-selection="duplicate" data-cws-i18n-node="{&quot;0&quot;:&quot;Kopieer&quot;}">Kopieer</button></span><select class="select" id="bulkStatus" aria-label="Status voor bulkbewerking" data-cws-i18n-aria-label="Status voor bulkbewerking"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Status...&quot;}">Status...</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;Niet gestart&quot;}" value="Niet gestart">Niet gestart</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;In uitvoering&quot;}" value="In uitvoering">In uitvoering</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}" value="Gereed">Gereed</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;Aandacht&quot;}" value="Aandacht">Aandacht</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;Geblokkeerd&quot;}" value="Geblokkeerd">Geblokkeerd</option><option data-cws-i18n-node="{&quot;0&quot;:&quot;N.v.t.&quot;}" value="N.v.t.">N.v.t.</option></select><select class="select" id="bulkHoursMode" aria-label="Urenmodus voor bulkbewerking" data-cws-i18n-aria-label="Urenmodus voor bulkbewerking"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Urenbron...&quot;}">Urenbron...</option><option value="auto" data-cws-i18n-node="{&quot;0&quot;:&quot;Auto&quot;}">Auto</option><option value="manual" data-cws-i18n-node="{&quot;0&quot;:&quot;Handmatig&quot;}">Handmatig</option></select><button class="btn" id="bulkLockBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Lock&quot;}">Lock</button><button class="btn" id="bulkUnlockBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Unlock&quot;}">Unlock</button><button class="btn" id="bulkDeptBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdeling&quot;}">Afdeling</button><button class="btn" id="bulkColorBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kleur&quot;}">Kleur</button><button class="btn" id="bulkShiftBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Verschuif&quot;}">Verschuif</button><button class="btn danger" id="bulkDeleteBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijder&quot;}">Verwijder</button><button class="btn" id="bulkClearBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Wis selectie&quot;}">Wis selectie</button></div>
       <details class="context"><summary data-cws-i18n-node="{&quot;0&quot;:&quot;Taakdetails / WHY&quot;}">Taakdetails / WHY</summary><div class="context-body" id="contextBody" data-cws-i18n-node="{&quot;0&quot;:&quot;Selecteer een taak of balk om details te zien.&quot;}">Selecteer een taak of balk om details te zien.</div></details><div class="r02-footer-legend" data-cws-i18n-node="{&quot;0&quot;:&quot;Fasebalk ━   Taak ▬   Mijlpaal ◆   Baseline: grijs   Kritieke taak: oranje bovenrand   Vandaag: blauwe lijn&quot;}">Fasebalk ━ &nbsp; Taak ▬ &nbsp; Mijlpaal ◆ &nbsp; Baseline: grijs &nbsp; Kritieke taak: oranje bovenrand &nbsp; Vandaag: blauwe lijn</div>
   </div>
@@ -3481,7 +3483,149 @@ var CWS = window.CWS;</script>
       }
       sizeGanttScrollViewport();
     }
+    // R22 shares the displayed Gantt model, calendar, permissions and save path.
+    // 3D geometry is local to this frame. It never enters the shared store.
+    let dock4D=null,opening4D=false,restoreView4D=null,restorePhone4D=null,enteredFull4D=false;
+    function switch4D(active){
+      document.body.classList.toggle('fd-mode',active);
+      const full=window.parent.document.getElementById('workspaceFullscreen');
+      if(active){
+        restoreView4D=UI.view;
+        UI.view='both';
+        if(isMobileFrame()||innerWidth<=760){
+          restorePhone4D={mobileView:UI.mobileView,mobileDays:UI.mobileDays,zoom:UI.zoom};
+          UI.mobileView='timeline';
+          // Leave enough days visible around the initial selection on phones.
+          if(overviewDayCount()<7){UI.mobileDays=7;UI.zoom='week';}
+        }
+        enteredFull4D=!!full&&!document.body.classList.contains('cws-workspace-full');
+        if(enteredFull4D)full.click();
+      }else{
+        if(restoreView4D)UI.view=restoreView4D;
+        restoreView4D=null;
+        if(restorePhone4D){Object.assign(UI,restorePhone4D);restorePhone4D=null;}
+        if(enteredFull4D&&document.body.classList.contains('cws-workspace-full'))full?.click();
+        enteredFull4D=false;
+      }
+      for(const b of $$("[data-open4d]"))b.setAttribute("aria-expanded",String(active));
+      requestAnimationFrame(()=>render("scale"));
+    }
+    const canShow4D=pid=>!!pid&&!isProjectGuest()&&!isProjectReader(pid);
+    function context4D() {
+      const st=state(),pid=currentProjectId(st),model=UI._hoursModel,company=window.parent.CWSCompany?.get?.()||{};
+      if(!canShow4D(pid)||!model||String(UI.projectId)!==String(pid))return null;
+      const user=CWS.getCurrentUser?.()||st.user||{};
+      const owner=company.email||user.email||user.id;
+      const scope=JSON.stringify([company.companyId,owner,pid,UI.revisionId||'',!!company.supportSessionId,!!user.supportReadOnly]);
+      const map=effectiveScheduleMap(model,st),parents=[];
+      const rows=model.rows.map(r=>{
+        const level=Math.min(100,Math.max(0,parseInt(r.level)||0));
+        parents.length=level;
+        const path=parents.filter(Boolean).join(' ');
+        if(r.type==='summary')parents[level]=r.name;
+        return {...r,...map[r.id],id:String(r.id),path};
+      });
+      return {scope,pid,lang:CWSL.get(),rows,zoom:UI.zoom,project:st.projects?.byId?.[pid]?.name||pid,
+        preview:!!model._previewOnly,editable:canEditPlanning()&&!UI.revisionId,
+        storage:!!company.companyId&&!!owner&&!user.supportReadOnly&&!company.supportSessionId&&!company.demo&&!window.parent.CWS_DEMO,
+        first:firstProjectStart(st,pid),today:toIso(new Date())};
+    }
+    function plan4D(expected,specs,start,commit=false){
+      const ctx=context4D(),st=state();
+      if(!ctx?.editable||ctx.scope!==expected||!specs.length||specs.length>500||!CWS_GanttR02.isoDate(start))
+        throw Error(linkedText("Controleer het project, de datum en je rechten.","Check the project, date and permissions.","Projekt, Datum und Rechte prüfen."));
+      const model=deepClone(getModel(ctx.pid)),added=[];
+      let next=start,prev='',length=0;
+      const dept=departments(st)[0]?.id||"Engineering";
+      for(const spec of specs){
+        const {name,hours,workdays}=spec;
+        length+=workdays;
+        if(!name||!Number.isInteger(workdays)||workdays<1||length>3650||!(hours>=0&&hours<=1e6))
+          throw Error(linkedText("Splits dit voorstel in kleinere fasen.","Split the proposal into smaller phases.","Vorschlag in kleinere Phasen aufteilen."));
+        const id=uniqueRowId(model,"CWS4D-"+(added.length+1)),sc=normalizeSchedule(st,next,null,workdays);
+        if(!isWorkingIso(st,sc.start)||!isWorkingIso(st,sc.end)||dayDiff(start,sc.end)>7300)
+          throw Error(linkedText("Controleer de werkdagen.","Check workdays.","Arbeitstage prüfen."));
+        const row={id,name:String(name).slice(0,180),type:"task",level:0,parent:"",department:dept,
+          resourceId:"",progress:0,predecessor:prev?prev+"FS":"",locked:false,colorKey:"c1",
+          hoursMode:"manual",hoursSource:"manual",manualHours:hours,hours,duration:workdays,why:spec.note};
+        model.rows.push(row);model.sched[id]=sc;added.push({...row,...sc});
+        prev=id;next=addDays(sc.end,1);
+      }
+      if(commit){
+        const res=saveModel(ctx.pid,model,linkedText("4D-taken toegevoegd","4D tasks added","4D-Aufgaben hinzugefügt"));
+        if(!res.ok)throw Error(res.errors?.[0]||"4D");
+        UI._calendarNavTarget=added[0].start;render();
+      }
+      return added;
+    }
+    let followFrame4D=0;
+    const show4DDate=(date,follow=false)=>{
+      const line=$("#cws4DDate"),r=UI._timelineRange;
+      line.hidden=!date||!r||date<r.start||date>r.end;
+      if(!line.hidden)line.style.left=(dayDiff(r.start,date)+.5)*pxPerDay()+"px";
+      if(!date||follow)cancelAnimationFrame(followFrame4D);
+      if(!date||!follow)return;
+      // The scale and sticky table can change on entering fullscreen. Follow
+      // explicit date changes only, so the user can still scroll independently.
+      followFrame4D=requestAnimationFrame(()=>{
+        if(!dock4D?.visible()||line.hidden||UI.printMode)return;
+        const wrap=$("#boardWrap"),x=parseFloat(line.style.left),w=timelineViewportWidth();
+        if(x<wrap.scrollLeft+2||x>wrap.scrollLeft+w-2)
+          wrap.scrollLeft=Math.max(0,x-w*.4);
+      });
+    };
+    function sync4D(){
+      const pid=UI.projectId,enabled=canShow4D(pid);
+      for(const button of $$("[data-open4d]")){
+        button.hidden=!enabled;
+        button.setAttribute('aria-expanded',String(!!dock4D?.visible()));
+      }
+      if(dock4D){
+        const ctx=enabled?context4D():null;
+        if(!ctx||ctx.scope!==dock4D.scope){dock4D.destroy();dock4D=null;show4DDate(null);}
+        else dock4D.refresh(ctx);
+      }
+    }
+    async function open4D(){
+      if(opening4D)return;
+      if(dock4D){dock4D.toggle();return;}
+      opening4D=true;
+      try{
+        const current=context4D();
+        if(!current)return;
+        const {mount}=await import('/js/4d/main.js');
+        if(context4D()?.scope!==current.scope)return;
+        dock4D=mount($("#cws4DHost"),current,{
+          plan:plan4D,date:show4DDate,zoom:value=>{UI.zoom=value;UI.mobileDays=0;render("scale");},notice:msg=>toast(msg,"warn",4500),
+          expanded:switch4D,
+          pick:id=>{
+            if(context4D()?.scope!==current.scope)return;
+            selectRow(UI._hoursModel,id);
+            const el=$$("#tableRows tr[data-id]").find(r=>r.dataset.id===id);
+            if(el){
+              const wrap=$("#boardWrap"),top=el.getBoundingClientRect().top-wrap.getBoundingClientRect().top;
+              if(top<80||top>wrap.clientHeight-70)wrap.scrollTop+=top-wrap.clientHeight/2;
+            }
+          }
+        });
+        dock4D.toggle();
+      }catch(error){toast(error.message,'bad');}
+      finally{opening4D=false;}
+    }
+    for(const button of $$("[data-open4d]"))button.addEventListener("click",open4D);
+    $("#boardWrap").addEventListener("click",event=>{
+      if(!dock4D?.visible()||UI.printMode||!UI.originStart)return;
+      const id=event.target.closest("[data-id]")?.dataset.id;
+      const chart=event.target.closest("#chartPane");
+      if(chart&&event.detail!==0){
+        const rect=chart.getBoundingClientRect();
+        const day=Math.floor((event.clientX-rect.left)*chart.offsetWidth/rect.width/pxPerDay());
+        if(Number.isFinite(day))dock4D.seek(addDays(UI.originStart,day),id);
+      }else if(id)dock4D.seek(null,id);
+    },true);
+
     function publishViewChange(){
+      sync4D();
       if(UI._lastPublishedRevision===UI.revisionId&&UI._lastPublishedProject===UI.projectId)return;
       UI._lastPublishedRevision=UI.revisionId;
       UI._lastPublishedProject=UI.projectId;
@@ -3577,7 +3721,7 @@ var CWS = window.CWS;</script>
       constructionReview?.refresh();
       smart?.refresh(pid);
       if(!pid)window.CWSPlanningProgress?.mount?.({host:$("#ganttExecutionSummary")});
-      if(!pid){ CWSPersonalPlanning.empty();mobile.updateAgenda(null);mobile.syncFilters(null); closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
+      if(!pid){ sync4D();CWSPersonalPlanning.empty();mobile.updateAgenda(null);mobile.syncFilters(null); closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
       const liveModel=modelForRender(pid, st);
       $("#generateBtn").classList.toggle("gantt-preview-action",!!liveModel._previewOnly);
       const searchTaskId=UI.r17Focus||consumeGlobalTaskTarget(st,pid,liveModel);
@@ -3981,7 +4125,7 @@ var CWS = window.CWS;</script>
       document.body.classList.toggle("gantt-readonly",readOnly);
       document.body.classList.toggle("project-guest",guest);
       $$("[data-zoom]").forEach(b=>b.classList.toggle("active",b.dataset.zoom===UI.zoom));
-      $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===UI.view));
+      $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===(dock4D?.visible()?"4d":UI.view)));
       for(const [id,active] of [["depsBtn",UI.showDeps],["criticalBtn",UI.showCritical],["baselineBtn",UI.showBaseline]]){
         const button=document.getElementById(id);
         button.classList.toggle("active",active);
@@ -5340,7 +5484,7 @@ var CWS = window.CWS;</script>
       reset.textContent=linkedText("Filters wissen","Clear filters","Filter löschen");
       reset.onclick=()=>{CWSPersonalPlanning.reset();UI.dept="";UI.resource="";$("#searchInput").value="";render();saveR02Preferences();};
       $("#resourceSel").after(reset);
-      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{UI.chosenTemplate=e.target.value;UI.chosenTemplateProject=currentProjectId();}; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render("scale");}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.mobileDays=0;UI.zoom=b.dataset.mobileZoom; render("scale");}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.mobileView=b.dataset.mobileView; render();}); $("#generateBtn").onclick=generateConfirmed; $("#addTaskBtn").onclick=addTask; $$('[data-mobile-step]').forEach(button=>button.onclick=()=>{const scales=[1,2,4,7,14,28,56,112,224,365],days=overviewDayCount();
+      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{UI.chosenTemplate=e.target.value;UI.chosenTemplateProject=currentProjectId();}; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render("scale");}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.mobileDays=0;UI.zoom=b.dataset.mobileZoom; render("scale");}); $$('[data-view]:not([data-open4d])').forEach(b=>b.onclick=()=>{if(dock4D?.visible())dock4D.toggle();UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.mobileView=b.dataset.mobileView; render();}); $("#generateBtn").onclick=generateConfirmed; $("#addTaskBtn").onclick=addTask; $$('[data-mobile-step]').forEach(button=>button.onclick=()=>{const scales=[1,2,4,7,14,28,56,112,224,365],days=overviewDayCount();
         const zoomIn=Number(button.dataset.mobileStep)>0;
         UI.mobileDays=zoomIn?(scales.filter(n=>n<days).at(-1)||1):(scales.find(n=>n>days)||365);
         if(mobile.viewer())UI.zoom=UI.mobileDays>=28?"month":UI.mobileDays===1?"day":"week";
@@ -5497,6 +5641,7 @@ var CWS = window.CWS;</script>
         if(!target)return;
         event.stopPropagation();
         if(event.target.closest(".twisty"))togglePhase(target.dataset.id);
+        else if(dock4D?.visible()&&event.detail<2)selectRow(UI._hoursModel,target.dataset.id);
         else mobile.details(target.dataset.id);
       });
       window.addEventListener("pagehide",saveR02Preferences);
@@ -5610,7 +5755,7 @@ var CWS = window.CWS;</script>
       hierarchy:(action,ids)=>runHierarchy(action,null,{ids}),
       getDependencyRoutes:()=>deepClone(UI._dependencyRoutes||[]),
       getDependencyLabelObstacles:()=>deepClone(UI._dependencyLabelObstacles||[]),
-      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null,selected:UI.selected,selectedRows:selectedRowIds()})
+      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:dock4D?.visible()?"4d":UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null,selected:UI.selected,selectedRows:selectedRowIds()})
     });
     // The viewer uses exactly the active, permission-scoped schedule. Never
     // resolve a revision task against today's live assignments.
