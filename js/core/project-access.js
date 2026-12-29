@@ -114,7 +114,7 @@
     dialogsPending=(async()=>{
       if(!window.CWSProjectDialogs)await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='/js/core/project-access-dialogs.js?v=20261221-mobile';
+        script.src='/js/core/project-access-dialogs.js?v=20261229-21';
         script.onload=resolve;
         script.onerror=()=>{script.remove();reject(new Error(t('error')));};
         document.head.append(script);
@@ -176,7 +176,8 @@
         window.CWSCompany?.block?.(t('sharedExpired'));return;
       }
       const requested=route.searchParams.get('projectId');
-      if(!requested||!grantFor(requested)||!Object.hasOwn(st().projects?.byId||{},requested)){
+      const managerLink=app==='gantt'&&route.searchParams.has('chain')&&canManage(requested);
+      if(!requested||(!managerLink&&!grantFor(requested))||!Object.hasOwn(st().projects?.byId||{},requested)){
         window.CWSCompany?.block?.(t('sharedExpired'));return;
       }
       if(app==='projecten'&&route.searchParams.get('app')==='projecten'){
@@ -221,6 +222,7 @@
         if(btn.dataset.paOpen==='tasks')dialogs?.currentDialog()?.querySelector('[data-pa-action="own-tasks"]')?.click();
       });
     }
+    window.CWSChain?.attach?.({doc,app,bar,id,manage});
     if(app==='projecten'){
       doc.querySelectorAll('.mobile-project-card[data-project-id]').forEach(card=>{if(card.querySelector('[data-pa-row]'))return;const btn=doc.createElement('button');btn.type='button';btn.className='pa-row-button';btn.dataset.paRow=card.dataset.projectId;btn.textContent=t('people');btn.onclick=()=>open(btn.dataset.paRow);(card.querySelector('.mobile-card-actions')||card).append(btn);});
     }

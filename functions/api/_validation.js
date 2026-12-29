@@ -257,7 +257,7 @@ export function assertDayResourceShape(row) {
 }
 // Revalidate only changed day work, or all day work when its availability
 // sources changed. Historical legacy records are never silently migrated.
-function reconciledDaySource(current, incoming, assignment, sourcesByProject) {
+export function reconciledDaySource(current, incoming, assignment, sourcesByProject) {
   if (!assignment.sourceAssignmentId) return null;
   const projectId = String(assignment.sourceProjectId || assignment.projectId || ''), taskId = String(assignment.sourceTaskId || assignment.ganttTaskId || '');
   const before = current.ganttV2?.byProject?.[projectId], after = incoming.ganttV2?.byProject?.[projectId];

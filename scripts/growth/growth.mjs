@@ -74,8 +74,8 @@ for(let [i,l] of langs.entries()){
  for(const item of focusGuides){if(!fs.existsSync(abs(item.url+'index.html')))throw Error('Missing focus guide '+item.url)}
  const resources=(focus=false)=>'<section data-cws-growth="1" class="section"><div class="container"><h2>'+headline+'</h2><p>'+copy+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+(focus?[...links,...focusGuides]:links).map(a=>'<a class="text-link" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
  const featurePaths=['','functies/','functies/projectplanning/','functies/capaciteitsplanning/','voor-wie/','voor-wie/staalbouwer/','voor-wie/aannemer/','voor-wie/productie-montage/','voor-wie/installateur/','voor-wie/machinebouwer/','voor-wie/engineering/']
- const shareHeadline=t('Vergelijk software. Deel je planning.|Compare software. Share your schedule.|Software vergleichen. Planung teilen.')
- const shareLinks='<section data-cws-sharing="1" class="section tight"><div class="container"><h2>'+shareHeadline+'</h2><p>'+t('Kies software op basis van jouw projecten en samenwerking. Ontdek hoe collega’s, opdrachtgevers en onderaannemers gericht kunnen meekijken.|Choose software for your projects and collaboration. See how colleagues, clients and subcontractors can access relevant work.|Software passend zu Projekten und Zusammenarbeit auswählen. Gezielten Einblick für Kollegen, Auftraggeber und Nachunternehmer ermöglichen.')+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+collaboration.links.map((a,j)=>'<a class="'+(j===0?'button':'text-link')+'" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
+ const shareHeadline=t('Samen plannen met andere bedrijven|Schedule work with other companies|Mit anderen Unternehmen planen')
+ const shareLinks='<section data-cws-sharing="1" class="section tight"><div class="container"><h2>'+shareHeadline+'</h2><p>'+t('Deel taken met een onderaannemer en zie welke data nog openstaan. Gasten kunnen gratis akkoord geven of een tegenvoorstel doen. Voor overname in hun eigen planning hebben ze een abonnement nodig.|Share tasks with subcontractors and see which dates still need an answer. Guests can accept or suggest new dates for free. They need a subscription to import tasks into their own schedule.|Teilen Sie Vorgänge mit Nachunternehmen und prüfen Sie offene Termine. Gäste können kostenlos zusagen oder Gegenvorschläge machen. Für die Übernahme in den eigenen Plan brauchen sie ein Abo.')+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+collaboration.links.map((a,j)=>'<a class="'+(j===1?'button':'text-link')+'" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
  const nav='<a class="cws-seo-nav" href="'+collaboration.links[0].url+'">'+t('Vergelijken|Compare|Vergleich')+'</a><a class="cws-seo-nav" href="'+collaboration.links[1].url+'">'+t('Planning delen|Share schedule|Planung teilen')+'</a>'
  // Keep five main destinations in the header. Discovery links live alongside
  // pricing and demos in the footer, also on generated guides.
@@ -97,7 +97,7 @@ if(index){
  for(let f of ['sitemap.xml',...(p===2?['sitemap-nl.xml']:[])]){
  let s=read(abs(f));if(!s.includes('</urlset>'))throw Error(f)
  let list=extra.filter(u=>f==='sitemap.xml'||u.loc.startsWith(host+'/nl/'))
- write(f,s.replace('</urlset>',list.map(u=>'<url><loc>'+u.loc+'</loc>'+Object.entries(u.alternates).map(([v,href])=>'<xhtml:link rel="alternate" hreflang="'+v+'" href="'+href+'"/>').join('')+'</url>').join('\n')+'\n</urlset>'))
+ write(f,s.replace('</urlset>',list.map(u=>'<url><loc>'+u.loc+'</loc>'+(u.lastmod?'<lastmod>'+u.lastmod+'</lastmod>':'')+Object.entries(u.alternates).map(([v,href])=>'<xhtml:link rel="alternate" hreflang="'+v+'" href="'+href+'"/>').join('')+'</url>').join('\n')+'\n</urlset>'))
  }
  if(extra.length!==(p===0?111:33)||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
 }

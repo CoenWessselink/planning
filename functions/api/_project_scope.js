@@ -540,7 +540,7 @@ function mergeLegacyTasks(source, before, incoming, projectId, p, resources) {
   return output;
 }
 
-function refreshChangedProjects(state, changed) {
+export function refreshChangedProjects(state, changed) {
   if (!changed.size) return;
   state.gantt ||= { hoursByDay: {}, sourcesByDay: {} };
   const old = clone(state.gantt.sourcesByDay || {}), sources = clone(old), hours = clone(state.gantt.hoursByDay || {}), validation = [];

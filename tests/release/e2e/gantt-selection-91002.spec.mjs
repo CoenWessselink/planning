@@ -35,6 +35,7 @@ test('selection rectangle shifts two linked tasks as one undoable operation',asy
   const dates=()=>f.evaluate(()=>Object.values(CWS.getState().ganttV2.byProject['DRAG-PERF'].sched).map(x=>x.start));
   const x=box.x+box.width/2,y=box.y+box.height/2;
   await drag(x,y,x+day,y);
+  await f.locator('[data-apply=full]').click();
   await expect.poll(dates).toEqual([iso(1),iso(3),iso(9)]);
   const rows=await f.evaluate(()=>CWS.getState().ganttV2.byProject['DRAG-PERF'].rows);
   expect(rows[1].predecessor).toBe('T0FS');

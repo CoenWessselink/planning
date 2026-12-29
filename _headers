@@ -27,3 +27,8 @@
 
 /assets/website/CWS_Planning_zakelijke_abonnementsafspraken_cws-b2b-2026-12-03.pdf
   X-Robots-Tag: noindex, nofollow
+
+/ketenplanning/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

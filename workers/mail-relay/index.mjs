@@ -1,3 +1,4 @@
+import {dispatchChainMail} from '../../functions/api/_chain_mail.js';
 import {runOperationsMonitor} from '../../functions/api/_operations_monitor.js';
 import { dispatchServiceMail } from '../../functions/api/_service_mail.js';
 import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
@@ -137,13 +138,14 @@ export default {
       CWS_APP_URL:env.CWS_APP_URL,CWS_MAIL_PROVIDER:'cloudflare-worker',
       CWS_MAILER:{fetch:request => relayFetch(request,env)},
     };
-    const [billing, revisions, planboards, service, monitoring] = await Promise.all([
+    const [billing, revisions, planboards, service, monitoring, chain] = await Promise.all([
       dispatchBillingMail(env.DB, transport, {mode:'live',limit:10}),
       dispatchRevisionMail(env.DB, transport),
       dispatchPlanboardMail(env.DB, transport),
       dispatchServiceMail(env.DB, transport),
       env.CWS_MONITOR_ENABLED === 'true' ? runOperationsMonitor(env.DB) : {status:'disabled'},
+      dispatchChainMail(env.DB,transport).catch(()=>({status:'unavailable'})),
     ]);
-    return { ...billing, revisions, planboards, service, monitoring };
+    return { ...billing, revisions, planboards, service, monitoring, chain };
   }
 };

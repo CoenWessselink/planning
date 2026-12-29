@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import path from "node:path";
 import { buildDemo } from "../../../scripts/build-demo.mjs";
 
-test("Gantt previews linked dates without writing until release", async ({ page }, testInfo) => {
+test("Gantt previews linked dates without writing until review confirmation", async ({ page }, testInfo) => {
   const output = testInfo.outputPath("isolated-demo");
   await buildDemo({ output });
   await page.setViewportSize({ width:1540, height:900 });
@@ -24,6 +24,13 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   const schedule = () => page.evaluate(() => window.CWS.getState().ganttV2.byProject["ST-DEMO-1"].sched);
   await expect(bar).toBeVisible();
   const initial = await schedule();
+  async function confirmDates(){
+    const review = frame.locator('#r17-dialog[data-mode="review"]');
+    await expect(review).toBeVisible();
+    expect(await schedule()).toEqual(initial);
+    await review.locator('[data-apply="full"]').click();
+    await expect(review).toBeHidden();
+  }
   // The initial demo render and Undo can replace the visible bar before
   // Playwright measures it. Wait for the new target before moving the mouse.
   async function measure(target) {
@@ -65,6 +72,7 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   await expect(panel).toContainText(/04-12-2026.+voorganger.+07-12-2026.+Laat los/);
   await page.mouse.up();
   await expect(panel).toBeHidden();
+  await confirmDates();
   await expect(frame.locator("#toast.show")).toContainText(/04-12-2026.+voorganger.+07-12-2026.+Wijziging toegepast/);
   expect((await schedule())["ST-DEMO-1-T3"].start).toBe("2026-12-04");
   expect((await schedule())["ST-DEMO-1-T4"]).toEqual(initial["ST-DEMO-1-T4"]);
@@ -75,6 +83,7 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   const expectedStart = await panel.locator("time").first().getAttribute("datetime");
   await page.mouse.up();
   await expect(panel).toBeHidden();
+  await confirmDates();
   await expect.poll(async () => (await schedule())["ST-DEMO-1-T4"].start).toBe(expectedStart);
   await page.locator("#globalUndo").click();
   await expect.poll(schedule).toEqual(initial);
@@ -86,5 +95,6 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   await expect(panel).not.toContainText("Constructie monteren");
   await page.mouse.up();
   await expect(panel).toBeHidden();
+  await confirmDates();
   await expect.poll(async () => (await schedule())["ST-DEMO-1-M1"].start).toBe("2026-12-23");
 });

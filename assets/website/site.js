@@ -119,7 +119,7 @@
       if(!link || link.hasAttribute("data-login-method") || link.hasAttribute("data-login-primary"))return;
       const target=new URL(link.href,location.href);
       if(productWebsite && [productionApp,"https://app.cws-planning.com","https://app.cws-planning.nl"].includes(target.origin)
-          && !target.username && !target.password && /^\/(app|beheer|uitnodiging|revisie|planning-delen|materiaalplanning|betalen)(?:\/|$)/.test(target.pathname)){
+          && !target.username && !target.password && /^\/(app|beheer|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen)(?:\/|$)/.test(target.pathname)){
         link.href=chooserLink(target);return;
       }
       if(target.origin!==appOrigin || !/^\/(app|beheer)\//.test(target.pathname) || target.hash ||
@@ -679,7 +679,7 @@
     // arrive here. A query, including private fields, stays in the fragment.
     if(site && !resume && location.hash.startsWith("#cws-alias/")){
       const raw=location.hash.slice("#cws-alias".length);
-      const match=/^\/(?:(app|beheer|inloggen|uitnodiging|revisie|planning-delen|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?|(?:index\.html\/?)?)(\?[^#]*)?$/.exec(raw);
+      const match=/^\/(?:(app|beheer|inloggen|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?|(?:index\.html\/?)?)(\?[^#]*)?$/.exec(raw);
       let next="";
       if(match){
         const path=match[1]||"app";
@@ -709,7 +709,7 @@
         const url=new URL(value,appOrigin);
         const path=value.replace(/^https?:\/\/[^/]+/i,"").split(/[?#]/,1)[0];
         if(/%(?:2f|5c|25|2e)/i.test(path)||path.split("/").some(part=>part==="."||part===".."))return null;
-        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen|revisie|planning-delen|materiaalplanning)(?:\/|$)/.test(url.pathname)?url:null;
+        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen|revisie|planning-delen|ketenplanning|materiaalplanning)(?:\/|$)/.test(url.pathname)?url:null;
       }catch(_){return null;}
     };
     // The account site only gets a random handle. The invitation, order or

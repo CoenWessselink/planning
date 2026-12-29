@@ -11,7 +11,7 @@ function resultChanges(result) {
   return Number(result?.meta?.changes ?? result?.changes ?? 0) || 0;
 }
 
-function isVersionConflictError(error) {
+export function isVersionConflictError(error) {
   const message = String(error?.message || error || "");
   return /CWS_VERSION_CONFLICT|STATE_VERSION_GUARD|UNIQUE constraint failed:\s*app_state_commits\.(?:tenant_id|state_key|parent_version)/i.test(message);
 }
@@ -176,7 +176,9 @@ export function sanitizeStateForPersistence(input) {
   return clean;
 }
 
-export async function writeStateCAS(db, { state, baseVersion, email, atomicStatements }) {
+// A caller combining multiple tenant states must prepare the same version
+// guards, chunks and retention as a single save, then submit one D1 batch.
+export async function prepareStateCAS(db, { state, baseVersion, email, atomicStatements }, strict = true) {
   if (!Number.isInteger(baseVersion) || baseVersion < 0) throw httpError("baseVersion ontbreekt of is ongeldig.", 428, "BASE_VERSION_REQUIRED");
   const cleanState = sanitizeStateForPersistence(state);
   const raw = JSON.stringify(cleanState);
@@ -208,7 +210,7 @@ export async function writeStateCAS(db, { state, baseVersion, email, atomicState
     email,
     // The existing parent-version trigger aborts stale transactions. A no-op
     // conditional INSERT cannot safely guard extra transactional side effects.
-    strict: typeof atomicStatements === 'function'
+    strict: strict || typeof atomicStatements === 'function'
   }));
   chunks.forEach((text, index) => statements.push(prepareConditionalChunk(db, { version, index, text, baseVersion })));
   const updateIndex = statements.length;
@@ -223,6 +225,13 @@ export async function writeStateCAS(db, { state, baseVersion, email, atomicState
     statements.push(...extra);
   }
 
+  return { statements, updateIndex, insertIndex, cleanState, version, bytes, checksum, chunks };
+}
+
+export async function writeStateCAS(db, { state, baseVersion, email, atomicStatements }) {
+  const prepared = await prepareStateCAS(db, { state, baseVersion, email, atomicStatements }, false);
+  if (prepared.conflict) return prepared;
+  const { statements, updateIndex, insertIndex, cleanState, version, bytes, checksum, chunks } = prepared;
   let results;
   try {
     results = await db.batch(statements);

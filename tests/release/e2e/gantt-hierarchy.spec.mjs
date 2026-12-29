@@ -518,6 +518,10 @@ test('91002 grouped pointer move preserves task links and durations in one undo 
   const bar=frame.locator('.bar[data-id="B"]').first();await bar.scrollIntoViewIfNeeded();
   const box=await bar.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+55,y,{steps:10});await page.mouse.up();
+  const review=frame.locator('#r17-dialog[data-mode="review"]');
+  await expect(review).toBeVisible();
+  expect((await model(frame)).sched).toEqual(before.sched);
+  await review.locator('[data-apply="full"]').click();
   for(const id of ['A','B'])await expect.poll(async()=>(await model(frame)).sched[id].start).not.toBe(before.sched[id].start);
   const after=await model(frame);
   for(const id of ['A','B']){

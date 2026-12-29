@@ -96,6 +96,12 @@ async function readyGantt(page){
 }
 async function menu(frame,label){await frame.locator(".r02-menu>summary").filter({hasText:label}).click();}
 async function model(frame){return frame.evaluate(()=>window.CWS_GanttFrameAPI.getModel());}
+async function confirmDates(frame){
+  const review=frame.locator('#r17-dialog[data-mode="review"]');
+  await expect(review).toBeVisible();
+  await review.locator('[data-apply="full"]').click();
+  await expect(review).toBeHidden();
+}
 
 test.describe("R02 Gantt scherm en opslag",()=>{
   test.use({viewport:{width:1440,height:1000}});
@@ -140,6 +146,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     const f=await open(page);
     const row=f.locator('#tableRows tr[data-id="B"]');
     const verifyEarly=async (day)=>{
+      await confirmDates(f);
       await expect(f.locator("#toast.show")).toContainText(`Uitwerking’ start op ${day}-12-2026. Volgens de voorganger is de vroegste start 03-12-2026.`);
       const current=await model(f);
       expect(current.sched.B.start).toBe(`2026-12-${day}`);
@@ -171,6 +178,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('#tableRows tr[data-id="E"] .r02-row-select').click();
     await expect(f.locator("#bulkCount")).toHaveText("1 geselecteerd");
     page.once("dialog",dialog=>dialog.accept("2"));await f.locator("#bulkShiftBtn").click();
+    await confirmDates(f);
     await expect.poll(async()=>(await model(f)).sched.E.start).toBe("2026-12-08");
     expect((await model(f)).sched.E.end).toBe("2026-12-08");
     expect((await model(f)).sched.E.workdays).toBe(1);
@@ -182,10 +190,12 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     const task=await f.locator('.bar[data-id="E"]').boundingBox();
     const x=task.x+task.width/2,y=task.y+task.height/2;
     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dayWidth*3,y,{steps:5});await page.mouse.up();
+    await confirmDates(f);
     await expect.poll(async()=>(await model(f)).sched.E.start).toBe("2026-12-07");
     expect((await model(f)).sched.E.workdays).toBe(1);
     const handle=await f.locator('.bar[data-id="A"] .handle.right').boundingBox();
     await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();await page.mouse.move(handle.x+handle.width/2+dayWidth*2,handle.y+handle.height/2,{steps:5});await page.mouse.up();
+    await confirmDates(f);
     await expect.poll(async()=>(await model(f)).sched.A.end).toBe("2026-12-04");expect((await model(f)).sched.A.workdays).toBe(4);
   });
 
@@ -233,6 +243,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('#depsBtn').click();const before=await f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d'),bar=await f.locator('.bar[data-id="B"]').boundingBox(),w=await f.locator('#timeline').getAttribute('data-day-width');
     await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+Number(w)*4,bar.y+bar.height/2,{steps:8});
     await expect.poll(()=>f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d')).not.toBe(before);expect((await model(f)).sched.B.start).toBe('2026-12-03');await page.mouse.up();
+    await confirmDates(f);
     await expect.poll(async()=>(await model(f)).sched.B.start).toBe('2026-12-07');await expect(f.locator('#timeline')).toHaveAttribute('data-range-end','2027-03-08');
     await testInfo.attach('Gantt-raster-onderzijde-afhankelijkheden',{body:await page.screenshot(),contentType:'image/png'});
   });
@@ -243,7 +254,8 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await expect(f.locator('.gantt-grid .weekend-shade')).toHaveCount(0);await expect(f.locator('.gantt-grid .nonwork-shade[data-iso="2026-12-06"]')).toHaveCount(1);await expect(f.locator('.gantt-grid .nonwork-shade[data-iso="2026-12-05"]')).toHaveCount(0);
     expect(await page.evaluate(()=>CWS.departments.color('Engineering',CWS.getState()))).toBe('#123456');
     const bar=await f.locator('.bar[data-id="E"]').boundingBox(),w=Number(await f.locator('#timeline').getAttribute('data-day-width'));
-    await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+w,bar.y+bar.height/2,{steps:6});await page.mouse.up();await expect.poll(async()=>(await model(f)).sched.E.start).toBe('2026-12-05');
+    await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+w,bar.y+bar.height/2,{steps:6});await page.mouse.up();
+    await confirmDates(f);await expect.poll(async()=>(await model(f)).sched.E.start).toBe('2026-12-05');
     await f.locator('#tableRows tr[data-id="A"] input.taskname').dblclick();const picker=f.locator('[data-k="mColor"]').locator('..').locator('.cws-color-trigger');await picker.click();
     const red=f.locator('.cws-color-menu [role="option"][data-value="c4"]');await expect(red).toContainText('Rood');await expect(red.locator('.cws-color-swatch')).toHaveCSS('background-color','rgb(220, 38, 38)');await red.click();await f.locator('#modalSave').click();
     await expect.poll(async()=>(await model(f)).rows.find(row=>row.id==='A').colorKey).toBe('c4');await expect(f.locator('.bar[data-id="A"]')).toHaveCSS('background-color','rgb(220, 38, 38)');
@@ -271,6 +283,7 @@ test('captured baseline remains fixed while dates, notes and the critical chain 
  expect(baseline.filter(row=>row.start)).toHaveLength(5);
  await f.locator('#criticalBtn').click();await expect.poll(async()=>await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).toContain('B');
  const end=f.locator('#tableRows tr[data-id="C"] input[data-k="end"]');await end.fill('18-12-2026');await end.press('Tab');
+ await confirmDates(f);
  await expect.poll(async()=>await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).toContain('C');expect(await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).not.toContain('B');
  await f.locator('#tableRows tr[data-id="C"] input.taskname').dblclick();await f.locator('#mNotes').fill('Dakrand controleren & terugmelden');await f.locator('#modalSave').click();
  expect((await model(f)).rows.map(row=>({id:row.id,start:row.baselineStart,end:row.baselineEnd,captured:row.baselineCapturedAt}))).toEqual(baseline);
@@ -291,6 +304,7 @@ test('clearing both dates returns work to backlog and replacing a baseline remov
   await f.locator('#modalClose').click();await edit.dblclick();await f.locator('#mEnd').fill('');await f.locator('#modalSave').click();
   await expect(f.locator('#modalBack')).toHaveClass(/show/);expect(await model(f)).toEqual(captured);
   await f.locator('#mStart').fill('');await f.locator('#modalSave').click();await expect(f.locator('#modalBack')).not.toHaveClass(/show/);
+  await confirmDates(f);
   const unplanned=await model(f);expect(unplanned.rows.find(row=>row.id==='C').unscheduled).toBe(true);expect(unplanned.sched.C).toBeUndefined();
   await expect(f.locator('.lane[data-id="C"] .gantt-unplanned-label')).toHaveText('Nog in te plannen');
   expect(unplanned.rows.find(row=>row.id==='C').baselineStart).toBe(reference.baselineStart);

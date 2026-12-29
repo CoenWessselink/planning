@@ -114,7 +114,7 @@
     try{
       const projects=await read();
       if(!current())return;
-      body.innerHTML=tabBar(data,'shared')+`<div class="pa-member-list" data-shared-list>${projects.map((p,i)=>
+      body.innerHTML=tabBar(data,'shared')+(window.CWSChain?.inboxLink?.()||'')+`<div class="pa-member-list" data-shared-list>${projects.map((p,i)=>
         `<article class="pa-person" data-shared-company="${esc(p.companyId)}"><div class="pa-person-title"><strong>${esc(p.companyName)}</strong></div>
           <p>${esc([p.number,p.name].filter(Boolean).join(' · '))}</p>
           <p class="pa-muted">${esc(t(p.role))} · ${esc(scopeText({scopeKind:p.scope}))} · ${esc(readableDate(p.expiresAt))}</p>
@@ -439,6 +439,12 @@
       if(list.length>1){e.preventDefault();search.value=list.join(', ');suggest();
         if(list.every(valid)&&!list.some(s=>blocked.has(s)))add(list);}
     };
+    if(window.CWSChain?.supported?.()&&canManage(data.projectId)){
+      const link=document.createElement('button');link.type='button';link.className='pa-button';
+      link.textContent=window.CWSChain.t('share');
+      link.onclick=()=>{dialog.close();window.CWSChain.open(data.projectId,{view:'invite'});};
+      $('#pa-body').querySelector('.pa-compose').prepend(link);
+    }
     group.ontoggle=()=>{if(group.isConnected&&search.isConnected&&!dialog.oncancel)suggest()};$('#pa-company-filter').onchange=$('#pa-dept-filter').onchange=suggest;
     draw();dialog.scrollTop=0;search.focus();
     bind(dialog,'send-invites',async node=>{

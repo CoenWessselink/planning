@@ -80,6 +80,15 @@ function planningAction(target,label){
     if((lang==='nl' && label==='Uitnodiging openen') || (lang==='de' && label==='Einladung öffnen'))return label;
     return 'Open invitation';
   }
+  if(target?.pathname==='/ketenplanning/' || (target?.pathname==='/app/' && target.searchParams.has('chain'))){
+    const guest=target.pathname==='/ketenplanning/';
+    const param=guest?'inviteId':'chain';
+    if(target.searchParams.getAll(param).length!==1 || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(target.searchParams.get(param)))return null;
+    const labels=guest?{nl:'Als gast bekijken en reageren',en:'View and respond as a guest',de:'Als Gast ansehen und antworten'}
+      :{nl:'Reacties bekijken',en:'View responses',de:'Antworten ansehen'};
+    const lang=target.searchParams.get('lang');
+    return Object.hasOwn(labels,lang)?labels[lang]:null;
+  }
   return planningActions[target?.pathname];
 }
 export function productTextMail(product,title,text){
@@ -100,6 +109,13 @@ export function productTextMail(product,title,text){
     }
     if(url&&planningAction(destination,action[1])===action[1]){
       cta=button(brand,url,action[1]);
+      if(destination.pathname==='/ketenplanning/'){
+        const lang=destination.searchParams.get('lang');
+        const [trial,order]={nl:['14 dagen gratis proberen','Abonnement afsluiten'],en:['Start a 14-day trial','Subscribe'],de:['14 Tage kostenlos testen','Abonnement abschließen']}[lang];
+        const register=new URL('/inloggen/','https://www.cws-planning.com');
+        register.searchParams.set('next','/beheer/?trial=1&guided=1&lang='+lang);
+        cta+=button(brand,register,trial)+button(brand,new URL('/betalen/?lang='+lang,register),order);
+      }
       parts.pop();
     }
   }
