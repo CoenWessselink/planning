@@ -142,6 +142,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "review-production-copy.mjs",
     "review-website-lab.mjs",
     "revit",
+    "rvt",
     "security-static-check.mjs",
     "serve.mjs",
     "split-app-catalogs.mjs",

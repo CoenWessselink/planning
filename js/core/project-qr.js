@@ -42,11 +42,15 @@
   }
 
   function address(id) {
-    // The app aliases redirect to the general login page, dropping query
-    // parameters. Use the actual Access-protected origin for production.
-    const alias = ['https://app.cws-planning.com','https://app.cws-planning.nl'].includes(location.origin);
-    const url = new URL('/app/',alias ? 'https://planning-cop.pages.dev' : location.origin);
+    const url = new URL('/app/',location.origin);
     url.search = new URLSearchParams({app:'gantt',projectId:id,qrCompany:context().companyId});
+    // A scan may open in a browser with no session. Use the same CWS
+    // chooser as invitations. Keep project and company out of public requests.
+    if (['https://planning-cop.pages.dev','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(url.origin)) {
+      const login = new URL('https://www.cws-planning.com/inloggen/');
+      login.hash = 'cws-open?' + new URLSearchParams({next:url.pathname+url.search});
+      return login.href;
+    }
     return url.href;
   }
 

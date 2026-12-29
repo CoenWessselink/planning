@@ -7,10 +7,12 @@ Kies Gantt → 4D binnen een project. Op de telefoon staat 4D bij de projectkeuz
 Bij meerdere horizontale stramienrasters kun je boven het model wisselen tussen de Z-hoogtes of alle niveaus tonen. Als alle niveaus exact hetzelfde raster en dezelfde labels hebben, opent het laagste niveau. Het aantal zichtbare assen en het totaal staan naast de schakelaar.
 
 - Open IFC uit Tekla of Revit, of een STEP/STP-bestand. Optioneel kun je een CSV-stuklijst kiezen met GUID, Merknummer, Stramien, Fase, Materiaal, kg, Activiteit en Arbeidsuren. Gebruik unieke sleutels. De lezer meldt conflicten.
-- Voor RVT open je het model in Revit. Exporteer naar IFC met de stramienen, of download de pyRevit-extensie vanuit de modeldialoog en volg LEESMIJ.txt. Open de resulterende .cws4d.json in dezelfde dialoog.
+- Kies rechtstreeks een .rvt-bestand. De lezer werkt op het apparaat zonder Revit, abonnement bij Autodesk of upload van het model. Getest met projecten uit 2023, 2024 en 2025. Andere versies zijn experimenteel. Bij beperkte ruimte op een telefoon kun je een kleiner deelmodel gebruiken.
+- RVT levert een reconstructie voor de planning. Controleer aansluitingen, gekromde delen, gekoppelde modellen, ontbrekende elementen en blokvormen in het bronmodel. Bekijk de aantallen bij de modelgegevens (⋯). Gebruik voor maatvoering en extra detail de bijbehorende IFC of de bestaande pyRevit-extensie met .cws4d.json. In de proeven weken vier aansluitende wanduiteinden 15 tot 115 mm af van de IFC-export.
+- De aanvullende CSV accepteert GUID en bij RVT ook een uniek ElementId. Herhaalde elementnummers van wapening koppelen niet als één stuk. Bevestig merk en fase, vul ontbrekende uren aan en controleer de taakduur.
 - Het model blijft lokaal. Met de bewaaroptie wordt een kopie in IndexedDB op dit apparaat bewaard voor dit account, bedrijf, project en deze revisie. Gebruik dat alleen op een vertrouwd apparaat. Via het menu met drie punten kan de lokale kopie worden gewist. Een andere browser moet het model opnieuw openen.
-- De limieten zijn 100 MiB voor IFC, 60 MiB voor STEP, 12 MiB voor CSV en 64 MiB voor Revit JSON. Splits grote modellen voor apparaten met weinig vrij geheugen. Maximaal 40.000 zichtbare objecten en 2 miljoen driehoeken per model.
-- De stramienlijnen en labels komen uit IfcGrid of de Revit-export. De coördinaten in het infovenster staan in meters in hetzelfde modelstelsel als de objecten. Een positiecode is geen aslijn. STEP zonder expliciete assen krijgt geen gegenereerd raster van bouwassen.
+- De limieten zijn 100 MiB voor RVT of IFC, 60 MiB voor STEP, 12 MiB voor CSV en 64 MiB voor Revit JSON. Splits grote modellen voor apparaten met weinig vrij geheugen. Maximaal 40.000 zichtbare objecten en 2 miljoen driehoeken per model.
+- De stramienlijnen en labels komen uit IfcGrid, de herkende rechte modelassen per bouwlaag in RVT of de Revit-export. De coördinaten in het infovenster staan in meters in hetzelfde modelstelsel als de objecten. Een positiecode is geen aslijn. STEP zonder expliciete assen krijgt geen gegenereerd raster van bouwassen.
 
 ## Koppelen en plannen
 
@@ -27,3 +29,11 @@ Gebruik Node 22 of hoger, Python 3, Chromium en de afhankelijkheden uit de lockf
 Gebruik voor tests/release/r22/gantt.mjs uitsluitend een geïsoleerde lokale testdatabase. Het script vervangt de lokale planning door testdata. Start node scripts/local-pages-server.mjs --profile=e2e-8917 --port=8917 --reset en voer in een tweede terminal node tests/release/r22/gantt.mjs uit. De test controleert de weergaven, kalender, tijdlijn, planning, stramienen, schermverdeling, lokale opslag en mobiel draaien. De Revit-contracttest gebruikt een gesimuleerde API. Een echte installatie blijft nodig voor een volledige RVT-proef.
 
 De lokale lezers gebruiken web-ifc (MPL-2.0) en occt-import-js / Open Cascade. De distributie bevat hun licentieteksten in assets/4d/vendor. De statische OCCT-aanpassing staat in scripts/occt-static.mjs. De oorspronkelijke bronnen zijn beschikbaar via https://github.com/ThatOpen/engine_web-ifc en https://github.com/kovacsv/occt-import-js.
+
+## Directe RVT-import verifiëren
+
+De WebAssembly-lezer komt uit [rvt-rs](https://github.com/DrunkOnJava/rvt-rs), Apache-2.0, Copyright 2026 Griffin Long. De build gebruikt de lokaal vastgelegde bestanden in scripts/rvt. De licentietekst en kennisgeving gaan mee in assets/4d/vendor. De SHA-256-controle in scripts/build-4d.mjs beschermt beide bestanden tegen onverwachte wijzigingen. Er wordt tijdens de build geen vervangende versie gedownload.
+
+De bron van de module is [de viewer](https://drunkonjava.github.io/rvt-rs/assets/rvt_bg-Dkxf4wQI.wasm). De bijbehorende JavaScript-koppeling is overgenomen uit de ingesloten worker van index-CjQtvPeQ.js (SHA-256 5ec02f062ef578cc165f7921b9bac42b05b47b0e6234c04c6bc8994042253af0). De CWS-bewerking verwijdert de viewer, ongebruikte functies, het loggen van brongegevens en de automatische bestandskeuze. De aanroep gebruikt uitsluitend een vast, eigen adres. Het ongewijzigde binaire bestand is gecomprimeerd opgeslagen.
+
+Gebruik na de build de test tests/release/r22/rvt-gantt.mjs met CWS_RVT_FIXTURE naar het in die test genoemde publieke 2025-model. De test verifieert het bronbestand, start een afzonderlijke tijdelijke database en beproeft de tijdlijn, de stuklijst en het herstel na een ongeldig bestand. Met R22_TOUCH=webkit of R22_TOUCH=chromium wordt aanraking en rotatie getest. Een geïnstalleerde Playwright-browser is vereist. Testprojecten worden niet gepubliceerd.

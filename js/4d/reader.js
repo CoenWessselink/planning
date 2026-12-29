@@ -1,11 +1,11 @@
 // Only the browser worker sees the model and optional parts list. No file uploads.
 const MIB = 1024 * 1024;
-const limits = {ifc: 100, step: 60, stp: 60, csv: 12};
+const limits = {rvt: 100, ifc: 100, step: 60, stp: 60, csv: 12};
 
 function checkFile(file, isList = false) {
   const ext = file?.name?.split('.').pop()?.toLowerCase();
-  if (!file || !(file instanceof Blob) || !(isList ? ext === 'csv' : ['ifc','step','stp'].includes(ext))) {
-    throw new Error(isList ? 'Kies een CSV-stuklijst.' : 'Kies een IFC-, STEP- of STP-bestand.');
+  if (!file || !(file instanceof Blob) || !(isList ? ext === 'csv' : ['ifc','step','stp','rvt'].includes(ext))) {
+    throw new Error(isList ? 'Kies een CSV-stuklijst.' : 'Kies een RVT-, IFC-, STEP- of STP-bestand.');
   }
   if (!file.size) throw new Error('Het gekozen bestand is leeg.');
   if (file.size > limits[ext] * MIB) throw new Error('Het bestand is te groot. De limiet voor ' + ext.toUpperCase() + ' is ' + limits[ext] + ' MiB.');

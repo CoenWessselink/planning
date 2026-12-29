@@ -63,15 +63,18 @@ export function mount(host,initial,api){
       const label=node('label',body,text,'fd-file'),input=node('input',label);
       input.type='file';input.accept=accept;return input;
     };
-    const file=fileInput('IFC · Tekla · Revit · STEP','.ifc,.stp,.step,.json,.rvt');
+    const file=fileInput('IFC · Tekla · Revit (.rvt) · STEP','.ifc,.stp,.step,.json,.rvt');
     const csv=fileInput(t('Stuklijst met materiaal en arbeid · optioneel','Parts list with materials and labour · optional','Stückliste mit Material und Arbeit · optional')+' (CSV)','.csv');
+    const rvtHelp=node('p',body,t('RVT opent hier zonder Revit. De 3D-weergave kan onderdelen vereenvoudigen of overslaan. Controleer het resultaat voor je taken toevoegt.','Open RVT without Revit. The 3D view can simplify or omit parts. Review the result before adding tasks.','RVT direkt ohne Revit öffnen. Die 3D-Ansicht kann Bauteile vereinfachen oder auslassen. Vor dem Anlegen von Aufgaben prüfen.'));
+    rvtHelp.hidden=true;
+    file.onchange=()=>{rvtHelp.hidden=!/\.rvt$/i.test(file.files[0]?.name||'');};
     const details=node('details',body);
     node('summary',details,t('Revit openen of een stuklijst koppelen','Open Revit or link a parts list','Revit öffnen oder Stückliste verknüpfen'));
-    node('p',details,t('Exporteer een RVT als IFC met stramienen, of installeer de extensie in pyRevit. Open de 3D-weergave en kies CWS → Planning → Exporteer 4D. Open hier het .cws4d.json-bestand.','Export RVT as IFC with grids or install the pyRevit extension. In a 3D view select CWS → Planning → Exporteer 4D. Open the .cws4d.json here.','RVT als IFC mit Achsen exportieren oder pyRevit-Erweiterung installieren. In der 3D-Ansicht CWS → Planning → Exporteer 4D wählen. Hier die .cws4d.json öffnen.'));
+    node('p',details,t('Kies direct een RVT uit Revit 2023–2025. Andere versies zijn experimenteel. Gebruik voor extra detail desgewenst IFC met stramienen of de extensie in pyRevit. Open de 3D-weergave en kies CWS → Planning → Exporteer 4D. Open hier het .cws4d.json-bestand.','Select an RVT from Revit 2023–2025 directly. Other versions are experimental. For extra detail use IFC with grids or the pyRevit extension. In a 3D view select CWS → Planning → Exporteer 4D. Open the .cws4d.json here.','RVT aus Revit 2023–2025 direkt auswählen. Andere Versionen sind experimentell. Für mehr Details IFC mit Achsen oder die pyRevit-Erweiterung verwenden. In der 3D-Ansicht CWS → Planning → Exporteer 4D wählen. Hier die .cws4d.json öffnen.'));
     btn(details,t('Revit-extensie downloaden','Download Revit extension','Revit-Erweiterung laden'),async()=>{try{(await import('./revit-download.js')).downloadRevit();}catch(e){error.textContent=e.message;}});
-    node('p',details,t('CSV bij IFC of STEP. Gebruik een unieke GUID of een uniek merk met stramien.','CSV for IFC or STEP. Use a unique GUID or unique mark and grid.','CSV für IFC oder STEP. Eindeutige GUID oder eindeutige Marke mit Achse verwenden.'));
+    node('p',details,t('CSV bij RVT, IFC of STEP. Gebruik een unieke GUID, een uniek Revit ElementId of een uniek merk met stramien.','CSV for RVT, IFC or STEP. Use a unique GUID, a unique Revit ElementId or a unique mark and grid.','CSV für RVT, IFC oder STEP. Eindeutige GUID, eindeutige Revit ElementId oder eindeutige Marke mit Achse verwenden.'));
     node('code',details,'GUID;Merknummer;Stramien;Fase;Materiaal;kg;Activiteit;Arbeidsuren');
-    node('p',details,'IFC ≤ 100 MiB · STEP ≤ 60 MiB · Revit JSON ≤ 64 MiB · CSV ≤ 12 MiB');
+    node('p',details,'RVT / IFC ≤ 100 MiB · STEP ≤ 60 MiB · Revit JSON ≤ 64 MiB · CSV ≤ 12 MiB');
     const keep=ctx.storage&&check(body,t('Voor dit project op dit apparaat bewaren','Remember for this project on this device','Für dieses Projekt auf dem Gerät speichern'),saved,()=>{});
     const replace=saved&&!data?.sample&&check(body,t('Mijn lokaal bewaarde model en koppelingen mogen worden vervangen.','Replace my saved model and links on this device.','Gespeichertes Modell und Zuordnungen auf diesem Gerät ersetzen.'),false,()=>{});
     const progress=node('progress',body);progress.hidden=true;
@@ -81,7 +84,6 @@ export function mount(host,initial,api){
         error.textContent='';
         let f=file.files[0];
         if(!sample&&!f)throw Error(t('Kies een model.','Select a model.','Modell auswählen.'));
-        if(!sample&&/\.rvt$/i.test(f.name)){details.open=true;throw Error(t('Exporteer eerst vanuit Revit.','Export from Revit first.','Zuerst aus Revit exportieren.'));}
         if(replace&&!replace.checked){
           replace.focus();
           throw Error(t('Bevestig eerst dat je de lokale kopie wilt vervangen.','Confirm replacement of the local copy first.','Bitte das Ersetzen der lokalen Kopie bestätigen.'));
@@ -95,13 +97,13 @@ export function mount(host,initial,api){
         }
         let model;
         if(/\.json$/i.test(f.name)){
-          if(csv.files[0])throw Error(t('De CSV-optie geldt voor IFC en STEP.','CSV is available for IFC and STEP.','CSV ist für IFC und STEP verfügbar.'));
+          if(csv.files[0])throw Error(t('De CSV-optie geldt voor RVT, IFC en STEP.','CSV is available for RVT, IFC and STEP.','CSV ist für RVT, IFC und STEP verfügbar.'));
           model=await (await import('./revit.js')).readRevit(f);
         }else model=await readModel(f,sample?null:csv.files[0],value=>progress.value=value,abort.signal);
         if(disposed||abort.signal.aborted||d!==dialog)return;
         if(!model.objects.length)throw Error(t('Geen 3D-objecten gevonden.','No geometry found.','Keine 3D-Objekte gefunden.'));
         const manual=new Map();
-        if(!sample&&data&&!data.sample&&/\.ifc$|\.json$/i.test(f.name)){
+        if(!sample&&data&&!data.sample&&/\.(?:ifc|json|rvt)$/i.test(f.name)){
           const before=new Map(data.objects.map(o=>[o.id,o]));
           for(const o of model.objects){
             const old=before.get(o.id);
@@ -207,6 +209,12 @@ export function mount(host,initial,api){
   btn(actions,'⋯',()=>{
     const {body,foot,d}=modal(data.filename);
     node('p',body,t('Versleep om te draaien. Zoom met twee vingers of het muiswiel. Klik op een onderdeel voor de taak.','Drag to orbit. Pinch or scroll to zoom. Pick a part to find its task.','Ziehen zum Drehen. Mit zwei Fingern oder Mausrad zoomen. Bauteil für Aufgabe auswählen.'));
+    if(data.rvt){
+      const {version,approximate,skipped,experimental}=data.rvt;
+      node('b',body,'Revit '+(version||'')+(experimental?t(' · experimenteel',' · experimental',' · experimentell'):''));
+      node('p',body,t('Controleer maatvoering en aansluitingen in het bronmodel. Voor planningsdoeleinden zijn vormen gereconstrueerd.','Verify dimensions and joints in the source model. Shapes have been reconstructed for scheduling.','Maße und Anschlüsse im Original prüfen. Formen wurden für die Planung rekonstruiert.'));
+      node('p',body,t('Vereenvoudigde blokken','Simplified boxes','Vereinfachte Quader')+' · '+approximate+'  |  '+t('Overgeslagen bronrecords','Skipped source records','Übersprungene Quelldatensätze')+' · '+skipped);
+    }
     for(const warning of data.warnings)node('p',body,warning);
     const grids=node('details',body);
     node('summary',grids,t('Stramienen uit het model','Source grids','Modellachsen')+' · '+data.grids.length);
@@ -270,8 +278,9 @@ export function mount(host,initial,api){
     const obj=index.get(selected),row=links.get(selected)?.row;
     if(obj){
       const work=effort(obj,data.rate,data.unit);
-      item.textContent=[obj.mark,obj.name,obj.phase&&t('Fase ','Phase ','Phase ')+obj.phase,obj.grid,obj.material,obj.kg!=null&&fmt(obj.kg)+' kg',obj.activity,work.hours!=null&&(work.source==='estimate'?'≈ ':'')+fmt(work.hours)+' h',row?.name].filter(Boolean).join(' · ');
+      item.textContent=[obj.approximate&&t('Vereenvoudigd','Simplified','Vereinfacht'),obj.mark,obj.name,obj.level,obj.elementId&&'ID '+obj.elementId,obj.phase&&t('Fase ','Phase ','Phase ')+obj.phase,obj.grid,obj.material,obj.kg!=null&&fmt(obj.kg)+' kg',obj.activity,work.hours!=null&&(work.source==='estimate'?'≈ ':'')+fmt(work.hours)+' h',row?.name].filter(Boolean).join(' · ');
     }else item.textContent=data.filename+' · '+data.objects.length+' '+t('onderdelen','parts','Bauteile');
+    if(data.rvt&&!obj)item.textContent+=' · RVT '+(data.rvt.version||'')+' · '+(data.rvt.experimental?t('experimenteel','experimental','experimentell'):t('benadering','approximation','Näherung'));
     item.title=item.textContent;
     badge.textContent=obj?item.textContent:ctx.project+' · '+title.textContent;
     counts.replaceChildren();
@@ -281,6 +290,7 @@ export function mount(host,initial,api){
     notes.textContent=(!data.grids.length?t('Geen modelassen. ','No model grids. ','Keine Achsen. '):'')+
       (actual.checked?t('Huidige taakpercentages.','Current task percentages.','Aktuelle Prozentwerte.'):
         total.review===data.objects.length?t('Koppel taken of maak een planning.','Link tasks or create a schedule.','Zuordnen oder Plan anlegen.'):t('Klik in de tijdlijn of op een onderdeel.','Click the timeline or a part.','Zeitachse oder Bauteil anklicken.'));
+    if(data.rvt)notes.textContent=t('RVT · controleer model (⋯)','RVT · check model (⋯)','RVT · Modell prüfen (⋯)');
     if(data.warnings.length)notes.textContent+=' ⚠ '+data.warnings.length+' (⋯)';
   }
   function pause(){clearInterval(timer);timer=null;play.textContent='▶︎';}
