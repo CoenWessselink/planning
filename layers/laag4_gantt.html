@@ -1633,7 +1633,7 @@
   <script src="../js/core/personal-planning.js?v=20261221-r16"></script>
   <script src="../js/core/task-files-r15.js?v=20261221"></script>
   <script src="../js/core/gantt-mobile-view.js?v=20261221-r15"></script>
-<link rel="stylesheet" href="../css/gantt-4d.css?v=22">
+<link rel="stylesheet" href="../css/gantt-4d.css?v=23">
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -3511,6 +3511,7 @@ var CWS = window.CWS;</script>
       requestAnimationFrame(()=>render("scale"));
     }
     const canShow4D=pid=>!!pid&&!isProjectGuest()&&!isProjectReader(pid);
+    let calendar4D=null,proposal4D=null;
     function context4D() {
       const st=state(),pid=currentProjectId(st),model=UI._hoursModel,company=window.parent.CWSCompany?.get?.()||{};
       if(!canShow4D(pid)||!model||String(UI.projectId)!==String(pid))return null;
@@ -3518,17 +3519,69 @@ var CWS = window.CWS;</script>
       const owner=company.email||user.email||user.id;
       const scope=JSON.stringify([company.companyId,owner,pid,UI.revisionId||'',!!company.supportSessionId,!!user.supportReadOnly]);
       const map=effectiveScheduleMap(model,st),parents=[];
+      const booked=calendar4D?.bookedTasks(st,pid);
+      const editable=canEditPlanning()&&!UI.revisionId&&!user.supportReadOnly;
       const rows=model.rows.map(r=>{
         const level=Math.min(100,Math.max(0,parseInt(r.level)||0));
         parents.length=level;
         const path=parents.filter(Boolean).join(' ');
         if(r.type==='summary')parents[level]=r.name;
-        return {...r,...map[r.id],id:String(r.id),path};
+        return {...r,...map[r.id],id:String(r.id),path,
+          bimProtected:!!calendar4D?.protectedTask(r,booked),hours:r.hours??r.manualHours??null};
       });
       return {scope,pid,lang:CWSL.get(),rows,zoom:UI.zoom,project:st.projects?.byId?.[pid]?.name||pid,
-        preview:!!model._previewOnly,editable:canEditPlanning()&&!UI.revisionId,
+        preview:!!model._previewOnly,editable,viewOnlyMobile:mobile.viewer()&&hasPlanningRights()&&!UI.revisionId&&!user.supportReadOnly,
+        companyKey:company.companyId||"",capacityEnabled,
+        departments:departments(st).map(d=>({id:String(d.id||d.name),name:String(d.name||d.id)})),
+        get history(){return calendar4D?.historyFor(st)||[];},
+        rates:deepClone(st.settings?.bimRatesV1||{}),
+        canSaveRates:editable&&!!CWS.hasPermission?.("admin_settings"),
         storage:!!company.companyId&&!!owner&&!user.supportReadOnly&&!company.supportSessionId&&!company.demo&&!window.parent.CWS_DEMO,
         first:firstProjectStart(st,pid),today:toIso(new Date())};
+    }
+    function saveRates4D(expected,sector,rates){
+      const ctx=context4D();
+      if(!ctx?.canSaveRates||ctx.scope!==expected)
+        throw Error(linkedText("Geen bewerkrechten.","No editing permission.","Keine Bearbeitungsrechte."));
+      const values=calendar4D.checkedRates(sector,rates,linkedText);
+      const result=CWS.mutate("settings_bim_rates",{sector},draft=>{
+        draft.settings??={};
+        draft.settings.bimRatesV1={...draft.settings.bimRatesV1,[sector]:values};
+      });
+      if(!result?.ok)throw Error(result?.errors?.[0]||CWSL.t("Opslaan mislukt."));
+      return true;
+    }
+    function schedule4D(expected,specs,options,commit=false){
+      const ctx=context4D(),st=state(),t=linkedText;
+      if(!ctx?.editable||ctx.scope!==expected||!Array.isArray(specs)||!options||!calendar4D)
+        throw Error(t("Controleer het project en je rechten.","Check the project and permissions.","Projekt und Rechte prüfen."));
+      const model=deepClone(getModel(ctx.pid)),working=iso=>isWorkingIso(st,iso);
+      const before=JSON.stringify([ctx.scope,model.rows,model.sched]);
+      const rows=calendar4D.createPlan({model,specs,options,working,G:CWS_GanttR02,t,
+        departments:ctx.departments,booked:calendar4D.bookedTasks(st,ctx.pid),
+        canEdit:departmentId=>CWS.hasPermission("edit_planning",{projectId:ctx.pid,departmentId})});
+      if(ctx.capacityEnabled&&options.capacity){
+        const cap=window.parent.CWS_CapacityModel||window.CWS_CapacityModel;
+        const snapshot={...st,ganttV2:{...st.ganttV2,byProject:{...st.ganttV2.byProject,[ctx.pid]:model}}};
+        const {canonical}=cap.departments(st);
+        const facts=CWS.gantt.dailyFacts(snapshot,{recalculate:true});
+        const roster=window.parent.CWS_DayPlanningModel?.resources(st)?.filter(r=>r.type==="employee"&&r.active);
+        calendar4D.checkCapacity(rows,facts,(id,day)=>cap.available(st,id,day,canonical,roster),
+          r=>workdaysBetween(st,r.start,r.end),t);
+      }
+      const signature=JSON.stringify(rows);
+      if(!commit){proposal4D={before,signature};return rows;}
+      const prior=proposal4D;
+      proposal4D=null;
+      if(prior?.before!==before||prior.signature!==signature)
+        throw Error(t("De planning is gewijzigd. Controleer het voorstel opnieuw.","Schedule changed. Review the proposal again.","Plan geändert. Vorschlag erneut prüfen."));
+      const result=saveModel(ctx.pid,model,t("4D-planning opgeslagen","4D schedule saved","4D-Plan gespeichert"),
+        {action:"gantt_bim_schedule",rowIds:rows.map(r=>r.id)});
+      if(!result?.ok)throw Error(result?.errors?.[0]||CWSL.t("Opslaan mislukt."));
+      UI._calendarNavTarget=rows.map(r=>r.start).sort()[0];
+      UI._hoursCache=null;
+      render();
+      return rows;
     }
     function plan4D(expected,specs,start,commit=false){
       const ctx=context4D(),st=state();
@@ -3594,9 +3647,12 @@ var CWS = window.CWS;</script>
         const current=context4D();
         if(!current)return;
         const {mount}=await import('/js/4d/main.js');
-        if(context4D()?.scope!==current.scope)return;
-        dock4D=mount($("#cws4DHost"),current,{
-          plan:plan4D,date:show4DDate,zoom:value=>{UI.zoom=value;UI.mobileDays=0;render("scale");},notice:msg=>toast(msg,"warn",4500),
+        calendar4D=await import('/js/4d/calendar.js');
+        const live=context4D();
+        if(live?.scope!==current.scope)return;
+        proposal4D=null;
+        dock4D=mount($("#cws4DHost"),live,{
+          schedule:schedule4D,saveRates:saveRates4D,plan:plan4D,date:show4DDate,zoom:value=>{UI.zoom=value;UI.mobileDays=0;render("scale");},notice:msg=>toast(msg,"warn",4500),
           expanded:switch4D,
           pick:id=>{
             if(context4D()?.scope!==current.scope)return;
@@ -4916,6 +4972,7 @@ var CWS = window.CWS;</script>
           <small class="hours-mode-note" ${capacityEnabled?"":"hidden"}>Auto verdeelt het projectbudget van "${esc(visibleDepartmentLabel(row.department,st))}" (${projectDeptHoursTotalFor(row)} u). Dagcorrecties uit Capaciteit tellen mee in de geplande taakuren. De urenbron of het totaal wijzigen verdeelt de taak opnieuw over werkdagen en vervangt die dagcorrecties; het projectbudget blijft gelijk.</small>
         </label>
         <label class="field">Geplande taakuren<input id="mHours" type="number" min="0" step="0.01" value="${row.manualHours===null&&row.hours===null?"":displayHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
+        ${row.bimMeta?.v===1&&row.type==="task"&&!row.milestone?CWSL.html`<label class="field">${esc(linkedText("Werkelijke mensuren (4D)","Actual person-hours (4D)","Ist-Personenstunden (4D)"))}<input id="mBimActual" type="number" min="0" max="1000000" step="0.01" value="${esc(row.actualHours??"")}" ${row.locked?"disabled":""}><small>${esc(linkedText("Optioneel totaal voor de nacalculatie na afronding. Laat leeg om de urenregistratie te gebruiken.","Optional total for completed work. Leave blank to use time entries.","Optionaler Gesamtwert für abgeschlossene Arbeit. Leer lassen für die Zeiterfassung."))}</small></label>`:""}
         <label class="field">Lock<select id="mLock"><option value="0" ${!row.locked?"selected":""}>Nee</option><option value="1" ${row.locked?"selected":""}>Ja</option></select></label>
         <label class="field" style="grid-column:1/-1">Notitie<textarea id="mNotes" maxlength="10000">${esc(row.notes||"")}</textarea></label>
         <label class="field" style="grid-column:1/-1">Terugkoppeling / WHY<textarea id="mWhy">${esc(row.feedback||row.why||"")}</textarea></label>
@@ -4988,6 +5045,11 @@ var CWS = window.CWS;</script>
           row.hoursMode=hMode;row.hoursSource=hMode==="manual"?"manual":"project-dept-hours";
           const hv=hMode==="manual"?Math.max(0,Number($("#mHours").value)||0):0;
           row.manualHours=hv;row.hours=hv;delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
+        }
+        const actual=$("#mBimActual");
+        if(actual&&!actual.disabled&&selectedType==="task"){
+          if(!actual.checkValidity()){actual.reportValidity();return;}
+          if(actual.value==="")delete row.actualHours;else row.actualHours=actual.valueAsNumber;
         }
         row.locked=$("#mLock").value==="1";
         row.notes=$("#mNotes").value.trim();
@@ -5542,7 +5604,7 @@ var CWS = window.CWS;</script>
     function arrangeEditorR02(){
       const grid=$("#modalBody .form-grid"); if(!grid) return;
       grid.className="r02-editor";
-      const groups=[{title:CWSL.t("Identiteit & toewijzing"),ids:["mName","mType","mDept","mResource","color","mBarShape"]},{title:CWSL.t("Planning & uren"),ids:["mStart","mEnd","mDur","mHoursMode","mHours"]},{title:CWSL.t("Voortgang & toelichting"),ids:["mProg","mStatus","mNotes","mWhy","mLock"]},{title:CWSL.t("Afhankelijkheden"),ids:["mPredSel"],fullWidth:true}];
+      const groups=[{title:CWSL.t("Identiteit & toewijzing"),ids:["mName","mType","mDept","mResource","color","mBarShape"]},{title:CWSL.t("Planning & uren"),ids:["mStart","mEnd","mDur","mHoursMode","mHours","mBimActual"]},{title:CWSL.t("Voortgang & toelichting"),ids:["mProg","mStatus","mNotes","mWhy","mLock"]},{title:CWSL.t("Afhankelijkheden"),ids:["mPredSel"],fullWidth:true}];
       const fragments=groups.map(group=>{
         const section=document.createElement("section"), heading=document.createElement("h3"); heading.textContent=group.title; section.append(heading);
         if(group.fullWidth)section.className="r13-pred-section";

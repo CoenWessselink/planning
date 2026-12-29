@@ -6,7 +6,7 @@ const phaseKey = s=>key(s).replace(/^(fase|phase|stage|bauphase) /,'').replace(/
 const field=(r,names)=>[r,r.customFields,r.fields,r.custom,r.extra].flatMap(record=>Object.entries(record||{}))
   .find(([k,v])=>names.includes(compact(k)) && (typeof v==='string'||typeof v==='number') && String(v).trim())?.[1];
 const install=/\b(montag\w*|install\w*|erect\w*|plaatsen|bouw|stellen|aanbrengen|storten|aufbau|einbau)\b/;
-const prebuild=/\b(inkoop|productie|production|fertigung|engineering|teken\w*|fabric\w*|lassen|coating|conserver\w*|lever\w*|transport\w*|verzink\w*|order\w*)\b/;
+const prebuild=/\b(inkoop|productie|production|fertigung|engineering|teken\w*|fabric\w*|lassen|welding|werkplaats|bewerken|coating|coaten|stralen|lakken|galvani\w*|paint\w*|shipping|delivery|logistiek|expeditie|vracht|oppervlaktebehandeling|conserver\w*|lever\w*|transport\w*|verzink\w*|order\w*)\b/;
 const types=[
   ['column','kolom','kolommen','stutze','stutzen','columns'],
   ['beam','ligger','liggers','trager','beams'],
@@ -49,7 +49,7 @@ function prepare(r){
   const mark=field(r,['mark','merk','merknummer','assemblypos','partpos','posnr'])??markIn(r.name);
   return {r,id:String(r.id),label,s,phase:phaseKey(phase),mark:compact(mark),grid:key(field(r,['stramien','grid','as','achse'])??String(r.name).match(/\b(?:stramien|grid|as|achse)\s+([a-z0-9\/.-]+)/i)?.[1]),type:typeOf(label)};
 }
-export function match(objects,rows,manual=new Map()){
+export function match(objects,rows,manual=new Map(),dedicatedStage=false){
   const candidates=rows.filter(r=>r.type!=='summary'&&r.type!=='milestone'&&!r.milestone).map(prepare);
   const known=new Map(candidates.map(t=>[t.id,t.r]));
   const marks=new Map(),index=new Map(),tokenize=s=>s.split(' ').filter(Boolean);
@@ -90,7 +90,7 @@ export function match(objects,rows,manual=new Map()){
       const specific=kind!==-1&&t.type===kind || label.length>=4&&has(t.label,label);
       if(!m&&!p&&!g&&!specific)continue;
       if(!m&&!g&&t.label.match(/\b[a-z]{1,4}\d{2,}\b/g)?.some(v=>v!==phase&&marks.has(v)))continue;
-      if(prebuild.test(t.label)&&!install.test(t.label)&&!has(t.label,activity))continue;
+      if(!dedicatedStage&&prebuild.test(t.label)&&!install.test(t.label)&&!has(t.label,activity))continue;
       const score=100*Number(m)+50*Number(p)+30*Number(g)+15*Number(specific)+8*Number(install.test(t.label))+16*Number(has(t.label,activity));
       if(score>top){top=score;best=t.r;tie=false;reason=m&&p?'phaseMark':m?'mark':g?'grid':p?'phase':'kind';}
       else if(score===top)tie=true;
