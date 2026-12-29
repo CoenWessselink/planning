@@ -238,6 +238,7 @@ test('redirect rules keep private deep links out of the public URL and retain a 
   for(const [suffix,expected] of [
     ['?next=/','/app/?lang=nl'],
     ['?next=/beheer/#tab-private','/beheer/?lang=nl#tab-private'],
+    ['?app=gantt&projectId=projectA&qrCompany=coA#task-7','/app/?app=gantt&projectId=projectA&qrCompany=coA#task-7'],
     ['#cws-alias/?project=test-private','/app/?project=test-private'],
     ['#cws-alias/inloggen/?next='+encodeURIComponent('/beheer/?company=company-private&lang=de'),'/beheer/?company=company-private&lang=de'],
     ['#cws-alias/revisie/index.html?lang=en&token=test%2Fpart-private','/revisie/?lang=en&token=test%2Fpart-private'],

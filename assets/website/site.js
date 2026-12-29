@@ -626,8 +626,8 @@
       const login=new URL((L.get()==="nl"?"":"/"+L.get())+"/inloggen/","https://www.cws-planning.com");
       const legacy=new URLSearchParams(location.search);
       if(/^#cws-(?:invite|open|order)[?]/.test(location.hash))login.hash=location.hash;
-      else if(legacy.has("next") || location.hash || validPlanId(requestedPlan)){
-        const route=legacy.get("next") || (validPlanId(requestedPlan)?signupPath:"/app/");
+      else if(legacy.has("next") || location.hash || validPlanId(requestedPlan) || ["app","projectId","qrCompany"].some(k=>legacy.has(k))){
+        const route=legacy.get("next") || (validPlanId(requestedPlan)?signupPath:"/app/"+location.search);
         const next=location.hash?route.split("#")[0]+location.hash:route;
         login.hash="cws-open?"+new URLSearchParams({next});
       }
@@ -722,6 +722,13 @@
         methods.append(control);
       }
       return;
+    }
+    // Some mobile bookmarks passed app and project fields to /inloggen/
+    // directly. Do not lose their query or forward it to the account site.
+    if(site && !resume && !params.has("next") && !validPlanId(requestedPlan)
+        && !location.hash.startsWith("#cws-") && ["app","projectId","qrCompany"].some(k=>params.has(k))){
+      const next="/app/"+location.search+location.hash;
+      history.replaceState(null,"",location.pathname+"#cws-open?"+new URLSearchParams({next}));
     }
     // Redirect Rules execute before Access. Only known document aliases can
     // arrive here. A query, including private fields, stays in the fragment.

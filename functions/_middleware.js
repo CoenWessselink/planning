@@ -64,6 +64,9 @@ export function legacyBookmark(request,env){
   if(!old){
     // Leave the marketing site, normal checkout and the single-use
     // account callback alone. Only explicit app links use the homepage.
+    // Unprefixed app documents use the static redirects on the website.
+    // Only the language routes below already invoke this middleware.
+    if(path&&!/^\/(?:de|en)\//.test(u.pathname))return null;
     if(!path&&!['app','projectId','qrCompany'].some(key=>u.searchParams.has(key)))return null;
     if(path.startsWith('/betalen')||path==='/inloggen')return null;
   }
