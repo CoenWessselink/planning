@@ -68,7 +68,12 @@ async function run(ctx,width){
     await expect(el('#fd-load')).toBeEnabled();
     await expect(el('#cws4DHost')).toBeHidden();
     // Recover in the same dialog. The GUID is from the first of two source roofs.
-    await files.first().setInputFiles(fixture);
+    // On Windows, Playwright WebKit intermittently loses local path handles even
+    // on a blank page. Keep the path test on Chromium and use the exact same
+    // SHA-256-verified bytes via WebKit's in-memory file picker.
+    await files.first().setInputFiles(touch==='webkit' && process.platform==='win32'
+      ? {name:'20_T_U_Roof.rvt',buffer:bytes,mimeType:'application/octet-stream'}
+      : fixture);
     const csv='GUID;Merknummer;Materiaal;kg;Activiteit;Arbeidsuren\r\n3ab4xYc4z3Q8Wz3TctC1BI;DK-31;S355;137;Montage;2,5\r\n';
     await files.nth(1).setInputFiles({name:'test.csv',buffer:Buffer.from(csv),mimeType:'text/csv'});
     await click(el('#fd-load'));
@@ -76,8 +81,12 @@ async function run(ctx,width){
     await expect(el('#boardWrap')).toBeVisible();
     await expect(el('.fd-item')).toContainText('18 onderdelen');
     await expect(el('.fd-canvas canvas[data-renderer]')).toBeVisible();
-    await checkDate('2026-12-01',0,16);
+    await checkDate('2026-11-25',0,0);
     await expect(el('.fd-future')).toHaveText('2 Later');
+    await expect(el('.fd-soon')).toHaveText('16 Binnen 7 dagen');
+    await checkDate('2026-12-01',0,16);
+    await expect(el('.fd-soon')).toHaveText('2 Binnen 7 dagen');
+    await expect(el('.fd-future')).toHaveCount(0);
     await checkDate('2026-12-03',16,2);
     await expect(el('.fd-resources')).toContainText('S355');
     await expect(el('.fd-resources')).toContainText('2,5 h');
