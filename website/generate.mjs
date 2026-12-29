@@ -88,6 +88,11 @@ for (const page of pages) {
   content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp' + productImageVersion);
   content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));
   content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
+  if (page.path === '/inloggen/') {
+    const title = {nl:'Inloggen bij CWS Planning',en:'Log in to CWS Planning',de:'Bei CWS Planning anmelden'}[language];
+    content = content.replace('<h1 lang="en" translate="no">Log in to CWS Planning</h1>',
+      '<h1 lang="' + language + '" translate="no">' + title + '</h1>');
+  }
   // Share the customer entry points across every generated public page.
   // Both links remain usable before scripts load.
   content = content.replace(/<div class="nav-actions">.*?<\/div>/s, () => '<div class="nav-actions">' + loginLink + orderLink() + '</div>');
@@ -191,8 +196,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261229-modules22");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (/\/(site|locale-catalog)\.js$/.test(file) ? "?v=20261229-modules22" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261229-az21");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (/\/(site|locale-catalog)\.js$/.test(file) ? "?v=20261229-az21" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));

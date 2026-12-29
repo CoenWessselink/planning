@@ -138,7 +138,7 @@ for(const mode of ['unavailable metadata','stale app alias']){
   test(mode+' never falls back to the old Access chooser or redirects in a loop',async({page,context,baseURL})=>{
     const visits=await install(context,baseURL,mode==='stale app alias'?{appOrigin:app}:{missingMetadata:true});
     await page.goto(chooser);
-    await expect(page.getByRole('button',{name:'Try again'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Opnieuw proberen'})).toBeVisible();
     await expect(page.locator('[data-login-primary]')).toBeHidden();
     await expect(page.locator('a[href^="'+protectedOrigin+'"]')).toHaveCount(0);
     expect(visits.some(v=>[app,account,protectedOrigin].includes(v.url.origin))).toBe(false);
@@ -204,7 +204,7 @@ test('redirect rules keep private deep links out of the public URL and retain a 
   for(const bad of ['//foreign.example','/api/state','/inloggen/?next=https%3A%2F%2Fforeign.example','/app/../beheer/']){
     await page.goto('about:blank');
     await page.goto(chooser+'#cws-alias'+bad);
-    await expect(page.locator('[data-login-copy]')).toContainText('incomplete');
+    await expect(page.locator('[data-login-copy]')).toContainText('onvolledig');
     await expect(page.locator('[data-login-method]')).toHaveCount(0);
   }
 });

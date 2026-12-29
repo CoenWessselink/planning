@@ -23,20 +23,22 @@ async function intercept(page,baseURL,options={}){
   return origin;
 }
 
-test('standalone CWS code links to the fixed English account route, leaving passkey and Google on Access',async({page,baseURL})=>{
+test('standalone CWS code links to the localized German account route, leaving passkey and Google on Access',async({page,baseURL})=>{
   const origin=await intercept(page,baseURL);
   await page.setViewportSize({width:375,height:780});
   await page.goto('/de/inloggen/?lang=de');
+  const localized=codeUrl.replace('lang=en','lang=de');
   const code=page.locator(codeButton);
+  await expect(code).toContainText('Mit E-Mail-Code anmelden');
   await expect(code).toHaveCount(1);
-  await expect(code).toHaveAttribute('href',codeUrl);
+  await expect(code).toHaveAttribute('href',localized);
   await expect(code).toHaveAttribute('referrerpolicy','no-referrer');
   const gateway=page.locator('[data-login-method=access]');
   await expect(gateway).toHaveAttribute('data-providers','passkeys google');
   await expect(gateway).toHaveAttribute('href',origin+'/app/?lang=de');
-  await page.route(codeUrl,route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
+  await page.route(localized,route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
   await code.click();
-  await expect(page).toHaveURL(codeUrl);
+  await expect(page).toHaveURL(localized);
 });
 
 test('signed handoffs and explicit destinations never leave Access even if code metadata is supplied',async({page,baseURL})=>{

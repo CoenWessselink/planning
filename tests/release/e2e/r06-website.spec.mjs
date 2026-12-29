@@ -148,11 +148,19 @@ for(const [slug,title] of [['project-plannen','Een project plannen'],['capacitei
   expect(writes).toEqual([]);
 });
 
-test('R06 all four released modules open their own explanation and company demos remain explicitly fictitious',async({page,request})=>{
+test('R06 all five released modules open their own explanation and company demos remain explicitly fictitious',async({page,request})=>{
   await page.goto('/functies/');
-  const links=page.locator('.module-detail-link');await expect(links).toHaveCount(4);
-  const hrefs=await links.evaluateAll(elements=>elements.map(element=>element.getAttribute('href')));expect(new Set(hrefs).size).toBe(4);
-  for(const href of hrefs){const response=await request.get(href);expect(response.status(),href).toBe(200);const html=await response.text();expect(html).toContain('Bekijk een passende rondleiding');expect(html).toContain('Uw bedrijfslidmaatschap');expect((html.match(/<h1/g)||[]).length).toBe(1);}
+  const links=page.locator('.module-detail-link');await expect(links).toHaveCount(5);
+  const hrefs=await links.evaluateAll(elements=>elements.map(element=>element.getAttribute('href')));expect(new Set(hrefs).size).toBe(5);
+  for(const href of hrefs){const response=await request.get(href);expect(response.status(),href).toBe(200);const html=await response.text();
+    if(href==='/functies/modules/planbord/'){
+      expect(html).toContain('Planbord toevoegen aan Gantt');
+      expect(html).toContain('href="/demo/aanvragen/"');
+      expect(html).toContain('ook zonder Capaciteit');
+    }else{
+      expect(html).toContain('Bekijk een passende rondleiding');expect(html).toContain('Uw bedrijfslidmaatschap');
+    }
+    expect((html.match(/<h1/g)||[]).length).toBe(1);}
   for(const slug of ['voorbeeld-metaal','noord-montage','meerdere-bedrijven']){await page.goto('/demo/'+slug+'/');await expect(page.getByText('Dit is een illustratief bedrijfsvoorbeeld.',{exact:false})).toBeVisible();await expect(page.locator('[data-guided-tour]')).toHaveCount(1);}
 });
 
@@ -160,7 +168,7 @@ test('R06 login only shows configured methods and uses the native Access destina
   const origin=new URL(baseURL).origin;
   await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,provider:'cloudflare-access',selection:'cloudflare-access',loginUrl:origin+'/app/',methodsConfigured:true,methods:[{type:'onetimepin',label:'E-mailcode',icon:'mail'}]}));
   await page.goto('/inloggen/?next=/app/');
-  await expect(page.locator('.login-method')).toHaveCount(1);await expect(page.locator('.login-method-label')).toHaveText('Sign in with code');
+  await expect(page.locator('.login-method')).toHaveCount(1);await expect(page.locator('.login-method-label')).toHaveText('Inloggen met e-mailcode');
   await expect(page.locator('.login-method')).toHaveAttribute('href',origin+'/app/');
   await expect(page.locator('[data-login-primary]')).toHaveAttribute('href',origin+'/app/');
   await expect(page.locator('[data-login-panel]')).not.toContainText('Microsoft');await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
@@ -234,7 +242,7 @@ test('login malformed provider metadata is ignored without breaking the valid em
   const origin=new URL(baseURL).origin;
   await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,available:true,loginUrl:origin+'/app/',methods:[null,{type:'google',label:'<script>'},{type:'invented',label:'Fake'},{type:'onetimepin',label:'E-mailcode'},{type:'onetimepin',label:'E-mailcode'}]}));
   await page.goto('/inloggen/');
-  await expect(page.locator('.login-method-label')).toHaveText(['Sign in with code']);
+  await expect(page.locator('.login-method-label')).toHaveText(['Inloggen met e-mailcode']);
   await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
   await expect(page.locator('[data-login-email-help]')).toBeVisible();
 });

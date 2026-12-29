@@ -10,12 +10,12 @@ import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
-  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261229-modules22"><script src="/assets/website/site.js?v=20261229-modules22" defer></script>';
-  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261229-modules22');
-  const previous=current.replace('site.css?v=20261229-modules22','site.css?v=20261216-revision-login-templates');
+  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261229-az21"><script src="/assets/website/site.js?v=20261229-az21" defer></script>';
+  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261229-az21');
+  const previous=current.replace('site.css?v=20261229-az21','site.css?v=20261216-revision-login-templates');
   assert.notEqual(previous,current);
   assert.throws(()=>reviewPageAssets(previous),/Actuele CSS-verwijzing ontbreekt/);
-  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261229-modules22','site.css')),/Actuele CSS-verwijzing ontbreekt/);
+  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261229-az21','site.css')),/Actuele CSS-verwijzing ontbreekt/);
 });
 
 test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {

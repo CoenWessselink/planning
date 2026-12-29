@@ -20,14 +20,15 @@ for(const method of ['code','mail','passkey','google']) test('checkout clears pr
   await page.route('https://account.cws-planning.com/account/start**',route=>{
     const u=new URL(route.request().url());
     expect(u.searchParams.get('method')).toBe(method);
-    expect([...u.searchParams.keys()].sort()).toEqual(['method','site','state']);
+    expect(u.searchParams.get('lang')).toBe('nl');
+    expect([...u.searchParams.keys()].sort()).toEqual(['lang','method','site','state']);
     expect(u.href).not.toContain(draftId);
     paths.push(method);
     return route.fulfill({status:302,headers:{location:origin+'/inloggen/?resume='+u.searchParams.get('state')}});
   });
   await page.route('**/beheer/**',route=>route.fulfill({body:'Verified'}));
   await page.goto('/inloggen/#cws-order?draft='+draftId+'&plan=standard-year&lang=nl');
-  await expect(page.locator('[data-login-method]')).toHaveText(['Sign in with passkey','Sign in with mail','Sign in with Google','Sign in with code']);
+  await expect(page.locator('[data-login-method]')).toHaveText(['Inloggen met passkey','Inloggen met wachtwoord','Inloggen met Google','Inloggen met e-mailcode']);
   await page.locator('[data-login-method="'+method+'"]').click();
   await expect(page).toHaveURL(origin+'/beheer/?start=1&plan=standard-year&draft='+draftId+'&lang=nl');
   expect(paths).toEqual(['logout',method]);

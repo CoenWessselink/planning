@@ -584,6 +584,30 @@
   });
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
+    const loginLanguage=L.get();
+    const loginCopy={
+      nl:{title:"Inloggen bij CWS Planning",intro:"Kies hoe u wilt inloggen.",methods:["Inloggen met passkey","Inloggen met wachtwoord","Inloggen met Google","Inloggen met e-mailcode"],
+        register:"Account aanmaken",forgot:"Wachtwoord vergeten?",expired:"Uw inloglink is verlopen. Log opnieuw in of open de oorspronkelijke uitnodiging of bestelling.",
+        opened:"Log in met het e-mailadres waarop u deze link hebt ontvangen.",invited:"Log in met het e-mailadres waarop u de uitnodiging hebt ontvangen.",
+        badInvite:"De uitnodigingslink is onvolledig. Open de link in uw uitnodiging opnieuw.",badLink:"Deze link is onvolledig. Open de link uit uw e-mail opnieuw.",
+        storage:"Sta tijdelijke browseropslag toe en open deze link opnieuw.",badOrder:"De bestellink is ongeldig. Open uw bestelling opnieuw.",
+        unavailable:"De inlogopties zijn niet beschikbaar. Laad de pagina opnieuw.",retry:"Opnieuw proberen"},
+      de:{title:"Bei CWS Planning anmelden",intro:"Wählen Sie, wie Sie sich anmelden möchten.",methods:["Mit Passkey anmelden","Mit Passwort anmelden","Mit Google anmelden","Mit E-Mail-Code anmelden"],
+        register:"Konto erstellen",forgot:"Passwort vergessen?",expired:"Ihr Anmeldelink ist abgelaufen. Melden Sie sich erneut an oder öffnen Sie die ursprüngliche Einladung oder Bestellung.",
+        opened:"Melden Sie sich mit der E-Mail-Adresse an, an die dieser Link gesendet wurde.",invited:"Melden Sie sich mit der E-Mail-Adresse an, an die Ihre Einladung gesendet wurde.",
+        badInvite:"Der Einladungslink ist unvollständig. Öffnen Sie den Link in Ihrer Einladung erneut.",badLink:"Dieser Link ist unvollständig. Öffnen Sie den Link in Ihrer E-Mail erneut.",
+        storage:"Erlauben Sie temporären Browserspeicher und öffnen Sie diesen Link erneut.",badOrder:"Der Bestelllink ist ungültig. Öffnen Sie Ihre Bestellung erneut.",
+        unavailable:"Die Anmeldeoptionen sind nicht verfügbar. Laden Sie die Seite erneut.",retry:"Erneut versuchen"},
+      en:{title:"Log in to CWS Planning",intro:"Choose how you want to sign in.",methods:["Sign in with passkey","Sign in with mail","Sign in with Google","Sign in with code"],
+        register:"Create an account",forgot:"Forgot your password?",expired:"Your sign-in link has expired. Sign in again or reopen your original invitation or order link.",
+        opened:"Sign in with the email address that received this link.",invited:"Sign in with the email address that received your invitation.",
+        badInvite:"This invitation link is incomplete. Reopen the link in your invitation email.",badLink:"This link is incomplete. Reopen the link in your email.",
+        storage:"Allow temporary browser storage and reopen this link to continue.",badOrder:"Invalid order link. Please reopen your order.",
+        unavailable:"The sign-in options are unavailable. Reload this page to try again.",retry:"Try again"}
+    };
+    const t=loginCopy[loginLanguage] || loginCopy.nl;
+    const heading=$("h1",panel);
+    if(heading){heading.lang=loginLanguage;heading.textContent=t.title;}
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
     const entry=new URLSearchParams(location.search),openEntry=location.hash.startsWith('#cws-open?')?new URLSearchParams(location.hash.slice('#cws-open?'.length)):null;
     let trialNext;try{trialNext=new URL(openEntry?.get('next')||entry.get('next')||'/app/',appOrigin);}catch{}
@@ -616,10 +640,10 @@
       methods.replaceChildren();
       const copy=$("[data-login-copy]",panel);
       copy.setAttribute("role","alert");
-      copy.lang="en";copy.translate=false;
-      copy.textContent="The sign-in options are unavailable. Reload this page to try again.";
+      copy.lang=loginLanguage;copy.translate=false;
+      copy.textContent=t.unavailable;
       const retry=document.createElement("button");
-      retry.type="button";retry.className="button";retry.textContent="Try again";
+      retry.type="button";retry.className="button";retry.textContent=t.retry;
       retry.addEventListener("click",()=>location.reload());
       methods.append(retry);
     };
@@ -661,7 +685,7 @@
           const {plan,draft,lang,state,method}=pending;
           const url=appOrigin+"/beheer/?"+new URLSearchParams({start:"1",plan,draft,lang});
           sessionStorage.setItem("cws.planning.signin."+state,JSON.stringify({url,expires:Date.now()+900000}));
-          location.replace("https://account.cws-planning.com/account/start?"+new URLSearchParams({method,site,state}));
+          location.replace("https://account.cws-planning.com/account/start?"+new URLSearchParams({method,site,lang,state}));
           return;
         }
       }catch(_){ /* A normal visit can proceed without storage. */ }
@@ -678,13 +702,16 @@
         en:["Use the email address from your order. Your current session will be signed out first.","Reopen your order and allow browser storage."],
         de:["Verwenden Sie die E-Mail-Adresse Ihrer Bestellung. Ihre aktuelle Sitzung wird zuerst beendet.","Öffnen Sie die Bestellung erneut und erlauben Sie Browserspeicher."]
       }[data.lang] || null;
-      if(!site || !validOrder(data)){intro.textContent="Invalid order link. Please reopen your order.";return;}
+      if(!site || !validOrder(data)){intro.textContent=t.badOrder;return;}
       panel.lang=data.lang;
       intro.textContent=copy[0];
-      for(const [method,label] of [["passkey","Sign in with passkey"],["mail","Sign in with mail"],["google","Sign in with Google"],["code","Sign in with code"]]){
+      const orderCopy=loginCopy[data.lang];
+      if(heading){heading.lang=data.lang;heading.textContent=orderCopy.title;}
+      for(const [index,method] of ["passkey","mail","google","code"].entries()){
+        const label=orderCopy.methods[index];
         const control=document.createElement("button");
         control.type="button";control.className="login-method";control.textContent=label;
-        control.lang="en";control.dataset.loginMethod=method;decorateMethod(control,method);
+        control.lang=data.lang;control.dataset.loginMethod=method;decorateMethod(control,method);
         control.addEventListener("click",()=>{
           try{
             const state=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -764,7 +791,7 @@
     };
     if(opened && !requestedUrl){
       primary.hidden=true;
-      $("[data-login-copy]",panel).textContent="This link is incomplete. Reopen the link in your email.";
+      $("[data-login-copy]",panel).textContent=t.badLink;
       return;
     }
     if(!productWebsite)primary.href=invited?invitationTarget().href:appLink(safeNext);
@@ -805,8 +832,7 @@
       const descriptions={onetimepin:_t("Ontvang een eenmalige code in uw mailbox."),google:_t("Gebruik uw Google-account."),"google-apps":_t("Gebruik uw Google Workspace-werkaccount."),azureAD:_t("Gebruik uw Microsoft-werkaccount."),oidc:_t("Gebruik uw bedrijfsaccount."),saml:_t("Gebruik uw bedrijfsaccount."),passkeys:_t("Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode.")};
       const seen=new Set();
       const signInLabels = {
-        passkeys: "Sign in with passkey", "cws-password": "Sign in with mail",
-        google: "Sign in with Google", onetimepin: "Sign in with code"
+        passkeys:t.methods[0], "cws-password":t.methods[1], google:t.methods[2], onetimepin:t.methods[3]
       };
       const googleType = type => type === "google-apps" ? "google" : type;
       const order = Object.keys(signInLabels);
@@ -828,26 +854,21 @@
       if(site && result.cwsCodeEnabled===true && seen.has("cws-password") &&
           [...seen].every(key=>Object.hasOwn(signInLabels,key))){
         const intro=$("[data-login-copy]",panel);
-        panel.lang="en";panel.translate=false;
+        panel.lang=loginLanguage;panel.translate=false;
         intro.removeAttribute("data-cws-i18n-node");
-        CWSUI.setText(intro,()=>resume
-          ? "Your sign-in link has expired. Sign in again or reopen your original invitation or order link."
-          : opened ? "Sign in with the email address that received this link."
-          : invited ? "Sign in with the email address that received your invitation."
-          : invite ? "This invitation link is incomplete. Reopen the link in your invitation email."
-          : "Choose how you want to sign in.");
+        CWSUI.setText(intro,()=>resume ? t.expired : opened ? t.opened : invited ? t.invited : invite ? t.badInvite : t.intro);
         const accountLink=(href,label)=>{
           const a=document.createElement("a");
           a.href=href;
-          a.referrerPolicy="no-referrer";a.hreflang="en";
+          a.referrerPolicy="no-referrer";a.hreflang=loginLanguage;
           CWSUI.setText(a,()=>label);return a;
         };
         const root="https://account.cws-planning.com/account/";
         if(standalone || resume){
           const account=document.createElement("div");
           account.className="login-account";
-          for(const [path,label] of [["forgot","Forgot your password?"],["register","Create an account"]]){
-            const a=accountLink(root+path+"?lang=en&product=planning",label);
+          for(const [path,label] of [["forgot",t.forgot],["register",t.register]]){
+            const a=accountLink(root+path+"?lang="+loginLanguage+"&product=planning",label);
             a.dataset.loginAccount=path;account.append(a);
           }
           methods.after(account);
@@ -855,7 +876,7 @@
         const providers={passkeys:"passkey","cws-password":"mail",google:"google",onetimepin:"code"};
         for(const key of order){
           if(key!=="onetimepin" && !seen.has(key))continue;
-          const start=root+"start?"+new URLSearchParams({method:providers[key],site});
+          const start=root+"start?"+new URLSearchParams({method:providers[key],site,lang:loginLanguage});
           // A new tab resolves its own nonce. Never send a deep link to
           // Access directly when a modifier, long press or middle click is used.
           const fallback=standalone || resume ? start : chooserLink(url,providers[key]);
@@ -871,7 +892,7 @@
             }catch(_){
               if(!standalone && !resume){
                 intro.setAttribute("role","alert");
-                intro.textContent="Allow temporary browser storage and reopen this link to continue.";
+                intro.textContent=t.storage;
                 return;
               }
             }
@@ -927,17 +948,17 @@
         else if(method.type==="passkeys")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>');
         else symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>');
         if(method.type==="onetimepin" && directCode){
-          link.href=codeUrl;
-          link.hreflang="en";
+          link.href=codeUrl.replace("lang=en","lang="+loginLanguage);
+          link.hreflang=loginLanguage;
           link.referrerPolicy="no-referrer";
         }
         const copy=document.createElement("span");copy.className="login-method-copy";
-        const label=document.createElement("span");label.className="login-method-label";CWSUI.setText(label, () => name);if(signInLabels[key])label.lang="en";
+        const label=document.createElement("span");label.className="login-method-label";CWSUI.setText(label, () => name);if(signInLabels[key])label.lang=loginLanguage;
         const description=document.createElement("small");description.id="login-method-help-"+seen.size;CWSUI.setText(description, () => descriptions[method.type]);link.setAttribute("aria-describedby",description.id);
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
       primary.hidden=methods.children.length>0;
-      if(directCode)text("[data-login-copy]",()=>_t("Kies ‘Sign in with code’ voor een e-mail van CWS. Open voor een passkey, wachtwoord of Google de beveiligde inlogpagina."),panel);
+      if(directCode)text("[data-login-copy]",()=>t.intro,panel);
       else if(!standalone && seen.has("cws-password") && !grouped)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
       else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       if(standalone && seen.has("cws-password")){
