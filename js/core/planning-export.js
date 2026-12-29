@@ -12,7 +12,7 @@
   const stale=()=>t('De planning of toegang is veranderd. Maak het bestand opnieuw.','The schedule or access has changed. Create the file again.','Plan oder Zugriff geändert. Datei erneut erstellen.');
   const groups=()=>[
     [t('Werkbladen','Spreadsheets','Tabellen'),[['xlsx','Excel · XLSX'],['xls','Excel · XLS'],['xlsb','Excel · XLSB'],['xlsm','Excel · XLSM'],['xltx','Excel · XLTX'],['xltm','Excel · XLTM'],['xml','Excel XML 2003'],['ods','OpenDocument · ODS'],['fods','OpenDocument · FODS']]],
-    [t('Planningsprogramma’s','Scheduling software','Planungssoftware'),[['mspdi','Microsoft Project · XML'],['asta','Asta Powerproject · Project XML'],['xer','Primavera P6 · XER'],['pmxml','Primavera P6 · PMXML'],['p6xml','Primavera P6 · XML'],['gan','GanttProject · GAN']]],
+    [t('Planningsprogramma’s','Scheduling software','Planungssoftware'),[['mpp','Microsoft Project · MPP'],['mspdi','Microsoft Project · XML'],['asta','Asta Powerproject · Project XML'],['xer','Primavera P6 · XER'],['pmxml','Primavera P6 · PMXML'],['p6xml','Primavera P6 · XML'],['gan','GanttProject · GAN']]],
     [t('Document en afbeelding','Document and image','Dokument und Bild'),[['pdf','PDF · Gantt'],['png','PNG'],['jpg','JPG'],['jpeg','JPEG'],['webp','WebP']]],
     [t('Tabellen en lijsten','Tables and lists','Tabellen und Listen'),['csv','tsv','psv','txt','json','jsonl','ndjson'].map(x=>[x,x.toUpperCase()])]
   ];
@@ -80,7 +80,7 @@
     if(!W[name]){
       if(!loading.has(key))loading.set(key,new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='/js/core/planning-export-'+key+'.js?v=20261229-r21-io1';
+        script.src='/js/core/planning-export-'+key+'.js?v=20261229-mpp1';
         script.onload=()=>W[name]?resolve():reject();
         script.onerror=()=>{script.remove();reject();};
         document.head.append(script);
@@ -97,6 +97,22 @@
     const el=document.createElement(tag);if(cls)el.className=cls;
     if(value!=null)el.textContent=value;host.append(el);return el;
   }
+  // Scope reimport hints to the exact file and the authorised tab. No IDs are
+  // written to the MPP or browser storage, even if the source was a CSV.
+  const recent=new Map();
+  async function fingerprint(blob){
+    if(!W.crypto?.subtle)return '';
+    const bytes=await blob.arrayBuffer();
+    return Array.from(new Uint8Array(await W.crypto.subtle.digest('SHA-256',bytes))).join('.');
+  }
+  async function restoreMpp(book,file){
+    if(!recent.size)return book;
+    const item=recent.get(await fingerprint(file));
+    if(!item||item.identity!==context()||!projectState(item.pid))return book;
+    try{return W.CWSExportKeys.restoreLocal(book,item.keys);}
+    catch{return book;}
+  }
+  W.addEventListener('pagehide',()=>recent.clear());
   let active;
   function open(){
     const identity=context();
@@ -136,7 +152,9 @@
     const create=add(footer,'button',t('Bestand maken','Create file','Datei erstellen'),'btn primary');create.dataset.exportCreate='';
     const download=add(footer,'a',t('Downloaden','Download','Herunterladen'),'btn primary');download.dataset.exportDownload='';download.hidden=true;
     let url='',stamp='',generation=0;
+    let hint;
     function clear(){
+      hint=null;
       generation++;if(url)URL.revokeObjectURL(url);
       url='';stamp='';messages.replaceChildren();download.removeAttribute('href');download.hidden=true;create.hidden=false;
     }
@@ -146,8 +164,9 @@
       const rows=src.m.rows.filter(r=>live(r)&&!phase(r));
       stats.textContent=rows.length+' '+t('taken','tasks','Vorgänge')+' · '+rows.filter(r=>r.milestone).length+' '+t('mijlpalen','milestones','Meilensteine');
       const f=format.value,visual=['pdf','png','jpeg','jpg','webp'].includes(f);
-      label.hidden=visual;
+      label.hidden=visual||f==='mpp';
       info.textContent=visual?t('Visueel overzicht. Kies Excel of Project XML om de gegevens verder te bewerken.','Visual overview. Use Excel or Project XML to edit the data.','Visuelle Übersicht. Excel oder Project XML für die weitere Bearbeitung wählen.'):
+        f==='mpp'?t('Direct .mpp-bestand. Projectnummer, projectnaam en taaknamen kunnen zichtbaar zijn. Geen auteur, gebruikerspad, medewerkers of notities.','Direct .mpp file. Project number, project name and task names may be visible. Author, user paths, people and notes are omitted.','Direkte .mpp-Datei. Projektnummer sowie Projekt- und Vorgangsnamen können sichtbar sein. Ohne Autor, Benutzerpfad, Personal und Notizen.'):
         f==='mspdi'||f==='asta'?t('Je krijgt Project XML. Open dit in '+(f==='asta'?'Asta Powerproject':'Microsoft Project')+' en sla daar op als '+(f==='asta'?'PP.':'MPP.'),'You get Project XML. Open it in '+(f==='asta'?'Asta Powerproject':'Microsoft Project')+' and save as '+(f==='asta'?'PP.':'MPP.'),'Sie erhalten Project XML. In '+(f==='asta'?'Asta Powerproject öffnen und als PP speichern.':'Microsoft Project öffnen und als MPP speichern.')):
         ['xer','p6xml','pmxml','gan'].includes(f)?t('Controleer na het openen de kalender en afhankelijkheden.','Check the calendar and links after opening.','Nach dem Öffnen Kalender und Verknüpfungen prüfen.'):
         t('Eén tabel met vaste kolomkoppen voor herimport. Macro’s worden niet meegeleverd.','One table with consistent headers for reimport. No macros included.','Eine Tabelle mit festen Überschriften für den erneuten Import. Ohne Makros.');
@@ -160,7 +179,9 @@
       try{
         const f=format.value,data=read(),original=JSON.stringify(data);
         const blob=await generate(f,data);
+        const token=f==='mpp'?await fingerprint(blob):'';
         if(!d.open||ticket!==generation)return;
+        if(token)hint={token,keys:W.CWSExportProjects.taskKeys(blob),identity,pid:project.value};
         if(original!==JSON.stringify(read()))throw Error(stale());
         stamp=original;
         const ext=['mspdi','asta','p6xml'].includes(f)?'xml':f;
@@ -178,7 +199,11 @@
     };
     download.onclick=e=>{
       try{if(!stamp||stamp!==JSON.stringify(read()))throw Error(stale());}
-      catch{e.preventDefault();clear();messages.textContent=stale();}
+      catch{e.preventDefault();clear();messages.textContent=stale();return;}
+      if(hint?.keys){
+        recent.set(hint.token,hint);
+        if(recent.size>4)recent.delete(recent.keys().next().value);
+      }
     };
     d.addEventListener('close',()=>{clear();d.remove();},{once:true});
     d.showModal();refresh();
@@ -195,5 +220,5 @@
     new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-cws-ready','data-company-blocked']});
     sync();
   }
-  W.CWSPlanningExport=Object.freeze({open});
+  W.CWSPlanningExport=Object.freeze({open,restoreMpp});
 })();

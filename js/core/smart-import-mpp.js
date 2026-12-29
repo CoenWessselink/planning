@@ -28,7 +28,7 @@
     if(result.issues.length)book.notices.unshift(t('De MPP-lezer meldt afwijkingen. Controleer taken en relaties met het origineel.','The MPP reader reported issues. Check tasks and links against the original.','MPP-Lesemeldungen. Vorgänge und Abhängigkeiten mit dem Original vergleichen.')+' ('+result.issues.join(', ')+')');
     if(result.assignments)book.notices.push(t('Medewerkers en middelen staan als tekst in de taaknotities. Er is geen capaciteit geboekt.','Resource names are listed in task notes. No capacity has been booked.','Ressourcennamen stehen in Vorgangsnotizen. Keine Kapazität gebucht.'));
     if(result.unsupportedNotes)book.notices.push(t('Niet alle opgemaakte notities zijn leesbaar. Controleer de bron.','Some rich-text notes could not be read. Check the original.','Einige formatierte Notizen sind nicht lesbar. Quelle prüfen.'));
-    return book;
+    return window.CWSPlanningExport?.restoreMpp?.(book,file)??book;
   }
   window.CWSImportMPP=Object.freeze({read});
 })();

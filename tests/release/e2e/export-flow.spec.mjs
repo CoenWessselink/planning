@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
@@ -47,7 +47,7 @@ async function download(page,d,format){
 for(const offset of [0,5,10,15,20,25])test('desktop downloads preserve project isolation and extensions, group '+offset,async({page,request,baseURL})=>{
   test.setTimeout(155000);
   const d=await open(page,request,baseURL),formats=await d.locator('[data-export-format] option').evaluateAll(opts=>opts.map(o=>o.value));
-  expect(formats).toEqual(["xlsx","xls","xlsb","xlsm","xltx","xltm","xml","ods","fods","mspdi","asta","xer","pmxml","p6xml","gan","pdf","png","jpg","jpeg","webp","csv","tsv","psv","txt","json","jsonl","ndjson"]);
+  expect(formats).toEqual(["xlsx","xls","xlsb","xlsm","xltx","xltm","xml","ods","fods","mpp","mspdi","asta","xer","pmxml","p6xml","gan","pdf","png","jpg","jpeg","webp","csv","tsv","psv","txt","json","jsonl","ndjson"]);
   for(const f of formats.slice(offset,offset+5)){
     const file=await download(page,d,f);
     expect(file.name).toMatch(new RegExp('\\.'+(['mspdi','asta','p6xml'].includes(f)?'xml':f)+'$'));
@@ -65,7 +65,7 @@ for(const offset of [0,5,10,15,20,25])test('desktop downloads preserve project i
   await d.locator('[data-export-project]').selectOption('two');
   await expect(d.locator('[data-export-download]')).toBeHidden();
 });
-for(const [lang,width,f] of [['nl',390,'xlsx'],['en',375,'csv'],['de',360,'json']]){
+for(const [lang,width,f] of [['nl',390,'xlsx'],['en',375,'csv'],['de',360,'json'],['nl',390,'mpp']]){
   test('mobile Gantt export and reopen '+lang+' '+f,async({page,request,baseURL})=>{
     const d=await open(page,request,baseURL,lang,width);
     await expect(d.locator('h2')).toHaveText(({nl:'Planning exporteren',en:'Export schedule',de:'Terminplan exportieren'})[lang]);
@@ -96,4 +96,39 @@ test('the export toolbar fits small laptops and tablets after a resize',async({p
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),{message:'toolbar at '+width}).toBe(true);
     await expect(page.locator('#workspaceExport')).toBeInViewport();
   }
+});
+
+test('MPP download contains only the chosen schedule, even after enabling notes',async({page,request,baseURL},info)=>{
+  await page.addInitScript(()=>{
+    const send=Worker.prototype.postMessage;
+    Worker.prototype.postMessage=function(data,...args){
+      if(data?.rows&&data?.week&&data?.links)window.mockProjection=structuredClone(data);
+      return send.call(this,data,...args);
+    };
+  });
+  const d=await open(page,request,baseURL);
+  await d.locator('[data-export-format]').selectOption('json');
+  await d.locator('[data-export-notes]').check();
+  const file=await download(page,d,'mpp');
+  await expect(d.locator('[data-export-notes]')).toBeHidden();
+  expect(file.name).toMatch(/\.mpp$/);
+  expect(file.buffer.subarray(0,8).toString('hex')).toBe('d0cf11e0a1b11ae1');
+  const projection=await page.evaluate(()=>window.mockProjection);
+  expect(Object.keys(projection).sort()).toEqual(['first','links','rows','title','week']);
+  expect(projection.rows.map(r=>r.name)).toEqual(['Kolommen','Montage']);
+  expect(projection.links).toEqual([{from:1,to:2,kind:'FS',lag:0}]);
+  for(const row of projection.rows)expect(Object.keys(row).sort()).toEqual(['days','end','group','hours','level','milestone','n','name','parent','pct','start']);
+  for(const marker of ['Geheim klantproject','Privétekst 44','local-admin@cws.test','existing','0017','Andere hal']){
+    expect(JSON.stringify(projection)).not.toContain(marker);
+    for(const encoding of ['utf8','utf16le'])expect(file.buffer.includes(Buffer.from(marker,encoding))).toBe(false);
+  }
+  await writeFile(info.outputPath('CWS-Planning-Demo.mpp'),file.buffer);
+  await writeFile(info.outputPath('projection.json'),JSON.stringify(projection));
+  const errors=await page.evaluate(async()=>{
+    const task={id:'1',name:'Montage',start:'2027-01-04',end:'2027-01-05',duration:2};
+    const invalid=[[{...task,start:''}],[{...task,end:'2027-01-03'}],[{...task,name:'Montage\u202e65'}],
+      [{...task,links:[{id:'2'}]},{...task,id:'2',links:[{id:'1'}]}]];
+    return Promise.all(invalid.map(tasks=>window.CWSExportProjects.write('mpp',{project:{name:'Test'},tasks}).then(()=>false,()=>true)));
+  });
+  expect(errors).toEqual([true,true,true,true]);
 });

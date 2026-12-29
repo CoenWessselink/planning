@@ -98,5 +98,9 @@
       return {...book,sheets:[recover(sheet,keys)]};
     }catch{throw Error(message());}
   }
-  root.CWSExportKeys=Object.freeze({comment,restore,placeholder});
+  function restoreLocal(book,value){
+    if(book.sheets?.length!==1)return book;
+    return {...book,sheets:[recover(book.sheets[0],mapping(value))]};
+  }
+  root.CWSExportKeys=Object.freeze({comment,restore,restoreLocal,placeholder});
 })(window);

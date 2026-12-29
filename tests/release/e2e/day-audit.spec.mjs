@@ -171,7 +171,11 @@ for (const layout of ['classic','calendar']) {
     try {
       const page = await context.newPage();
       const {f,day,booking,card} = await open({page,context,baseURL,request},layout);
+      // The search re-renders the cards asynchronously. Locate the drag grip
+      // only after the old, unfiltered list has left the board.
+      await expect(card('N02')).toBeVisible();
       await f.getByTestId('dp-search').fill('Maatcontrole');
+      await expect(card('N02')).toBeHidden();
       const entry = card('N03');
       const grip = entry.locator('.dp-dated-grip');
       await grip.scrollIntoViewIfNeeded();

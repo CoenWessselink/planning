@@ -120,6 +120,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "build-4d.mjs",
     "build-demo.mjs",
     "build-legal-documents.py",
+    "build-mpp-prototypes.mjs",
     "build-release.mjs",
     "build-static.mjs",
     "build-website-fonts.py",
@@ -132,6 +133,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "growth",
     "local-pages-server.mjs",
     "media",
+    "mpp-audit",
     "occt-static.mjs",
     "offline-reader.mjs",
     "r07.mjs",
@@ -159,6 +161,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth/r15")).sort(), [
     "audit.mjs", "build.mjs", "model.js", "pdf.js", "planner.css", "planner.js", "projects.json", "release.mjs", "workbook.js"
   ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/mpp-audit")).filter(name=>name!=="__pycache__").sort(), ["audit.py", "cws_check.py"]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",
     "capture-demo-motion.mjs",

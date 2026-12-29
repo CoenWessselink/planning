@@ -85,3 +85,13 @@ Die Stahlbaumontage verschiebt sich um zwei Tage. Vergleichen Sie die neuen Term
 3. Vermeld op de importpagina de geldende limieten en hoe je een bron kunt aanpassen. Onderscheid wijzigingen die bij herimport zichtbaar worden van synchronisatie met het bronsysteem.
 4. Houd het delen van een selectie na de import gescheiden van automatische verzending. De verzender controleert de selectie en stuurt zelf de uitnodiging.
 5. Controleer de NL-, EN- en DE-pagina's op titels, zichtbare koppen, interne links, canonicals, wederzijdse taalverwijzingen en sitemap. Publiceer alleen functies die in de productieversie zijn gecontroleerd.
+
+## Rechtstreekse export vanuit Gantt in R22
+
+Neem bij de volgende SEO-publicatie ook deze mogelijkheid op bij Microsoft Project.
+
+- NL – Maak in Gantt een .mpp-bestand zonder Microsoft Project te installeren. Deel fasen, taken, datums, uren, voortgang en koppelingen. Namen in de planning blijven zichtbaar. De export laat auteur, medewerkerslijsten en notities weg.
+- EN – Export a .mpp file from Gantt without installing Microsoft Project. Share phases, tasks, dates, hours, progress and dependencies. Schedule names remain visible. Author details, staff lists and notes are omitted.
+- DE – Erstellen Sie in Gantt eine .mpp-Datei ohne Installation von Microsoft Project. Teilen Sie Phasen, Vorgänge, Termine, Stunden, Fortschritt und Verknüpfungen. Namen im Terminplan bleiben sichtbar. Autorenangaben, Personallisten und Notizen entfallen.
+
+Beschrijf MPP en Project XML als afzonderlijke downloadopties. Verwijs voor de grenzen en de controle van zichtbare namen naar de uitleg voor [MPP-export](MPP-export.md). Vermijd garanties over andere programma's, alle Project-versies of anonieme inhoud.

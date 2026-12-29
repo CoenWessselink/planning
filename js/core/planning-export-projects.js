@@ -35,7 +35,7 @@
     const p6=['xer','pmxml'].includes(format);
     if(!data.project||!Array.isArray(data.tasks)||!data.tasks.some(t=>t.type!=='phase'))fail();
     if(data.tasks.length>4999)throw Error(tr('Deel het project op in maximaal 4.999 regels per bestand.','Split this project into files of at most 4,999 rows.','Projekt in Dateien mit maximal 4.999 Zeilen aufteilen.'));
-    const tasks=data.tasks.map(t=>({...t,id:String(t.id),name:text(t.name).trim(),group:t.type==='phase',children:[],links:[],out:[]}));
+    const tasks=data.tasks.map(t=>({...t,...(format==='mpp'?{notes:'',department:''}:{}),id:String(t.id),name:text(t.name).trim(),group:t.type==='phase',children:[],links:[],out:[]}));
     const ids=new Map(tasks.map(t=>[t.id,t])),groups=new Map(),used=new Set(),uids=new Set();
     if(ids.size!==tasks.length)fail();
     let first='',last='',sequence=0;
@@ -110,6 +110,7 @@
         const from=ids.get(String(l.id)),kind=String(l.type||'FS').toUpperCase(),lag=Number(l.lag??0);
         if(!from||from===to||!Object.hasOwn(relations,kind)||!Number.isInteger(lag)||Math.abs(lag)>3660)fail();
         if(from.group||to.group){
+          if(format==='mpp')continue;
           warn('Koppelingen met fasen zijn als notitie opgenomen.','Links involving summary tasks are included as notes.','Verknüpfungen mit Sammelvorgängen stehen in den Notizen.');
           to.note+='\n'+from.name+' '+kind+(lag>0?'+':'')+(lag||'');continue;
         }
@@ -122,7 +123,7 @@
     const pending=tasks.filter(t=>{t.waiting=t.links.length;return !t.waiting;});
     for(let i=0;i<pending.length;i++)for(const l of pending[i].out)if(--l.to.waiting===0)pending.push(l.to);
     if(pending.length!==tasks.length)throw Error(tr('Los de cirkel in de taakvolgorde op vóór export.','Resolve the dependency cycle before exporting.','Zyklische Vorgangsverknüpfungen vor dem Export beheben.'));
-    if(['gan','mspdi'].includes(format)&&tasks.some(t=>t.pct!=null&&!Number.isInteger(t.pct)))warn('Voortgang wordt afgerond op hele procenten.','Progress is rounded to whole percentages.','Der Fortschritt wird auf ganze Prozent gerundet.');
+    if(['gan','mspdi','mpp'].includes(format)&&tasks.some(t=>t.pct!=null&&!Number.isInteger(t.pct)))warn('Voortgang wordt afgerond op hele procenten.','Progress is rounded to whole percentages.','Der Fortschritt wird auf ganze Prozent gerundet.');
     if(custom)warn('Bedrijfswerkweek met acht uur per dag. Controleer uitzonderingen en feestdagen na het openen.','Company workweek, eight hours per day. Check exceptions and public holidays after opening.','Firmenarbeitswoche, acht Stunden täglich. Ausnahmen und Feiertage nach dem Öffnen prüfen.');
     else warn('Standaardkalender van maandag t/m vrijdag, acht uur per dag. Controleer afwijkende werkdagen na het openen.','Monday–Friday calendar, eight hours per day. Check nonstandard workdays after opening.','Montag bis Freitag, acht Stunden täglich. Abweichende Arbeitstage nach dem Öffnen prüfen.');
     if(format==='gan'&&tasks.some(t=>t.hours!=null))warn('GanttProject krijgt arbeidsuren in de taaknotities.','Labour hours are included in GanttProject task notes.','Arbeitsstunden stehen in den GanttProject-Vorgangsnotizen.');
@@ -207,7 +208,50 @@
     const content=rows.map(r=>r.join('\t')).join('\r\n')+'\r\n';
     return '\uFEFF'+content;
   }
+  // Only identifiers of the current open tab can be used to recognise an
+  // unchanged export. The file itself receives consecutive numbers, never
+  // the original project, task, tenant or account identifiers.
+  const localKeys=new WeakMap();
+  function taskKeys(blob){return localKeys.get(blob);}
+  async function mpp(data){
+    const tr=(nl,en,de)=>({en,de})[data.lang]||nl;
+    const p=prepare('mpp',data);
+    const validName=s=>s.length<=255&&!/[\x00-\x1f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/.test(s);
+    if(!validName(p.project)||p.ordered.some(r=>!validName(r.name)))
+      throw Error(tr('Gebruik project- en taaknamen van maximaal 255 tekens, zonder regelafbrekingen.','Use project and task names of up to 255 characters without line breaks.','Projekt- und Vorgangsnamen auf 255 Zeichen begrenzen und Zeilenumbrüche entfernen.'));
+    const day=value=>value&&value>='1984-01-02'&&value<='2149-12-31';
+    if(p.ordered.some(r=>!day(r.start)||!day(r.end)||r.group&&!r.children.length||!r.group&&!r.milestone&&!(r.days>0&&r.days<=61000)))
+      throw Error(tr('Plan elke taak met een start- en einddatum en vul lege fasen. MPP ondersteunt hier 1984–2149.','Set dates on every task and fill empty phases. Supported MPP dates range from 1984 to 2149.','Alle Vorgänge terminieren und leere Phasen füllen. Unterstützter MPP-Zeitraum 1984–2149.'));
+    if(data.tasks.some(r=>r.links?.length)&&data.tasks.reduce((n,r)=>n+(r.links?.length||0),0)!==p.links.length)
+      throw Error(tr('Verbind de taken in plaats van fasen voordat je MPP maakt.','Link individual tasks before exporting MPP.','Vor dem MPP-Export einzelne Vorgänge statt Phasen verknüpfen.'));
+    if(new Set(p.links.map(l=>l.from.line+'/'+l.to.line)).size!==p.links.length)
+      throw Error(tr('Gebruik per takenpaar één koppeling in dezelfde richting.','Use one link per task pair in the same direction.','Je Vorgangspaar nur eine Verknüpfung in derselben Richtung verwenden.'));
+    // The allowlist below is also the boundary of the dedicated worker.
+    const rows=p.ordered.map(r=>({n:r.line,name:r.name,parent:r.parent?.line||0,level:r.level,
+      start:r.start,end:r.end,hours:r.hours??0,days:r.days||0,pct:Math.round(r.pct??0),group:r.group,milestone:!!r.milestone}));
+    const links=p.links.map(l=>({from:l.from.line,to:l.to.line,kind:l.kind,lag:l.lag}));
+    const first=p.leaves.map(t=>t.start).sort()[0];
+    const payload={title:p.project,first,week:[...p.week.slice(1),p.week[0]],rows,links};
+    const fail=()=>Error(tr('De MPP-controle is mislukt. Controleer de planning of kies Project XML.','MPP verification failed. Check your schedule or choose Project XML.','MPP-Prüfung fehlgeschlagen. Terminplan prüfen oder Project XML wählen.'));
+    let worker,timer;
+    try{
+      worker=new Worker('/assets/export-mpp/0.4.3/worker.js',{type:'module'});
+      const result=await new Promise((resolve,reject)=>{
+        timer=setTimeout(()=>reject(fail()),45000);
+        worker.onmessage=e=>resolve(e.data);
+        worker.onmessageerror=worker.onerror=()=>reject(fail());
+        worker.postMessage(payload);
+      });
+      if(result.failure==='size')throw Error(tr('Deel de planning op in bestanden van maximaal 10 MB.','Split the schedule into files of up to 10 MB.','Terminplan in Dateien bis 10 MB aufteilen.'));
+      if(!(result.bytes instanceof Uint8Array)||result.bytes.length<512)throw fail();
+      if(result.review)p.warn('Microsoft Project kan taken verschuiven door werkdagen of koppelingen. Controleer de datums na het openen.','Microsoft Project may reschedule tasks based on workdays and links. Review dates after opening.','Microsoft Project kann Termine aufgrund von Arbeitstagen und Verknüpfungen verschieben. Termine nach dem Öffnen prüfen.');
+      const blob=new Blob([result.bytes],{type:'application/vnd.ms-project'});
+      localKeys.set(blob,[p.nr,p.leaves.map(t=>[String(t.line),String(t.sourceId||t.id)])]);
+      return blob;
+    }finally{clearTimeout(timer);worker?.terminate();}
+  }
   function write(format,data){
+    if(format==='mpp')return mpp(data);
     const writers={mspdi,pmxml,xer,gan};
     if(!Object.hasOwn(writers,format))throw Error('EXPORT_FORMAT');
     const p=prepare(format,data);
@@ -221,5 +265,5 @@
     if(blob.size>10*1024*1024)throw Error(({en:'This project exceeds 10 MB. Split the file.',de:'Das Projekt überschreitet 10 MB. Datei aufteilen.'})[data.lang]||'Dit project is groter dan 10 MB. Splits het bestand.');
     return blob;
   }
-  root.CWSExportProjects=Object.freeze({write});
+  root.CWSExportProjects=Object.freeze({write,taskKeys});
 })(window);
