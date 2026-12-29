@@ -1,5 +1,30 @@
 import {listModels,loadModel,saveModel,deleteModel} from './cloud.js';
 import {readModel} from './reader.js';
+// WebKit can lose the first file reference when the second picker opens.
+// Materialize a bounded, local File on change. Never mix revisions during a read.
+export function pickedFile(input, list=false){
+  let selected,copy;
+  function remember(){
+    const file=selected=input.files[0];
+    const ext=file?.name.split('.').pop().toLowerCase();
+    const limit=list?(ext==='csv'?12:0):({ifc:100,rvt:100,step:60,stp:60,json:64})[ext];
+    if(!file||!Number.isFinite(limit)||!limit||!file.size||file.size>limit*1048576){
+      copy=Promise.resolve(file);return;
+    }
+    copy=file.arrayBuffer().then(bytes=>{
+      if(bytes.byteLength!==file.size)throw Error();
+      return new File([bytes],file.name,{type:file.type,lastModified:file.lastModified});
+    }).catch(()=>null);
+  }
+  input.addEventListener('change',remember);
+  return async()=>{
+    if(selected!==input.files[0])remember();
+    const current=selected;
+    const value=await copy;
+    if(current!==input.files[0]||value===null)throw Error('Kies het bestand opnieuw. De lokale bestandskeuze is gewijzigd of niet meer beschikbaar.');
+    return value;
+  };
+}
 export async function decode(file,csv,report,signal){
   if(/\.json$/i.test(file.name)){
     if(csv)throw Error('CSV · IFC / RVT / STEP');

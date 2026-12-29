@@ -1,7 +1,7 @@
 import {assistant} from './assistant.js';
 import {studio} from './studio.js';
 import {progressState,setupData} from './process.js';
-import {library} from './store-panel.js';
+import {library,pickedFile} from './store-panel.js';
 import {createViewer} from './viewer.js';
 import {match,totals,days,plus,effort,gridLevels} from './planning.js';
 import {review} from './review.js';
@@ -109,6 +109,7 @@ export function mount(host,initial,api){
     };
     const file=fileInput('IFC · Tekla · Revit (.rvt) · STEP','.ifc,.stp,.step,.json,.rvt');
     const csv=fileInput(t('Stuklijst met materiaal en arbeid · optioneel','Parts list with materials and labour · optional','Stückliste mit Material und Arbeit · optional')+' (CSV)','.csv');
+    const modelFile=pickedFile(file),partsFile=pickedFile(csv,true);
     const rvtHelp=node('p',body,t('RVT opent hier zonder Revit. De 3D-weergave kan onderdelen vereenvoudigen of overslaan. Controleer het resultaat voor je taken toevoegt.','Open RVT without Revit. The 3D view can simplify or omit parts. Review the result before adding tasks.','RVT direkt ohne Revit öffnen. Die 3D-Ansicht kann Bauteile vereinfachen oder auslassen. Vor dem Anlegen von Aufgaben prüfen.'));
     rvtHelp.hidden=true;
     file.onchange=()=>{rvtHelp.hidden=!/\.rvt$/i.test(file.files[0]?.name||'');};
@@ -135,7 +136,10 @@ export function mount(host,initial,api){
       const abort=reader=new AbortController();
       try{
         error.textContent='';
-        let f=file.files[0];
+        file.disabled=csv.disabled=true;
+        const chosen=sample?[]:await Promise.all([modelFile(),partsFile()]);
+        if(disposed||abort.signal.aborted||d!==dialog)return;
+        let [f,partsList]=chosen;
         if(!sample&&!f)throw Error(t('Kies een model.','Select a model.','Modell auswählen.'));
         if(replace&&(saved||keep?.checked)&&!replace.checked){
           replace.focus();
@@ -150,9 +154,9 @@ export function mount(host,initial,api){
         }
         let model;
         if(/\.json$/i.test(f.name)){
-          if(csv.files[0])throw Error(t('De CSV-optie geldt voor RVT, IFC en STEP.','CSV is available for RVT, IFC and STEP.','CSV ist für RVT, IFC und STEP verfügbar.'));
+          if(partsList)throw Error(t('De CSV-optie geldt voor RVT, IFC en STEP.','CSV is available for RVT, IFC and STEP.','CSV ist für RVT, IFC und STEP verfügbar.'));
           model=await (await import('./revit.js')).readRevit(f);
-        }else model=await readModel(f,sample?null:csv.files[0],value=>progress.value=value,abort.signal);
+        }else model=await readModel(f,partsList||null,value=>progress.value=value,abort.signal);
         if(disposed||abort.signal.aborted||d!==dialog)return;
         if(!model.objects.length)throw Error(t('Geen 3D-objecten gevonden.','No geometry found.','Keine 3D-Objekte gefunden.'));
         const previous=data;
@@ -167,7 +171,7 @@ export function mount(host,initial,api){
             }
           }
         }
-        present({...model,filename:f.name,manual,stages,sample,rate:0,unit:'piece',file:f,csv:sample?null:csv.files[0]});
+        present({...model,filename:f.name,manual,stages,sample,rate:0,unit:'piece',file:f,csv:partsList||null});
         if(keep?.checked||saved)await remember(!!keep?.checked);
         if(disposed||abort.signal.aborted||d!==dialog)return;
         d.close();
@@ -177,7 +181,7 @@ export function mount(host,initial,api){
           env.assist(action.value,null,delta);
         }
       }catch(e){if(!abort.signal.aborted)error.textContent=e.message;}
-      finally{progress.hidden=true;for(const b of foot.querySelectorAll('button'))b.disabled=false;}
+      finally{file.disabled=csv.disabled=false;progress.hidden=true;for(const b of foot.querySelectorAll('button'))b.disabled=false;}
     }
     btn(foot,t('Voorbeeldhal','Example hall','Beispielhalle'),()=>load(true)).id='fd-sample';
     btn(foot,t('Model openen','Open model','Modell öffnen'),()=>load(),'fd-primary').id='fd-load';

@@ -2,7 +2,7 @@ import {profile,bounds,selectIds,betweenAxes,compareModels} from './analysis.js'
 import {parts,steps,processLinks,colorFor,midpoint,setTask,entityType,progressState} from './process.js';
 import {effort,totals,csv} from './planning.js';
 import {documentPanel,exportsPanel,save} from './records.js';
-import {library} from './store-panel.js';
+import {library,pickedFile} from './store-panel.js';
 const icons={
   pointer:'M4 3l15 10-7 1-4 6z', box:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M9 9l8 5-5 1-2 4z',
   search:'M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 5 6',
@@ -541,17 +541,20 @@ export function studio(env){
     node('p',body,t('Het geopende model geldt als de nieuwe versie. Controleer of beide exports hetzelfde nulpunt en hetzelfde modelbereik gebruiken.','The open model is the new version. Check that the origin and model scope are the same.','Das offene Modell ist die neue Version. Ursprung und Modellumfang prüfen.'));
     const file=field(body,t('Eerder model','Earlier model','Früheres Modell'),'file','');file.accept='.ifc,.rvt,.stp,.step,.json';
     const csv=field(body,t('Eerdere stuklijst · optioneel','Previous CSV · optional','Frühere CSV · optional'),'file','');csv.accept='.csv';
+    const modelFile=pickedFile(file),partsFile=pickedFile(csv,true);
     const progress=node('progress',body);progress.hidden=true;
     const abort=new AbortController();d.addEventListener('close',()=>abort.abort(),{once:true});
     const go=btn(foot,t('Vergelijken','Compare','Vergleichen'),async()=>{
       if(!file.files[0])return file.click();
-      progress.hidden=false;go.disabled=true;
+      progress.hidden=false;file.disabled=csv.disabled=go.disabled=true;
       try{
         const {decode}=await import('./store-panel.js');
-        const model=await decode(file.files[0],csv.files[0],v=>progress.value=v,abort.signal);
-        if(d.open){model.filename=file.files[0].name;d.close();changeView(model);}
+        const [modelInput,partsInput]=await Promise.all([modelFile(),partsFile()]);
+        if(!d.open)return;
+        const model=await decode(modelInput,partsInput,v=>progress.value=v,abort.signal);
+        if(d.open){model.filename=modelInput.name;d.close();changeView(model);}
       }catch(e){error.textContent=e.message;}
-      finally{go.disabled=false;progress.hidden=true;}
+      finally{file.disabled=csv.disabled=go.disabled=false;progress.hidden=true;}
     },'fd-primary');go.id='fs-compare';
     if(delta)btn(body,t('Laatste vergelijking','Last comparison','Letzter Vergleich'),()=>{d.close();showMode('revision');revisionPanel();});
   }
