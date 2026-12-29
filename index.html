@@ -6,6 +6,7 @@
 <script>if(window.CWSLocale?.get()!=="nl")document.write('<script src="/js/core/dayplanning_locale.js?v=20261219-r09-01"><\/script>');</script>
   <meta charset="utf-8">
   <meta name="cws-build" content="R21">
+  <meta name="cws-planning-exchange" content="R21-IO1">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <base href="/">
@@ -23,6 +24,7 @@
   <link rel="stylesheet" href="css/personal-planning.css?v=20261221-r16">
   <link rel="stylesheet" href="css/first-steps-r16.css?v=20261221-r16">
   <link rel="stylesheet" href="css/workspace-r16.css?v=20261221-r16">
+  <link rel="stylesheet" href="css/planning-export.css?v=20261229-r21-io1">
   <link rel="stylesheet" href="css/mobile-view.css?v=20261221-mobile">
 <style>#globalSave{background:#176be8;color:white;border-color:#176be8;white-space:nowrap}#storagePill[data-state=saved]{color:#11804f}#saveFeedback{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:99999;background:#116243;color:white;border-radius:8px;padding:10px 18px;font-size:14px;max-width:90vw}#saveFeedback[data-error=true]{background:#972a25} @media(max-width:600px){.r02-module-actions #globalUndo,.r02-module-actions #globalRedo{font-size:0;min-width:36px}.r02-module-actions #globalUndo:before,.r02-module-actions #globalRedo:before{font-size:18px;content:"↶"}.r02-module-actions #globalRedo:before{content:"↷"}}#storagePill::after{content:attr(data-time)}</style>  <link rel="stylesheet" href="/css/trial-start.css?v=20261220-r01">
   <script src="/js/core/trial-start.js?v=20261220-r01" defer></script>
@@ -56,7 +58,7 @@
       </div>
     </div>
   </header>
-  <div class="r02-modulebar"><h1 id="moduleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><span id="moduleSubtitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectgegevens en uren per afdeling&quot;}">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" type="button" id="workspaceImport" data-cws-i18n="Importeren">Importeren</button><button class="btn primary" type="button" id="globalSave" hidden title="Ctrl+S" data-cws-i18n="Opslaan">Opslaan</button><button class="btn" id="globalUndo" title="Ongedaan maken" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}" data-cws-i18n-title="Ongedaan maken">↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}" data-cws-i18n-title="Opnieuw uitvoeren">Opnieuw ↷</button></div></div>
+  <div class="r02-modulebar"><h1 id="moduleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><span id="moduleSubtitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectgegevens en uren per afdeling&quot;}">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" type="button" id="workspaceImport" data-cws-i18n="Importeren">Importeren</button><button type="button" class="btn" id="workspaceExport" hidden>Exporteren</button><button class="btn primary" type="button" id="globalSave" hidden title="Ctrl+S" data-cws-i18n="Opslaan">Opslaan</button><button class="btn" id="globalUndo" title="Ongedaan maken" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}" data-cws-i18n-title="Ongedaan maken">↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}" data-cws-i18n-title="Opnieuw uitvoeren">Opnieuw ↷</button></div></div>
 
   <div class="app-shell">
     <div class="storage-warning" id="storageWarning" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Let op: je werkt nu met lokale browserdata. Collega's zien deze wijzigingen niet.\n    &quot;}">
@@ -101,14 +103,14 @@
   <script src="js/core/dayplanning_model.js?v=20261220-r12" defer></script>
   <script src="js/core/chain-timeline.js?v=r19" defer></script>
   <script src="js/core/chain-gantt.js?v=r19" defer></script>
-  <script src="js/core/chain-planning.js?v=20261229-r21" defer></script>
+  <script src="js/core/chain-planning.js?v=20261229-r21-io1" defer></script>
   <script src="js/core/project-access.js?v=20261229-21" defer></script>
   <script src="js/core/project-qr.js?v=20261221-r15" defer></script>
   <script src="js/core/attention.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/router.js?v=20261229-r21" defer></script>
   <script src="js/core/workspace-presentation.js?v=20261219-r08-final" defer></script>
   <script src="js/core/offline-reader.js?v=20261221-r15" defer></script>
-  <script src="js/core/mobile-view.js?v=20261229-az1" defer></script>
+  <script src="js/core/mobile-view.js?v=20261229-r21-io1" defer></script>
   <script src="js/core/mobile_adapter.js?v=20261218-r04-final" defer></script>
   <script src="js/core/responsive.js?v=20261219-r08-final" defer></script>
   <script src="js/core/default_empty_project_filter.js?v=20261203-language-complete2" defer></script>
@@ -119,15 +121,28 @@
   <template id="cws-on-demand" data-api="CWSSmartImport">
     <script src="js/core/smart-import-layout.js?v=20261218-r04-final" defer></script>
     <script src="js/core/smart-import-derived.js?v=20261219-r09-01" defer></script>
-    <script src="js/core/smart-import-model.js?v=20261220-r12" defer></script>
+    <script src="js/core/smart-import-model.js?v=20261229-r21-io1" defer></script>
     <script src="js/core/smart-import-image-model.js?v=20261220-r12" defer></script>
     <script src="js/core/smart-import-images.js?v=20261220-r12" defer></script>
     <script src="js/core/smart-import-locale.js?v=20261220-r12" defer></script>
-    <script src="js/core/smart-import.js?v=20261220-r12" defer></script>
+    <script src="js/core/smart-import-exchange.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-mpp.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-open.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-legacy.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-pdf.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-primavera.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-asta.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-learning.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-revisions.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-partners.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import-formats.js?v=20261229-r21-io1" defer></script>
+    <script src="js/core/smart-import.js?v=20261229-r21-io1" defer></script>
   </template>
   <script defer src="/js/core/on-demand.js?v=20261220-r12"></script>
-  <script src="js/core/smart-import-start.js?v=20261219-r10-speed" defer></script>
-  <script src="js/core/import_excel.js?v=20261220-r11-speed" defer></script>
+  <script src="js/core/planning-export-keys.js?v=20261229-r21-io1" defer></script>
+  <script src="js/core/planning-export.js?v=20261229-r21-io1" defer></script>
+  <script src="js/core/smart-import-start.js?v=20261229-r21-io1" defer></script>
+  <script src="js/core/import_excel.js?v=20261229-r21-io1" defer></script>
   <script src="js/core/account_preferences.js?v=20261219-unified-login" defer></script>
   <script src="js/core/project_history.js?v=20261218-r04-final" defer></script>
   <script src="js/core/trial_status.js?v=20261219-r08-final" defer></script>

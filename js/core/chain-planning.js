@@ -269,7 +269,9 @@
     const identity=signature(),sender=!!(manage&&canSend(id));
     const next={doc,app,bar,id,sender,identity};
     if(binding&&Object.keys(next).some(key=>binding[key]!==next[key]))detach();
-    if(active&&(!sender||id!==active.id||!valid(active)))active.dialog.close();
+    // The import result may belong to a different project than the toolbar
+    // behind it. The invitation always checks its own project and identity.
+    if(active&&(!valid(active)||(!active.importSelection&&(!sender||id!==active.id))))active.dialog.close();
     binding=next;
     let button=bar.querySelector('[data-chain-open]');
     const label=sender?t('heading'):t('inbox');
@@ -322,6 +324,8 @@
   }
   function open(id,options={}){
     if(!canSend(id))return;
+    if(options.importSelection && (options.view!=='invite'||options.importSelection.companyId!==owner()?.companyId||
+        !options.importSelection.current()))return;
     active?.dialog.close();
     const dialog=document.createElement('dialog');
     dialog.className='chain-ui chain-dialog';dialog.setAttribute('aria-labelledby','chainTitle');
@@ -363,6 +367,11 @@
       await flush();
       if(!valid(s))return;
       if(body){
+        if(s.importSelection){
+          const current=await api({projectId:s.id});
+          if(!valid(s))return;
+          if(!matchesImport(s,current,body))throw new Error(t('stale'));
+        }
         const result=await api({},{...body,projectId:s.id});
         if(!valid(s))return;
         if(result.stateChanged){
@@ -372,6 +381,7 @@
           try{sessionStorage.setItem('cws.load-server-once.r02','1');}catch{}
           location.assign(url.href);return;
         }
+        s.importSelection=null;
         s.view='list';s.filter='';s.task='';s.inviteId=result.invite?.id||body.inviteId||'';
         s.delivery=body.action==='invite'||body.action==='remind'?result:null;
         notice(s,word('Opgeslagen.','Saved.','Gespeichert.'));
@@ -379,6 +389,9 @@
       }
       const data=await api({projectId:s.id});
       if(!valid(s))return;
+      if(s.importSelection && !matchesImport(s,data)){
+        s.body.replaceChildren();notice(s,t('stale'),true);return;
+      }
       s.data=data;s.dirty=false;
       if(frame?.id===s.id&&live(frame)){frame.tick++;frame.data=data;frame.time=Date.now();mark(frame);}
       if(!body&&s.view==='review'){
@@ -392,12 +405,12 @@
   }
   function dispatch(s,control){
     const action=control.dataset.action;
-    if(action==='close'){s.dialog.close();return;}
+    if(action==='close'||(action==='back'&&s.importSelection)){s.dialog.close();return;}
     if(action==='preview-mail'||action==='preview-guest'){preview(s,action==='preview-mail');return;}
     if(action==='resume'){s.body.querySelector('.ch-sample')?.remove();s.body.querySelector('form').hidden=false;s.body.scrollTop=0;return;}
     if(action==='refresh'){
       if(s.dirty&&!window.confirm(word('Je invoer wissen en vernieuwen?','Discard your changes and refresh?','Eingaben verwerfen und aktualisieren?')))return;
-      s.view='list';s.delivery=null;void update(s);return;
+      s.view=s.importSelection?'invite':'list';s.delivery=null;void update(s);return;
     }
     if(!s.data)return;
     const invitation=control.closest('[data-idx]'),row=control.closest('[data-rix]');
@@ -482,9 +495,20 @@
     }
     return [...phases.values()].filter(p=>p.children.size);
   }
+  function matchesImport(s,data,body){
+    const scope=s.importSelection;
+    if(scope.companyId!==owner()?.companyId||!scope.current()||data?.project?.id!==s.id||!scope.tasks.size)return false;
+    const live=new Map((data.tasks||[]).map(r=>[String(r.id),r]));
+    for(const [id,task] of scope.tasks){
+      const row=live.get(id);
+      if(!row||row.unavailable||row.title!==task.title||row.start!==task.start||row.end!==task.end)return false;
+    }
+    return !body||body.action==='invite'&&[...body.taskIds,...body.contextTaskIds].every(id=>scope.tasks.has(id));
+  }
   function compose(s){
-    const tasks=s.data.tasks||[],editing=s.view==='permissions',item=editing?s.item:{};
-    const picked=new Set(editing?item.tasks.map(r=>String(r.id)):selected(s.id));
+    const scope=s.importSelection?.tasks;
+    const tasks=(s.data.tasks||[]).filter(r=>!scope||scope.has(String(r.id))),editing=s.view==='permissions',item=editing?s.item:{};
+    const picked=new Set(editing?item.tasks.map(r=>String(r.id)):scope?scope.keys():selected(s.id));
     const phases=editing?[]:phaseChoices(s.id,tasks);
     for(const phase of phases)if(picked.has(phase.id))for(const id of phase.children)picked.add(id);
     const phaseSelect=phases.length?'<label>'+word('Taken uit een fase toevoegen','Add tasks from a phase','Aufgaben einer Phase hinzufügen')+

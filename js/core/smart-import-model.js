@@ -40,6 +40,23 @@
   ];
   const weekdayHours=[['mondayHours','Maandag',['maandag','ma','monday','montag'],'ma'],['tuesdayHours','Dinsdag',['dinsdag','di','tuesday','dienstag'],'di'],['wednesdayHours','Woensdag',['woensdag','wo','wednesday','mittwoch'],'wo'],['thursdayHours','Donderdag',['donderdag','do','thursday','donnerstag'],'do'],['fridayHours','Vrijdag',['vrijdag','vr','friday','freitag'],'vr'],['saturdayHours','Zaterdag',['zaterdag','za','saturday','samstag'],'za'],['sundayHours','Zondag',['zondag','zo','sunday','sonntag'],'zo']];
   definitions.push(...weekdayHours.map(([id,label,aliases])=>[id,label,aliases]),...(root.CWSSmartImportDerived?.definitions||[]));
+  const variants={
+    nr:['proj nr','projektnr','project code','projectcode','projectnummer extern','job no','job nr','werknummer','werk nr','werknr','project n','projekt nummer','projectnumber','projectno'],
+    name:['project titel','projectnaam omschrijving','project title','projectname','project name','projektbezeichnung','bauvorhaben'],
+    task:['werkzaamheden','activiteitsnaam','taakomschrijving','taak omschrijving','activiteit omschrijving','task name','taskname','task description','activity name','activityname','operation name','vorgangsname','tatigkeit','bezeichnung vorgang'],
+    taskId:['taskid','activityid','taaknr','taak nr','activiteit id','activity code','vorgangs id','vorgang id','vorgangsnr'],
+    phase:['projectfase','bouwfase','werkpakket','bauphase','stage','work package'],
+    start:['aanvang','aanvangsdatum','start datum','start date planned','gepland begin','geplande startdatum','startdate','plannedstart','planned start date','begin date','start time','anfangsdatum','geplanter anfang','starttermin','beginndatum'],
+    end:['eind','eind datum','geplande einddatum','eind gepland','finish date','planned finish date','enddate','finishdate','plannedfinish','planned end','planned end date','enddatum','endtermin','geplantes ende'],
+    hours:['begrote uren','totaal uren','totaaluren','manuren','mensuren','aantal uren','arbeidsuren','totalhours','work hours','estimatedhours','sollstunden','arbeitsstunden'],
+    person:['resource name','resource names','resourcenamen','ressourcennamen','assigned to','toegewezen aan','monteur'],
+    notes:['toelichting','memo','comments','comment','notiz','bemerkungen'],
+    predecessor:['voorgaande taak','voorgaande taken','afhankelijk van','predecessor ids','depends on','vorgangernummer'],
+    duration:['doorlooptijd in werkdagen','duur in werkdagen','duration in days','durationdays','dauer in tagen'],
+    progress:['gereed percentage','percentcomplete','completion percentage','prozent abgeschlossen'],
+    client:['klantnaam','customer name','client name','kundenname']
+  };
+  for(let i=0;i<definitions.length;i++){const [id,label,aliases]=definitions[i];if(variants[id])definitions[i]=[id,label,[...new Set([...aliases,...variants[id]])]];}
   const fields=Object.freeze(definitions.map(([id,label,aliases])=>({id,label,aliases})));
   const ids=new Set(fields.map(f=>f.id));
   const derivedHours=new Set(['hoursPerPersonDay','actualHours','remainingHours','plannedHours','machineHours']);
@@ -92,7 +109,9 @@
     if(typeof source!=='string'||source.length>10*1024*1024)throw Error('SOURCE_LIMIT');
     // Choose the repeated row structure, rather than punctuation volume in
     // notes or decimal values. Quoted newlines belong to the same source row.
-    const separators=['\t',';',','],samples=[],counts=()=>Object.fromEntries(separators.map(value=>[value,0]));
+    const explicit=/^sep=([;,|\t])\r?\n/i.exec(source);
+    if(explicit)source=source.slice(explicit[0].length);
+    const separators=explicit?[explicit[1]]:['\t',';',',','|'],samples=[],counts=()=>Object.fromEntries(separators.map(value=>[value,0]));
     let tally=counts(),inside=false,nonblank=false;
     for(let i=0;i<source.length&&samples.length<40;i++){
       const c=source[i];
@@ -155,9 +174,10 @@
       const timeline=sheet.sourceType==='image'&&sheet.timelineTable===true;
       const taskColumn=timeline?timelineColumn(row,rows):-1;
       const previous=rows.find(prior=>prior.rowNo===row.rowNo-1);
+      const following=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30);
       const proposals=row.values.map((label,column)=>{
         if(timeline)return {column,label:text(label),field:column===taskColumn?'task':'',confidence:column===taskColumn?.65:0,reason:column===taskColumn?'OCR_STRUCTURE_REVIEW':'UNKNOWN_COLUMN'};
-        const samples=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30).map(r=>r.values[column]);
+        const samples=following.map(r=>r.values[column]);
         let proposed=columnProposal(label,samples);
         const combined=previous?.values[column]?columnProposal(text(previous.values[column])+' '+text(label),samples):null;
         if(combined?.confidence>proposed.confidence)proposed={...combined,reason:'MULTIROW_HEADER'};
@@ -289,8 +309,14 @@
         }
       }
       if(record.values.start&&record.values.end&&record.values.end<record.values.start)record.issues.push({code:'END_BEFORE_START',field:'end'});
-      const identity=options.target==='hierarchy'?[record.values.hierarchyCode||record.values.taskId||record.values.nr||record.values.name||record.values.task,record.values.hierarchyType]:options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:options.target==='calendar'?[record.values.email||record.values.person||'company',record.values.start,record.values.end,record.values.isWorking,record.values.nonWorking]:[record.values.projectId||record.values.nr||record.values.name];
-      record.key=hash(stable([options.target||'projects',...identity.map(norm)]));
+      const identity=options.target==='hierarchy'?[(['mspdi','primavera','asta','ganttproject','cws-office'].includes(sheet.sourceType)&&record.values.taskId)||record.values.hierarchyCode||record.values.taskId||record.values.nr||record.values.name||record.values.task,record.values.hierarchyType]:options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:options.target==='calendar'?[record.values.email||record.values.person||'company',record.values.start,record.values.end,record.values.isWorking,record.values.nonWorking]:[record.values.projectId||record.values.nr||record.values.name];
+      if(sheet.sourceProjectKey)record.source.projectKey=String(sheet.sourceProjectKey);
+      if(sheet.sourceType==='cws-office'){
+        const first=sheet.rows[1]?.values||[];
+        record.source.projectKey='table:'+stable([first[1]?'nr':'name',businessKey(first[1]||first[2])]);
+      }
+      record.key=hash(stable([options.target||'projects',...(record.source.projectKey?[record.source.projectKey]:[]),...identity.map((v,i)=>i===0&&(record.values.nr||record.values.projectId||record.values.taskId)||i===1&&options.target==='tasks'&&record.values.taskId?businessKey(v):norm(v)||businessKey(v))]));
+      record.source.identity=record.key;
       if(seen.has(record.key))record.issues.push({code:'DUPLICATE_SOURCE',field:'nr'});seen.add(record.key);
       if(options.target==='projects'&&!record.values.name&&!record.values.nr)record.issues.push({code:'PROJECT_REQUIRED',field:'name'});
       if(options.target==='tasks'&&!record.values.task)record.issues.push({code:'TASK_REQUIRED',field:'task'});
@@ -406,12 +432,25 @@
   }
   const get=(state,path)=>path.reduce((v,k)=>v?.[k],state);
   function set(state,path,value){let node=state;for(const part of path.slice(0,-1)){if(['__proto__','constructor','prototype'].includes(part))throw Error('UNSAFE_FIELD');node[part]||={};node=node[part];}if(value===undefined)delete node[path.at(-1)];else node[path.at(-1)]=clone(value);}
+  // Business identifiers preserve punctuation and letters from all scripts.
+  const businessKey=v=>text(v).normalize('NFC').toLowerCase();
   function resolveProject(state,row,options){
     const projects=Object.values(state.projects?.byId||{}),v=row.values;
     const chosen=options.projectMatches?.[row.key]||v.projectId||options.projectId;
     if(chosen)return projects.filter(p=>p.id===chosen);
-    if(v.nr)return projects.filter(p=>norm(p.nr)===norm(v.nr));
-    if(v.name)return projects.filter(p=>norm(p.name)===norm(v.name));
+    if(row.source?.projectKey&&row.source.type==='primavera'&&v.hierarchyType==='project'&&(!v.nr||row.source.projectKey==='p6:'+v.nr)){
+      const linked=projects.filter(p=>p.importSource?.projectKey===row.source.projectKey);
+      if(linked.length)return linked;
+    }
+    if(v.nr)return projects.filter(p=>businessKey(p.nr)===businessKey(v.nr));
+    if(v.name)return projects.filter(p=>businessKey(p.name)===businessKey(v.name));
+    // The first import of a flat task list created its own parent. Reuse an
+    // unambiguous source only when a stable task ID also exists in that project.
+    if(v.taskId&&row.source?.file&&row.source.type!=='paste'&&(row.target||options.target)==='tasks'){
+      const candidates=projects.filter(p=>p.importSource?.type==='first-project'&&
+        family(p.importSource.file)===family(row.source.file)&&family(p.importSource.sheet)===family(row.source.sheet));
+      if(candidates.length===1&&state.ganttV2?.byProject?.[candidates[0].id]?.rows?.some(r=>r.importSource?.taskId===v.taskId))return candidates;
+    }
     return [];
   }
   function joinTaskRecords(rows){
@@ -431,14 +470,69 @@
     }
     return output;
   }
-  function missingSourceRows(state,rows){
-    const scopes=new Set(rows.map(row=>stable([row.source?.file,row.source?.sheet]))),seen=new Set(rows.map(row=>row.key)),missing=[];
-    const inspect=(target,id,name,source)=>{if(source?.key&&scopes.has(stable([source.file,source.sheet]))&&!seen.has(source.key))missing.push({target,id,name,source:clone(source)});};
-    for(const project of Object.values(state.projects?.byId||{}))inspect('projects',project.id,project.name,project.importSource);
-    for(const model of Object.values(state.ganttV2?.byProject||{}))for(const task of model.rows||[])inspect('tasks',task.id,task.name,task.importSource);
+  // Recognise revision suffixes without stripping unlabelled job numbers.
+  function family(value){
+    return text(value).toLowerCase().replace(/[\s._-]+(?:r|rev(?:isie|ision)?|v(?:ersie|ersion)?)[\s._-]*\d{1,6}(?=\.[^.]+$|$)/i,'');
+  }
+  function missingSourceRows(state,rows,options){
+    const missing=[],scopes=new Map();
+    const scope=(source,target,pid)=>stable([target,pid,source?.projectKey||[family(source?.file),family(source?.sheet)]]);
+    for(const row of rows){
+      const target=row.target||options.target||'projects';
+      let pid='';
+      if(target==='tasks'){
+        const matches=resolveProject(state,row,options);
+        if(matches.length!==1)continue;
+        pid=matches[0].id;
+      }
+      const key=scope(row.source,target,pid);
+      if(!scopes.has(key))scopes.set(key,new Set());
+      const seen=scopes.get(key);
+      seen.add(row.key);
+      if(row.source?.identity)seen.add('key:'+row.source.identity);
+      if(row.values?.taskId)seen.add('id:'+row.values.taskId);
+      if(row.values?.nr)seen.add('nr:'+businessKey(row.values.nr));
+    }
+    function inspect(target,id,name,source,pid='',nr=''){
+      if(!source?.key||source.type==='first-project')return;
+      const seen=scopes.get(scope(source,target,pid));
+      if(!seen||seen.has(source.key)||seen.has('key:'+source.identity)||source.taskId&&seen.has('id:'+source.taskId)||nr&&seen.has('nr:'+businessKey(nr)))return;
+      missing.push({target,id,name,source:clone(source)});
+    }
+    for(const p of Object.values(state.projects?.byId||{}))inspect('projects',p.id,p.name,p.importSource,'',p.nr);
+    for(const [pid,model] of Object.entries(state.ganttV2?.byProject||{}))for(const task of model.rows||[])inspect('tasks',task.id,task.name,task.importSource,pid);
     for(const person of state.settings?.tables?.employees||[])inspect('resources',person.id,person.name,person.importSource);
     for(const resource of Object.values(state.resources?.byId||{}))inspect('resources',resource.id,resource.name,resource.importSource);
     return missing;
+  }
+  // Snapshot only the scheduling fields affected by the import. Keep digests
+  // of long values, never a second copy of the workbook, notes or attachments.
+  function facts(record,schedule){
+    const out={};
+    for(const field of ['name','nr','client','status','actualEnd','deadline','deliveryDate','progress','department','duration','milestone','predecessor','parentId','notes','customFields','actualHours','remainingHours','plannedHours','machineHours','quantity','deptHours','person','team','machine','equipment','resourceIds','employeeIds','teamIds','resourceBookings']){
+      if(nonempty(record?.[field]))out[field]=record[field];
+    }
+    out.start=schedule?.start||record?.start||null;out.end=schedule?.end||record?.end||null;
+    out.hours=record?.manualHours??record?.hours??record?.needHours??null;
+    return out;
+  }
+  function compareItem(item,old,next,first,last){
+    if(!next?.importSource)return;
+    const before=facts(old,first),after=facts(next,last),prior=old?.importSource?.baseline;
+    const changes=[],conflicts=[],baseline={};
+    for(const field of new Set([...Object.keys(before),...Object.keys(after),...Object.keys(prior||{})])){
+      const a=stable(before[field]??null),b=stable(after[field]??null);
+      // A local edit to an untouched field must remain detectable on a later import.
+      const changed=a!==b;
+      if(old&&changed){
+        changes.push({field,before:before[field]??null,after:after[field]??null});
+        if(prior&&hash(a)!==(prior[field]||hash('null')))conflicts.push(field);
+      }
+      if(!changed&&prior){if(Object.hasOwn(prior,field))baseline[field]=prior[field];}
+      else if(b!=='null')baseline[field]=hash(b);
+    }
+    next.importSource.baseline=baseline;
+    if(old)item.revision={name:after.name||before.name||item.id,changes,conflicts};
   }
   const hierarchyKinds={project:'project',projekt:'project',subproject:'subproject',deelproject:'subproject',teilprojekt:'subproject',phase:'phase',fase:'phase',summary:'phase',task:'task',taak:'task',aufgabe:'task',vorgang:'task'};
   function hierarchyProposal(values){
@@ -448,7 +542,7 @@
     return '';
   }
   function hierarchyRows(state,rows,options){
-    const output=clone(rows),known=new Map(),remember=project=>{for(const key of [project.id,project.nr])if(nonempty(key)){const normalized=norm(key);known.set(normalized,[...(known.get(normalized)||[]).filter(p=>p.id!==project.id),project]);}};
+    const output=clone(rows),known=new Map(),remember=project=>{for(const key of [project.id,project.nr])if(nonempty(key)){const normalized=businessKey(key);known.set(normalized,[...(known.get(normalized)||[]).filter(p=>p.id!==project.id),project]);}};
     for(const project of Object.values(state.projects?.byId||{}))remember(project);
     let rootId='',currentId='',phase='';
     for(const row of output){
@@ -464,16 +558,16 @@
         if(matches.length>1)issue('PROJECT_AMBIGUOUS');
         if(!v.name&&!v.nr)issue('PROJECT_REQUIRED');
         if(kind==='subproject'){
-          const parents=v.parentProject?known.get(norm(v.parentProject))||[]:rootId?[{id:rootId}]:[];
+          const parents=v.parentProject?known.get(businessKey(v.parentProject))||[]:rootId?[{id:rootId}]:[];
           if(parents.length!==1||parents[0].id===id)issue('HIERARCHY_PARENT_REQUIRED');
           else{v.parentProjectId=parents[0].id;row.source.hierarchy.parentProjectId=parents[0].id;}
         }else{rootId=id;v.parentProjectId='';}
         currentId=id;phase='';remember({id,nr:v.nr});
       }else{
         row.target='tasks';v.task=v.task||v.name;
-        const explicit=v.projectId||v.nr,projects=explicit?known.get(norm(explicit))||[]:currentId?[{id:currentId}]:[];
+        const explicit=v.projectId||v.nr,projects=explicit?known.get(businessKey(explicit))||[]:currentId?[{id:currentId}]:[];
         if(projects.length!==1)issue('PROJECT_MATCH_REQUIRED');else{v.projectId=projects[0].id;if(explicit&&currentId!==v.projectId){currentId=v.projectId;phase='';}}
-        if(kind==='phase'){phase=v.task;v.phase='';}else if(phase&&!v.phase)v.phase=phase;
+        if(kind==='phase'){phase=v.task;v.phase='';}else if(phase&&!v.phase&&!['mspdi','primavera','asta','ganttproject','cws-office'].includes(row.source?.type))v.phase=phase;
         row.source.hierarchy.parentProjectId=v.projectId||'';
       }
     }
@@ -578,7 +672,7 @@
 
   function buildPlan(state,rows,options={}){
     if(options.target==='hierarchy')rows=hierarchyRows(state,rows,options);
-    const vanished=missingSourceRows(state,rows);
+    const vanished=missingSourceRows(state,rows,options);
     if(options.joinMatchingTasks)rows=joinTaskRecords(rows.map(row=>({...row,target:row.target||options.target||'projects'})));
     const resolvedCalendar=options.calendar||{...(state.settings?.calendar||{}),workweek:root.CWS?.calendar?.workweek?.(state)||state.settings?.calendar?.workweek};
     if(root.CWSSmartImportDerived)rows=root.CWSSmartImportDerived.deriveRecords(rows,{state,calendar:resolvedCalendar,derivedConfirmed:!!options.derivedConfirmed});
@@ -611,8 +705,10 @@
         if(target==='projects'){
           if(matches.length>1)throw Error('PROJECT_AMBIGUOUS');
           const old=matches[0],id=old?.id||'IMP-'+row.key;
+          if(old)item.existing=true;
           if(options.mode==='add'&&old)continue;
           if(options.mode==='update'&&!old)continue;
+          if(!old&&draft.projects?.byId?.[id])throw Error('PROJECT_AMBIGUOUS');
           if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
           const values={...v},allocation=projectAllocation(draft,id,row,selected);
           if(row.keepExistingDate&&nonempty(old?.[row.keepExistingDate]))delete values[row.keepExistingDate];
@@ -621,7 +717,9 @@
           if(row.keepExistingDate&&next.start&&next.end&&next.start>next.end)throw Error('END_BEFORE_START');
           if(allocation)next.deptHours={...next.deptHours,[allocation.dept]:allocation.hours};
           if(v.hierarchyType==='subproject'&&(!old||selected('hierarchyType')||selected('parentProject'))){if(!draft.projects?.byId?.[v.parentProjectId]||v.parentProjectId===id)throw Error('HIERARCHY_PARENT_REQUIRED');next.parentProjectId=v.parentProjectId;next.projectKind='subproject';}
-          if(v.hierarchyType==='project'&&(!old||selected('hierarchyType'))){next.parentProjectId='';next.projectKind='project';}
+          // A single-project exchange file carries no evidence of a change to the parent.
+          const standalone=['mspdi','primavera','asta','ganttproject','cws-office','mpp'].includes(row.source?.type);
+          if(v.hierarchyType==='project'&&(!old||!standalone&&selected('hierarchyType'))){next.parentProjectId='';next.projectKind='project';}
           if(incoming('status')&&nonempty(v.status)){
             const status=projectStatus(v.status);if(!status)throw Error('STATUS_UNKNOWN');
             if(done(old?.status)&&status!=='Gereed'&&!options.reopenCompleted)throw Error('COMPLETED_STATUS_REVIEW');next.status=status;
@@ -629,7 +727,7 @@
           const allocationChanged=allocation?.changed;
           if(!old||stable(old)!==stable(next)||allocationChanged){
             if(allocationChanged)change(['projects','deptHours'],allocation.rows);
-            next.importSource={...row.source,key:row.key};change(['projects','byId',id],next);
+            next.importSource={...row.source,key:row.key};compareItem(item,old,next);change(['projects','byId',id],next);
             if(!old)change(['projects','order'],[...(draft.projects?.order||[]),id]);
             item.action=old?'update':'add';item.id=id;item.diff=Object.keys(next).filter(k=>k!=='importSource'&&stable(old?.[k])!==stable(next[k])).map(field=>({field,before:old?.[field]??null,after:next[field]}));
           }
@@ -639,14 +737,17 @@
           if(v.hierarchyType==='phase'){
             if(!v.task)throw Error('TASK_REQUIRED');
             if(nonempty(v.hours)||v.start||v.end)throw Error('HIERARCHY_PHASE_VALUES');
-            const candidates=model.rows.filter(r=>r.importSource?.key===row.key||['summary','phase'].includes(r.type)&&norm(r.name)===norm(v.task));if(candidates.length>1)throw Error('PHASE_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPF-'+row.key;
+            const candidates=model.rows.filter(r=>r.importSource?.key===row.key||['summary','phase'].includes(r.type)&&businessKey(r.name)===businessKey(v.task));if(candidates.length>1)throw Error('PHASE_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPF-'+row.key;
+            if(old)item.existing=true;
             if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
             const next=update(old||{id,type:'summary',level:0,name:v.task,department:'(Geen)'},v,['task','department','notes','customFields'],{task:'name'});
             if(stable(old)!==stable(next)){next.importSource={...row.source,key:row.key};if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);change(['ganttV2','byProject',pid],model);item.action=old?'update':'add';item.id=id;item.projectId=pid;item.diff=[{field:'phase',before:old||null,after:next}];}continue;
           }
-          const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||t.importSource?.key===row.key):t.importSource?.key===row.key||norm(t.name)===norm(v.task));
+          const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||!t.importSource?.taskId&&t.importSource?.key===row.key):t.importSource?.key===row.key||businessKey(t.name)===businessKey(v.task));
           if(candidates.length>1)throw Error('TASK_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPT-'+row.key;
-          if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
+          if(old)item.existing=true;
+            if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
+          if(!old&&model.rows.some(r=>r.id===id))throw Error('TASK_AMBIGUOUS');
           const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone'],{task:'name',hours:'manualHours'});
           if(!next.department)next.department='(Geen)';
           taskResources(draft,next,v,incoming,item);
@@ -735,7 +836,10 @@
       for(const item of items.filter(i=>i.projectId===pid&&i.predecessor!==null&&i.predecessor!==undefined)){
         const task=model.rows.find(t=>t.id===item.id),refs=[];
         for(const raw of String(item.predecessor||'').split(/[;,]+/).map(text).filter(Boolean)){
-          const identify=key=>model.rows.filter(t=>t.id===key||norm(t.name)===norm(key)||t.importSource?.taskId===key);
+          const identify=key=>{
+            const ids=model.rows.filter(t=>String(t.id)===key||t.importSource?.taskId===key);
+            return ids.length?ids:model.rows.filter(t=>businessKey(t.name)===businessKey(key));
+          };
           const exact=identify(raw),relation=exact.length?null:/^(.*?)(FS|SS|FF|SF)([+-]\d+)?$/i.exec(raw),key=relation?relation[1]:raw;
           const matches=exact.length?exact:identify(key);
           if(matches.length!==1||matches[0].id===task.id){errors.push({code:'PREDECESSOR_INVALID',source:item.source});continue;}
@@ -749,7 +853,15 @@
     }
     if(['tasks','mixed','hierarchy'].includes(target))for(const item of items.filter(i=>i.projectId&&i.id)){
       const a=state.ganttV2?.byProject?.[item.projectId],b=draft.ganttV2?.byProject?.[item.projectId];
-      if(stable(a?.rows?.find(r=>r.id===item.id))===stable(b?.rows?.find(r=>r.id===item.id))&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){item.action='skip';item.diff=[];}else{const diff=item.diff.find(diff=>diff.field==='task');if(diff)diff.after=clone(b?.rows?.find(r=>r.id===item.id));}
+      const old=a?.rows?.find(r=>r.id===item.id),next=b?.rows?.find(r=>r.id===item.id);
+      if(!next)continue;
+      if(old&&stable({...old,importSource:null})===stable({...next,importSource:null})&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){
+        if(old.importSource)next.importSource=clone(old.importSource);else delete next.importSource;
+        item.action='skip';item.diff=[];
+      }else{
+        compareItem(item,old,next,a?.sched?.[item.id],b?.sched?.[item.id]);
+        const diff=item.diff.find(diff=>['task','phase'].includes(diff.field));if(diff)diff.after=clone(next);
+      }
     }
     if(target==='hierarchy')for(const project of Object.values(draft.projects?.byId||{})){const seen=new Set([project.id]);let parent=project.parentProjectId;while(parent){if(seen.has(parent)){errors.push({code:'HIERARCHY_CYCLE'});break;}seen.add(parent);parent=draft.projects?.byId?.[parent]?.parentProjectId;}}
     const operations=[...touched.values()].map(item=>({...item,after:clone(get(draft,item.path))})).filter(item=>stable(item.before)!==stable(item.after));

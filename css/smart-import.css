@@ -21,3 +21,13 @@
 .cws-smart-import .si-grid-options,.cws-smart-import .si-coverage{border:1px solid #bdcede;border-radius:5px;padding:12px;margin:12px 0}.cws-smart-import .si-grid-color{display:grid;grid-template-columns:minmax(90px,.6fr) repeat(2,minmax(150px,1fr));align-items:center;gap:12px;border-top:1px solid #d6e4ef;padding:6px 0}.cws-smart-import .si-grid-color strong{overflow-wrap:anywhere}.cws-smart-import .si-coverage article+article{border-top:1px solid #d6e4ef;margin-top:8px;padding-top:8px}@media(max-width:600px){.cws-smart-import .si-grid-color{grid-template-columns:1fr;gap:0}}
 .cws-smart-import .si-image-queue{margin-block:10px;overflow:auto;max-height:210px;border:1px solid #bdcede}.cws-smart-import .si-image-queue button{min-height:44px;margin:2px;white-space:nowrap}.cws-smart-import .si-image-queue td:last-child{min-width:180px}.cws-smart-import .si-image-queue td{max-width:290px}
 .cws-smart-import .si-source-region{border:1px solid #bdcede;border-radius:4px;padding:10px;margin-block:8px}.cws-smart-import .si-source-region summary{font-weight:bold;cursor:pointer}.cws-smart-import .si-color-swatch{display:inline-block;width:22px;height:22px;border:1px solid #526b81;vertical-align:middle;margin-right:6px}
+
+/* Import review, shared with the mobile wizard */
+.cws-smart-import .si-learning,.cws-smart-import .si-revision{padding:12px 14px;margin:0 0 14px;border:1px solid #c1d9e7;border-radius:8px;background:#f4faff;color:#173959;min-width:0;overflow-wrap:anywhere}
+.cws-smart-import .si-learning small{display:block;color:#435b6d}
+.cws-smart-import [data-si-suggestion]{color:#005d84;background:white;white-space:normal;text-align:start;border:1px solid #77afc6;border-radius:6px;padding:6px 10px}
+.cws-smart-import .si-revision p{margin:6px 0}
+.cws-smart-import .si-revision ul{max-height:34vh;overflow:auto;list-style:none;padding-inline-start:0;margin:6px 0}
+.cws-smart-import .si-revision li{border-top:1px solid #c1d9e7;padding:8px 0}
+.cws-smart-import .si-revision .si-warning{font-weight:600;color:#824100}
+.cws-smart-import .si-revision summary{cursor:pointer;padding:6px 0}

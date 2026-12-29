@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V23.12/API/BusinessObjects">
+  <Calendar><ObjectId>9</ObjectId><HoursPerDay>8</HoursPerDay></Calendar>
+  <Resource><ObjectId>102</ObjectId><Name>Ploeg Zuid</Name><ResourceType>Labor</ResourceType></Resource>
+  <Project>
+    <ObjectId>930</ObjectId><Id>HAL-030</Id><Name>Hal Noord</Name>
+    <PlannedStartDate>2027-01-04T08:00:00</PlannedStartDate><ScheduledFinishDate>2027-01-07T17:00:00</ScheduledFinishDate>
+    <ActivityDefaultCalendarObjectId>9</ActivityDefaultCalendarObjectId>
+    <RelationshipLagCalendar>Predecessor Activity Calendar</RelationshipLagCalendar>
+    <WBS><ObjectId>507</ObjectId><Code>ST</Code><Name>Staalbouw</Name></WBS>
+    <Activity>
+      <ObjectId>7071</ObjectId><Id>A010</Id><Name>Kolommen</Name><WBSObjectId>507</WBSObjectId>
+      <Type>Task Dependent</Type><PlannedStartDate>2027-01-04T08:00:00</PlannedStartDate>
+      <PlannedFinishDate>2027-01-05T17:00:00</PlannedFinishDate>
+      <PlannedLaborUnits>22.5</PlannedLaborUnits><PlannedDuration>16</PlannedDuration>
+      <Status>In Progress</Status><PercentComplete>0.25</PercentComplete>
+    </Activity>
+    <Activity>
+      <ObjectId>7072</ObjectId><Id>A020</Id><Name>Keuring</Name><WBSObjectId>507</WBSObjectId>
+      <Type>Finish Milestone</Type><PlannedFinishDate>2027-01-07T17:00:00</PlannedFinishDate>
+      <PlannedLaborUnits>0</PlannedLaborUnits><PlannedDuration>0</PlannedDuration>
+      <Status>Not Started</Status><PercentComplete>0</PercentComplete>
+    </Activity>
+    <Relationship>
+      <PredecessorActivityObjectId>7071</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>7072</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type><Lag>8</Lag>
+    </Relationship>
+    <ResourceAssignment><ActivityObjectId>7071</ActivityObjectId><ResourceObjectId>102</ResourceObjectId><PlannedUnits>22.5</PlannedUnits></ResourceAssignment>
+  </Project>
+</APIBusinessObjects>

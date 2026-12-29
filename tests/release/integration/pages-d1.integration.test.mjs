@@ -23,7 +23,8 @@ async function freePort() {
 }
 
 async function waitForServer(baseUrl, child, logs) {
-  const deadline = Date.now() + 30_000;
+  // The local server compiles the complete app before binding the port.
+  const deadline = Date.now() + 100_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Lokale Pages-server stopte voortijdig (${child.exitCode}).\n${logs.join("")}`);
     try {

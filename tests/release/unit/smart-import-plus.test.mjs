@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../../../js/core/gantt-r02-engine.js';
+import '../../../js/core/smart-import-derived.js';
+import '../../../js/core/smart-import-model.js';
+import '../../../js/core/smart-import-learning.js';
+const L=globalThis.CWSImportLearning,M=globalThis.CWSSmartImportModel;
+const empty=()=>({projects:{order:['P'],byId:{P:{id:'P',nr:'007',name:'Hal'}}},ganttV2:{byProject:{}},settings:{}});
+const plan=(state,file,text,options={})=>{
+  const sheet={...M.paste(text),name:file,sourceFile:file,sourceType:'csv'};
+  const opts={target:'tasks',mode:'both',...options};
+  const rows=M.records(sheet,M.recognize(sheet),opts).records;
+  for(const row of rows)row.key=sheet.name+':'+row.key;
+  const proposal=M.buildPlan(state,rows,opts);
+  assert.equal(proposal.ok,true,JSON.stringify(proposal.errors));
+  return proposal;
+};
+const header='Projectnummer;Taak-ID;Taak;Startdatum;Einddatum;Voorgangers\n';
+const work='007;ID1;Tekenen;2027-01-04;2027-01-05;\n007;ID2;Bouwen;2027-01-06;2027-01-07;ID1';
+test('trigram proposals require unambiguous labels and compatible sample values',()=>{
+  assert.equal(L.suggest('Geplande einddatuum',['2027-01-12'],'tasks').field,'end');
+  assert.equal(L.suggest('Geplande einddatuum',['Staal'],'tasks'),null);
+  for(const x of ['Ordernummer','Opdrachtnummer','A','a@b.c','20270113',''])assert.equal(L.suggest(x,['2027-01-01'],'projects'),null);
+  assert.equal(L.suggest('Klantnaamm',['Een BV'],'projects').field,'client');
+});
+test('training is explicitly scoped, bounded and contains neither raw rows nor email headers',()=>{
+  const ex={field:'name',target:'projects',label:'Werktitel ERP',sample:'Geheim'};
+  const list=L.put([], [ex,{...ex,label:'mail@company.com'},{...ex,label:'123'},{...ex,field:'constructor'}]);
+  assert.deepEqual(list,[{field:'name',label:'werktitel erp',target:'projects'}]);
+  assert.equal(L.suggest(ex.label,['Montage'],'projects',list).reason,'company');
+  assert.equal(L.suggest(ex.label,['Montage'],'tasks',list),null);
+  assert.equal(L.suggest(ex.label,['Montage'],'projects',[]),null);
+  const a=L.put(list,[{...ex,field:'client'}]);
+  assert.equal(a.length,1);assert.equal(a[0].field,'client');
+  const op={operations:[]};L.stage(op,{}, {},[ex]);assert.deepEqual(op.operations,[]);
+});
+test('a rotated list is proposed and ambiguous, hidden or reviewed layouts are left alone',()=>{
+  const sheet=M.paste('Projectnummer\t007\t008\nProjectnaam\tHal\tLoods\nStartdatm\t2027-01-04\t2027-01-04');
+  assert.equal(L.layoutHint(sheet,'projects',[]).transpose,true);
+  assert.equal(L.layoutHint({...sheet,sourceRange:{}},'projects',[]),null);
+  sheet.rows[1].hidden=true;assert.equal(L.layoutHint(sheet,'projects',[]),null);
+  const typo=M.paste('Export ERP\nProjectnummmer\tProjectnaamm\tStartdatm\nP1\tHal West\t2027-01-05');
+  assert.equal(L.layoutHint(typo,'projects',[]).rowStart,2);
+});
+test('renamed files and identical predecessor links do not create spurious updates or missing rows',()=>{
+  const initial=empty(),first=plan(initial,'Montage_R01.csv',header+work),state=M.apply(initial,first);
+  const again=plan(state,'Montage_Rev2.csv',header+work);
+  assert.deepEqual(again.counts,{skip:2,update:0,add:0});
+  assert.equal(again.vanished.length,0);assert.equal(again.operations.length,0);
+  assert.deepEqual(M.apply(state,first,{undo:true}),initial);
+});
+test('manual Gantt shifts survive untouched columns and create a conflict when the next file changes the date',()=>{
+  const initial=empty(),state=M.apply(initial,plan(initial,'Werk_v1.csv',header+work));
+  const gantt=state.ganttV2.byProject.P;
+  gantt.sched[gantt.rows[0].id].start='2027-01-05';
+  const edit=plan(state,'Werk_v2.csv','Projectnummer;Taak-ID;Taak\n007;ID1;Tekening');
+  assert.deepEqual(edit.items[0].revision.conflicts,[]);
+  assert.deepEqual(edit.vanished.map(x=>x.name),['Bouwen']);
+  const after=M.apply(state,edit);
+  assert.equal(after.ganttV2.byProject.P.rows.length,2);
+  const next=plan(after,'Werk_v3.csv',header+work);
+  assert.deepEqual(next.items[0].revision.conflicts,['start']);
+  const delta=next.items[0].revision.changes.find(x=>x.field==='start');
+  assert.deepEqual(delta,{field:'start',before:'2027-01-05',after:'2027-01-04'});
+  assert.equal(plan(after,'Ander_v3.csv',header+work.split('\n')[0]).vanished.length,0);
+});
+test('job numbers without a revision marker stay separate, including multiple projects with one source filename',()=>{
+  const initial=empty();initial.projects.byId.Q={id:'Q',nr:'008',name:'Dak'};
+  const text=header+work+'\n008;ID3;Lakwerk;2027-01-06;2027-01-07;';
+  const state=M.apply(initial,plan(initial,'Project_123.csv',text));
+  assert.equal(plan(state,'Project_124.csv',header+work.split('\n')[0]).vanished.length,0);
+  assert.deepEqual(plan(state,'Project_123.csv',header+work.split('\n')[0]).vanished.map(x=>x.name),['Bouwen']);
+});
+test('a task-only revision without a project column can match its original first project by source and task ID',()=>{
+  const initial=empty();
+  initial.projects.byId.P.importSource={type:'first-project',file:'Hal_R01.csv',sheet:'Hal_R01.csv',key:'HAL'};
+  const state=M.apply(initial,plan(initial,'Hal_R01.csv',header+work));
+  const revision=plan(state,'Hal_R02.csv','Taak-ID;Taak\nID1;Tekenen aangepast');
+  assert.equal(revision.items[0].projectId,'P');assert.equal(revision.items[0].action,'update');
+  const sheet={...M.paste('Taak-ID;Taak\nID3;Onbekend'),name:'Hal_R02.csv',sourceFile:'Hal_R02.csv',sourceType:'csv'};
+  const rows=M.records(sheet,M.recognize(sheet),{target:'tasks'}).records;
+  assert.equal(M.buildPlan(state,rows,{target:'tasks'}).errors[0].code,'PROJECT_MATCH_REQUIRED');
+});
+test('standalone project exchange retains the parent and distinguishes numbers with punctuation',()=>{
+  const state=empty(),byId=state.projects.byId;
+  byId.P.nr='A-B';
+  byId.Q={id:'Q',name:'Montage',nr:'A/B',projectKind:'subproject',parentProjectId:'P'};
+  state.projects.order.push('Q');
+  const opts={target:'hierarchy',mode:'both',hierarchyConfirmed:true};
+  const sheet={...M.paste('Row type;Project number;Project name;Task ID;Task\nproject;A/B;Montage gewijzigd;;\ntask;;;1;Controle'),name:'Montage',sourceFile:'export.xlsx',sourceType:'cws-office'};
+  const rows=M.records(sheet,M.recognize(sheet),opts).records;
+  const proposal=M.buildPlan(state,rows,opts);
+  assert.equal(proposal.ok,true,JSON.stringify(proposal.errors));
+  const result=M.apply(state,proposal);
+  assert.equal(result.projects.byId.P.name,'Hal');
+  assert.equal(result.projects.byId.Q.name,'Montage gewijzigd');
+  assert.equal(result.projects.byId.Q.parentProjectId,'P');
+  assert.equal(result.projects.byId.Q.projectKind,'subproject');
+  assert.equal(result.ganttV2.byProject.Q.rows[0].name,'Controle');
+});

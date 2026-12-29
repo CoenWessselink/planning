@@ -60,13 +60,25 @@ window.CWS_ExcelImport = (() => {
   const readUInt16 = (dv, offset) => dv.getUint16(offset, true);
   const readUInt32 = (dv, offset) => dv.getUint32(offset, true);
 
-  async function inflateRaw(uint8){
+  async function inflateRaw(uint8,expectedSize){
     if(!uint8 || uint8.length === 0) return new Uint8Array();
     if(typeof DecompressionStream === "undefined"){
       throw new Error(CWSL.t("Deze browser ondersteunt geen native ZIP/Deflate uitlezing. Gebruik Chrome/Edge actueel of upload een CSV-export."));
     }
     const stream = new Blob([uint8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    // Stop oversized streams before materialising their full contents.
+    const reader=stream.getReader(), result=new Uint8Array(expectedSize);
+    let offset=0;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(offset+value.byteLength>expectedSize){
+        await reader.cancel();
+        throw new Error('SOURCE_LIMIT');
+      }
+      result.set(value,offset); offset+=value.byteLength;
+    }
+    return result.subarray(0,offset);
   }
 
   async function readZip(arrayBuffer){
@@ -127,7 +139,7 @@ window.CWS_ExcelImport = (() => {
       const dataEnd = dataStart + entry.compressedSize;
       if(dataStart < 0 || dataEnd > bytes.length) throw new Error(CWSL.text`ZIP-data valt buiten het bestand: ${key}`);
       const compressed = bytes.slice(dataStart, dataEnd);
-      const output = entry.method === 0 ? compressed : await inflateRaw(compressed);
+      const output = entry.method === 0 ? compressed : await inflateRaw(compressed,entry.uncompressedSize);
       if(output.byteLength > XLSX_LIMITS.maxEntryBytes || output.byteLength !== entry.uncompressedSize) throw new Error(CWSL.text`Uitgepakte grootte klopt niet voor ${key}.`);
       return output;
     }
@@ -764,5 +776,5 @@ window.CWS_ExcelImport = (() => {
     });
   }
 
-  return { bind, open, parseWorkbook, rowsForImport, importRows, parsePlanningDate, limits:XLSX_LIMITS };
+  return { bind, open, parseWorkbook, rowsForImport, importRows, parsePlanningDate, limits:XLSX_LIMITS, readZip };
 })();

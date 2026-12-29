@@ -121,7 +121,7 @@
     }catch{if(valid())host.textContent=cw('Bouwsjablonen konden niet laden. Bestandsimport blijft beschikbaar.','Templates could not load. File import is still available.','Bauvorlagen konnten nicht geladen werden. Der Dateiimport bleibt verfügbar.');}
   }
   function partTarget(sheet){if(session.target!=='mixed')return session.target;return session.sheetTargets[sheet.name]||'projects';}
-  function canEditSession(){if(session.construction&&!canUseConstruction())return false;if(session.companyId!==window.CWSCompany?.get?.()?.companyId)return false;return selectedSheets().every(sheet=>canEdit(partTarget(sheet)));}
+  function canEditSession(){if(session.plan?.items?.some(item=>item.source?.type==='first-project')&&!canEdit('hierarchy'))return false;if(session.construction&&!canUseConstruction())return false;if(session.companyId!==window.CWSCompany?.get?.()?.companyId)return false;return selectedSheets().every(sheet=>canEdit(partTarget(sheet)));}
   function allocationView(allocation){
     if(!allocation)return '';
     const parts=[['Ploeg / team',allocation.teams],['Medewerkers',allocation.members],['Middelen',allocation.equipment]];
@@ -134,7 +134,7 @@
   function open(){
     if(dialog?.isConnected){dialog.focus();return;}
     session={companyId:window.CWSCompany?.get?.()?.companyId,step:1,sourceReviews:new WeakMap(),hourReviews:new WeakMap(),workbook:null,sheets:[],fileName:'',target:'projects',year:new Date().getFullYear(),yearConfirmed:false,inheritGroups:false,createResources:false,mode:'both',mappings:{},headers:{},sheetTargets:{},layouts:{},coverageConfirmed:{},selection:{},sourcePages:{},resultPage:0,imageLayoutConfirmed:{},projectMatches:{},updateFields:[...M.fields.map(f=>f.id),'customFields'],clearFields:[],plan:null,busy:false,pending:false,profiles:copy(api()?.getState?.()?.settings?.excelImportProfiles||[])};
-    const css=document.createElement('link');css.rel='stylesheet';css.href='/css/smart-import.css?v=20261218-import-r02';if(!document.querySelector('[data-si-style]')){css.dataset.siStyle='';document.head.append(css);}
+    const css=document.createElement('link');css.rel='stylesheet';css.href='/css/smart-import.css?v=20261229-import-plus';if(!document.querySelector('[data-si-style]')){css.dataset.siStyle='';document.head.append(css);}
     dialog=document.createElement('dialog');dialog.className='cws-smart-import';dialog.setAttribute('aria-label',t('Slim importeren'));
     dialog.innerHTML='<header class="dialog-header"><h2>'+esc(t('Slim importeren'))+'</h2><button type="button" data-si-close aria-label="'+esc(t('Sluiten'))+'">×</button></header><ol></ol><main></main><div class="si-error" data-si-error role="alert"></div><footer><button type="button" data-si-back>'+esc(t('Vorige'))+'</button><button type="button" data-si-close>'+esc(t('Annuleren'))+'</button><button type="button" class="primary" data-si-next></button></footer>';
     dialog.addEventListener('change',event=>{
@@ -142,7 +142,7 @@
     },true);
     document.body.append(dialog);dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.querySelectorAll('[data-si-close]').forEach(b=>b.onclick=close);$('[data-si-back]').onclick=()=>{session.step=Math.max(1,session.step-1);render();};
-    $('[data-si-next]').onclick=async()=>{error();if(session.busy)return;try{if(session.step===5){await commit();return;}if(session.step===1&&!session.workbook)throw Error(t('Kies een bestand of plak cellen.'));if(session.step===3&&!canEditSession())throw Error(t('Je hebt geen rechten voor dit importdoel.'));session.step++;render();}catch(e){error(message(e));}};
+    $('[data-si-next]').onclick=async()=>{error();if(session.busy)return;try{if(session.step===5){await commit();return;}if(session.step===1&&!session.workbook)throw Error(t('Kies een bestand of plak cellen.'));if(session.step===3&&session.target==='tasks'&&session.newParent&&!session.newParent.name.trim())throw Error(cw('Vul de projectnaam in.','Enter a project name.','Projektnamen eingeben.'));if(session.step===3&&!canEditSession())throw Error(t('Je hebt geen rechten voor dit importdoel.'));session.step++;render();}catch(e){error(message(e));}};
     render();
   }
   function resetSourceReview(){
@@ -157,6 +157,45 @@
     if(session.mappings[sheet.name])a.mapping=session.mappings[sheet.name];return a;
   }
   function profileKey(sheet){return M.recognize(sheet).signature;}
+  // An empty workspace has no project for a flat list of tasks. Offer one
+  // explicit parent in the very same preview, transaction and undo operation.
+  function firstProjectCandidate(){
+    const sheets=selectedSheets();
+    if(session.target!=='tasks'||session.mode==='update'||sheets.length!==1||
+      !canEdit('hierarchy')||Object.keys(api().getState()?.projects?.byId||{}).length)return null;
+    const s=sheets[0],a=analyze(s);
+    if(!Object.values(a.mapping).includes('task')||Object.values(a.mapping).some(f=>['hierarchyType','projectId'].includes(f)))return null;
+    const listed=s.rows.filter(r=>r.rowNo>a.dataHeader&&(!r.hidden||session.includeHidden));
+    const values=f=>{
+      const col=Object.keys(a.mapping).find(i=>a.mapping[i]===f);
+      return col==null?[]:[...new Set(listed.map(r=>String(r.values[col]??'').trim()).filter(Boolean))];
+    };
+    const numbers=values('nr'),names=values('name');
+    if(numbers.length>1||names.length>1)return null;
+    const nr=numbers[0]||'',base=names[0]||s.sourceFile?.replace(/\.[^.]+$/,'')||'';
+    const name=base==='Geplakte cellen'?'':base.slice(0,140);
+    return {sheet:s,nr,name,signature:M.stable([s.name,nr,name,a.headerRow,a.mapping])};
+  }
+  function firstProjectChoice(){
+    const c=firstProjectCandidate();if(!c)return '';
+    const chosen=session.newParent?.signature===c.signature;
+    return '<fieldset><legend>'+esc(cw('Je eerste project','Your first project','Ihr erstes Projekt'))+'</legend>'+
+      '<label><input type="checkbox" data-si-create-project '+(chosen?'checked':'')+'> '+
+      esc(cw('Deze taken samen in één nieuw project zetten','Add these tasks to one new project','Diese Vorgänge in einem neuen Projekt zusammenfassen'))+'</label>'+
+      '<label>'+esc(t('Projectnaam'))+'<input maxlength="140" data-si-first-name value="'+esc(chosen?session.newParent.name:c.name)+'"></label>'+
+      (c.nr?'<p>'+esc(t('Projectnummer'))+' · '+esc(c.nr)+'</p>':'')+'</fieldset>';
+  }
+  function attachFirstProject(rows){
+    if(!session.newParent||session.target!=='tasks')return;
+    const c=firstProjectCandidate();if(!c||session.newParent.signature!==c.signature)return;
+    const name=session.newParent.name.trim(),nr=c.nr;
+    if(!name)throw Error(cw('Vul de naam van het nieuwe project in.','Enter the new project name.','Namen des neuen Projekts eingeben.'));
+    if(!rows.some(r=>r.selected))return;
+    const key='P-'+M.hash(M.stable([name,nr,c.sheet.name]));
+    for(const row of rows)row.values.projectId='IMP-'+key;
+    rows.unshift({source:{sheet:c.sheet.name,row:0,file:c.sheet.sourceFile,type:'first-project'},values:{name,nr},raw:{name,nr},
+      target:'projects',key,identityKey:key,selected:true,issues:[]});
+  }
   function allRecords(){
     const records=selectedSheets().flatMap(sheet=>{
       const a=analyze(sheet),grid=session.layouts[sheet.name];
@@ -166,6 +205,7 @@
       for(const row of result.records){row.target=partTarget(sheet);if(session.rowTypes?.[sheet.name+':'+row.source.row])row.values.hierarchyType=session.rowTypes[sheet.name+':'+row.source.row];if(session.target==='mixed'&&!session.combinedKeysConfirmed)row.issues.push({code:'COMBINED_KEYS_REQUIRED'});row.identityKey=row.key;row.key=(sheet===session.construction?.sheet?session.construction.sourceKey+'-':sheet.name+':')+row.key;row.selected=session.selection[sheet.name+':'+row.source.row]!==false;row.issues=row.issues.filter(i=>i.code!=='DUPLICATE_SOURCE');if(row.source.imageId&&!session.imageLayoutConfirmed[row.source.imageId])row.issues.push({code:'OCR_LAYOUT_REVIEW_REQUIRED'});}
       return result.records;
     });
+    attachFirstProject(records);
     const seen=new Set();for(const row of records.filter(r=>r.selected)){if(session.target!=='board'&&seen.has(row.identityKey))row.issues.push({code:'DUPLICATE_SOURCE'});seen.add(row.identityKey);}return records;
   }
   function boardPlan(){
@@ -181,6 +221,16 @@
     if(!session.sheets.length)throw Error(t('Selecteer minstens één werkblad.'));
     const rows=allRecords();if(rows.filter(row=>row.selected).length>5000)throw Error('SOURCE_LIMIT');
     const plan=session.target==='board'?boardPlan():M.buildPlan(api().getState(),rows,session);
+    session.comparison=null;
+    if(session.target!=='board'){
+      if(session.mode==='add'&&plan.items.some(i=>i.existing)){
+        session.comparison=M.buildPlan(api().getState(),rows,{...session,mode:'both'});
+      }
+      const learning=window.CWSImportLearning;
+      if(learning&&api().hasPermission?.('admin_settings')){
+        learning.stage(plan,session,api().getState().settings,learning.changes(session,selectedSheets(),analyze,partTarget));
+      }
+    }
     session.rows=rows;session.plan=plan;session.version=api().getRemoteVersion?.();return plan;
   }
   const readerScripts=new Map();
@@ -215,20 +265,35 @@
     if(photos.length>10)throw Error('SOURCE_LIMIT');
     session.busy=true;$('[data-si-next]').disabled=true;
     try{
+      const workbooks=[],photoNotices=[];
+      let cells=(session.workbook?.sheets||[]).reduce((n,s)=>n+s.rows.reduce((m,r)=>m+r.values.length,0),0),count=session.workbook?.sheets?.length||0;
       for(const file of selected.filter(file=>!photos.includes(file))){
-        let book;if(/\.(?:csv|tsv|txt)$/i.test(file.name)){
-          if(file.size>10*1024*1024)throw Error('SOURCE_LIMIT');const bytes=new Uint8Array(await file.arrayBuffer());let text;
-          if(bytes[0]===255&&bytes[1]===254)text=new TextDecoder('utf-16le',{fatal:true}).decode(bytes);
-          else if(bytes[0]===254&&bytes[1]===255)text=new TextDecoder('utf-16be',{fatal:true}).decode(bytes);
-          else text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-          const sheet=M.paste(text.replace(/^\uFEFF/,''));sheet.name=file.name;sheet.sourceType='csv';sheet.sourceFile=file.name;book={fileName:file.name,sheets:[sheet]};
-        }else book=await window.CWS_ExcelImport.parseWorkbook(file);
+        let book;
+        try{book=await window.CWSImportFormats.read(file);}
+        catch(e){throw Error(file.name+' · '+message(e));}
+        if(book.photos?.length){
+          photos.push(...book.photos);photoNotices.push(...(book.notices||[]));
+          if(photos.length>10)throw Error('SOURCE_LIMIT');
+          continue;
+        }
+        count+=book.sheets.length;
+        for(const sheet of book.sheets)cells+=sheet.rows.reduce((n,r)=>n+r.values.length,0);
+        if(cells>500000||count>80)throw Error('SOURCE_LIMIT');
         if(!session.workbook&&book.sheets.length===1&&book.sheets[0].name==='CWS Planning'&&canUseConstruction()){
           try{await getConstructionCatalog();}catch{} // Ordinary manual mapping is always available.
         }
-        load(book,{append:true});
+        workbooks.push(book);
       }
-      if(photos.length)await window.CWSSmartImportImages.open(photos,{onRecognized:sheets=>{load({fileName:photos.map(file=>file.name).join(', '),sheets},{append:true});}});
+      const attach=()=>{for(const book of workbooks)load(book,{append:true});};
+      if(photos.length){
+        const scanner=await window.CWSSmartImportImages.open(photos,{onRecognized:sheets=>{
+          attach();
+          load({fileName:photos.map(file=>file.name).join(', '),notices:photoNotices,sheets},{append:true});
+        }});
+        if(photoNotices.length&&scanner?.isConnected){
+          const help=document.createElement('p');help.className='si-summary';help.textContent=photoNotices.join(' ');scanner.querySelector('main')?.prepend(help);
+        }
+      }else attach();
     }finally{session.busy=false;if(dialog)$('[data-si-next]').disabled=false;}
   }
   function resetGrid(sheet,dateRow){
@@ -309,12 +374,12 @@
     $('[data-si-next]').disabled=session.busy||session.done;
     const main=dialog.querySelector('main');
     if(session.step===1){
-      main.innerHTML='<p>'+esc(t('Importeer Excel, CSV of een afbeelding, of plak cellen. Je controleert eerst het resultaat.'))+'</p><div class="si-grid"><div><label>'+esc(t('Bestanden toevoegen'))+'<input type="file" accept=".xlsx,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple data-si-file></label><p data-si-file-name>'+esc(session.fileName)+'</p><label>'+esc(t('Foto maken of kiezen'))+'<input type="file" accept="image/*" capture="environment" data-si-camera></label></div><div><label>'+esc(t('Cellen plakken'))+'<textarea data-si-paste placeholder="'+esc(t('Kopieer cellen inclusief kolomkoppen uit Excel'))+'"></textarea></label><button type="button" data-si-use-paste>'+esc(t('Geplakte cellen gebruiken'))+'</button></div></div><p>'+esc(t('Excel en CSV: maximaal 10 MB per bestand. Foto’s: maximaal 10 afbeeldingen, elk 12 MB en 20 megapixels.'))+'</p><p>'+esc(t('Macro’s worden niet uitgevoerd. Formules worden als opgeslagen waarde gelezen. Fotoherkenning gebeurt op dit apparaat. Je controleert onduidelijke tekst vóór de import.'))+'</p><div data-si-sheets>'+sheetChoices()+'</div>'+sourceLayouts();
+      main.innerHTML='<p>'+esc(cw('Kies je planning of plak cellen. Controleer daarna wat CWS heeft herkend.','Choose a schedule or paste cells. Check what CWS recognized.','Terminplan auswählen oder Zellen einfügen. Anschließend die Erkennung prüfen.'))+ '</p><p data-si-formats>'+esc(cw('Excel, Microsoft Project (MPP14 of XML), Primavera P6 (XER, XML), Asta Powerproject (PP SQLite), GanttProject (GAN), OpenDocument, PDF, foto of schermafbeelding, CSV, TSV, TXT, PSV en JSON.','Excel, Microsoft Project (MPP14 or XML), Primavera P6 (XER, XML), Asta Powerproject (PP SQLite), GanttProject (GAN), OpenDocument, PDF, photo or screenshot, CSV, TSV, TXT, PSV and JSON.','Excel, Microsoft Project (MPP14 oder XML), Primavera P6 (XER, XML), Asta Powerproject (PP SQLite), GanttProject (GAN), OpenDocument, PDF, Foto oder Bildschirmfoto, CSV, TSV, TXT, PSV und JSON.'))+'</p><div class="si-grid"><div><label>'+esc(t('Bestanden toevoegen'))+'<input type="file" accept="'+window.CWSImportFormats.accepted+'"  multiple data-si-file></label><p data-si-file-name>'+esc(session.fileName)+'</p><label>'+esc(t('Foto maken of kiezen'))+'<input type="file" accept="image/*" capture="environment" data-si-camera></label></div><div><label>'+esc(t('Cellen plakken'))+'<textarea data-si-paste placeholder="'+esc(t('Kopieer cellen inclusief kolomkoppen uit Excel'))+'"></textarea></label><button type="button" data-si-use-paste>'+esc(t('Geplakte cellen gebruiken'))+'</button></div></div><p>'+esc(cw('Tot 10 MB per bestand, maximaal 10 PDF-pagina’s per bestand. Tot 10 beelden van 12 MB en 20 megapixels per stuk. Gebruik PNG, JPEG of WebP.','Up to 10 MB per file and 10 pages per PDF. Up to 10 images of 12 MB and 20 megapixels each. Use PNG, JPEG or WebP.','Bis 10 MB pro Datei und 10 Seiten je PDF. Bis 10 Bilder mit je 12 MB und 20 Megapixeln. PNG, JPEG oder WebP verwenden.'))+'</p><p>'+esc(t('Macro’s worden niet uitgevoerd. Formules worden als opgeslagen waarde gelezen. Fotoherkenning gebeurt op dit apparaat. Je controleert onduidelijke tekst vóór de import.'))+'</p><div data-si-sheets>'+sheetChoices()+'</div>'+sourceLayouts();
       void mountConstruction(main);
       for(const input of dialog.querySelectorAll('[data-si-file],[data-si-camera]'))input.onchange=async e=>{try{error(t('Bestand lezen…'));await filesChosen(e.target.files);error();}catch(cause){error(message(cause));}};
       $('[data-si-use-paste]').onclick=()=>{try{const sheet=M.paste($('[data-si-paste]').value);sheet.pastedAt=new Date().toISOString();if(!sheet.rows.length)throw Error(t('Plak eerst cellen.'));load({fileName:'Geplakte cellen',sheets:[sheet]},{append:true});}catch(e){error(message(e));}};
     }else if(session.step===2||session.step===3){
-      main.innerHTML=constructionNotice()+options()+hierarchyOptions()+calendarOptions()+(session.target==='mixed'?'<p>'+esc(t('Projecten, taken, resources en kalenders blijven afzonderlijke onderdelen van één controleerbare import. Projecten en resources worden vóór hun verwijzingen verwerkt. Vrije borden importeer je afzonderlijk.'))+'</p><label><input type=checkbox data-si-option=combinedKeysConfirmed '+(session.combinedKeysConfirmed?'checked':'')+'> '+esc(t('Project- en resource-identiteiten tussen de brononderdelen gecontroleerd'))+'</label>':'')+selectedSheets().map(sheet=>{
+      main.innerHTML=constructionNotice()+firstProjectChoice()+options()+hierarchyOptions()+calendarOptions()+(session.target==='mixed'?'<p>'+esc(t('Projecten, taken, resources en kalenders blijven afzonderlijke onderdelen van één controleerbare import. Projecten en resources worden vóór hun verwijzingen verwerkt. Vrije borden importeer je afzonderlijk.'))+'</p><label><input type=checkbox data-si-option=combinedKeysConfirmed '+(session.combinedKeysConfirmed?'checked':'')+'> '+esc(t('Project- en resource-identiteiten tussen de brononderdelen gecontroleerd'))+'</label>':'')+selectedSheets().map(sheet=>{
         const a=analyze(sheet);
         const notice=sheet.timelineTable?'<p role="status">'+esc(t('Alleen de tabel links van de tijdlijn is gelezen. Controleer de koprij en elke taak. Koppel datums en uren alleen als ze duidelijk in de tabel staan.'))+'</p>'+(!Object.values(a.mapping).includes('task')?'<p class="si-error">'+esc(t('Geen betrouwbare taakkolom gevonden. Kies de koprij en koppel de taak handmatig of probeer een scherpere uitsnede.'))+'</p>':''):'';
         return '<h3>'+esc(sheet.name)+'</h3>'+notice+componentOptions(sheet)+gridControls(sheet)+'<label>'+esc(t('Koprij'))+'<input type="number" min="1" data-si-header="'+esc(sheet.name)+'" value="'+a.headerRow+'"></label><label>'+esc(t('Opgeslagen importprofiel'))+'<select data-si-load-profile="'+esc(sheet.name)+'"><option value="">'+esc(t('Kies een passend bedrijfsprofiel'))+'</option>'+session.profiles.map((profile,i)=>profile.signature===profileKey(sheet)?'<option value="'+i+'">'+esc(profile.name+' · '+t(targets[profile.target]||profile.target))+'</option>':'').join('')+'</select></label><div class="si-scroll"><table class="si-mapping"><thead><tr><th>'+esc(t('Bronkolom'))+'</th><th>'+esc(t('Voorbeeld'))+'</th><th>'+esc(t('CWS-veld'))+'</th><th>'+esc(t('Herkenning'))+'</th></tr></thead><tbody>'+a.proposals.map(p=>'<tr><td>'+esc(p.label)+'</td><td>'+esc(sheet.rows.find(row=>row.rowNo>a.dataHeader&&String(row.values[p.column]??'').trim())?.values[p.column]??'')+'</td><td><select data-si-map data-sheet="'+esc(sheet.name)+'" data-column="'+p.column+'"><option value="">'+esc(t('Overslaan'))+'</option>'+M.fields.map(f=>'<option value="'+f.id+'" '+(a.mapping[p.column]===f.id?'selected':'')+'>'+esc(t(f.label))+'</option>').join('')+'<option value="custom:'+M.hash(p.label)+'" '+(String(a.mapping[p.column]).startsWith('custom:')?'selected':'')+'>'+esc(t('Eigen veld'))+' · '+esc(p.label)+'</option></select></td><td><span class="si-badge '+(p.confidence>=.8?'valid':'uncertain')+'">'+esc(t(p.confidence>=.8?'Herkend':'Controleren'))+'</span> '+esc(t(p.reason==='ORDER_NOT_PROJECT'?'Ordernummer is niet automatisch projectnummer':p.reason==='DATE_CONTENT'?'Datums in de bron':p.reason==='STATUS_CONTENT'?'Statuswaarden in de bron':'Kolomnaam en inhoud'))+'</td></tr>').join('')+'</tbody></table></div>'+sourceReview(sheet,a)+sourceView(sheet);
@@ -329,11 +394,32 @@
         const item=row.selected?plan.items.find(i=>(i.key===row.key&&sameLine(i.source))||
           (i.joinedKeys?.includes(row.key)&&i.source?.parts?.some(sameLine))):null;
         const key=row.source.sheet+':'+row.source.row;
+        if(row.source.type==='first-project')return '<tr data-si-parent-preview><td>+</td><td>'+esc(cw('Nieuw project','New project','Neues Projekt'))+'<br>'+esc(row.values.name)+'</td><td>'+esc(t(labels[item?.action||'skip']))+'</td><td>'+esc((item?.issues||[]).map(message).join(' · '))+'</td></tr>';
         return '<tr><td><input type="checkbox" data-si-select="'+esc(key)+'" '+(row.selected?'checked':'')+' aria-label="'+esc(t('Rij')+' '+row.source.row)+'"></td><td>'+esc(row.source.sheet)+' · '+row.source.row+'<br>'+esc(row.values.task||row.values.name||row.values.person||row.values.nr)+(session.target==='hierarchy'?'<label>'+esc(t('Onderdeeltype'))+'<select data-si-hierarchy="'+esc(key)+'"><option value="">'+esc(t('Kies een type'))+'</option>'+[['project','Project'],['subproject','Subproject'],['phase','Fase'],['task','Taak']].map(([id,label])=>'<option value="'+id+'" '+((session.rowTypes?.[key]||M.hierarchyProposal(row.values))===id?'selected':'')+'>'+esc(t(label))+'</option>').join('')+'</select></label>':'')+'</td><td>'+esc(t(labels[item?.action||'skip']))+'</td><td>'+(row.selected?(item?.issues||row.issues):[]).map(issue=>'<div class="si-badge error">'+esc(message(issue))+'</div>').join('')+hourChoiceView(row)+(session.target==='tasks'&&item?.issues?.some(issue=>/PROJECT/.test(issue.code))?'<label>'+esc(t('Project koppelen'))+'<select data-si-project="'+esc(row.key)+'"><option value=""></option>'+Object.values(api().getState().projects?.byId||{}).map(p=>'<option value="'+esc(p.id)+'">'+esc([p.nr,p.name].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label>':'')+allocationView(item?.allocation)+(item?.source?.derived?derivedView(item.source.derived):'')+(item?.diff?.length?'<details><summary>'+esc(t('Oud en nieuw'))+'</summary><table class="si-diff"><thead><tr><th>'+esc(t('Veld'))+'</th><th>'+esc(t('Bestaand'))+'</th><th>'+esc(t('Voorstel'))+'</th></tr></thead><tbody>'+item.diff.map(d=>'<tr><td>'+esc(fieldLabel(d.field))+'</td><td>'+esc(typeof d.before==='object'?JSON.stringify(d.before):d.before)+'</td><td>'+esc(typeof d.after==='object'?JSON.stringify(d.after):d.after)+'</td></tr>').join('')+'</tbody></table></details>':'')+'</td></tr>';
       }).join('')+'</tbody></table></div>'+(['tasks','mixed','hierarchy'].includes(session.target)&&plan.items.some(item=>item.projectId)&&plan.ok?'<button type="button" data-si-gantt-show>'+esc(t('Ganttvoorbeeld bekijken'))+'</button><section data-si-gantt></section>':'')+hierarchyOptions()+coverageView()+selectedSheets().map(sourceView).join('');
       $('[data-si-next]').disabled=session.busy||session.step===5&&(!plan.ok||!plan.items.some(i=>i.action!=='skip'));
     }
+    if(session.step>=4&&session.plan?.errors?.some(i=>i.code==='NO_WORKDAYS')){
+      const alert=document.createElement('p');alert.className='si-summary';alert.dataset.siCalendarConflict='';
+      alert.textContent=cw('Een taak valt buiten de werkweek van dit bedrijf. Controleer de werkbare dagen of pas de brondata aan. CWS verschuift niets automatisch.','A task falls outside the company workweek. Check working days or correct the dates. Nothing moves automatically.','Ein Vorgang liegt außerhalb der Arbeitswoche. Arbeitstage oder Quelldaten prüfen. Es wird nichts automatisch verschoben.');main.prepend(alert);
+    }
+    if(session.notices?.length){
+      const box=document.createElement('section');box.dataset.siNotices='';box.className='si-summary';box.setAttribute('role','status');
+      const heading=document.createElement('strong');heading.textContent=cw('Controleer deze punten','Review these details','Diese Hinweise prüfen');box.append(heading);
+      for(const note of session.notices){const line=document.createElement('p');line.textContent=note;box.append(line);}
+      main.prepend(box);
+    }
     bindFields();
+    if(session.step===1&&session.workbook&&canEditSession()){
+      const learning=window.CWSImportLearning;
+      learning?.mountLayout({dialog,session,sheets:selectedSheets(),cw,saved:api().getState()?.settings?.[learning.property]});
+    }
+    if([2,3].includes(session.step)&&canEditSession()){
+      const learning=window.CWSImportLearning;
+      learning?.mount({dialog,session,sheets:selectedSheets(),analyze,partTarget,cw,fieldLabel,render,
+        admin:api().hasPermission?.('admin_settings'),saved:api().getState()?.settings?.[learning.property]});
+    }
+    if(session.step>=4)window.CWSImportRevisions?.mount({dialog,session,cw,fieldLabel,render});
   }
   function sourceLayouts(){
     const layout=window.CWSSmartImportLayout;if(!layout)return '';
@@ -341,11 +427,18 @@
   }
   function sheetChoices(){return (session.workbook?.sheets||[]).map(sheet=>'<label><input type="checkbox" data-si-sheet="'+esc(sheet.name)+'" '+(session.sheets.includes(sheet.name)?'checked':'')+'> '+esc(sheet.name)+' · '+sheet.rows.length+' '+esc(t('regels'))+(sheet.warnings?.length?' · '+esc(sheet.warnings.map(message).join(' · ')):'')+'</label>').join('');}
   function load(book,{append=false}={}){
-    invalidateDerived();
+    // Recognise a full CWS table even when the export writer has never loaded.
+    const header='Row type|Project number|Project name|Task ID|Task|Phase|Start date|End date|Total hours|Milestone|Predecessors|Percent complete|Status|Department|Notes|Duration'.split('|');
+    const only=book.sheets.length===1&&book.sheets[0];
+    if(only&&only.rows?.[1]?.values?.[0]==='project'&&only.rows[0].values.length===header.length&&header.every((key,i)=>only.rows[0].values[i]===key)){
+      only.sourceType='cws-office';book.suggestedTarget='hierarchy';
+    }
+    session.newParent=null;invalidateDerived();
     const previous=append?session.workbook:null,names=new Set(previous?.sheets?.map(s=>s.name)||[]),added=[];
-    for(const input of book.sheets){const sheet=copy(input),original=sheet.name;let n=1;while(names.has(sheet.name))sheet.name=original+' ('+(++n)+')';names.add(sheet.name);sheet.sourceFile||=book.fileName;added.push(sheet);}
+    for(const input of book.sheets){const sheet=copy(input);if(sheet.name in Object.prototype)sheet.name='CWS '+sheet.name;const original=sheet.name;let n=1;while(names.has(sheet.name))sheet.name=original+' ('+(++n)+')';names.add(sheet.name);sheet.sourceFile||=book.fileName;added.push(sheet);}
     if((previous?.sheets?.length||0)+added.length>80||[...(previous?.sheets||[]),...added].reduce((n,s)=>n+s.rows.reduce((m,r)=>m+r.values.length,0),0)>500000)throw Error('SOURCE_LIMIT');
     session.workbook={fileName:[previous?.fileName,book.fileName].filter(Boolean).join(', '),sheets:[...(previous?.sheets||[]),...added]};session.fileName=session.workbook.fileName;
+    session.notices=[...new Set([...(previous?session.notices||[]:[]),...(book.notices||[]).map(n=>book.fileName+' · '+n)])];
     if(!previous){session.sheets=[];session.mappings={};session.headers={};session.selection={};session.sourcePages={};session.resultPage=0;}
     const chosen=added.filter(sheet=>sheet.sourceType==='image');if(!chosen.length&&added.length)chosen.push(added.slice().sort((a,b)=>M.recognize(b).score-M.recognize(a).score)[0]);
     if(!previous&&added.length&&added.every(sheet=>sheet.timelineTable)&&canEdit('tasks'))session.target='tasks';
@@ -360,9 +453,25 @@
         session.mode='add';session.hoursMeaning='total';
       }
     }
+    if(!previous&&book.suggestedTarget==='hierarchy'&&canEdit('hierarchy')){
+      session.target='hierarchy';session.mode='add';session.hoursMeaning='total';session.hierarchyConfirmed=false;
+      for(const sheet of added)if(['mspdi','primavera','asta','ganttproject','cws-office'].includes(sheet.sourceType))session.headers[sheet.name]=1;
+    }else if(!previous&&!session.construction&&chosen.length===1&&canEdit('tasks')){
+      const fields=Object.values(analyze(chosen[0]).mapping);
+      if(fields.includes('task')&&!fields.includes('hierarchyType')&&!fields.includes('hierarchyCode'))session.target='tasks';
+    }
     session.sheets.push(...chosen.map(s=>s.name));render();
   }
   function bindFields(){
+    const create=$('[data-si-create-project]'),firstName=$('[data-si-first-name]');
+    if(create&&firstName){
+      const updateNewParent=()=>{
+        const c=firstProjectCandidate();
+        session.newParent=create.checked&&c?{signature:c.signature,name:firstName.value}:null;
+        invalidateDerived();session.plan=null;
+      };
+      create.onchange=updateNewParent;firstName.oninput=updateNewParent;
+    }
     dialog.querySelectorAll('[data-si-review]').forEach(input=>input.onchange=()=>{
       const sheet=selectedSheets().find(s=>s.name===input.dataset.sheet);
       invalidateDerived();
@@ -393,7 +502,10 @@
     }
     dialog.querySelectorAll('[data-si-option]').forEach(input=>input.onchange=()=>{if(input.dataset.siOption!=='derivedConfirmed')invalidateDerived();if(['year','yearConfirmed','includeHidden'].includes(input.dataset.siOption))Object.keys(session.layouts).forEach(invalidateGrid);session[input.dataset.siOption]=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;if(input.dataset.siOption==='target'){if(input.value==='auto'){session.target='mixed';for(const sheet of selectedSheets()){const fields=Object.values(analyze(sheet).mapping);session.sheetTargets[sheet.name]=fields.some(field=>['isWorking','nonWorking'].includes(field))?'calendar':fields.some(field=>['task','taskId'].includes(field))?'tasks':fields.some(field=>['person','email','mondayHours','tuesdayHours','wednesdayHours','thursdayHours','fridayHours','saturdayHours','sundayHours'].includes(field))?'resources':'projects';}session.combinedKeysConfirmed=false;}render();}if(input.dataset.siOption==='calendarScope')session.calendarConfirmed=false;if(input.dataset.siOption==='derivedConfirmed'&&session.step>=4)render();});
     dialog.querySelectorAll('[data-si-header]').forEach(input=>input.onchange=()=>{invalidateDerived();session.headers[input.dataset.siHeader]=Number(input.value);delete session.mappings[input.dataset.siHeader];if(session.layouts[input.dataset.siHeader])resetGrid(selectedSheets().find(s=>s.name===input.dataset.siHeader));render();});
-    dialog.querySelectorAll('[data-si-map]').forEach(input=>input.onchange=()=>{invalidateDerived();const name=input.dataset.sheet;invalidateGrid(name);session.mappings[name]||=copy(analyze(selectedSheets().find(s=>s.name===name)).mapping);session.mappings[name][input.dataset.column]=input.value;delete session.coverageConfirmed[name];});
+    dialog.querySelectorAll('[data-si-map]').forEach(input=>input.onchange=()=>{invalidateDerived();const name=input.dataset.sheet;invalidateGrid(name);session.mappings[name]||=copy(analyze(selectedSheets().find(s=>s.name===name)).mapping);session.mappings[name][input.dataset.column]=input.value;
+      const sheet=selectedSheets().find(s=>s.name===name);
+      window.CWSImportLearning?.remember(session,sheet,partTarget(sheet),analyze(sheet),input.dataset.column,input.value);
+      input.closest('tr').querySelector('[data-si-suggestion]')?.remove();delete session.coverageConfirmed[name];});
     dialog.querySelectorAll('[data-si-hours]').forEach(input=>{
       const sheet=selectedSheets().find(s=>s.name===input.dataset.sheet);
       const row=sheet.rows.find(r=>r.rowNo===Number(input.dataset.row)),column=Number(input.dataset.siHours);
@@ -429,6 +541,8 @@
       if(!session.pending){
         if(session.version!==api().getRemoteVersion?.())throw Error('IMPORT_CONFLICT');
         const plan=session.plan;if(!plan?.ok)throw Error('PLAN_INVALID');
+        if(plan.items.some(item=>item.revision?.conflicts?.length)&&!$('[data-si-conflicts]')?.checked)throw Error('IMPORT_CONFLICT');
+        if(plan.operations?.some(op=>op.path[1]==='smartImportLearningV1')&&!api().hasPermission?.('admin_settings'))throw Error('IMPORT_CONFLICT');
         if(session.target==='board'){
           session.boardRequest||={action:'create',boardId:'imp-'+M.hash(M.stable(plan.document)),requestId:crypto.randomUUID(),version:0,name:session.boardName||session.fileName.slice(0,120),document:plan.document};
           const response=await window.CWSCompany.fetch('/api/planboards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(session.boardRequest)}),body=await response.json();
@@ -460,6 +574,7 @@
       $('[data-si-undo]').onclick=async()=>{
         try{
           await undo();
+          dialog.querySelector('[data-si-partners]')?.remove();
           $('[data-si-undo]').disabled=true;
           if(browserOnly()){
             error();
@@ -476,6 +591,10 @@
         if(['tasks','mixed','hierarchy'].includes(target)&&item)api().setUi(ui=>{ui.globalSearchTarget={module:'gantt',projectId:item.projectId,taskId:item.id,openedAt:new Date().toISOString()};});
         close();window.Router?.loadApp?.(['tasks','mixed','hierarchy'].includes(target)&&item?'gantt':target==='projects'?'projecten':target==='board'?'capaciteit-dagplanning':'instellingen');
       };
+      if(!browserOnly()&&session.target!=='board'){
+        try{window.CWSImportPartners?.mount({dialog,plan:session.plan,companyId:session.companyId,close});}
+        catch{error(cw('Opgeslagen. Open de Gantt om partners uit te nodigen.','Saved. Open Gantt to invite partners.','Gespeichert. Partner über das Gantt-Diagramm einladen.'));}
+      }
       $('[data-si-next]').hidden=true;$('[data-si-back]').disabled=true;
     }finally{session.busy=false;if(dialog?.isConnected){$('[data-si-next]').disabled=session.done;$('[data-si-next]').textContent=t(session.pending?'Opnieuw opslaan':'Importeren');}}
   }

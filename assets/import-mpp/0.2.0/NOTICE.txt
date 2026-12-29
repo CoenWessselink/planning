@@ -1,0 +1,4 @@
+DHTMLX mpp-reader-js 0.2.0 (LGPL-3.0-only)
+https://github.com/DHTMLX/mpp-reader-js/tree/aa27d595d613c2c6bffb2f92c849a9073ca132e5
+Unmodified JavaScript modules from the npm distribution. Full corresponding source and build instructions in source.tar.gz. See LICENSE.txt and COPYING.txt.
+This library loads independently of the CWS application. You may replace its files in dist/ with a compatible modified library. Modifications to this library and reverse engineering to debug those modifications are permitted.

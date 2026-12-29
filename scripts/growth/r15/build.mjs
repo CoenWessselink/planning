@@ -19,7 +19,7 @@ export function appCatalog(out){
    'layers/laag3_projecten.html','layers/laag8_planbord.html','layers/laag10_instellingen.html','layers/laag14_afdelingsplanning.html','layers/laag18_mijn_werk.html'];
  for(const name of cacheTargets){
    const f=path.join(out,name),s=fs.readFileSync(f,'utf8');
-   fs.writeFileSync(f,s.replace(/((?:personal-work|dayplanning_dialogs|dayplanning-dialog-loader|planning-share|trial-start|smart-import)\.js\?v=)[a-zA-Z0-9._-]+/g,(_,prefix)=>prefix+'20261229-build15'));
+   fs.writeFileSync(f,s.replace(/((?:personal-work|dayplanning_dialogs|dayplanning-dialog-loader|planning-share|trial-start)\.js\?v=)[a-zA-Z0-9._-]+/g,(_,prefix)=>prefix+'20261229-build15'));
  }
 }
 export function reader(){

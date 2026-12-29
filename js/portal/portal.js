@@ -1,7 +1,16 @@
 (() => {
   "use strict";
   const L=window.CWSLocale, _t=(source,vars)=>L.t(source,vars);
-  L.register({"Hoe wil je starten?": {"en": "How would you like to start?", "de": "Wie möchten Sie beginnen?"}, "Mijn Excel importeren": {"en": "Import my Excel", "de": "Meine Excel-Datei importieren"}, "Een branchevoorbeeld gebruiken": {"en": "Use an industry example", "de": "Ein Branchenbeispiel verwenden"}, "Leeg beginnen": {"en": "Start empty", "de": "Leer beginnen"}, "Later kiezen": {"en": "Choose later", "de": "Später wählen"}, "Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.": {"en": "You start without example data. You can open the import assistant later at any time.", "de": "Sie beginnen ohne Beispieldaten. Sie können den Importassistenten jederzeit später öffnen."}, "Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.": {"en": "Excel import starts with an empty workspace. After activation you review the import; importing later remains possible.", "de": "Der Excel-Import beginnt mit einem leeren Bereich. Nach der Aktivierung prüfen Sie den Import; ein späterer Import bleibt möglich."}, "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo contains one example project with phases, tasks, departments, employees and equipment. Examples are clearly marked and can be changed or removed.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Arbeitsmitteln. Beispiele sind erkennbar und können angepasst oder entfernt werden."}});
+  L.register({
+    "Hoe wil je starten?": {"en": "How would you like to start?", "de": "Wie möchten Sie beginnen?"},
+    "Een branchevoorbeeld gebruiken": {"en": "Use an industry example", "de": "Ein Branchenbeispiel verwenden"},
+    "Leeg beginnen": {"en": "Start empty", "de": "Leer beginnen"},
+    "Later kiezen": {"en": "Choose later", "de": "Später wählen"},
+    "Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.": {"en": "You start without example data. You can open the import assistant later at any time.", "de": "Sie beginnen ohne Beispieldaten. Sie können den Importassistenten jederzeit später öffnen."},
+    "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo contains one example project with phases, tasks, departments, employees and equipment. Examples are clearly marked and can be changed or removed.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Arbeitsmitteln. Beispiele sind erkennbar und können angepasst oder entfernt werden."},
+    "Mijn planning importeren": {"en": "Import my schedule", "de": "Meinen Terminplan importieren"},
+    "Je begint zonder voorbeeldgegevens. Na activering controleer je de import voordat je opslaat.": {"en": "You start without sample data. After activation, review the import before saving.", "de": "Sie beginnen ohne Beispieldaten. Nach der Aktivierung prüfen Sie den Import, bevor Sie speichern."}
+  });
   const word=(nl,en,de)=>({en,de})[L.get()]||nl;
   const displayPlanName=name=>({
     'CWS Planning Gantt + Capaciteit':'CWS Planning Gantt + '+_t('Capaciteit'),
@@ -187,15 +196,18 @@
   }
   const formValues=root=>new Map([...root.querySelectorAll("input,select,textarea")].map(control=>[control,controlValue(control)]));
   const rememberFormValues=values=>{for(const [control,value]of values)savedFormValues.set(control,value);};
+  function hasPendingFormChanges() {
+    return $("#portalDialog").open || Boolean($("#portalMain form[aria-busy=true]")) ||
+      [...document.querySelectorAll("#portalMain input,#portalMain select,#portalMain textarea")].some(control=>{
+        if(control.disabled)return false;
+        const saved=savedFormValues.has(control)?savedFormValues.get(control):controlValue(control,true);
+        return controlValue(control)!==saved;
+      });
+  }
   const languageHost=document.createElement("div");languageHost.className="language-switcher";
   document.querySelector(".header-actions")?.prepend(languageHost);
   L.mountSelector(languageHost,{reload:true,beforeChange:()=>{
-    const dirty=[...document.querySelectorAll("#portalMain input,#portalMain select,#portalMain textarea")].some(control=>{
-      if(control.disabled)return false;
-      const saved=savedFormValues.has(control)?savedFormValues.get(control):controlValue(control,true);
-      return controlValue(control)!==saved;
-    });
-    if($("#portalDialog").open||$("#portalMain form[aria-busy=true]")||dirty){toast(_t("Sla uw wijzigingen op of sluit het formulier voordat u de taal wijzigt."));return false;}
+    if(hasPendingFormChanges()){toast(_t("Sla uw wijzigingen op of sluit het formulier voordat u de taal wijzigt."));return false;}
     return true;
   }});
   let onboardingEntry = new URLSearchParams(location.search).has("start");
@@ -640,6 +652,40 @@
     const key = `cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
     return !platform && purchaseDraft ? key + ":" + purchaseDraft.id : key;
   }
+  const importFormats=()=>word(
+    "Kies Excel, CSV, PDF, een afbeelding, OpenDocument (.ods), Microsoft Project (MPP of XML), Primavera P6, Asta Powerproject (PP SQLite) of GanttProject.",
+    "Choose Excel, CSV, PDF, an image, OpenDocument (.ods), Microsoft Project (MPP or XML), Primavera P6, Asta Powerproject (PP SQLite) or GanttProject.",
+    "Wählen Sie Excel, CSV, PDF, ein Bild, OpenDocument (.ods), Microsoft Project (MPP oder XML), Primavera P6, Asta Powerproject (PP SQLite) oder GanttProject."
+  );
+  // Only the request to open the assistant crosses pages. No file or project data.
+  function rememberImportStart(companyId,fromSettings=false){
+    const email=session.user.email.toLowerCase();
+    try {
+      sessionStorage.setItem('cws.smart-import.start.r01:'+encodeURIComponent(email)+':'+encodeURIComponent(companyId),
+        JSON.stringify({version:1,companyId,email,createdAt:Date.now(),fromSettings}));
+      return true;
+    } catch { return false; }
+  }
+  function canStartImport(c,user){
+    return !contextBlocked && !session.supportSession && c?.id && c.id===company?.id && c.id===session.selectedCompanyId &&
+      user?.role==='admin' && user.email?.toLowerCase()===session.user.email.toLowerCase() && company.role==='admin' &&
+      [company,c].every(item=>item.accessScope!=='projects' && !item.supportReadOnly && hasPlanningAccess(item) && packageIncludesModule(item,'gantt'));
+  }
+  function bindImportStart(c,user) {
+    bindAction("import-planning",async(_,node)=>{
+      const saveFirst=word("Sla je wijzigingen op voordat je de planning importeert.",
+        "Save your changes before importing your schedule.","Speichern Sie Ihre Änderungen vor dem Import.");
+      if(hasPendingFormChanges())return toast(saveFirst);
+      await refreshSession();
+      if(!node.isConnected || !canStartImport(c,user))return toast(_t("Open de bedrijfsomgeving opnieuw."));
+      if(hasPendingFormChanges())return toast(saveFirst);
+      if(!rememberImportStart(c.id,true))return toast(word(
+        "Open de planning en kies Importeren. Je browser kon de startkeuze niet bewaren.",
+        "Open your schedule and choose Import. Your browser could not save the start option.",
+        "Öffnen Sie den Terminplan und wählen Sie Importieren. Ihr Browser konnte die Auswahl nicht speichern."));
+      location.assign(CWSUI.url("/app/"));
+    });
+  }
   function newCompany(platform = false, trialEntry = false) {
     const key=companyDraftKey(platform)+(trialEntry?':trial':'');
     // An order or an administrator's invitation follows its own access rules.
@@ -651,9 +697,11 @@
     let step=Math.min(saved.created?.company?.id?3:2,Math.max(0,Number(saved.step)||0)),values={requestId:crypto.randomUUID(),name:'',contactEmail:session.user.email,ownerEmail:'',ownerName:'',displayName:'',status:'pending',starterDemo:'1',language:L.get(),personalMessage:'',starterSector:platform?'':chosenTrialSector,...defaults,...(saved.values||{})},created=saved.created?.company?.id?saved.created:null;
     values.starterSector=window.CWSTrialStart?.validSector(values.starterSector)||'';
     values.starterDemo=values.starterDemo==='import'?'import':values.starterDemo===false||values.starterDemo==='0'?'0':'1';
-    const startLabel=()=>values.starterDemo==='import'?_t('Mijn Excel importeren'):values.starterDemo==='0'?(platform?_t('Lege bedrijfsomgeving'):_t('Leeg beginnen')):platform?_t('Basisdemo met voorbeeldproject'):_t('Een branchevoorbeeld gebruiken');
-    const startInfo=()=>values.starterDemo==='import'?_t('Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.'):values.starterDemo==='0'?_t('Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.'):_t('De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.');
-    const rememberImport=()=>{if(!platform&&values.starterDemo==='import'&&created?.company?.id)try{const companyId=created.company.id,email=session.user.email.toLowerCase();sessionStorage.setItem('cws.smart-import.start.r01:'+encodeURIComponent(email)+':'+encodeURIComponent(companyId),JSON.stringify({version:1,companyId,email,createdAt:Date.now()}));}catch{}};
+    const startLabel=()=>values.starterDemo==='import'?_t('Mijn planning importeren'):values.starterDemo==='0'?(platform?_t('Lege bedrijfsomgeving'):_t('Leeg beginnen')):platform?_t('Basisdemo met voorbeeldproject'):_t('Een branchevoorbeeld gebruiken');
+    const startInfo=()=>values.starterDemo==='import'?importFormats()+' '+_t('Je begint zonder voorbeeldgegevens. Na activering controleer je de import voordat je opslaat.'):values.starterDemo==='0'?_t('Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.'):_t('De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.');
+    const rememberImport=()=>{
+      if(!platform && values.starterDemo==='import' && created?.company?.id) rememberImportStart(created.company.id);
+    };
     const persist=()=>{const draftValues={...values};delete draftValues.inviteUrl;try{sessionStorage.setItem(key,JSON.stringify({step,values:draftValues,created:created?{company:created.company,emailSent:created.emailSent===true,deliveryStatus:['sent','failed','not_configured','not_sent','sending'].includes(created.deliveryStatus)?created.deliveryStatus:null,welcomeEmail:created.welcomeEmail?{status:['sent','failed','not_configured','not_sent','sending'].includes(created.welcomeEmail.status)?created.welcomeEmail.status:'sending'}:null}:null,updatedAt:new Date().toISOString()}));}catch{}};
     const collect=()=>{Object.assign(values,Object.fromEntries(new FormData($('#dialogForm'))));persist();};
     const draw=()=>{
@@ -662,7 +710,7 @@
       const journey=!platform&&(trialEntry||trialSelected())?window.CWSTrialStart?.progressMarkup(step===3?2:1,values.starterSector)||'':'';
       const nextStep=!platform&&(trialEntry||trialSelected())?'<p class="trial-next-step" data-trial-next>'+esc(step===3?word('Volgende stap: open je eerste planning.','Next: open your first schedule.','Weiter: Öffnen Sie Ihren ersten Plan.'):step===2?word('Volgende stap: maak je bedrijf aan en start je 14 proefdagen.','Next: create your company and start your 14-day trial.','Weiter: Erstellen Sie Ihr Unternehmen und beginnen Sie Ihren 14-tägigen Test.'):word('Volgende stap: vul je bedrijfsgegevens in en controleer je startkeuze.','Next: enter your company details and check how you want to start.','Weiter: Ergänzen Sie Ihre Firmendaten und prüfen Sie Ihre Startauswahl.'))+'</p>':'';
       let body='';
-      if(step===0)body=L.html`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name',_t('Bedrijfsnaam'),values.name,'text','required maxlength=140')}${field('contactEmail',_t('Contactadres'),values.contactEmail,'email','required')}${!platform?field('displayName',_t('Jouw naam'),values.displayName,'text','required maxlength=100'):''}${select('starterDemo',_t(platform?'Startgegevens':'Hoe wil je starten?'),values.starterDemo,platform?[['1',_t('Basisdemo met voorbeeldproject')],['0',_t('Lege bedrijfsomgeving')]]:[['import',_t('Mijn Excel importeren')],['1',_t('Een branchevoorbeeld gebruiken')],['0',_t('Leeg beginnen')]])}${!platform?select('starterSector',word('Branche','Industry','Branche'),values.starterSector,[['',word('Algemeen voorbeeld','General example','Allgemeines Beispiel')],...Object.keys(window.CWSTrialStart?.sectors||{}).map(id=>[id,window.CWSTrialStart.sectorLabel(id)])]):''}${platform?select('language',_t('Taal basisdemo'),values.language,[['nl','Nederlands'],['en','English'],['de','Deutsch']]):''}</div><p class="muted" data-starter-demo-info>${startInfo()}</p>${!platform?L.html`<button class="button secondary" type="button" data-start-later>${_t('Later kiezen')}</button>`:''}`;
+      if(step===0)body=L.html`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name',_t('Bedrijfsnaam'),values.name,'text','required maxlength=140')}${field('contactEmail',_t('Contactadres'),values.contactEmail,'email','required')}${!platform?field('displayName',_t('Jouw naam'),values.displayName,'text','required maxlength=100'):''}${select('starterDemo',_t(platform?'Startgegevens':'Hoe wil je starten?'),values.starterDemo,platform?[['1',_t('Basisdemo met voorbeeldproject')],['0',_t('Lege bedrijfsomgeving')]]:[['import',_t('Mijn planning importeren')],['1',_t('Een branchevoorbeeld gebruiken')],['0',_t('Leeg beginnen')]])}${!platform?select('starterSector',word('Branche','Industry','Branche'),values.starterSector,[['',word('Algemeen voorbeeld','General example','Allgemeines Beispiel')],...Object.keys(window.CWSTrialStart?.sectors||{}).map(id=>[id,window.CWSTrialStart.sectorLabel(id)])]):''}${platform?select('language',_t('Taal basisdemo'),values.language,[['nl','Nederlands'],['en','English'],['de','Deutsch']]):''}</div><p class="muted" data-starter-demo-info>${startInfo()}</p>${!platform?L.html`<button class="button secondary" type="button" data-start-later>${_t('Later kiezen')}</button>`:''}`;
       const trialLabel = _t('14 dagen gratis proberen');
       const trialChoice = () => L.html`<div class="form-grid">${select('startTrial',_t('Startstatus'),trialEntry ? '1' : values.startTrial || '0',[
         ...(trialEntry ? [] : [['0',_t('Abonnement kiezen')]]), ['1',trialLabel]
@@ -809,7 +857,7 @@
       };
     },
     async instellingen() {
-      const { company: c } = await api("/api/company");
+      const { company: c, user } = await api("/api/company");
       const s = c.settings || {};
       return {
         html:
@@ -817,6 +865,12 @@
             _t("Bedrijfsgegevens"),
             _t("Houd de contact- en factuurgegevens van je bedrijf actueel."),
           ) +
+          (canStartImport(c,user) ? panel(
+            word("Bestaande planning","Existing schedule","Vorhandener Terminplan")+" · "+c.name,
+            importFormats()+" "+word("Je controleert de gegevens voordat je ze opslaat.",
+              "Review the data before saving.","Prüfen Sie die Daten vor dem Speichern."),
+            "",button(_t("Mijn planning importeren"),"import-planning")
+          ) : "") +
           panel(
             _t("Organisatie"),
             _t("Alleen beheerders kunnen deze gegevens wijzigen."),
@@ -846,6 +900,7 @@
         bind: () => {
           const reportPreview=()=>{const v=Object.fromEntries(new FormData($("#settingsForm")));const node=$("#reportHeaderPreview");node.style.borderColor=/^#[0-9a-f]{6}$/i.test(v.accentColor)?v.accentColor:'#176be8';node.innerHTML=L.html`<div class="report-brand">${s.logoFileId?L.html`<img src="/api/files?id=${encodeURIComponent(s.logoFileId)}&preview=1" alt="Bedrijfslogo">`:''}<div><strong>${esc(v.displayName||v.name)}</strong><span>${esc([v.address,v.postalCode,v.city].filter(Boolean).join(' · '))}</span><span>${esc([v.phone,v.contactEmail,v.website].filter(Boolean).join(' · '))}</span></div></div><div class="report-caption"><strong>Projectplanning</strong><span>${esc(new Date().toLocaleDateString(L.locale()))}</span></div>`;};
           $("#settingsForm").addEventListener('input',reportPreview);reportPreview();
+          bindImportStart(c,user);
           bindAction("upload-logo", () => $("#logoInput").click());
           bindAction("remove-logo", async () => {
             await api("/api/company", {method:"PATCH", body:{settings:{logoFileId:""}}});

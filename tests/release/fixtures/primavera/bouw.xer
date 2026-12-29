@@ -1,0 +1,25 @@
+ERMHDR	23.12	2026-12-29	Project	demo	demo	dbxDatabaseNoName	Project Management	EUR
+%T	PROJECT
+%F	proj_id	proj_short_name	plan_start_date	scd_end_date	clndr_id
+%R	91	HAL-030	2027-01-04 08:00	2027-01-07 17:00	2
+%T	CALENDAR
+%F	clndr_id	clndr_name	day_hr_cnt
+%R	2	Dagdienst	8
+%T	PROJWBS
+%F	wbs_id	proj_id	proj_node_flag	seq_num	wbs_short_name	wbs_name	parent_wbs_id
+%R	40	91	Y	1	HAL-030	Hal Noord	9
+%R	41	91	N	2	ST	Staalbouw	40
+%T	TASK
+%F	task_id	proj_id	wbs_id	task_code	task_name	task_type	target_start_date	target_end_date	target_work_qty	target_drtn_hr_cnt	status_code	complete_pct_type	phys_complete_pct
+%R	51	91	41	A010	Kolommen	TT_Task	2027-01-04 08:00	2027-01-05 17:00	22.5	16	TK_Active	CP_Phys	25
+%R	52	91	41	A020	Keuring	TT_FinMile	2027-01-07 17:00	2027-01-07 17:00	0	0	TK_NotStart	CP_Phys	0
+%T	TASKPRED
+%F	proj_id	task_id	pred_proj_id	pred_task_id	pred_type	lag_hr_cnt
+%R	91	52	91	51	PR_FS	8
+%T	RSRC
+%F	rsrc_id	rsrc_name	rsrc_type
+%R	301	Ploeg Zuid	RT_Labor
+%T	TASKRSRC
+%F	proj_id	task_id	rsrc_id	target_qty
+%R	91	51	301	22.5
+%E

@@ -1,0 +1,39 @@
+dialog.cws-export-dialog{box-sizing:border-box;width:min(510px,calc(100vw - 24px));max-width:100%;margin:auto;padding:0;max-height:92dvh;border:1px solid #cbd9e6;box-shadow:0 12px 48px #102e4c40;border-radius:14px;background:#fff;color:#122d48;font:normal 14px/1.45 system-ui,sans-serif}
+dialog.cws-export-dialog[open]{display:flex;flex-direction:column}
+dialog.cws-export-dialog::backdrop{background:#08264174}
+.cws-export-dialog [hidden]{display:none!important}
+.cws-export-dialog header,.cws-export-dialog footer{flex:none;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cws-export-dialog header{border-bottom:1px solid #d5e0ea}
+.cws-export-dialog footer{border-top:1px solid #d5e0ea;justify-content:flex-end}
+.cws-export-dialog h2{margin:0;font:700 19px/1.25 system-ui,sans-serif;color:#142e4a}
+.cws-export-dialog header button{font-size:20px;min-width:36px}
+.cws-export-dialog main{display:block;overflow:auto;padding:16px 20px;overscroll-behavior:contain}
+.cws-export-dialog label{display:block;font-weight:650;font-size:14px}
+.cws-export-dialog select{display:block;width:100%;height:auto;min-height:44px;background:white;color:#142e4a;padding:8px;margin-top:6px;border:1px solid #b7c8da;border-radius:7px;box-sizing:border-box;font:400 16px/1.25 system-ui,sans-serif}
+.cws-export-dialog .export-stats,.cws-export-dialog .export-scope{color:#4b6176;font-size:13px;margin:6px 0 16px}
+.cws-export-dialog .export-scope{margin-bottom:0}
+.cws-export-dialog .export-info{background:#edf6ff;border-radius:7px;padding:10px 12px;margin:10px 0 14px;color:#154772}
+.cws-export-dialog .export-notes{display:flex;align-items:center;gap:8px}
+.cws-export-dialog .export-notes input{width:18px;height:18px;accent-color:#0869b5;margin:0}
+.cws-export-dialog [data-export-messages]:not(:empty){overflow-wrap:anywhere;border-top:1px solid #deebf6;padding-top:12px;margin-top:14px;font-size:13px}
+.cws-export-dialog ul{padding-left:20px;margin:8px 0 0}
+.cws-export-dialog li{margin-top:5px}
+.cws-export-dialog footer .btn{min-height:42px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.cws-export-dialog footer .primary{background:#075f9d;color:white}
+@media(max-width:1000px){.r02-module-actions #workspaceExport{font-size:0!important;min-width:38px;width:38px;padding:5px!important}.r02-module-actions #workspaceExport::before{content:'⤓';font-size:21px}}
+@media(max-height:500px){.cws-export-dialog header,.cws-export-dialog footer{padding:6px 12px}.cws-export-dialog main{padding:10px 12px}}
+/* Keep the actions within the viewport when the export control is available. */
+@media screen and (min-width:768px) {
+  body.cws-r02-shell .r02-modulebar:has(#workspaceExport:not([hidden])) #moduleSubtitle {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.cws-r02-shell .r02-module-actions:has(#workspaceExport:not([hidden])) {min-width:0;overflow-x:auto;flex-shrink:1;scrollbar-width:thin}
+  body.cws-r02-shell .r02-module-actions:has(#workspaceExport:not([hidden])) button {flex-shrink:0}
+}
+@media screen and (min-width:768px) and (max-width:1450px) {
+  body.cws-r02-shell .r02-modulebar:has(#workspaceExport:not([hidden])) {gap:12px}
+  body.cws-r02-shell .r02-modulebar:has(#workspaceExport:not([hidden])) #moduleTitle {flex:0 1 auto;min-width:0;text-overflow:ellipsis;overflow:hidden}
+  body.cws-r02-shell .r02-modulebar:has(#workspaceExport:not([hidden])) #moduleSubtitle {display:none}
+}
+@media screen and (min-width:768px) and (max-width:1240px) {
+  body.cws-r02-shell .r02-module-actions:has(#workspaceExport:not([hidden])) :is(#globalUndo,#globalRedo)[data-cws-icon] {width:36px;min-width:36px;overflow:hidden;font-size:0!important;padding:5px!important}
+  body.cws-r02-shell .r02-module-actions:has(#workspaceExport:not([hidden])) :is(#globalUndo,#globalRedo)[data-cws-icon]::before {margin:0!important}
+}

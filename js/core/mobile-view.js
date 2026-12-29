@@ -116,7 +116,7 @@
     options:['Bediening tonen','Show controls','Bedienung einblenden'], apps:['Alle apps','All apps','Alle Apps'],
     logout:['Uitloggen','Sign out','Abmelden'], language:['Taal','Language','Sprache'], account:['Account','Account','Konto'],
     help:['Help','Help','Hilfe'], alerts:['Meldingen','Notifications','Mitteilungen'], department:['Afdeling','Department','Abteilung'],
-    import:['Importeren','Import','Importieren'], status:['Opslagstatus','Save status','Speicherstatus']
+    export:['Exporteren','Export','Exportieren'], import:['Importeren','Import','Importieren'], status:['Opslagstatus','Save status','Speicherstatus']
   };
   const t = id => words[id][({en:1,de:2})[window.CWSLocale.get()] || 0];
   const paths = {
@@ -244,6 +244,7 @@
         if (!$(id).hidden) button(section,key,t(key),()=>$(id).click()).disabled=$(id).disabled;
       }
     }
+    if (!guest() && $('workspaceExport') && !$('workspaceExport').hidden) button(section,'export',t('export'),()=>$('workspaceExport').click());
     if (!guest()) button(section,'status',$('storagePill').textContent || t('status'),()=>$('storagePill').click());
     sheet.showModal();
   }
