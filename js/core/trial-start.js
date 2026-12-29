@@ -33,12 +33,26 @@
     let complete=false;try{complete=localStorage.getItem(completionKey(context))==='1';}catch{}
     if(complete){host?.remove();return;}
     const state=W.CWS.getState(),own=Object.values(state.projects?.byId||{}).filter(p=>!p.isDemo),sector=validSector(company.trialStart.sector);
-    const signature=JSON.stringify([context.companyId,sector,own.length,W.CWSLocale?.get?.()]);
+    const visibleBuild=!!(W.CWSSmartImport?.open&&company.accessScope!=='projects'&&!company.supportReadOnly&&!state.meta?.fictitious&&
+      W.CWS.getCurrentUser?.()?.accessScope!=='projects'&&!W.CWS.getCurrentUser?.()?.supportReadOnly);
+    const signature=JSON.stringify([context.companyId,sector,own.length,W.CWSLocale?.get?.(),visibleBuild]);
     if(host?.dataset.signature===signature)return;
     if(!host){host=document.createElement('section');host.id='trialStartGuide';host.className='trial-start-guide';document.querySelector('.r02-modulebar')?.after(host);}
     host.dataset.signature=signature;
     host.innerHTML='<details open><summary>'+word('Volgende stap: je eerste planning','Next step: your first schedule','Nächster Schritt: Ihr erster Plan')+'</summary>'+progressMarkup(2,sector)+'<p>'+(!own.length?word('Open het herkenbare voorbeeld of maak je eerste eigen project. Voeg daarna taken toe in Gantt.','Open the labelled example or create your first project, then add tasks in Gantt.','Öffnen Sie das gekennzeichnete Beispiel oder erstellen Sie Ihr erstes Projekt. Ergänzen Sie danach Vorgänge im Gantt.'):word('Je eigen project staat klaar. Open Gantt om taken, datums en uren te plannen.','Your project is ready. Open Gantt to plan tasks, dates and hours.','Ihr Projekt ist bereit. Öffnen Sie Gantt, um Vorgänge, Termine und Stunden zu planen.'))+'</p><div class="trial-start-actions"><button type="button" class="btn primary" data-trial-first-project>'+word('Eigen project maken','Create a project','Eigenes Projekt erstellen')+'</button><button type="button" class="btn" data-trial-open-gantt>'+word('Open Gantt','Open Gantt','Gantt öffnen')+'</button><button type="button" class="btn" data-trial-finish>'+word('Proefstart afronden','Finish trial setup','Teststart abschließen')+'</button></div></details>';
     host.querySelector('[data-trial-first-project]').onclick=openProject;
+    if(visibleBuild){
+      const build=document.createElement('button');
+      build.type='button';build.className='btn';build.dataset.trialConstruction='';
+      build.textContent=word('Kies een bouwsjabloon','Choose a construction template','Bauvorlage wählen');
+      build.onclick=()=>{
+        const active=W.CWSCompany?.get?.();
+        if(active?.companyId!==context.companyId||active?.email!==context.email||active?.supportSession||active?.company?.role!=='admin'||
+           active?.company?.accessScope==='projects'||active?.company?.supportReadOnly||active?.company?.trial?.status!=='active'||document.body.dataset.companyBlocked==='true')return;
+        W.CWSSmartImport?.open?.();
+      };
+      host.querySelector('[data-trial-first-project]').after(build);
+    }
     host.querySelector('[data-trial-open-gantt]').onclick=()=>W.Router?.loadApp?.('gantt');
     host.querySelector('[data-trial-finish]').onclick=()=>{try{localStorage.setItem(completionKey(context),'1');}catch{}host.remove();};
   }

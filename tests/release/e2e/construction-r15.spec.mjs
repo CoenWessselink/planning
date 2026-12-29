@@ -1,0 +1,95 @@
+import {test, expect} from '@playwright/test';
+test('R15 Gantt opens a six-week scenario, previews changes and discards them locally',async({page,baseURL})=>{
+  expect(new URL(baseURL).hostname).toBe('127.0.0.1');
+  const headers={'X-CWS-Local-User-Email':'building-'+crypto.randomUUID().slice(0,8)+'@example.test'};
+  const created=await page.request.post('/api/companies',{headers:{...headers,Origin:baseURL},data:{
+    action:'create',requestId:crypto.randomUUID(),name:'Construction test',startTrial:true,starterDemo:true,language:'nl'
+  }});
+  expect(created.status()).toBe(201);
+  await page.setExtraHTTPHeaders(headers);
+  await page.setViewportSize({width:1440,height:940});
+  const errors=[];
+  page.on('pageerror',e=>{errors.push(e.message);console.log('page error',e.message)});
+  await page.goto('/app/?lang=nl&app=gantt');
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+  const f=page.frameLocator('#appFrame'),menu=f.locator('details.r02-menu:has([data-cws-sixweek])');
+  await expect(f.locator('#projectSel')).not.toHaveValue('');
+  await menu.locator('summary').click();
+  await menu.locator('[data-cws-sixweek]').click();
+  const dialog=f.locator('#constructionDashboard');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.cd-weeks > div')).toHaveCount(6);
+  await dialog.getByText('Volgende 6 weken',{exact:true}).click();
+  await dialog.locator('select').selectOption({index:1});
+  await dialog.locator('input[type=number]').fill('2');
+  await dialog.getByText('Vergelijk planning',{exact:true}).click();
+  await expect(dialog.locator('.cd-changes')).toBeVisible();
+  await expect(dialog.getByText('Toepassen op dit project',{exact:true})).toBeVisible();
+  await dialog.getByText('Voorstel wissen',{exact:true}).click();
+  await expect(dialog.locator('.cd-changes')).toHaveCount(0);
+  await dialog.getByText('Sluiten',{exact:true}).click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('R15 imports 30 reviewed tasks, applies a scenario and restores it from the test database',async({page,baseURL})=>{
+  expect(new URL(baseURL).hostname).toBe('127.0.0.1');
+  const headers={'X-CWS-Local-User-Email':'housing-'+crypto.randomUUID().slice(0,8)+'@example.test'};
+  const created=await page.request.post('/api/companies',{headers:{...headers,Origin:baseURL},data:{
+    action:'create',requestId:crypto.randomUUID(),name:'Building trial',startTrial:true,starterDemo:false,language:'nl'
+  }});
+  expect(created.status()).toBe(201);
+  await page.setExtraHTTPHeaders(headers);
+  await page.setViewportSize({width:1440,height:940});
+  const errors=[];
+  page.on('pageerror',e=>{errors.push(e.message);console.log('page error',e.message)});
+  await page.goto('/app/?lang=nl&app=gantt');
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await page.locator('#workspaceImport').click();
+  const panel=page.locator('.cws-smart-import:not(.si-image-dialog)');
+  await expect(panel.locator('[data-si-building] option')).toHaveCount(10);
+  await panel.locator('[data-si-building]').selectOption('housing');
+  await panel.locator('[data-si-monday]').fill('2027-01-04');
+  await panel.locator('[data-si-use-building]').click();
+  const confirm=panel.locator('[data-si-option=hierarchyConfirmed]');
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  for(let i=0;i<3;i++)await panel.locator('[data-si-next]').click();
+  expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(0);
+  await panel.locator('[data-si-next]').click();
+  await expect(panel).toContainText('Import centraal opgeslagen.');
+  await panel.locator('[data-si-open]').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+  const f=page.frameLocator('#appFrame'),menu=f.locator('details.r02-menu:has([data-cws-sixweek])');
+  await expect(f.locator('#projectSel')).not.toHaveValue('');
+  const pid=await f.locator('#projectSel').inputValue();
+  const snapshot=()=>page.evaluate(id=>{
+    const model=CWS.getState().ganttV2.byProject[id];
+    return {dates:model.rows.map(row=>model.sched[row.id]?.start),hours:model.rows.map(row=>row.hours),closures:model.meta?.constructionClosures};
+  },pid);
+  const old=await snapshot();
+  expect(old.dates).toHaveLength(30);
+  await menu.locator('summary').click();
+  await menu.locator('[data-cws-sixweek]').click();
+  const dialog=f.locator('#constructionDashboard');
+  await dialog.locator('select').selectOption({index:1});
+  await dialog.locator('input[type=number]').fill('2');
+  await dialog.getByText('Bouwvak en sluitingen voor dit project',{exact:true}).click();
+  const dates=dialog.locator('details input[type=date]');
+  await dates.nth(0).fill('2027-08-02');await dates.nth(1).fill('2027-08-13');
+  await dialog.getByText('Periode toevoegen',{exact:true}).click();
+  await dialog.getByText('Vergelijk planning',{exact:true}).click();
+  await expect(dialog.locator('.cd-changes')).toBeVisible();
+  expect(await snapshot()).toEqual(old);
+  const version=await page.evaluate(()=>CWS.getRemoteVersion());
+  await dialog.getByText('Toepassen op dit project',{exact:true}).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(()=>page.evaluate(()=>CWS.getRemoteVersion())).not.toBe(version);
+  const changed=await snapshot();
+  expect(changed.dates).not.toEqual(old.dates);
+  expect(changed.hours).toEqual(old.hours);
+  expect(changed.closures).toEqual([{start:'2027-08-02',end:'2027-08-13'}]);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  expect(await snapshot()).toEqual(changed);
+  expect(errors).toEqual([]);
+});

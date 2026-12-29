@@ -1476,6 +1476,8 @@
   <script src="../js/core/gantt-reader.js?v=20261215-reader1"></script>
   <script src="../js/core/gantt-r02-engine.js?v=20261217-complete-r04"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
+<link rel="stylesheet" href="../css/construction-dashboard.css?v=20261229-r15">
+<script src="../js/core/construction-dashboard.js?v=20261229-r15"></script>
 <script src="../js/core/planning-progress-summary.js?v=20261218-r04-final"></script>
 <link rel="stylesheet" href="../css/planning-progress-summary.css?v=20261218-r04-final">
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
@@ -1640,6 +1642,7 @@
       <div class="mobile-gantt-segments mobile-gantt-view" role="group" aria-label="Mobiele weergave" data-cws-i18n-aria-label="Mobiele weergave"><button type="button" data-mobile-view="list" data-cws-i18n-node="{&quot;0&quot;:&quot;Lijst&quot;}">Lijst</button><button type="button" data-mobile-view="timeline" data-cws-i18n-node="{&quot;0&quot;:&quot;Tijdlijn&quot;}">Tijdlijn</button></div>
       <div class="mobile-gantt-navigation"><button type="button" id="mobileGanttPrevious" aria-label="Vorige periode" data-cws-i18n-aria-label="Vorige periode">‹</button><button type="button" id="mobileGanttToday" data-cws-i18n="Vandaag">Vandaag</button><span id="mobileGanttPeriod" aria-live="polite"></span><button type="button" id="mobileGanttNext" aria-label="Volgende periode" data-cws-i18n-aria-label="Volgende periode">›</button></div>
       <div class="mobile-gantt-navigation mobile-gantt-zoom"><button type="button" data-mobile-step="-1" aria-label="Uitzoomen" data-cws-i18n-aria-label="Uitzoomen">−</button><button type="button" data-mobile-step="1" aria-label="Inzoomen" data-cws-i18n-aria-label="Inzoomen">+</button><button type="button" id="mobileGanttNormal" data-cws-i18n="Normaal">Normaal</button><button type="button" id="mobileGanttFit" data-cws-i18n="Passend">Passend</button></div>
+      <button class="btn" type="button" aria-haspopup="dialog" data-cws-sixweek hidden></button>
       <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button></div>
     </div>
     <div class="toolbar" id="ganttToolbar" data-mode="standard" data-testid="gantt-toolbar">
@@ -1673,7 +1676,7 @@
         <div class="r13-toolbar-group" role="group" aria-label="Taken en fasen" data-cws-i18n-aria-label="Taken en fasen">
         <button class="btn primary" id="addPhaseBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Fase&quot;}">+ Fase</button><button class="btn primary" id="addTaskBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Taak&quot;}">+ Taak</button>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Taken &amp; fasen&quot;}">Taken &amp; fasen</summary><div class="r02-menu-panel"><label data-cws-i18n-node="{&quot;0&quot;:&quot;Template&quot;}">Template<select class="select" id="templateSel"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Standaard&quot;}">Standaard</option></select></label><button class="btn" data-trigger="generateBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Genereer fasen / taken&quot;}">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe fase&quot;}">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe taak&quot;}">Nieuwe taak</button><button class="btn" id="r02Milestone" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe mijlpaal&quot;}">Nieuwe mijlpaal</button><button class="btn" id="outdentBtn" data-hierarchy-selection="outdent" data-cws-i18n-node="{&quot;0&quot;:&quot;← Uitspringen&quot;}">← Uitspringen</button><button class="btn" id="indentBtn" data-hierarchy-selection="indent" data-cws-i18n-node="{&quot;0&quot;:&quot;→ Inspringen&quot;}">→ Inspringen</button><button class="btn" id="moveUpBtn" data-hierarchy-selection="up" data-cws-i18n-node="{&quot;0&quot;:&quot;↑ Omhoog&quot;}">↑ Omhoog</button><button class="btn" id="moveDownBtn" data-hierarchy-selection="down" data-cws-i18n-node="{&quot;0&quot;:&quot;↓ Omlaag&quot;}">↓ Omlaag</button><button class="btn" id="copySelectionBtn" data-hierarchy-selection="duplicate" data-cws-i18n-node="{&quot;0&quot;:&quot;Selectie kopiëren&quot;}">Selectie kopiëren</button></div></details>
-        <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning&quot;}">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Herbereken planning&quot;}">Herbereken planning</button><button class="btn" data-trigger="depsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden aan / uit&quot;}">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad aan / uit&quot;}">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline aan / uit&quot;}">Baseline aan / uit</button><button class="btn" id="setBaselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline = actueel&quot;}">Baseline = actueel</button><button class="btn" data-trigger="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Ongedaan maken&quot;}">Ongedaan maken</button><button class="btn" data-trigger="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw&quot;}">Opnieuw</button></div></details>
+        <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning&quot;}">Planning</summary><div class="r02-menu-panel"><button class="btn" type="button" aria-haspopup="dialog" data-cws-sixweek hidden></button><button class="btn" id="recalcBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Herbereken planning&quot;}">Herbereken planning</button><button class="btn" data-trigger="depsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden aan / uit&quot;}">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad aan / uit&quot;}">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline aan / uit&quot;}">Baseline aan / uit</button><button class="btn" id="setBaselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline = actueel&quot;}">Baseline = actueel</button><button class="btn" data-trigger="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Ongedaan maken&quot;}">Ongedaan maken</button><button class="btn" data-trigger="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw&quot;}">Opnieuw</button></div></details>
         </div>
         <div class="r13-toolbar-group r13-history-controls" role="group" aria-label="Ongedaan maken en opnieuw" data-cws-i18n-aria-label="Ongedaan maken en opnieuw"><button class="btn" id="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}">↶ Ongedaan</button><button class="btn" id="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}">Opnieuw ↷</button></div>
         <span id="r02RevisionState" data-cws-i18n-node="{&quot;0&quot;:&quot;Live planning&quot;}">Live planning</span><button class="btn hidden" id="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button>
@@ -2454,6 +2457,9 @@ var CWS = window.CWS;</script>
     function saveModel(projectId, model, msg="Opgeslagen", mutationMeta={}){
       if(!assertLiveMode()) return {ok:false,errors:["Deze planning is alleen-lezen."]};
       if(!projectId) return {ok:false,errors:["Project ontbreekt."]};
+      const before=state().ganttV2?.byProject?.[projectId];
+      const closureWarning=window.CWSConstruction?.blockedEdit(before,model,day=>isWorkingIso(state(),day));
+      if(closureWarning){setNotice(closureWarning,"warn");return {ok:false,errors:[closureWarning]};}
       if(model._generationErrors?.length){setNotice(model._generationErrors.join(" "),"bad");setSave(CWSL.t("Template controleren"),"bad");return {ok:false,errors:[...model._generationErrors]};}
       delete model._previewOnly;
       model.revisions = Array.isArray(model.revisions) ? model.revisions : [];
@@ -3517,6 +3523,7 @@ var CWS = window.CWS;</script>
         UI.lastSelectedRow=null;UI.revisionId=null;UI.anchorDate=null;UI.calendarFocusDate=null;UI._restoreScroll=null;
       }
       UI.projectId=pid;
+      constructionReview?.refresh();
       if(!pid)window.CWSPlanningProgress?.mount?.({host:$("#ganttExecutionSummary")});
       if(!pid){ CWSPersonalPlanning.empty();mobile.updateAgenda(null);mobile.syncFilters(null); closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
       const liveModel=modelForRender(pid, st);
@@ -5618,6 +5625,17 @@ var CWS = window.CWS;</script>
       const key=e.key.toLowerCase();
       if(key==="d"&&selectedRowIds().length){e.preventDefault();if(!e.repeat)runHierarchy("duplicate",selectedRowIds()[0]);}
       if(key==="z"||key==="y"){e.preventDefault();$(key==="y"||e.shiftKey?"#redoBtn":"#undoBtn").click();}
+    });
+    var constructionReview = window.CWSConstruction?.install({
+      project:()=>currentProjectId(),guest:isProjectGuest,revision:()=>UI.revisionId,
+      edit:()=>canEditPlanning()&&!CWS.getCurrentUser?.()?.supportReadOnly,
+      selected:()=>UI.selected,read:id=>deepClone(getModel(id)),
+      working:isWorkingIso,department:visibleDepartmentLabel,week:isoWeekLabel,
+      save:(pid,model,rowIds)=>{
+        if(currentProjectId()!==pid||UI.revisionId||isProjectGuest()||!canEditPlanning()||!CWS.gantt?.saveProjectGantt)return {ok:false};
+        return saveModel(pid,model,linkedText("Planning aangepast","Schedule updated","Planung aktualisiert"),{action:"gantt_task_moved",rowIds});
+      },
+      done:()=>{render();toast(linkedText("Aanpassing verwerkt. Opslaan wordt uitgevoerd.","Change applied. Saving now.","Änderung übernommen. Wird gespeichert."));}
     });
     scheduleRender("initial");
     syncAppearance();

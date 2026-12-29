@@ -878,6 +878,29 @@
     }
     form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
     $('[data-resource-filter]',form).onchange=renderPickers;
+    if(!readonly&&canSimulateMove()){
+      const group=document.createElement('div');
+      group.className='dp-actions';group.style.flexWrap='wrap';
+      const sourceNames=({en:['Link reservation','Link inspection'],de:['Reservierung verknüpfen','Prüfung verknüpfen']})[L.get?.()]||['Reservering koppelen','Inspectie koppelen'];
+      for(const [kind,caption] of [['material','CWS Material · '+sourceNames[0]],['weld-inspection','WeldInspectPro · '+sourceNames[1]]]){
+        const button=document.createElement('button');
+        button.type='button';button.className='dp-button';button.dataset.r15Source=kind;button.textContent=caption;
+        button.onclick=()=>{
+          if(!canSimulateMove()||!form.isConnected)return;
+          const rows=$('[data-requirements]',form);
+          const empty=$$('[data-requirement-index]',rows).find(row=>
+            $('[name="r-type"]',row).value===kind&&!$('[name="r-label"]',row).value.trim()&&
+            !$('[name="r-weld-url"]',row).value&&!row.materialReservation);
+          if(!empty)addRequirement({type:kind,status:'pending'});
+          const row=empty||rows.lastElementChild;
+          const pick=kind==='material'?$('[data-reservations]',row):$('[name="r-label"]',row);
+          if(!pick.hidden)pick.focus();
+          else $('[name="r-label"]',row).focus();
+        };
+        group.append(button);
+      }
+      $('[data-requirements]',form).before(group);
+    }
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
     const departmentSelect=form.elements.departmentId;
     if(!readonly && deptRows.length===1 && canManageEmployees() && window.CWSPlanningSettingsDialog){
@@ -1810,6 +1833,15 @@
     const words=(nl,en,de)=>({en,de}[L.get?.()]||nl);
     d.el.style.width='min(650px,calc(100vw - 20px))';
     const chosen=new Map(),email=form.elements.email,expiry=form.elements.expiresAt;
+    const contractor=document.createElement('button');
+    contractor.type='button';contractor.className='dp-button';contractor.dataset.r15Contractor='';
+    contractor.textContent=words('Onderaannemer toevoegen met bevestiging','Add subcontractor with confirmation','Nachunternehmen mit Bestätigung hinzufügen');
+    contractor.onclick=()=>{
+      if(!email.value.trim()){email.focus();d.error(t('E-mailadres ontvanger'));return;}
+      add(true);
+    };
+    $('[data-add]',form).after(contractor);
+
     function draw(){
       const box=$('[data-picked]',form);
       box.innerHTML=[...chosen].map(([address,p])=>`<div class="dp-form-grid">
@@ -1823,22 +1855,46 @@
         $('button',row).onclick=()=>{chosen.delete(address);draw();};
       });
     }
-    function add(){
+    function add(confirm=false){
       const raw=email.value.trim().toLowerCase();
       const names=recipients.filter(r=>r.name?.toLowerCase()===raw);
       const addresses=names.length===1?[names[0].email.toLowerCase()]:raw.split(/[\s,;]+/).filter(Boolean);
       if(addresses.some(a=>a.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a))){
         d.error(words('Controleer het e-mailadres.','Check the email address.','E-Mail-Adresse prüfen.'));return false;
       }
-      for(const address of addresses)if(!chosen.has(address))chosen.set(address,{name:recipients.find(r=>r.email.toLowerCase()===address)?.name||'',confirm:false});
+      for(const address of addresses)if(!chosen.has(address))chosen.set(address,{name:recipients.find(r=>r.email.toLowerCase()===address)?.name||'',confirm:confirm===true});
       d.error('');email.value='';draw();email.focus();return true;
     }
-    $('[data-add]',form).onclick=add;
+    $('[data-add]',form).onclick=()=>add();
     form.onsubmit=e=>{e.preventDefault();add();};
     email.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}};
     email.onpaste=e=>{const s=e.clipboardData.getData('text');if(/[\n,;]/.test(s)){e.preventDefault();email.value=s.replace(/\s+/g,' ');add();}};
     email.focus();
-    async function refresh(){try{const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));const shares=rows.flatMap(r=>r.shares||r.items||[]);$('[data-share-status]',form).innerHTML=shares.length?`<table class="dp-detail-table"><thead><tr>${['Ontvanger','Status','Bevestiging','Geldig tot','Actie'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${shares.map(s=>`<tr><td>${esc(s.displayName||s.email)}<small>${esc(s.email)}</small></td><td>${esc(t(s.stale?(s.requireConfirmation?'Opnieuw bevestigen':'Gewijzigd'):({accepted:'Bevestigd',declined:'Afgewezen',pending:'Wacht op reactie',revoked:'Ingetrokken',expired:'Verlopen',shared:'Gedeeld'})[s.status]||s.status))}<small>${esc(deliveryLabel(s.deliveryStatus))}</small>${s.comment?'<small>'+esc(s.comment)+'</small>':''}</td><td>${esc(t(s.requireConfirmation?'Ja':'Nee'))}</td><td>${esc(String(s.expiresAt||'').slice(0,10))}</td><td>${!['revoked','expired'].includes(s.status)?`<button type="button" class="dp-link" data-revoke-share="${esc(s.id)}">${esc(t('Intrekken'))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="dp-muted">${esc(t('Nog geen uitnodigingen voor deze werkpakketten.'))}</p>`;$$('[data-revoke-share]',form).forEach(n=>n.onclick=async()=>{n.disabled=true;try{await request('/api/planning-share',{action:'revoke',id:n.dataset.revokeShare});sent.clear();await refresh();}catch(e){d.error(e.message);n.disabled=false;}});}catch(e){$('[data-share-status]',form).textContent=e.message;}}
+    async function refresh(){try{const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));const shares=rows.flatMap(r=>r.shares||r.items||[]);$('[data-share-status]',form).innerHTML=shares.length?`<table class="dp-detail-table"><thead><tr>${['Ontvanger','Status','Bevestiging','Geldig tot','Actie'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${shares.map(s=>`<tr><td>${esc(s.displayName||s.email)}<small>${esc(s.email)}</small></td><td>${esc(t(s.stale?(s.requireConfirmation?'Opnieuw bevestigen':'Gewijzigd'):({accepted:'Bevestigd',declined:'Afgewezen',pending:'Wacht op reactie',revoked:'Ingetrokken',expired:'Verlopen',shared:'Gedeeld'})[s.status]||s.status))}<small>${esc(deliveryLabel(s.deliveryStatus))}</small>${s.comment?'<small>'+esc(s.comment)+'</small>':''}</td><td>${esc(t(s.requireConfirmation?'Ja':'Nee'))}</td><td>${esc(String(s.expiresAt||'').slice(0,10))}</td><td>${!['revoked','expired'].includes(s.status)?`<button type="button" class="dp-link" data-revoke-share="${esc(s.id)}">${esc(t('Intrekken'))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="dp-muted">${esc(t('Nog geen uitnodigingen voor deze werkpakketten.'))}</p>`;$$('[data-revoke-share]',form).forEach(n=>n.onclick=async()=>{n.disabled=true;try{await request('/api/planning-share',{action:'revoke',id:n.dataset.revokeShare});sent.clear();results.length=0;$('[data-share-output]',form).replaceChildren();await refresh();}catch(e){d.error(e.message);n.disabled=false;}});}catch(e){$('[data-share-status]',form).textContent=e.message;}}
+    function prepareWhatsApp(copy,result){
+      const s=result.share,raw=result.shareUrl;
+      if(!s?.id||!s.email||!['pending','shared'].includes(s.status)||!raw||!canShare(items))return;
+      const link=new URL(raw,location.origin);
+      if(link.protocol!=='https:'||link.username||link.password||
+         ![location.origin,'https://www.cws-planning.com','https://app.cws-planning.com','https://app.cws-planning.nl'].includes(link.origin))return;
+      const button=document.createElement('button');
+      button.type='button';button.className='dp-button';button.dataset.r15Whatsapp='';
+      button.textContent=words('Delen via WhatsApp','Share via WhatsApp','Über WhatsApp teilen');
+      button.onclick=()=>{
+        if(!canShare(items)||!copy.isConnected||!(Date.parse(s.expiresAt)>Date.now()))return;
+        const review=document.createElement('div'),hint=document.createElement('p'),proceed=document.createElement('a');
+        review.style.gridColumn='1 / -1';review.style.overflowWrap='anywhere';
+        hint.textContent=words('Kies in WhatsApp de juiste ontvanger en controleer de link voor verzending. Aanmelden kan alleen met ','Choose the intended contact in WhatsApp and check the link before sending. Sign in with ','Wählen Sie in WhatsApp den richtigen Kontakt und prüfen Sie den Link vor dem Senden. Anmeldung nur mit ')+s.email+' · '+t('Geldig tot')+' '+new Date(s.expiresAt).toLocaleDateString(L.locale())+'.';
+        proceed.className='dp-button';proceed.textContent=words('Open WhatsApp','Open WhatsApp','WhatsApp öffnen');
+        proceed.href='whatsapp://send?text='+encodeURIComponent(link.href);
+        proceed.rel='noreferrer noopener';
+        proceed.onclick=e=>{if(!canShare(items)||!copy.isConnected||!(Date.parse(s.expiresAt)>Date.now()))e.preventDefault();};
+        const note=document.createElement('p');note.className='dp-muted';
+        note.textContent=words('Geen WhatsApp-app? Kopieer de link en plak die in de juiste chat.','No WhatsApp app? Copy the link and paste it into the correct chat.','Keine WhatsApp-App? Link kopieren und in den richtigen Chat einfügen.');
+        review.append(hint,proceed,note);button.replaceWith(review);proceed.focus();
+      };
+      copy.after(button);
+    }
     const sent=new Set(),results=[];let busy=false;
     async function create(sendEmail){
       if(busy||!form.reportValidity()||!add())return;
@@ -1860,6 +1916,7 @@
           sent.add(key);
           results.push({title:a.title+' · '+address,...data});
           $('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});
+          $$('[data-copy-share]',form).forEach((copy,n)=>prepareWhatsApp(copy,results[n]));
         }
       }finally{busy=false;form.inert=false;await refresh();}
     }
@@ -1867,3 +1924,4 @@
   }
   window.CWS_DayPlanningDialogs={openDayWindow,canRequestStaff,openTransfer,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openTeam,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,copyWork,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
 })();
+// Field work R15

@@ -79,3 +79,29 @@ test('a fault photo is really saved, restored after reload, previewed and downlo
   const record=await request.get('/api/personal-work?assignmentId=A1',{headers});expect((await record.json()).records).toHaveLength(1);
   expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
 });
+
+
+test('R15 personal progress keeps its comment and photo together on phone',async({page,context,request,baseURL})=>{
+  await setupWork({page,context,request,baseURL});
+  const dialog=await openWork(page);
+  await dialog.getByRole('combobox').selectOption('workorder');
+  const progress=dialog.locator('[data-work-progress]');
+  await progress.fill('105');expect(await progress.evaluate(el=>el.validity.rangeOverflow)).toBe(true);
+  await progress.fill('65');
+  await dialog.locator('textarea').fill('Gevelvak B gemonteerd');
+  const bytes=await readFile(new URL('../fixtures/demo-hw-014.png',import.meta.url));
+  await dialog.locator('input[type=file]').setInputFiles({name:'gevel.png',mimeType:'image/png',buffer:bytes});
+  const waiting=page.waitForResponse(r=>r.url().endsWith('/api/personal-work-photo')&&r.request().method()==='POST');
+  await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();
+  const response=await waiting;
+  expect(response.status()).toBe(201);
+  const {records}=await response.json();expect(records[0].kind).toBe('workorder');
+  expect(records[0].note).toBe('[65%] Gevelvak B gemonteerd');
+  await page.reload();await page.frameLocator('#appFrame').locator('[data-work-ticket="A1"]').first().click();
+  await dialog.locator('details').last().locator('summary').click();
+  await expect(dialog).toContainText('[65%] Gevelvak B gemonteerd');
+  await dialog.getByRole('button',{name:'Foto bekijken · gevel.png',exact:true}).click();
+  await expect(dialog.locator('img.pw-fault-photo')).toBeVisible();
+  expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+});
+// Field work R15

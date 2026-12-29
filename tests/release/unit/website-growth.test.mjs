@@ -12,7 +12,7 @@ const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
 test('growth website publishes 300 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
- for(const f of ['website','assets','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
+ for(const f of ['website','assets','js/core/import_excel.js','node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/jspdf/LICENSE','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
  }
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
@@ -80,48 +80,53 @@ test('growth website publishes 300 searchable pages with localized resources and
   const homepage=await get(prefix+'index.html');
   assert.ok(homepage.includes('data-home-focus="20261219-r01"'));
   const homeSections=sections(homepage.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]);
-  assert.equal(homeSections.length,5,'No duplicate quote or standalone closing sales section');
-  assert.match(homeSections[4],/data-home-next/);
-  assert.match(homeSections[1],/class="hx-steps"/);
+  assert.equal(homeSections.length,6,'One large construction example between the intro and workflow');
+  assert.match(homeSections[1],/id="bouwplanning"/);
+  assert.equal((homeSections[1].match(/class="bp-bar"/g)||[]).length,30);
+  assert.ok(homepage.includes('assets/website/r15/catalog-'+language+'.js'));
+  assert.ok(homepage.includes('assets/website/r15/planner.js'));
+  assert.ok(homepage.includes('assets/website/r15/planner.css'));
+  assert.match(homeSections[5],/data-home-next/);
+  assert.match(homeSections[2],/class="hx-steps"/);
   for(const kind of ['agenda','wide']){
    const asset='assets/website/mobile-r15-'+kind+'-'+language+'.png';
-   assert.ok(homeSections[1].includes('href="/'+asset+'"') && homeSections[1].includes('src="/'+asset+'"'));
+   assert.ok(homeSections[2].includes('href="/'+asset+'"') && homeSections[2].includes('src="/'+asset+'"'));
    assert.ok((await readFile(path.join(temp,'dist-website',asset))).byteLength>1000);
   }
   const header=homepage.match(/<header\b[\s\S]*?<\/header>/)[0];
   const footer=homepage.match(/<footer\b[\s\S]*?<\/footer>/)[0];
   assert.doesNotMatch(header,/cws-seo-nav/);
   for(const slug of shareRoutes[['nl','en','de'].indexOf(language)].slice(0,2))assert.ok(footer.includes('href="/'+prefix+'functies/'+slug+'/"'));
-  assert.ok(homeSections[1].includes('data-cws-workflow='),'Workflow directly follows the hero');
-  assert.deepEqual([...homeSections[1].matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
+  assert.ok(homeSections[2].includes('data-cws-workflow='),'Workflow directly follows the construction schedule');
+  assert.deepEqual([...homeSections[2].matchAll(/data-workflow-step="(\d)"/g)].map(m=>Number(m[1])),[1,2,3,4]);
   assert.ok(homepage.includes('data-home-experience="20261221-r16"'));
   assert.ok(homeSections[0].includes('data-customer-proof="tasche-staalbouw"'),'Customer statement accompanies the opening');
   assert.ok(homeSections[0].indexOf('data-customer-proof=')<homeSections[0].indexOf('data-home-actions'),'Customer evidence precedes the opening trial action');
-  assert.equal((homeSections[0].match(/role="tab"/g)||[]).length,4);
-  assert.equal((homeSections[0].match(/role="tabpanel"/g)||[]).length,4);
-  assert.match(homeSections[0],/role="tab" id="hx-tab-board"[^>]*aria-selected="true"/,'The initial view opens the multi-project board');
-  const firstView=homeSections[0].match(/data-hx-panel="board">([\s\S]*?)(?=<details class="hx-mobile-example">)/)?.[1];
+  assert.equal((homeSections[1].match(/role="tab"/g)||[]).length,4);
+  assert.equal((homeSections[1].match(/role="tabpanel"/g)||[]).length,4);
+  assert.match(homeSections[1],/role="tab" id="hx-tab-board"[^>]*aria-selected="true"/,'The initial view opens the multi-project board');
+  const firstView=homeSections[1].match(/data-hx-panel="board">([\s\S]*?)(?=<details class="hx-mobile-example">)/)?.[1];
   assert.ok(firstView?.includes('data-home-project-overview'),'Both projects appear directly in the first view');
   assert.doesNotMatch(firstView,/<details\b[\s\S]*?data-example-schedule/,'The combined planning does not require opening a disclosure');
   assert.equal((firstView.match(/data-example-project=/g)||[]).length,2);
   assert.equal((firstView.match(/class="case-track"/g)||[]).length,5);
-  assert.ok(homeSections[0].includes('max="32" value="16"'));
+  assert.ok(homeSections[1].includes('max="32" value="16"'));
   assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
-  assert.ok(homeSections[2].includes('data-branch-counts')&&homeSections[2].includes('practice-grid'),'Examples follow the workflow');
+  assert.ok(homeSections[3].includes('data-branch-counts')&&homeSections[3].includes('practice-grid'),'Examples follow the workflow');
   assert.equal((homepage.match(/data-customer-proof="tasche-staalbouw"/g)||[]).length,1);
-  assert.ok(homeSections[3].includes('data-hx-guide')&&homeSections[3].includes('class="ww-save"'),'Guidance retains the functional workweek exercise');
-  const choices=JSON.parse(homeSections[2].match(/id="hx-choices">([^<]+)/)[1]);
+  assert.ok(homeSections[4].includes('data-hx-guide')&&homeSections[4].includes('class="ww-save"'),'Guidance retains the functional workweek exercise');
+  const choices=JSON.parse(homeSections[3].match(/id="hx-choices">([^<]+)/)[1]);
   assert.equal(choices.length,24);assert.equal(new Set(choices.map(c=>c.id)).size,24);
   for(const choice of choices){assert.ok(urls.includes(host+choice.example));assert.ok(choice.demo.startsWith('/'+prefix+'demo/'));}
   const prices=await get(prefix+'tarieven/index.html');
-  for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[4].includes(price));}
+  for(const period of ['month','year']){const card=prices.match(new RegExp('<article\\b[^>]*data-plan-interval="'+period+'"[^>]*>([\\s\\S]*?)<\\/article>'))[1];const price=card.match(/data-plan-price>\s*([^<]+)</)[1].trim();assert.ok(homeSections[5].includes(price));}
   for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
    const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261220-r11';
-   assert.equal(homeSections[0].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
-   assert.ok(homeSections[0].includes('href="'+href+'"')&&homeSections[0].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
+   assert.equal(homeSections[1].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the product presentation');
+   assert.ok(homeSections[1].includes('href="'+href+'"')&&homeSections[1].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
   }
-  assert.ok(homeSections[0].includes('data-product-view="gantt"'));
-  const example=homeSections[0].match(/<div class="case-plan" data-example-schedule>([\s\S]*?)<\/dialog>/)?.[1];
+  assert.ok(homeSections[1].includes('data-product-view="gantt"'));
+  const example=homeSections[1].match(/<div class="case-plan" data-example-schedule>([\s\S]*?)<\/dialog>/)?.[1];
   assert.ok(example,'The combined example survives homepage simplification');
   assert.equal((example.match(/data-example-project=/g)||[]).length,2);
   assert.equal((example.match(/class="case-track"/g)||[]).length,5);

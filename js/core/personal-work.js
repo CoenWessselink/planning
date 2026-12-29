@@ -165,13 +165,29 @@
             }catch(error){showError(error);button.disabled=false;}
           };
         });
+        const fieldCopy={
+          nl:['Voortgang vastleggen','Gereed in procenten (optioneel)','Voortgangsfoto (optioneel)','Het origineel wordt samen met je opmerking op deze werkbon opgeslagen.','Beschrijf wat is uitgevoerd en wat nog openstaat. De planner bepaalt de vrijgave.'],
+          en:['Record progress','Percent complete (optional)','Progress photo (optional)','The original photo will be stored with your comment on this work order.','Describe completed and outstanding work. The planner controls release.'],
+          de:['Fortschritt erfassen','Erledigt in Prozent (optional)','Fortschrittsfoto (optional)','Das Originalfoto wird zusammen mit Ihrer Notiz im Arbeitsauftrag gespeichert.','Beschreiben Sie erledigte und offene Arbeiten. Die Freigabe erfolgt durch die Planung.']
+        }[lang]||[];
+        const completion=element('input');
+        completion.type='number';completion.min='0';completion.max='100';completion.step='1';
+        completion.inputMode='numeric';completion.dataset.workProgress='';
         const form=element('form'),select=element('select'),minutes=element('input'),note=element('textarea'),code=element('input'),photo=element('input'),submit=element('button',t[17]);
-        select.setAttribute('aria-label',t[7]);types.forEach((v,i)=>{const opt=element('option',t[8+i]);opt.value=v;if(v==='receipt'&&confirmed)opt.disabled=true;select.append(opt);});
+        select.setAttribute('aria-label',t[7]);types.forEach((v,i)=>{const opt=element('option',v==='workorder'?fieldCopy[0]:t[8+i]);opt.value=v;if(v==='receipt'&&confirmed)opt.disabled=true;select.append(opt);});
         if(confirmed)select.value='hours';
         minutes.type='number';minutes.min=1;minutes.max=1440;minutes.step=1;note.maxLength=2000;code.maxLength=160;photo.type='file';photo.accept='image/*';photo.setAttribute('capture','environment');
         const field=(title,input)=>{const label=element('label',title);label.append(input);return label;};
+        const progressField=field(fieldCopy[1],completion),progressHint=element('small',fieldCopy[4]);
+        progressField.append(progressHint);
         const fields=[field(t[13],minutes),field(t[14],note),field(t[15],code),field(t[16],photo)];
-        function update(){const kind=select.value;[kind==='hours',['workorder','issue','hours'].includes(kind),kind==='scan',['scan','issue'].includes(kind)].forEach((v,i)=>{fields[i].hidden=!v;fields[i].querySelector('input,textarea').disabled=!v;});minutes.required=kind==='hours';note.required=['workorder','issue'].includes(kind);code.required=kind==='scan';fields[3].firstChild.nodeValue=kind==='issue'?moreWords.photo:t[16];photo.accept=kind==='issue'?'image/jpeg,image/png,image/webp':'image/*';}
+        function update(){const kind=select.value;[kind==='hours',['workorder','issue','hours'].includes(kind),kind==='scan',['scan','issue','workorder'].includes(kind)].forEach((v,i)=>{fields[i].hidden=!v;fields[i].querySelector('input,textarea').disabled=!v;});minutes.required=kind==='hours';note.required=['workorder','issue'].includes(kind);code.required=kind==='scan';
+          const progress=kind==='workorder';
+          progressField.hidden=completion.disabled=!progress;
+          note.maxLength=progress?1992:2000;
+          fields[3].firstChild.nodeValue=progress?fieldCopy[2]:kind==='issue'?moreWords.photo:t[16];
+          photo.accept=progress||kind==='issue'?'image/jpeg,image/png,image/webp':'image/*';
+        }
         const elapsed=element('span');
         function showHours(){elapsed.textContent=minutes.validity.valid&&minutes.value?hours(Number(minutes.value)):'';}
         minutes.oninput=showHours;fields[0].append(elapsed);select.onchange=update;update();
@@ -191,9 +207,9 @@
           const current=()=>sequence===scanNumber&&active()&&form.isConnected;
           const file=photo.files[0];
           if(!file)return;
-          if(select.value==='issue'){
+          if(select.value==='issue'||select.value==='workorder'){
             if(file.size>5*1024*1024||!/[.](jpe?g|png|webp)$/i.test(file.name)){photo.value='';feedback.textContent=moreWords.photoTooLarge;return;}
-            feedback.textContent=file.name+' · '+moreWords.photoHint;return;
+            feedback.textContent=file.name+' · '+(select.value==='workorder'?fieldCopy[3]:moreWords.photoHint);return;
           }
           code.value='';feedback.textContent=t[21];
           try{
@@ -222,17 +238,21 @@
             if(current())photo.value='';
           }
         };
-        form.append(field(words[4],select),...fields,submit);main.append(form);
+        form.append(field(words[4],select),progressField,...fields,submit);main.append(form);
         form.onsubmit=async event=>{
           event.preventDefault();if(submit.disabled)return;const kind=select.value;
           const values={assignmentId,kind,fingerprint,minutes:kind==='hours'?Number(minutes.value):null,note:kind==='scan'?code.value.trim():note.disabled?'':note.value.trim()};
+          if(kind==='workorder'){
+            if(!values.note||values.note.length>1992){note.focus();return;}
+            if(completion.value!=='')values.note='['+Number(completion.value)+'%] '+values.note;
+          }
           if(kind==='scan'&&!ids.has(values.note)){feedback.textContent=t[18];code.focus();return;}
           submit.disabled=true;
           try{
-            const file=kind==='issue'?photo.files[0]:null;let fileHash='';
+            const file=(kind==='issue'||kind==='workorder')?photo.files[0]:null;let fileHash='';
             if(file)fileHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
             const requestId=await intent(JSON.stringify(values)+(file?'|'+file.name+'|'+fileHash:''));let data;
-            if(file){const body=new FormData();body.append('data',JSON.stringify({assignmentId,fingerprint,requestId,note:values.note}));body.append('photo',file,file.name);data=await api('/api/personal-work-photo',{method:'POST',body});}
+            if(file){const body=new FormData();body.append('data',JSON.stringify({assignmentId,kind,fingerprint,requestId,note:values.note}));body.append('photo',file,file.name);data=await api('/api/personal-work-photo',{method:'POST',body});}
             else data=await api('/api/personal-work',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,requestId})});
             settled(requestId);draw(data);announce(t[19]);
           }catch(error){showError(error);}finally{submit.disabled=false;}
@@ -242,3 +262,4 @@
     }
   };
 })();
+// Field work R15

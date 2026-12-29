@@ -22,8 +22,36 @@
       ${w.requirements.length?`<section id="work-requirements" tabindex="-1" class="dps-card dps-requirements"><h2>${esc(t('Benodigdheden en voorwaarden'))}</h2><ul class="dps-list">${w.requirements.map(r=>`<li><span><strong>${esc(r.label)}</strong>${r.quantity?`<small>${fmt(r.quantity)} ${esc(r.unit)}</small>`:''}${r.expectedAt?`<small>${esc(t('Verwacht op'))}: ${esc(date(r.expectedAt))}</small>`:''}</span><span class="dps-pill ${esc(r.status)}">${esc(t(r.status==='ready'?'Gereed / aanwezig':r.status==='blocked'?'Geblokkeerd':'Nog niet bevestigd'))}</span></li>`).join('')}</ul></section>`:''}
       <section id="work-response" tabindex="-1" class="dps-card dps-response"><h2>${esc(t(s.requireConfirmation?'Jouw bevestiging':'Gedeeld met jou'))}</h2><p>${esc(s.displayName||s.email)} · ${esc(s.email)}</p><span class="dps-pill ${s.confirmationValid?'ready':s.responseStatus==='declined'?'blocked':'pending'}" data-testid="share-response-status">${esc(t(status))}</span><p class="dps-note">${esc(t('Geldig tot'))}: ${esc(date(s.expiresAt))}</p>${s.comment?`<p class="dps-pre">${esc(s.comment)}</p>`:''}${s.requireConfirmation?`<form id="shareResponse"><label>${esc(t('Opmerking bij je reactie'))}<textarea name="comment" maxlength="2000" rows="3">${esc(s.comment||'')}</textarea></label><div class="dps-error" role="alert" id="shareError" hidden></div><div class="dps-actions"><button type="submit" class="primary" value="accepted" data-testid="accept-work">${esc(t(s.stale?'Actuele planning bevestigen':'Planning bevestigen'))}</button><button type="submit" value="declined" data-testid="decline-work">${esc(t('Afwijzen'))}</button></div></form>`:`<p>${esc(t('Er wordt geen bevestiging gevraagd.'))}</p>`}</section><div class="dps-actions"><button type="button" id="refreshSharedWork">${esc(t('Vernieuwen'))}</button><button type="button" id="printSharedWork">${esc(t('Afdrukken'))}</button>${data.hasCompanyAccess?`<a class="dps-button" href="${esc(L.url?L.url('/index.html?app=capaciteit-dagplanning'):'/index.html?app=capaciteit-dagplanning')}">${esc(t('Open planning'))}</a>`:''}</div>`;
     document.getElementById('refreshSharedWork').onclick=()=>load();document.getElementById('printSharedWork').onclick=()=>window.print();
+    const summary=document.getElementById('work-summary'),response=document.getElementById('work-response');
+    const words=({
+      en:['Subcontractor work package','Conditions met','Blocked','Open items','Check conditions','Respond to schedule','Your response confirms the schedule. The site team releases the work separately.','Mention any blockers in your response.','Review date, crew and location before responding.'],
+      de:['Auftrag für Nachunternehmen','Bedingungen erfüllt','Blockiert','Offene Punkte','Bedingungen prüfen','Auf Termin antworten','Ihre Antwort bestätigt den Termin. Die Bauleitung gibt die Arbeiten gesondert frei.','Geben Sie Hindernisse in Ihrer Antwort an.','Prüfen Sie Datum, Team und Einsatzort vor der Antwort.']
+    })[L.get()]||['Werkpakket voor onderaannemers','Voorwaarden gereed','Geblokkeerd','Openstaand','Voorwaarden bekijken','Reageer op planning','Je bevestigt de planning. De uitvoerder geeft het werk apart vrij.','Vermeld eventuele blokkades bij je reactie.','Controleer de datum, ploeg en locatie voordat je reageert.'];
+    const bar=document.createElement('div'),text=document.createElement('p'),instructions=document.createElement('p');
+    bar.className='dps-actions';bar.dataset.r15Work='';bar.style.flexWrap='wrap';
+    function jump(id,title){
+      const button=document.createElement('button');button.type='button';button.textContent=title;
+      button.onclick=()=>{const area=document.getElementById(id);area.focus({preventScroll:true});area.scrollIntoView({block:'start'});};
+      bar.append(button);
+    }
+    const blocked=w.requirements.filter(r=>r.status==='blocked').length;
+    const ready=w.requirements.filter(r=>r.status==='ready').length;
+    text.className='dps-note';
+    if(w.requirements.length){
+      text.textContent=[words[1]+' '+ready+'/'+w.requirements.length,words[2]+' '+blocked,words[3]+' '+(w.requirements.length-ready-blocked)].join(' · ');
+      jump('work-requirements',words[4]);
+      summary.append(text);
+    }
+    if(s.requireConfirmation){
+      instructions.className=blocked?'dps-banner':'dps-note';
+      instructions.textContent=(blocked?words[7]:words[8])+' '+words[6];
+      response.querySelector('h2').after(instructions);
+      if(!s.confirmationValid&&s.status!=='declined')jump('work-response',words[5]);
+    }
+    if(bar.childElementCount)summary.append(bar);
     const form=document.getElementById('shareResponse');if(form)form.onsubmit=async e=>{e.preventDefault();const choice=e.submitter?.value;if(!['accepted','declined'].includes(choice))return;const buttons=[...form.querySelectorAll('button')],error=document.getElementById('shareError');buttons.forEach(b=>b.disabled=true);error.hidden=true;try{const result=await api({action:'respond',token,response:choice,comment:form.elements.comment.value.trim(),expectedFingerprint:current.currentFingerprint||current.share.currentFingerprint});render({...current,...result},t(choice==='accepted'?'Je bevestiging is opgeslagen.':'Je afwijzing is opgeslagen.'));}catch(err){if(err.status===409){await load();const box=document.createElement('p');box.className='dps-banner';box.textContent=t('De planning is tijdens je reactie veranderd. Controleer de nieuwe gegevens en reageer opnieuw.');root.prepend(box);}else{error.textContent=err.message;error.hidden=false;buttons.forEach(b=>b.disabled=false);}}};
   }
   async function load(){try{if(!/^[a-f0-9]{64}$/i.test(token))throw new Error(t('Deze persoonlijke link is ongeldig. Vraag de afzender om een nieuwe link.'));render(await api());}catch(e){root.innerHTML=`<section class="dps-card"><h1>${esc(t('Werkpakket niet beschikbaar'))}</h1><p class="dps-error" role="alert">${esc(e.message)}</p>${[401,403].includes(e.status)?`<p>${esc(t('Open deze persoonlijke link met het uitgenodigde e-mailadres.'))}</p>`:''}<div class="dps-actions"><button type="button" id="retrySharedWork">${esc(t('Opnieuw laden'))}</button></div></section>`;document.getElementById('retrySharedWork').onclick=()=>location.reload();}}
   load();
 })();
+// Field work R15

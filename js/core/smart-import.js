@@ -20,8 +20,101 @@
     if(target==='hierarchy')return (api()?.hasPermission?.('edit_projects')&&api()?.hasPermission?.('edit_planning'))||user.role==='admin';
     return ['resources','calendar'].includes(target)?api()?.hasPermission?.('admin_settings')||user.role==='admin':api()?.hasPermission?.(target==='projects'?'edit_projects':'edit_planning')||user.role==='admin';
   };
+  // Construction workbooks share the public export schema. A template is just
+  // a proposed source. The regular review, permission checks, save and undo
+  // are the only paths from this assistant to company data.
+  const cw=(nl,en,de)=>({en,de}[L.get?.()]||nl);
+  function canUseConstruction(){
+    const ctx=window.CWSCompany?.get?.();
+    return !!(session&&ctx?.companyId&&ctx.companyId===session.companyId&&
+      !ctx.supportSession&&!ctx.company?.supportReadOnly&&ctx.company?.accessScope!=='projects'&&
+      !api()?.getCurrentUser?.()?.supportReadOnly&&document.body?.dataset.companyBlocked!=='true'&&
+      !api()?.getState?.()?.meta?.fictitious&&canEdit('hierarchy'));
+  }
+  async function getConstructionCatalog(){
+    if(!window.CWSBuild15||!Array.isArray(window.CWSBuildProjects))await script('/js/core/construction-catalog15.js');
+    if(!window.CWSBuild15||!Array.isArray(window.CWSBuildProjects))throw Error(cw('Bouwsjablonen niet beschikbaar.','Construction templates unavailable.','Bauvorlagen nicht verfügbar.'));
+  }
+  function constructionProposal(sheet){
+    const C=window.CWSBuild15;
+    if(!C?.sheetStart||sheet?.name!=='CWS Planning'||!Array.isArray(sheet.rows)||
+       sheet.rows.length<3||sheet.rows.length>102||sheet.rows[0].rowNo!==1)return null;
+    const [header,root,...body]=sheet.rows.map(row=>row.values);
+    if(!C.sheetStart(header,root,body))return null;
+    const projectNumber=root[1];
+    // Keep sample crew labels and week allocations as reference data. Never
+    // assign actual employees, reserve tools or change company calendars here.
+    const fields=['hierarchyType','nr','name','taskId','task',null,'start','end','hours','predecessor'];
+    const mapping=Object.fromEntries(header.map((label,column)=>[column,fields[column]||'custom:'+M.hash(label)]));
+    return {mapping,sourceKey:'CWS'+M.hash(projectNumber)};
+  }
+  function constructionBook(project,start,language){
+    const C=window.CWSBuild15,i=['nl','en','de'].indexOf(language);
+    if(!project||i<0||!M.validDate(start)||start<'1900-01-01'||start>'9998-12-31'||new Date(start+'T00:00:00Z').getUTCDay()!==1)
+      throw Error(cw('Kies een maandag als startdatum.','Choose a Monday as the start date.','Wählen Sie als Startdatum einen Montag.'));
+    const d=C.init({...project,project:project.project[i],tasks:project.tasks.map(v=>({...v,name:v.name[i]})),crews:project.crews.map(v=>({...v,name:v.name[i]}))},start);
+    const rows=C.sheet(d,language).map((values,index)=>({rowNo:index+1,values}));
+    return {fileName:'CWS-'+project.id+'-'+start+'.xlsx',sheets:[{name:'CWS Planning',rows}]};
+  }
+  function constructionNotice(){
+    return session.construction&&session.target==='hierarchy'?'<p class="si-summary" data-si-construction-note>'+esc(cw(
+      'Taakuren en voorgangers gaan mee naar Gantt. De voorbeeldploeg, weekuren en beschikbaarheid blijven als eigen velden bewaard. Koppel je eigen ploegen pas na controle.',
+      'Task hours and dependencies go to Gantt. Example crews, hours per week and availability are saved as custom fields. Assign your own crews after review.',
+      'Stunden und Vorgänger werden ins Gantt-Diagramm übernommen. Beispielteams, Wochenstunden und Verfügbarkeit bleiben als eigene Felder erhalten. Weisen Sie Ihre Teams nach der Prüfung zu.'
+    ))+'</p>':'';
+  }
+  async function mountConstruction(main){
+    if(session.workbook||!canUseConstruction())return;
+    const current=session,host=document.createElement('fieldset');
+    host.dataset.siConstruction='';
+    host.style.minWidth='0';
+    main.prepend(host);
+    const valid=()=>current===session&&host.isConnected&&session.step===1&&!session.workbook&&canUseConstruction();
+    try{
+      await getConstructionCatalog();
+      if(!valid()){host.remove();return;}
+      const lang=['nl','en','de'].includes(L.get?.())?L.get():'nl',i=['nl','en','de'].indexOf(lang);
+      const catalog=window.CWSBuildProjects,C=window.CWSBuild15;
+      const sector=window.CWSCompany?.get?.()?.company?.trialStart?.sector;
+      const choice=catalog.find(p=>p.sector===sector)||catalog[0];
+      host.innerHTML='<legend>'+cw('Start met een bouwsjabloon','Start with a construction template','Mit einer Bauvorlage beginnen')+'</legend>'+
+        '<div class="si-grid"><div><label>'+cw('Branche zoeken','Filter by trade','Branche suchen')+'<input type="search" data-si-branch-filter autocomplete="off"></label>'+
+        '<label>'+cw('Bouwproject','Construction project','Bauprojekt')+'<select data-si-building></select></label></div>'+
+        '<div><label>'+cw('Start op maandag','Starting Monday','Start am Montag')+'<input required type="date" min="1900-01-01" max="9998-12-31" step="7" data-si-monday></label>'+
+        '<p data-si-building-info aria-live="polite"></p></div></div>'+
+        '<button type="button" class="primary" data-si-use-building>'+cw('Gebruik bouwsjabloon','Use construction template','Bauvorlage verwenden')+'</button>';
+      const find=q=>host.querySelector(q);
+      const filter=find('[data-si-branch-filter]'),select=find('[data-si-building]'),date=find('[data-si-monday]'),info=find('[data-si-building-info]'),use=find('[data-si-use-building]');
+      date.value=C.monday();
+      const selected=()=>catalog.find(p=>p.id===select.value);
+      function describe(){
+        const p=selected();use.disabled=!p;
+        info.textContent=p?[p.tasks.length+' '+cw('taken','tasks','Aufgaben'),p.weeks+' '+cw('weken','weeks','Wochen'),C.total(C.init(p)).toLocaleString(lang)+' '+cw('uur','hours','Stunden')].join(' · '):
+          cw('Geen resultaat. Pas je zoekterm aan.','No match. Change your search.','Kein Treffer. Suchbegriff ändern.');
+      }
+      function options(){
+        const prior=select.value||choice.id,q=M.norm(filter.value);
+        const shown=catalog.filter(p=>M.norm([p.label[i],p.project[i],p.sector,window.CWSTrialStart?.sectorLabel?.(p.sector)].join(' ')).includes(q));
+        select.replaceChildren(...shown.map(p=>new Option(p.label[i]+' · '+p.project[i],p.id)));
+        if(shown.some(p=>p.id===prior))select.value=prior;
+        describe();
+      }
+      filter.oninput=options;select.onchange=describe;options();
+      use.onclick=()=>{
+        if(!valid()||session.busy||!selected())return;
+        try{
+          const book=constructionBook(selected(),date.value,lang);
+          if(!constructionProposal(book.sheets[0]))throw Error('INVALID_MAPPING');
+          load(book);
+          session.step=2;render();
+          dialog.querySelector('main').scrollTop=0;
+          $('[data-si-option="hierarchyConfirmed"]')?.focus();
+        }catch(e){error(message(e));}
+      };
+    }catch{if(valid())host.textContent=cw('Bouwsjablonen konden niet laden. Bestandsimport blijft beschikbaar.','Templates could not load. File import is still available.','Bauvorlagen konnten nicht geladen werden. Der Dateiimport bleibt verfügbar.');}
+  }
   function partTarget(sheet){if(session.target!=='mixed')return session.target;return session.sheetTargets[sheet.name]||'projects';}
-  function canEditSession(){if(session.companyId!==window.CWSCompany?.get?.()?.companyId)return false;return selectedSheets().every(sheet=>canEdit(partTarget(sheet)));}
+  function canEditSession(){if(session.construction&&!canUseConstruction())return false;if(session.companyId!==window.CWSCompany?.get?.()?.companyId)return false;return selectedSheets().every(sheet=>canEdit(partTarget(sheet)));}
   function allocationView(allocation){
     if(!allocation)return '';
     const parts=[['Ploeg / team',allocation.teams],['Medewerkers',allocation.members],['Middelen',allocation.equipment]];
@@ -63,7 +156,7 @@
       const result=(grid?M.gridRecords:M.records)(sheet,a,{...session,grid,sourceReview:session.sourceReviews.get(sheet),fileName:session.fileName,mapping:a.mapping,target:partTarget(sheet),calendar:api().getState()?.settings?.calendar});
       if(grid&&partTarget(sheet)!=='tasks')for(const row of result.records)row.issues.push({code:'GRID_TARGET_REQUIRED'});
       if(partTarget(sheet)!=='board'&&coverage(sheet).unmapped.length&&!session.coverageConfirmed[sheet.name])for(const row of result.records)row.issues.push({code:'COLUMN_REVIEW_REQUIRED'});
-      for(const row of result.records){row.target=partTarget(sheet);if(session.rowTypes?.[sheet.name+':'+row.source.row])row.values.hierarchyType=session.rowTypes[sheet.name+':'+row.source.row];if(session.target==='mixed'&&!session.combinedKeysConfirmed)row.issues.push({code:'COMBINED_KEYS_REQUIRED'});row.identityKey=row.key;row.key=sheet.name+':'+row.key;row.selected=session.selection[sheet.name+':'+row.source.row]!==false;row.issues=row.issues.filter(i=>i.code!=='DUPLICATE_SOURCE');if(row.source.imageId&&!session.imageLayoutConfirmed[row.source.imageId])row.issues.push({code:'OCR_LAYOUT_REVIEW_REQUIRED'});}
+      for(const row of result.records){row.target=partTarget(sheet);if(session.rowTypes?.[sheet.name+':'+row.source.row])row.values.hierarchyType=session.rowTypes[sheet.name+':'+row.source.row];if(session.target==='mixed'&&!session.combinedKeysConfirmed)row.issues.push({code:'COMBINED_KEYS_REQUIRED'});row.identityKey=row.key;row.key=(sheet===session.construction?.sheet?session.construction.sourceKey+'-':sheet.name+':')+row.key;row.selected=session.selection[sheet.name+':'+row.source.row]!==false;row.issues=row.issues.filter(i=>i.code!=='DUPLICATE_SOURCE');if(row.source.imageId&&!session.imageLayoutConfirmed[row.source.imageId])row.issues.push({code:'OCR_LAYOUT_REVIEW_REQUIRED'});}
       return result.records;
     });
     const seen=new Set();for(const row of records.filter(r=>r.selected)){if(session.target!=='board'&&seen.has(row.identityKey))row.issues.push({code:'DUPLICATE_SOURCE'});seen.add(row.identityKey);}return records;
@@ -123,6 +216,9 @@
           else text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
           const sheet=M.paste(text.replace(/^\uFEFF/,''));sheet.name=file.name;sheet.sourceType='csv';sheet.sourceFile=file.name;book={fileName:file.name,sheets:[sheet]};
         }else book=await window.CWS_ExcelImport.parseWorkbook(file);
+        if(!session.workbook&&book.sheets.length===1&&book.sheets[0].name==='CWS Planning'&&canUseConstruction()){
+          try{await getConstructionCatalog();}catch{} // Ordinary manual mapping is always available.
+        }
         load(book,{append:true});
       }
       if(photos.length)await window.CWSSmartImportImages.open(photos,{onRecognized:sheets=>{load({fileName:photos.map(file=>file.name).join(', '),sheets},{append:true});}});
@@ -207,10 +303,11 @@
     const main=dialog.querySelector('main');
     if(session.step===1){
       main.innerHTML='<p>'+esc(t('Importeer Excel, CSV of een afbeelding, of plak cellen. Je controleert eerst het resultaat.'))+'</p><div class="si-grid"><div><label>'+esc(t('Bestanden toevoegen'))+'<input type="file" accept=".xlsx,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple data-si-file></label><p data-si-file-name>'+esc(session.fileName)+'</p><label>'+esc(t('Foto maken of kiezen'))+'<input type="file" accept="image/*" capture="environment" data-si-camera></label></div><div><label>'+esc(t('Cellen plakken'))+'<textarea data-si-paste placeholder="'+esc(t('Kopieer cellen inclusief kolomkoppen uit Excel'))+'"></textarea></label><button type="button" data-si-use-paste>'+esc(t('Geplakte cellen gebruiken'))+'</button></div></div><p>'+esc(t('Excel en CSV: maximaal 10 MB per bestand. Foto’s: maximaal 10 afbeeldingen, elk 12 MB en 20 megapixels.'))+'</p><p>'+esc(t('Macro’s worden niet uitgevoerd. Formules worden als opgeslagen waarde gelezen. Fotoherkenning gebeurt op dit apparaat. Je controleert onduidelijke tekst vóór de import.'))+'</p><div data-si-sheets>'+sheetChoices()+'</div>'+sourceLayouts();
+      void mountConstruction(main);
       for(const input of dialog.querySelectorAll('[data-si-file],[data-si-camera]'))input.onchange=async e=>{try{error(t('Bestand lezen…'));await filesChosen(e.target.files);error();}catch(cause){error(message(cause));}};
       $('[data-si-use-paste]').onclick=()=>{try{const sheet=M.paste($('[data-si-paste]').value);sheet.pastedAt=new Date().toISOString();if(!sheet.rows.length)throw Error(t('Plak eerst cellen.'));load({fileName:'Geplakte cellen',sheets:[sheet]},{append:true});}catch(e){error(message(e));}};
     }else if(session.step===2||session.step===3){
-      main.innerHTML=options()+hierarchyOptions()+calendarOptions()+(session.target==='mixed'?'<p>'+esc(t('Projecten, taken, resources en kalenders blijven afzonderlijke onderdelen van één controleerbare import. Projecten en resources worden vóór hun verwijzingen verwerkt. Vrije borden importeer je afzonderlijk.'))+'</p><label><input type=checkbox data-si-option=combinedKeysConfirmed '+(session.combinedKeysConfirmed?'checked':'')+'> '+esc(t('Project- en resource-identiteiten tussen de brononderdelen gecontroleerd'))+'</label>':'')+selectedSheets().map(sheet=>{
+      main.innerHTML=constructionNotice()+options()+hierarchyOptions()+calendarOptions()+(session.target==='mixed'?'<p>'+esc(t('Projecten, taken, resources en kalenders blijven afzonderlijke onderdelen van één controleerbare import. Projecten en resources worden vóór hun verwijzingen verwerkt. Vrije borden importeer je afzonderlijk.'))+'</p><label><input type=checkbox data-si-option=combinedKeysConfirmed '+(session.combinedKeysConfirmed?'checked':'')+'> '+esc(t('Project- en resource-identiteiten tussen de brononderdelen gecontroleerd'))+'</label>':'')+selectedSheets().map(sheet=>{
         const a=analyze(sheet);
         const notice=sheet.timelineTable?'<p role="status">'+esc(t('Alleen de tabel links van de tijdlijn is gelezen. Controleer de koprij en elke taak. Koppel datums en uren alleen als ze duidelijk in de tabel staan.'))+'</p>'+(!Object.values(a.mapping).includes('task')?'<p class="si-error">'+esc(t('Geen betrouwbare taakkolom gevonden. Kies de koprij en koppel de taak handmatig of probeer een scherpere uitsnede.'))+'</p>':''):'';
         return '<h3>'+esc(sheet.name)+'</h3>'+notice+componentOptions(sheet)+gridControls(sheet)+'<label>'+esc(t('Koprij'))+'<input type="number" min="1" data-si-header="'+esc(sheet.name)+'" value="'+a.headerRow+'"></label><label>'+esc(t('Opgeslagen importprofiel'))+'<select data-si-load-profile="'+esc(sheet.name)+'"><option value="">'+esc(t('Kies een passend bedrijfsprofiel'))+'</option>'+session.profiles.map((profile,i)=>profile.signature===profileKey(sheet)?'<option value="'+i+'">'+esc(profile.name+' · '+t(targets[profile.target]||profile.target))+'</option>':'').join('')+'</select></label><div class="si-scroll"><table class="si-mapping"><thead><tr><th>'+esc(t('Bronkolom'))+'</th><th>'+esc(t('Voorbeeld'))+'</th><th>'+esc(t('CWS-veld'))+'</th><th>'+esc(t('Herkenning'))+'</th></tr></thead><tbody>'+a.proposals.map(p=>'<tr><td>'+esc(p.label)+'</td><td>'+esc(sheet.rows.find(row=>row.rowNo>a.dataHeader&&String(row.values[p.column]??'').trim())?.values[p.column]??'')+'</td><td><select data-si-map data-sheet="'+esc(sheet.name)+'" data-column="'+p.column+'"><option value="">'+esc(t('Overslaan'))+'</option>'+M.fields.map(f=>'<option value="'+f.id+'" '+(a.mapping[p.column]===f.id?'selected':'')+'>'+esc(t(f.label))+'</option>').join('')+'<option value="custom:'+M.hash(p.label)+'" '+(String(a.mapping[p.column]).startsWith('custom:')?'selected':'')+'>'+esc(t('Eigen veld'))+' · '+esc(p.label)+'</option></select></td><td><span class="si-badge '+(p.confidence>=.8?'valid':'uncertain')+'">'+esc(t(p.confidence>=.8?'Herkend':'Controleren'))+'</span> '+esc(t(p.reason==='ORDER_NOT_PROJECT'?'Ordernummer is niet automatisch projectnummer':p.reason==='DATE_CONTENT'?'Datums in de bron':p.reason==='STATUS_CONTENT'?'Statuswaarden in de bron':'Kolomnaam en inhoud'))+'</td></tr>').join('')+'</tbody></table></div>'+sourceReview(sheet,a)+sourceView(sheet);
@@ -245,6 +342,17 @@
     if(!previous){session.sheets=[];session.mappings={};session.headers={};session.selection={};session.sourcePages={};session.resultPage=0;}
     const chosen=added.filter(sheet=>sheet.sourceType==='image');if(!chosen.length&&added.length)chosen.push(added.slice().sort((a,b)=>M.recognize(b).score-M.recognize(a).score)[0]);
     if(!previous&&added.length&&added.every(sheet=>sheet.timelineTable)&&canEdit('tasks'))session.target='tasks';
+    if(!previous){
+      session.construction=null;
+      const proposal=added.length===1&&canUseConstruction()&&constructionProposal(added[0]);
+      if(proposal){
+        const sheet=added[0];
+        session.construction={sheet,sourceKey:proposal.sourceKey};
+        session.mappings[sheet.name]=proposal.mapping;
+        session.headers[sheet.name]=1;session.target='hierarchy';session.hierarchyConfirmed=false;
+        session.mode='add';session.hoursMeaning='total';
+      }
+    }
     session.sheets.push(...chosen.map(s=>s.name));render();
   }
   function bindFields(){
@@ -377,5 +485,5 @@
     }
   }
   document.getElementById("workspaceImport")?.addEventListener("click",open);
-  window.CWSSmartImport={open,undo};
+  window.CWSSmartImport={open,undo,constructionBook,constructionProposal};
 })();

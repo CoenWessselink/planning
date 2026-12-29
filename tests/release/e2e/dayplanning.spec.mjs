@@ -47,7 +47,7 @@ test('shared work opens for its exact recipient without membership and reconfirm
   const recipient=await browser.newContext({baseURL,viewport:{width:390,height:844},extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
   try{
     const page=await recipient.newPage(),requested=[];page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/'))requested.push(new URL(r.url()).pathname);});
-    await page.goto(url.pathname+url.search);await expect(page.getByTestId('shared-work')).toContainText('Maatcontrole');await expect(page.getByTestId('shared-work')).toContainText('Hal Noord');await expect(page.locator('body')).not.toContainText('Hal Zuid');
+    await page.goto(url.pathname+url.search);await expect(page.getByTestId('shared-work')).toContainText('Maatcontrole');await expect(page.locator('[data-r15-work]')).toBeVisible();await expect(page.getByTestId('shared-work')).toContainText('Hal Noord');await expect(page.locator('body')).not.toContainText('Hal Zuid');
     expect(await page.evaluate(()=>typeof window.CWSCompany)).toBe('undefined');expect(requested.every(path=>path==='/api/planning-share')).toBe(true);await expect(page.getByRole('link',{name:'Open planning',exact:true})).toHaveCount(0);
     const projection=await recipient.request.get('/api/planning-share?token='+token);const shared=await projection.json();expect(shared.grantsCompanyAccess).toBe(false);expect(shared.hasCompanyAccess).toBe(false);expect(shared.work.id).toBe('N03');
     await page.locator('#shareResponse [name="comment"]').fill('Maatcontrole ingepland.');await page.getByTestId('accept-work').click();await expect(page.getByTestId('share-response-status')).toHaveText('Bevestigd');
@@ -148,7 +148,9 @@ test('mobile tap selection opens the same editable work and sharing explicitly c
   await page.locator('#mobileSheet [data-mobile-action=mode]').click();
   await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','edit');
   await expect(card).toBeVisible();await card.locator('[data-action="details"]').click();const dialog=frame.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();await expect(dialog.locator('[name="title"]')).toHaveValue('Maatcontrole');await dialog.getByRole('button',{name:'Delen / uitnodigen',exact:true}).click();
-  const share=frame.getByTestId('dp-share-dialog'),email=unique('mobile-recipient')+'@example.test';await share.locator('[name="email"]').fill(email);await share.locator('[data-add]').click();await share.locator('[name="displayName"]').fill('Mobiele ontvanger');await share.locator('[name="requireConfirmation"]').selectOption('true');await share.getByTestId('dp-create-share').click();await expect(share.getByLabel('Deel-link',{exact:true})).toHaveValue(/\/planning-delen\/\?token=[a-f0-9]{64}/);await expect(share.locator('[data-share-output]')).toContainText('Deel-link aangemaakt.');
+  const share=frame.getByTestId('dp-share-dialog'),email=unique('mobile-recipient')+'@example.test';await share.locator('[name="email"]').fill(email);await share.locator('[data-r15-contractor]').click();await expect(share.locator('[name="requireConfirmation"]')).toHaveValue('true');await share.locator('[name="displayName"]').fill('Mobiele ontvanger');await share.locator('[name="requireConfirmation"]').selectOption('true');await share.getByTestId('dp-create-share').click();await expect(share.getByLabel('Deel-link',{exact:true})).toHaveValue(/\/planning-delen\/\?token=[a-f0-9]{64}/);await expect(share.locator('[data-share-output]')).toContainText('Deel-link aangemaakt.');
+  // Test fixtures run on HTTP localhost, so no external messaging hand-off is offered.
+  if(new URL(baseURL).protocol==='http:')await expect(share.locator('[data-r15-whatsapp]')).toHaveCount(0);
   const list=await request.get('/api/planning-share?assignmentId=N03',{headers:headers(baseURL,company.id)}),record=(await list.json()).shares[0];expect(record.email).toBe(email);expect(record.requireConfirmation).toBe(true);expect(record.deliveryStatus).toBe('not_requested');
   for(const width of[390,320]){await page.setViewportSize({width,height:844});const box=await share.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);await capture(page,info,'mobile-share-'+width);}
 });
@@ -1075,6 +1077,8 @@ test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt gee
   const add=editor.getByRole('button',{name:'+ Benodigdheid',exact:true});
   await add.click();
   const gas=editor.locator('[data-requirement-index]').first();
+  await expect(editor.locator('[data-r15-source="material"]')).toBeVisible();
+  await expect(editor.locator('[data-r15-source="weld-inspection"]')).toBeVisible();
   await gas.locator('[data-reservations]').click();
   await expect(gas.locator('[data-reservation] option')).toHaveCount(2);
   await gas.locator('[data-reservation]').selectOption('0');
@@ -1508,3 +1512,4 @@ test('een gekoppeld werkpakket houdt een leeggemaakte afdeling ook na herladen l
     sourceAssignmentId:source.sourceAssignmentId,sourceDepartmentId:'PR',title:'',departmentId:'',hours:1
   });
 });
+// Field work R15

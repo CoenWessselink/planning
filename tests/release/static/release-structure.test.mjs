@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -38,7 +39,16 @@ test("bronpakket bevat geen databaseback-up of historische opleverballast", () =
   assert.deepEqual(backups, []);
   const demoMigrations = new Set(["demo/migrations/0001_demo_gateway.sql", "demo/migrations/0002_expand_demo_sectors.sql"]);
   const sqlOutsideMigrations = files.filter(file => file.endsWith(".sql") && !file.startsWith("migrations/") && !demoMigrations.has(file));
-  assert.deepEqual(sqlOutsideMigrations, []);
+  // Pin the two existing R11 query sources. Reject other SQL, even under growth.
+  const reporting = {
+    "scripts/growth/r11/organic.sql":"b32a8fa2be1ad5c91776474904c96033908f2ccb748e6d35f89b5d1c2823f3cd",
+    "scripts/growth/r11/report.sql":"07e76686db6fd566b81d5f08ad519808c1c81f0fea6673460bc4039b5cb51d07"
+  };
+  assert.deepEqual(sqlOutsideMigrations.sort(), Object.keys(reporting));
+  for (const [file, hash] of Object.entries(reporting)) {
+    assert.equal(createHash("sha256").update(read(file).replaceAll("\r\n","\n")).digest("hex"), hash);
+  }
+  for(const name of ["dist","dist-demo","dist-website"])assert.deepEqual(walk(name).filter(f=>/\.sql$/i.test(f)), []);
 });
 
 test("runtime bevat CAS, transactionele batch, JWT-validatie en veilige origins", () => {

@@ -1,0 +1,42 @@
+[data-cws-sixweek][hidden]{display:none!important}
+#constructionDashboard{box-sizing:border-box;width:min(1170px,96vw);height:min(870px,94dvh);max-width:96vw;max-height:94dvh;overflow:hidden;padding:0;margin:auto;background:#f6f9fc;border:1px solid #b5c6db;border-radius:16px;box-shadow:0 12px 40px #0e274d29;color:#132c48;font:normal 14px/1.45 'Open Sans',Arial,sans-serif}
+#constructionDashboard[open]{display:flex;flex-direction:column}
+#constructionDashboard::backdrop{background:#10274380}
+#constructionDashboard *{box-sizing:border-box;min-width:0;word-break:normal;overflow-wrap:anywhere}
+#constructionDashboard .cd-head{background:#102e4c;color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px}
+#constructionDashboard h2{color:white;font-size:19px;line-height:1.3;margin:0}
+#constructionDashboard h3{margin:18px 0 7px;font-size:17px;color:#102e4c}
+#constructionDashboard p{font-size:14px;color:#405c75;margin:8px 0}
+#constructionDashboard :is(input,button,select){min-height:38px;max-width:100%;border:1px solid #b7c9dc;color:#143354;font:inherit;background:white;border-radius:7px;padding:7px 10px}
+#constructionDashboard button{color:#1454ad;cursor:pointer;font-weight:600}
+#constructionDashboard button:hover{background:#e8f4ff}
+#constructionDashboard .cd-primary{color:white;background:#165dbc;border-color:#165dbc}
+#constructionDashboard .cd-primary:hover{background:#174a96}
+#constructionDashboard :focus-visible{outline:3px solid #fcbb4f;outline-offset:1px}
+#constructionDashboard .cd-body{overflow:auto;padding:16px 21px 23px;overscroll-behavior:contain}
+#constructionDashboard :is(.cd-metrics,.cd-weeks){display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px}
+#constructionDashboard :is(.cd-metrics,.cd-weeks)>div{padding:10px 12px;border:1px solid #d5e0eb;border-radius:10px;background:white}
+#constructionDashboard .cd-metrics span{display:block;color:#465e77;font-size:12px}
+#constructionDashboard .cd-metrics strong{display:block;font-size:18px;margin-top:3px}
+#constructionDashboard details{background:white;border:1px solid #d5e0eb;padding:9px 13px;border-radius:8px;margin:9px 0}
+#constructionDashboard summary{cursor:pointer;font-weight:600;color:#1454ad}
+#constructionDashboard .cd-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0}
+#constructionDashboard label{display:grid;gap:4px;font-size:13px;font-weight:600;max-width:100%}
+#constructionDashboard .cd-weeks{max-height:285px;overflow:auto;grid-template-columns:repeat(6,1fr)}
+#constructionDashboard .cd-weeks>div{padding:10px}
+#constructionDashboard .cd-weeks b{display:block;font-size:12px;color:#1454ad;margin-bottom:8px}
+#constructionDashboard .cd-weeks>div>div{border-left:3px solid #688aaa;padding:4px 6px;background:#f3f7fa;margin-bottom:5px;font-size:13px}
+#constructionDashboard .cd-weeks>div>.cd-moved{background:#dff5ee;border-left-color:#087867}
+#constructionDashboard small{display:block;font-size:12px;color:#47627a}
+#constructionDashboard .cd-changes>div{display:grid;grid-template-columns:1fr .85fr 2fr;gap:8px;padding:8px 0;border-top:1px solid #d6e0ea}
+#constructionDashboard .cd-result{background:white;border:1px solid #bed3ea;padding:12px;border-radius:8px}
+#constructionDashboard .cd-result:empty{display:none}
+#constructionDashboard .cd-result h3{margin:0}
+#constructionDashboard .cd-result button{margin:7px 7px 0 0}
+#constructionDashboard .cd-note{border-left:3px solid #d28d2a;padding:6px 10px;background:#fff3dd}
+#constructionDashboard .cd-dates>div{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:3px 0}
+@media(max-width:940px){#constructionDashboard .cd-weeks{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:630px){#constructionDashboard .cd-head{padding:10px}#constructionDashboard h2{font-size:16px}#constructionDashboard .cd-body{padding:11px}#constructionDashboard :is(.cd-metrics,.cd-weeks){grid-template-columns:repeat(2,minmax(0,1fr))}#constructionDashboard .cd-metrics strong{font-size:15px}#constructionDashboard .cd-weeks{max-height:360px}#constructionDashboard .cd-changes>div{grid-template-columns:1fr}#constructionDashboard :is(input,button,select){min-height:43px}#constructionDashboard label{width:100%}}
+@media print{[data-cws-sixweek]{display:none!important}}
+#constructionDashboard .cd-head button{flex:none;white-space:nowrap}
+#constructionDashboard .cd-weeks .cd-closure{margin-bottom:4px;padding:4px;border-left:3px solid #ca810b;background:#fff2d6;color:#764200}

@@ -80,6 +80,8 @@ await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
   exclude: []
 }, null, 2) + "\n");
 await splitAppCatalogs(dist);
+import {appCatalog} from './growth/r15/build.mjs';
+appCatalog(dist);
 await bundleAppAssets(dist);
 await buildOfflineReader(dist);
 console.log(`CWS static build gereed: ${dist}`);

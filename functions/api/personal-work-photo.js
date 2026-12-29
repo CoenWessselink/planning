@@ -5,13 +5,13 @@ import {bucket,boundedBytes,validatedType,digest,encode,D1_MAX,R2_MAX,CHUNK_BYTE
 
 const photoType=()=>httpError('Kies een originele JPEG-, PNG- of WebP-foto.',415,'PERSONAL_WORK_PHOTO_TYPE');
 async function attachment(scope,requestId){
-  return scope.db.prepare(`SELECT f.*,r.note,r.work_fingerprint,r.assignment_id,r.project_id AS work_project_id
+  return scope.db.prepare(`SELECT f.*,r.note,r.kind AS record_kind,r.work_fingerprint,r.assignment_id,r.project_id AS work_project_id
     FROM cws_personal_work_attachments a JOIN cws_personal_work_records r ON r.company_id=a.company_id AND r.employee_email=a.employee_email AND r.request_id=a.request_id
     JOIN cws_files f ON f.id=a.file_id AND f.company_id=a.company_id
     WHERE a.company_id=? AND a.employee_email=? AND a.request_id=?`).bind(scope.tenantId,scope.email,requestId).first();
 }
-function same(prior,scope,{name,note,sha256,size}){
-  return prior&&prior.assignment_id===scope.id&&prior.work_project_id===scope.item.projectId&&prior.work_fingerprint===scope.fingerprint&&prior.name===name&&prior.note===note&&prior.sha256===sha256&&prior.size_bytes===size;
+function same(prior,scope,{name,note,sha256,size,kind}){
+  return prior&&prior.record_kind===kind&&prior.assignment_id===scope.id&&prior.work_project_id===scope.item.projectId&&prior.work_fingerprint===scope.fingerprint&&prior.name===name&&prior.note===note&&prior.sha256===sha256&&prior.size_bytes===size;
 }
 export async function onRequestGet(context){
   try{
@@ -35,18 +35,20 @@ export async function onRequestPost(context){
     if([...form.keys()].some(key=>!['data','photo'].includes(key))||form.getAll('data').length!==1||form.getAll('photo').length!==1)throw personalInvalid();
     const input=form.get('data'),photo=form.get('photo');if(typeof input!=='string'||input.length>8192||typeof photo?.arrayBuffer!=='function')throw personalInvalid();
     let body;try{body=JSON.parse(input);}catch{throw personalInvalid();}
-    if(!body||Object.keys(body).some(k=>!['assignmentId','fingerprint','requestId','note'].includes(k))||!validRequestId(body.requestId))throw personalInvalid();
+    if(!body||Object.keys(body).some(k=>!['assignmentId','fingerprint','requestId','note','kind'].includes(k))||!validRequestId(body.requestId))throw personalInvalid();
+    const kind=body.kind===undefined?'issue':body.kind;
+    if(kind!=='issue'&&kind!=='workorder')throw personalInvalid();
     const scope=await personalWorkContext(context,{assignmentId:body.assignmentId,writing:true}),{db,tenantId,email,item,fingerprint,id}=scope;
     if(body.fingerprint!==fingerprint)throw personalChanged();
     const note=cleanString(body.note,{max:2000,field:'Omschrijving',allowEmpty:false}),name=cleanString(photo.name,{max:200,field:'Bestandsnaam',allowEmpty:false});
     if(/[\x00-\x1f\x7f\\/]/.test(name)||name.startsWith('.')||!/[.](jpe?g|png|webp)$/i.test(name))throw photoType();
     if(!photo.size||photo.size>max)throw httpError('De foto is te groot of leeg.',413,'FILE_TOO_LARGE',{maxBytes:max});
     const bytes=new Uint8Array(await photo.arrayBuffer()),type=validatedType(name,bytes,photo.type),sha256=await digest(bytes);
-    const values={name,note,sha256,size:bytes.length},prior=await attachment(scope,body.requestId);
+    const values={name,note,sha256,size:bytes.length,kind},prior=await attachment(scope,body.requestId);
     if(prior){if(!same(prior,scope,values))throw personalChanged();return json(await personalWorkData(scope),200,{'Cache-Control':'private, no-store','X-CWS-Company':tenantId});}
     const fileId=crypto.randomUUID(),key=`companies/${tenantId}/${fileId}`,guard=personalWriteGuard(scope);
     const statements=[guard.begin,
-      db.prepare("INSERT INTO cws_personal_work_records(company_id,employee_email,assignment_id,project_id,request_id,kind,minutes,note,work_fingerprint) VALUES(?,?,?,?,?,'issue',NULL,?,?)").bind(tenantId,email,id,item.projectId,body.requestId,note,fingerprint),
+      db.prepare("INSERT INTO cws_personal_work_records(company_id,employee_email,assignment_id,project_id,request_id,kind,minutes,note,work_fingerprint) VALUES(?,?,?,?,?,?,NULL,?,?)").bind(tenantId,email,id,item.projectId,body.requestId,kind,note,fingerprint),
       db.prepare("INSERT INTO cws_files(id,company_id,object_key,storage_provider,name,content_type,size_bytes,sha256,project_id,created_by,project_label,category,audience,reader_emails_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,'kwaliteit','admins','[]')")
         .bind(fileId,tenantId,key,storage?'r2':'d1',name,type,bytes.length,sha256,item.projectId,email,[scope.project.nr,scope.project.name].filter(Boolean).join(' · '))];
     if(storage){await storage.put(key,bytes,{httpMetadata:{contentType:type},customMetadata:{companyId:tenantId,sha256}});uploaded={storage,key};}
@@ -64,3 +66,4 @@ export async function onRequestPost(context){
 }
 export function onRequestOptions(){return optionsResponse('GET,POST,OPTIONS');}
 export function onRequest(){return json({ok:false},405,{Allow:'GET,POST,OPTIONS'});}
+// Field work R15

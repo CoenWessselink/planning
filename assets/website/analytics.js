@@ -1,11 +1,11 @@
 // Basic consent mode: do not load a Google resource until the visitor agrees.
 // Keep this independent from account, company, checkout and application data.
 export const CONSENT_KEY='cws.analytics-consent.v2';
-const events=new Set(['product_view','guide_recommendation','demo_intent','trial_intent','exercise_adjusted','exercise_revision']);
+const events=new Set(['example_change','example_view','example_select','example_import','example_template','example_pdf_download','example_pdf_open','example_balance','example_excel','product_view','guide_recommendation','demo_intent','trial_intent','exercise_adjusted','exercise_revision']);
 export function marketingEvent(detail,config,language){
  if(!detail||detail.version!==1||!events.has(detail.event)||detail.language!==language||!['homepage','landing'].includes(detail.source))return null;
  const parameters={language,cws_source:detail.source};
- const choices={view:['gantt','capacity','board','mobile'],goal:['schedule','capacity','board'],branch:['all',...config.branchIds],page:['projects','schedule','capacity','board','steel']};
+ const choices={project:['housing','hall','apartments','steel','renovation','installation','civil','prefab','envelope','maintenance','custom'],view:['gantt','capacity','board','mobile'],goal:['schedule','capacity','board'],branch:['all',...config.branchIds],page:['projects','schedule','capacity','board','steel']};
  for(const [key,allowed]of Object.entries(choices))if(allowed.includes(detail[key]))parameters['cws_'+key]=detail[key];
  return {name:detail.event,parameters};
 }

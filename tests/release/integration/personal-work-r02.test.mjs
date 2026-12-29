@@ -150,3 +150,35 @@ test('private R2 photos retain original bytes and cleanup uncommitted uploads',a
   const response=await getPhoto(ctx(db,saved.records[0].photo.downloadUrl,{email:EMPLOYEE,environment:{FILES:storage}}));assert.deepEqual(Buffer.from(await response.arrayBuffer()),png);
   db.failBatchAt=1;assert.equal((await upload(db,{body:{...body,requestId:crypto.randomUUID()},environment:{FILES:storage}})).httpStatus,500);assert.equal(objects.size,1);assert.equal(await count(db,'cws_files'),1);
 });
+
+
+test('R15 private work-order photos are scoped, idempotent and do not become incidents or release jobs',async t=>{
+  const db=await fixture(t),opened=await get(db),before=await stored(db);
+  const body={assignmentId:'N03',kind:'workorder',fingerprint:opened.fingerprint,requestId:crypto.randomUUID(),note:'[65%] Gevelvak B gemonteerd'};
+  for(const kind of ['timer','scan','receipt','hours',null,['workorder']]){
+    assert.equal((await upload(db,{body:{...body,kind}})).httpStatus,400);
+  }
+  assert.equal((await upload(db,{body:{...body,employee_email:OTHER}})).httpStatus,400);
+  assert.equal((await upload(db,{body:{...body,fingerprint:'changed'}})).httpStatus,409);
+  assert.equal(await count(db,'cws_files'),0);
+  const saved=await upload(db,{body});
+  assert.equal(saved.httpStatus,201,JSON.stringify(saved));
+  assert.equal(saved.records[0].kind,'workorder');
+  assert.equal(saved.records[0].note,body.note);
+  assert.equal((await upload(db,{body})).httpStatus,200);
+  assert.equal((await upload(db,{body:{...body,kind:'issue'}})).httpStatus,409);
+  assert.equal(await count(db,'cws_files'),1);
+  assert.equal(await count(db,'cws_personal_work_records'),1);
+  const summary=await call(work,db,'/api/personal-work?assignmentId=N03&review=summary');
+  assert.equal(summary.issues,0);assert(!JSON.stringify(summary).includes(body.note));
+  const file=saved.records[0].photo;
+  assert.equal((await getPhoto(ctx(db,file.downloadUrl,{email:OTHER}))).status,404);
+  assert.equal((await files(ctx(db,'/api/files?id='+file.id,{email:EMPLOYEE}))).status,404);
+  const response=await getPhoto(ctx(db,file.downloadUrl,{email:EMPLOYEE}));
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),png);
+  assert.deepEqual(await stored(db),before);
+  await change(db,state=>{state.planningAssignments.find(a=>a.id==='N03').employeeIds=[];});
+  assert.equal((await getPhoto(ctx(db,file.downloadUrl,{email:EMPLOYEE}))).status,404);
+  assert.equal((await upload(db,{body})).httpStatus,404);
+});
+// Field work R15

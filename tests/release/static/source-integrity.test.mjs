@@ -132,6 +132,8 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "media",
     "offline-reader.mjs",
     "r07.mjs",
+    "r08.mjs",
+    "r09.mjs",
     "restore-d1-backup.mjs",
     "review-deployment.mjs",
     "review-production-copy.mjs",
@@ -148,7 +150,10 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth")).sort(), [
     "LICENSE.txt", "analytics.mjs", "articles.json", "collaboration.mjs", "comparison.js", "content.mjs", "customer-proof.mjs", "growth.mjs", "home-experience.css", "home-experience.js", "home-experience.mjs", "home-focus.mjs", "library.mjs",
-    "planning-guides.json", "planning-tools.mjs", "practice.css", "practice.mjs", "questions.json", "reading.css", "search-journeys.mjs", "site-shell.js", "site-shell.mjs", "sources.json", "style.css", "tools.js", "trial-navigation.mjs", "workflow.css", "workflow.mjs", "zip.js"
+    "planning-guides.json", "planning-tools.mjs", "practice.css", "practice.mjs", "questions.json", "r11", "r12-copy.mjs", "r12.css", "r12.mjs", "r13-capacity.js", "r13.css", "r13.mjs", "r14", "r15", "reading.css", "search-journeys.mjs", "site-shell.js", "site-shell.mjs", "sources.json", "style.css", "tools.js", "trial-navigation.mjs", "workflow.css", "workflow.mjs", "zip.js"
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth/r15")).sort(), [
+    "audit.mjs", "build.mjs", "model.js", "pdf.js", "planner.css", "planner.js", "projects.json", "release.mjs", "workbook.js"
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",

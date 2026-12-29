@@ -46,7 +46,7 @@ export function addConstruction(out){
     const stamp='<lastmod>2026-12-29</lastmod>';
     return entry.includes('<lastmod>')?entry.replace(/<lastmod>.*?<\/lastmod>/,stamp):entry.replace('</loc>','</loc>'+stamp);
   });
-  assert.equal(count,updated.size);
+  assert.equal(count,process.env.CWS_PUBLIC_INDEXING==='true'?updated.size:0);
   fs.writeFileSync(site,map);
   console.log('R14: '+updated.size+' pages updated, including 3 homepages and 6 downloadable A3 examples.');
 }
