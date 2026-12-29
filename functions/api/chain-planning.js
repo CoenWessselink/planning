@@ -8,6 +8,7 @@ import {ganttWorkdays} from './_gantt_sources.js';
 import {listChainTasks,applyChainDates,importChainTasks} from './_chain_sync.js';
 import {allowed,closed,commit,currentInvite,currentSource,due,eventRecord,invalid,missing,needsReply,now,
   paidGate,paidSQL,publicActor,settingsOf,canRequestReply,recipientRow,recheck,refresh,sourceGate,sourceProject,stale,stateFor,statusOf} from './_chain.js';
+import {guestBranch,partnerName,inheritedSettings,narrows,revokeBranch,revokeChild} from './_chain_hierarchy.js';
 import {chainUrl,notify} from './_chain_mail.js';
 
 const required=(v,field='ID')=>cleanString(v,{field,max:160,allowEmpty:false});
@@ -130,7 +131,17 @@ async function view(db,row,project,source,{sender=false,summary=false,targets=[]
     externalCompany:row.external_company,revision:row.revision,status:closed(row)||statusOf(tasks),expiresAt:row.expires_at,
     deliveryStatus:row.delivery_status,createdAt:row.created_at,history:[],tasks:[],taskCount:tasks.length,blocked:!!row.blocked,
     imported:!!row.target_company_id,syncStatus:row.sync_status,lang:row.lang,respondBy:options.respondBy,permissions:options.permissions};
+  if(sender)shaped.parentId=row.parent_id||null;
   if(summary)return shaped;
+  if(!sender){
+    if(row.parent_id){
+      const parent=await db.prepare('SELECT external_company,display_name FROM cws_chain WHERE id=? AND company_id=? AND project_id=?')
+        .bind(row.parent_id,row.company_id,row.project_id).first();
+      if(!parent)missing();
+      shaped.invitedBy=partnerName(parent);
+    }
+    shaped.children=options.permissions.reshare?await guestBranch(db,row,source):[];
+  }
   Object.assign(shaped,{message:options.message,mailActions:options.mailActions,contextTasks:contextFor(row,source)});
   if(!sender&&row.target_company_id&&targets.some(t=>t.companyId===row.target_company_id)){
     Object.assign(shaped,{targetCompanyId:row.target_company_id,targetProjectId:row.target_project_id,importedTaskIds:JSON.parse(row.imported_json)});
@@ -202,31 +213,35 @@ async function get(context){
   // R21: background markers have no use for a complete task list when the
   // project has no invitations. Keep the validated manager and project checks.
   const markersOnly=q.get('markers')==='1'&&!invites.length;
-  return json({ok:true,project,version:source.version,tasks:markersOnly?[]:listChainTasks(source.state,pid),invites});
+  return json({ok:true,project,companyName:company.name,version:source.version,tasks:markersOnly?[]:listChainTasks(source.state,pid),invites});
 }
 
-async function invite(context,body,ctx,source,project){
-  const {rawDb:db,tenantId,identity,company}=ctx;
+async function invite(context,body,ctx,source,project,parent=null,gates=[]){
+  const db=ctx.rawDb||ctx.db,tenantId=parent?.company_id||ctx.tenantId,identity=ctx.identity;
+  const managerEmail=parent?.created_by||identity.email;
+  const inherited=parent?inheritedSettings(parent,body):null;
   const email=normalizeEmail(body.email),ts=now(),id=crypto.randomUUID();
-  if(email===identity.email||!Array.isArray(body.taskIds)||!body.taskIds.length)invalid();
+  if(email===identity.email||email===managerEmail||!Array.isArray(body.taskIds)||!body.taskIds.length)invalid();
   const ids=new Set(body.taskIds),tasks=listChainTasks(source.state,project.id).filter(t=>ids.has(t.id)).map(t=>({...t,status:'pending'}));
   if(tasks.length!==body.taskIds.length||JSON.stringify(tasks).length>750000)invalid();
-  const row={id,company_id:tenantId,company_name:company.name,project_id:project.id,email,display_name:text(body.displayName)||email,
-    external_company:text(body.externalCompany),lang:language(body.lang,requestLanguage(context.request)),expires_at:expiry(body.expiresAt),created_by:identity.email,
+  const row={id,company_id:tenantId,company_name:parent?.company_name||ctx.company.name,parent_id:parent?.id||null,project_id:project.id,email,display_name:text(body.displayName)||email,
+    external_company:text(body.externalCompany),lang:language(body.lang,requestLanguage(context.request)),expires_at:parent?parent.expires_at:expiry(body.expiresAt),created_by:managerEmail,
     created_at:ts,tasks_json:JSON.stringify(tasks),revision:1,delivery_status:'sending',observed_version:source.version};
-  const settings=optionsFor(body,row,tasks,source);
+  const settings=inherited||optionsFor(body,row,tasks,source);
   row.settings_json=JSON.stringify(settings);
-  const author=publicActor(row,identity.email,ctx.user.display_name);
+  const author=parent?{actorRole:'partner',actorName:partnerName(parent),actorCompany:partnerName(parent)}
+    :publicActor(row,identity.email,ctx.user.display_name);
   const env=envFor(context),inviteUrl=chainUrl(env,row);
-  const auth=projectManagementGate(tenantId,identity.email,project.id,row.expires_at);
+  const auth=projectManagementGate(tenantId,managerEmail,project.id,row.expires_at);
   if(!await allowed(db,sourceGate(row))||!await allowed(db,auth))throw httpError('Controleer de ontvanger en de geldigheidsduur van uw projectrechten.',403,'CHAIN_FORBIDDEN');
-  await commit(db,[auth,sourceGate(row),currentSource(row,source)],[
+  await commit(db,[...gates,auth,sourceGate(row),currentSource(row,source)],[
     db.prepare(`UPDATE cws_chain SET revoked_at=? WHERE company_id=? AND project_id=? AND email=? AND revoked_at IS NULL AND expires_at<=?`).bind(ts,tenantId,project.id,email,ts),
-    db.prepare(`INSERT INTO cws_chain (id,company_id,project_id,email,display_name,external_company,created_by,created_at,lang,expires_at,observed_version,tasks_json,remind_at,last_sent,settings_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,project.id,email,row.display_name,row.external_company,identity.email,ts,row.lang,row.expires_at,source.version,row.tasks_json,canRequestReply(row)?due():null,ts,row.settings_json),
+    db.prepare(`INSERT INTO cws_chain (id,company_id,project_id,email,display_name,external_company,created_by,created_at,lang,expires_at,observed_version,tasks_json,remind_at,last_sent,settings_json,parent_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,project.id,email,row.display_name,row.external_company,managerEmail,ts,row.lang,row.expires_at,source.version,row.tasks_json,canRequestReply(row)?due():null,ts,row.settings_json,row.parent_id),
     eventRecord(db,id,1,tasks.map(t=>({action:'invite',taskId:t.id,...author,actor:identity.email,at:ts,status:'pending',start:t.start,end:t.end})))
   ]);
-  row.delivery_status=await notify(db,env,row,project,'invite');
+  row.delivery_status=await notify(db,env,parent?{...row,invitedBy:partnerName(parent)}:row,project,'invite');
+  if(parent)return json({ok:true,deliveryStatus:row.delivery_status},201);
   return json({ok:true,inviteUrl,deliveryStatus:row.delivery_status,invite:await view(db,row,project,source,{sender:true})},201);
 }
 const isDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
@@ -284,8 +299,8 @@ async function syncTarget(db,row,project,source,tasks,body,gates,writes){
 async function post(context){
   assertSameOrigin(context.request,context.env||{});
   const body=await readJsonBody(context.request,512000),action=body?.action;
-  if(!['invite','review','respond','remind','revoke','import','comment','simulate','permissions'].includes(action))invalid();
-  const sender=['comment','simulate'].includes(action)?!!body.projectId:!['respond','import'].includes(action);
+  if(!['invite','review','respond','remind','revoke','import','comment','simulate','permissions','delegate','undelegate'].includes(action))invalid();
+  const sender=['comment','simulate'].includes(action)?!!body.projectId:!['respond','import','delegate','undelegate'].includes(action);
   const ctx=sender?await manager(context,required(body.projectId),true):authOnly(await identityContext(context));
   const db=ctx.rawDb||ctx.db,actor=ctx.identity.email,env=envFor(context);
   if(sender&&action==='simulate'&&!body.inviteId){
@@ -303,13 +318,11 @@ async function post(context){
   if(action==='invite')return invite(context,body,ctx,source,project);
   if(closed(row))stale();
   const gates=sender?[projectManagementGate(companyId,actor,project.id)]:[];
-  const ts=now(),events=[],writes=[];
+  const ts=now(),events=[],writes=[],extra=[];
   if(action==='revoke'){
     if(body.revision!==row.revision)stale();
-    await commit(db,[...gates,currentInvite(row)],[
-      db.prepare('UPDATE cws_chain SET revoked_at=?,revision=revision+1,remind_at=NULL,changed_at=NULL,changed_revision=NULL WHERE id=?').bind(ts,id),
-      eventRecord(db,id,row.revision+1,[{action,actor,status:'revoked',at:ts,...publicActor({...row,company_name:ctx.company.name},actor,ctx.user.display_name)}])
-    ]);
+    const author={actor,...publicActor({...row,company_name:ctx.company.name},actor,ctx.user.display_name)};
+    await commit(db,[...gates,currentInvite(row)],revokeBranch(db,row,ts,author));
     return json({ok:true});
   }
   if(!await allowed(db,sourceGate(row)))missing();
@@ -317,6 +330,20 @@ async function post(context){
   row=await refresh(db,row,source);
   if(body.revision!==row.revision)stale();
   gates.push(sourceGate(row),currentSource(row,source),currentInvite(row));
+  if(action==='delegate'){
+    try{return await invite(context,body,ctx,source,project,row,gates);}
+    catch(e){
+      // A guest has no right to learn whether an address is in another branch.
+      if(e.code==='CHAIN_EXISTS')forbidden();
+      throw e;
+    }
+  }
+  if(action==='undelegate'){
+    if(!settingsOf(row).permissions.reshare)forbidden();
+    required(body.childId);
+    await revokeChild(db,row,body,gates,ts);
+    return json({ok:true});
+  }
   let tasks=JSON.parse(row.tasks_json),stateChanged=false;
   if(action==='simulate')return json({ok:true,revision:row.revision,...simulation(row,source,body.changes,sender,tasks,ctx.user)});
   if(action==='comment'){
@@ -327,12 +354,16 @@ async function post(context){
     if(typeof body.note!=='string'||!body.note.trim())invalid();
     events.push({action,actor,at:ts,taskId,note:text(body.note,1000)});
   }else if(action==='permissions'){
-    const previousSettings=settingsOf(row);
+    if(row.parent_id)forbidden();
+    const previousSettings=settingsOf(row),oldEnd=row.expires_at;
     if(body.expiresAt!==undefined)row.expires_at=expiry(body.expiresAt);
     const auth=projectManagementGate(companyId,actor,project.id,row.expires_at);
     if(!await allowed(db,auth))forbidden();
     gates.push(auth);
     const options=optionsFor(body,row,tasks,source);
+    if(narrows(previousSettings,options,oldEnd,row.expires_at)){
+      extra.push(...revokeBranch(db,row,ts,{actor,...publicActor(row,actor,ctx.user.display_name)},false));
+    }
     row.settings_json=JSON.stringify(options);
     events.push({action,actor,at:ts,previousSettings,expiresAt:row.expires_at,permissions:options.permissions,
       contextTaskIds:options.contextTaskIds,respondBy:options.respondBy,mailActions:options.mailActions});
@@ -373,7 +404,7 @@ async function post(context){
       .bind(rev,source.version+Number(stateChanged),row.tasks_json,row.target_company_id,row.target_project_id,
         row.imported_json,row.sync_status,Number(keepReminder),remindAt,sendGuest?ts:null,sendGuest?'sending':null,
         row.settings_json,row.expires_at,id),
-    eventRecord(db,id,rev,events)
+    eventRecord(db,id,rev,events),...extra
   ],writes);
   const deliveryStatus=action==='import'?undefined:await notify(db,env,{...row,revision:rev},project,action,events);
   return json({ok:true,stateChanged,revision:rev,deliveryStatus,syncStatus:row.sync_status,

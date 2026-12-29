@@ -1,0 +1,303 @@
+import {createViewer} from './viewer.js';
+import {match,totals,phaseAt,days,plus,effort,gridLevels} from './planning.js';
+import {review} from './review.js';
+import {readModel} from './reader.js';
+
+function localData(scope,value){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('cws-4d-local-v1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result;
+      try{
+        const tx=db.transaction('projects',value===undefined?'readonly':'readwrite');
+        const store=tx.objectStore('projects');
+        const op=value===undefined?store.get(scope):value===null?store.delete(scope):store.put(value,scope);
+        tx.oncomplete=()=>resolve(op.result);
+        tx.onabort=()=>reject(tx.error);
+      }catch(err){reject(err);}
+      finally{db.close();}
+    };
+  });
+}
+export function mount(host,initial,api){
+  let ctx=initial, data=null,links=new Map(),index=new Map(),rows=new Map();
+  let selected='',date=ctx.today,first,last,timer,viewer,dialog,reader,disposed=false,saved=false;
+  const t=(nl,en,de)=>({en,de})[ctx.lang]||nl;
+  const fmt=n=>n==null?'—':Number(n).toLocaleString(ctx.lang,{maximumFractionDigits:2});
+  function node(tag,parent,text,cls){
+    const e=document.createElement(tag);if(text!=null)e.textContent=text;
+    if(cls)e.className=cls;if(parent)parent.append(e);return e;
+  }
+  function btn(parent,title,action,cls=''){
+    const b=node('button',parent,title,'btn '+cls);b.type='button';b.onclick=action;return b;
+  }
+  function check(parent,text,on,fn){
+    const label=node('label',parent,null,'fd-check'),input=node('input',label);
+    input.type='checkbox';input.checked=on;input.onchange=()=>fn(input.checked);
+    node('span',label,text);return input;
+  }
+  function modal(title,wide=false){
+    pause();dialog?.remove();
+    const d=dialog=node('dialog',document.body,null,'fd-dialog'+(wide?' fd-wide':''));
+    const head=node('header',d);node('strong',head,title);btn(head,'×',()=>d.close()).title=t('Sluiten','Close','Schließen');
+    const body=node('div',d,null,'fd-body'),foot=node('footer',d),error=node('div',foot,null,'fd-error');
+    error.setAttribute('role','alert');
+    d.onclose=()=>{if(d===dialog){reader?.abort();dialog=null;}d.remove();};
+    d.addEventListener('keydown',e=>e.stopPropagation());
+    d.showModal();
+    return {d,body,foot,error};
+  }
+  const problem=()=>api.notice(t('Lokale opslag mislukt. Controleer de vrije ruimte.','Local storage failed. Check free space.','Lokales Speichern fehlgeschlagen. Speicherplatz prüfen.'));
+  async function remember(value){
+    if(!ctx.storage||disposed)return;
+    try{await localData(ctx.scope,value?data:null);saved=value;}
+    catch{problem();}
+  }
+  function importModel(){
+    const {d,body,foot,error}=modal(t('4D Gantt · Model openen','4D Gantt · Open model','4D Gantt · Modell öffnen'));
+    node('b',body,ctx.project);
+    node('p',body,t('Het model blijft in deze browser. Alleen taken die je zelf toevoegt komen in de gedeelde planning.','Geometry stays in this browser. Only tasks you add enter the shared schedule.','Das Modell bleibt im Browser. Nur hinzugefügte Aufgaben gelangen in den gemeinsamen Plan.'));
+    const fileInput=(text,accept)=>{
+      const label=node('label',body,text,'fd-file'),input=node('input',label);
+      input.type='file';input.accept=accept;return input;
+    };
+    const file=fileInput('IFC · Tekla · Revit · STEP','.ifc,.stp,.step,.json,.rvt');
+    const csv=fileInput(t('Stuklijst met materiaal en arbeid · optioneel','Parts list with materials and labour · optional','Stückliste mit Material und Arbeit · optional')+' (CSV)','.csv');
+    const details=node('details',body);
+    node('summary',details,t('Revit openen of een stuklijst koppelen','Open Revit or link a parts list','Revit öffnen oder Stückliste verknüpfen'));
+    node('p',details,t('Exporteer een RVT als IFC met stramienen, of installeer de extensie in pyRevit. Open de 3D-weergave en kies CWS → Planning → Exporteer 4D. Open hier het .cws4d.json-bestand.','Export RVT as IFC with grids or install the pyRevit extension. In a 3D view select CWS → Planning → Exporteer 4D. Open the .cws4d.json here.','RVT als IFC mit Achsen exportieren oder pyRevit-Erweiterung installieren. In der 3D-Ansicht CWS → Planning → Exporteer 4D wählen. Hier die .cws4d.json öffnen.'));
+    btn(details,t('Revit-extensie downloaden','Download Revit extension','Revit-Erweiterung laden'),async()=>{try{(await import('./revit-download.js')).downloadRevit();}catch(e){error.textContent=e.message;}});
+    node('p',details,t('CSV bij IFC of STEP. Gebruik een unieke GUID of een uniek merk met stramien.','CSV for IFC or STEP. Use a unique GUID or unique mark and grid.','CSV für IFC oder STEP. Eindeutige GUID oder eindeutige Marke mit Achse verwenden.'));
+    node('code',details,'GUID;Merknummer;Stramien;Fase;Materiaal;kg;Activiteit;Arbeidsuren');
+    node('p',details,'IFC ≤ 100 MiB · STEP ≤ 60 MiB · Revit JSON ≤ 64 MiB · CSV ≤ 12 MiB');
+    const keep=ctx.storage&&check(body,t('Voor dit project op dit apparaat bewaren','Remember for this project on this device','Für dieses Projekt auf dem Gerät speichern'),saved,()=>{});
+    const progress=node('progress',body);progress.hidden=true;
+    async function load(sample=false){
+      const abort=reader=new AbortController();
+      try{
+        error.textContent='';
+        let f=file.files[0];
+        if(!sample&&!f)throw Error(t('Kies een model.','Select a model.','Modell auswählen.'));
+        if(!sample&&/\.rvt$/i.test(f.name)){details.open=true;throw Error(t('Exporteer eerst vanuit Revit.','Export from Revit first.','Zuerst aus Revit exportieren.'));}
+        progress.hidden=false;progress.removeAttribute('value');
+        for(const b of foot.querySelectorAll('button'))b.disabled=true;
+        if(sample){
+          const res=await fetch('/assets/4d/Bedrijfshal.ifc',{signal:abort.signal});
+          if(!res.ok)throw Error('IFC '+res.status);
+          f=new File([await res.blob()],'Bedrijfshal.ifc');
+        }
+        let model;
+        if(/\.json$/i.test(f.name)){
+          if(csv.files[0])throw Error(t('De CSV-optie geldt voor IFC en STEP.','CSV is available for IFC and STEP.','CSV ist für IFC und STEP verfügbar.'));
+          model=await (await import('./revit.js')).readRevit(f);
+        }else model=await readModel(f,sample?null:csv.files[0],value=>progress.value=value,abort.signal);
+        if(disposed||abort.signal.aborted||d!==dialog)return;
+        if(!model.objects.length)throw Error(t('Geen 3D-objecten gevonden.','No geometry found.','Keine 3D-Objekte gefunden.'));
+        const manual=new Map();
+        if(!sample&&data&&!data.sample&&/\.ifc$|\.json$/i.test(f.name)){
+          const before=new Map(data.objects.map(o=>[o.id,o]));
+          for(const o of model.objects){
+            const old=before.get(o.id);
+            if(old&&old.phase===o.phase&&old.mark===o.mark&&old.grid===o.grid&&old.activity===o.activity&&f.name.split(".").pop().toLowerCase()===data.filename.split(".").pop().toLowerCase()&&data.manual.has(o.id))manual.set(o.id,data.manual.get(o.id));
+          }
+        }
+        present({...model,filename:f.name,manual,sample,rate:0,unit:'piece'});
+        if(keep?.checked||saved)void remember(!!keep?.checked);
+        d.close();
+      }catch(e){if(!abort.signal.aborted)error.textContent=e.message;}
+      finally{progress.hidden=true;for(const b of foot.querySelectorAll('button'))b.disabled=false;}
+    }
+    btn(foot,t('Voorbeeldhal','Example hall','Beispielhalle'),()=>load(true)).id='fd-sample';
+    btn(foot,t('Model openen','Open model','Modell öffnen'),()=>load(),'fd-primary').id='fd-load';
+  }
+
+  const body=node('div',host,null,'fd-stage'),canvas=node('div',body,null,'fd-canvas');
+  const corner=node('div',body,null,'fd-corner');
+  const info=node('aside',body),head=node('div',info,null,'fd-head'),project=node('b',head,null,'fd-project'),title=node('strong',head);
+  const badge=node('div',body,null,'fd-badge');
+  const closeTitle=t('4D sluiten','Close 4D','4D schließen');
+  const close=()=>{pause();if(host.hidden)return;host.hidden=true;api.date(null);api.expanded(false);host.classList.remove('fd-large');};
+  const item=node('div',info,null,'fd-item');
+  const counts=node('div',info,null,'fd-counts');
+  const resources=node('div',info,null,'fd-resources');
+  const notes=node('div',info,null,'fd-notes');
+  const scale=node('div',info,null,'fd-scale');
+  const zooms=['day','week','month'].map((v,i)=>btn(scale,[t('Dag','Day','Tag'),t('Week','Week','Woche'),t('Maand','Month','Monat')][i],()=>api.zoom(v)));
+  const actions=node('div',info,null,'fd-actions');
+  const nav=node('div',host,null,'fd-nav');
+  const split=node('div',host,null,'fd-split');
+  split.setAttribute('role','separator');split.setAttribute('aria-orientation','horizontal');split.tabIndex=0;
+  split.setAttribute('aria-label',t('Hoogte van het 3D-model','3D model height','Höhe des 3D-Modells'));
+  function resize(value){
+    const percent=Math.max(26,Math.min(79,value));
+    host.style.setProperty('--fd-split',percent+'vh');split.setAttribute('aria-valuenow',Math.round(percent));
+  }
+  split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);e.preventDefault();};
+  split.onpointermove=e=>{if(split.hasPointerCapture(e.pointerId))resize((e.clientY-host.getBoundingClientRect().top+5)/innerHeight*100);};
+  split.ondblclick=()=>host.style.removeProperty('--fd-split');
+  split.onkeydown=e=>{
+    if(['ArrowDown','ArrowUp'].includes(e.key)){e.stopPropagation();e.preventDefault();resize(host.offsetHeight/innerHeight*100+(e.key==='ArrowDown'?4:-4));}
+  };
+  const controls=node('div',nav,null,'fd-controls');
+  const prev=btn(controls,'‹',()=>seek(plus(date,-1))),play=btn(controls,'▶︎',playback),next=btn(controls,'›',()=>seek(plus(date,1)));
+  prev.title=t('Vorige dag','Previous day','Vortag');next.title=t('Volgende dag','Next day','Nächster Tag');
+  play.title=t('Afspelen / pauze','Play / pause','Start / Pause');
+  const calendar=node('input',nav);calendar.type='date';calendar.onchange=()=>seek(calendar.value||date);
+  const range=node('input',nav);range.type='range';range.min='0';range.step='1';range.oninput=()=>seek(plus(first,+range.value));
+  for(const el of [calendar,range])el.setAttribute('aria-label',t('Peildatum','Selected date','Stichtag'));
+  const actual=check(nav,t('Geregistreerd','Reported','Gemeldet'),false,()=>{pause();if(actual.checked)date=ctx.today;paint();});
+  const future=check(nav,t('Toekomst','Future','Zukunft'),true,()=>paint());
+  const grid=check(nav,t('Stramienen','Grids','Achsen'),true,value=>{
+    viewer.setGrids(value);level.hidden=!value||level.options.length<3;
+  });
+  const inspect=check(nav,t('Ongekoppeld','Unlinked','Offen'),true,()=>paint());
+  btn(corner,'⌂',()=>viewer.home()).title=t('Passend in beeld','Fit model','Einpassen');
+  btn(corner,'⊞',()=>viewer.plan()).title=t('Bovenaanzicht','Plan view','Draufsicht');
+  btn(corner,'↻',()=>viewer.rotate(45)).title=t('Draaien','Rotate','Drehen');
+  btn(corner,'⛶',()=>host.classList.toggle('fd-large')).title=t('Vergroten / verkleinen','Expand / restore','Vergrößern / verkleinern');
+  btn(corner,'×',close).title=closeTitle;
+  const level=node('select',corner,null,'fd-level');
+  level.title=t('Stramienen per hoogte','Grids by elevation','Achsen nach Höhe');
+  level.setAttribute('aria-label',level.title);
+  function chooseLevel(axes){
+    const {levels,repeat}=gridLevels(axes);
+    level.replaceChildren();
+    node('option',level,t('Alle hoogtes','All heights','Alle Höhen')).value='all';
+    const format=new Intl.NumberFormat(ctx.lang,{maximumFractionDigits:6});
+    levels.forEach(([z],i)=>{node('option',level,'Z '+format.format(z)+' m').value=String(i);});
+    level.value=repeat?'0':'all';
+    level.hidden=!grid.checked||levels.length<2;
+    level.onchange=()=>{
+      const current=level.value==='all'?axes:levels[Number(level.value)][1];
+      viewer.setAxes(current);
+      const count=current===axes?String(axes.length):current.length+'/'+axes.length;
+      grid.nextElementSibling.textContent=t('Assen','Grids','Achsen')+' ('+count+')';
+    };
+    level.onchange();
+  }
+  function mapping(){
+    review({data,ctx,links,selected,t,fmt,node,modal,btn,check,api,update(){
+      rebuild();paint();if(saved)void remember(true);
+    },show(id){pick(id);}});
+  }
+  btn(actions,t('Koppelingen','Links','Zuordnung'),mapping,'fd-primary').id='fd-links';
+  btn(actions,t('Model','Model','Modell'),importModel);
+  btn(actions,'⋯',()=>{
+    const {body,foot,d}=modal(data.filename);
+    node('p',body,t('Versleep om te draaien. Zoom met twee vingers of het muiswiel. Klik op een onderdeel voor de taak.','Drag to orbit. Pinch or scroll to zoom. Pick a part to find its task.','Ziehen zum Drehen. Mit zwei Fingern oder Mausrad zoomen. Bauteil für Aufgabe auswählen.'));
+    for(const warning of data.warnings)node('p',body,warning);
+    const grids=node('details',body);
+    node('summary',grids,t('Stramienen uit het model','Source grids','Modellachsen')+' · '+data.grids.length);
+    for(const axis of data.grids){
+      const pts=[axis.points[0],axis.points.at(-1)].map(p=>p.map(x=>Number(x.toFixed(4))).join(', '));
+      node('p',grids,axis.label+' · XYZ (m) '+pts.join(' → '));
+    }
+    if(ctx.storage)check(body,t('Op dit apparaat bewaren','Keep on this device','Auf Gerät speichern'),saved,remember);
+    btn(foot,t('Model verwijderen','Remove model','Modell entfernen'),async()=>{
+      if(saved)await remember(false);
+      if(saved)return;
+      d.close();close();data=null;links.clear();index.clear();viewer.destroy();viewer=null;
+    });
+  }).title=t('Modelgegevens en opslag','Model details and storage','Modelldaten und Speicher');
+  function rebuild(){
+    rows=new Map(ctx.rows.map(r=>[r.id,r]));
+    links=match(data.objects,ctx.preview?[]:ctx.rows,data.manual);
+    const dates=ctx.rows.filter(r=>!r.unscheduled&&r.start&&r.end).flatMap(r=>[r.start,r.end]).sort();
+    first=dates.length?plus(dates[0],-1):ctx.first;
+    last=dates.length?plus(dates.at(-1),1):plus(first,30);
+    range.max=days(first,last);
+  }
+  function pick(id){
+    selected=id||'';
+    if(selected&&!links.get(id)?.row)inspect.checked=true;
+    const row=links.get(id)?.row;
+    if(row)api.pick(row.id);paint();
+  }
+  function present(model){
+    data=model;index=new Map(data.objects.map(o=>[o.id,o]));selected='';
+    if(host.hidden){host.hidden=false;api.expanded(true);}
+    viewer??=createViewer(canvas,pick);
+    viewer.load(data.objects,data.grids);viewer.setGrids(grid.checked);
+    grid.disabled=!data.grids.length;chooseLevel(data.grids);
+    rebuild();
+    inspect.checked=![...links.values()].some(link=>link.row);
+    date=ctx.today>=first&&ctx.today<=last?ctx.today:plus(first,1);
+    paint();
+  }
+  function paint(){
+    if(!data||host.hidden)return;
+    const active=[],states=new Map(),total={built:0,active:0,future:0,review:0,late:0};
+    for(const [id,link] of links){
+      const state=phaseAt(link.row,date,actual.checked);total[state]++;
+      if(state==='active')active.push(index.get(id));
+      states.set(id,(state==='future'&&!future.checked)||(state==='review'&&!inspect.checked)?'hidden':state);
+    }
+    viewer.update(states,selected);
+    calendar.value=date;range.value=days(first,date);api.date(date);
+    title.textContent=actual.checked?t('Gemelde voortgang','Reported progress','Gemeldeter Fortschritt'):t('Volgens planning','As scheduled','Laut Zeitplan');
+    project.textContent=ctx.project;zooms.forEach((b,i)=>b.classList.toggle('fd-primary',['day','week','month'][i]===ctx.zoom));
+    const metrics=totals(active,data.rate,data.unit);
+    resources.replaceChildren();
+    node('b',resources,t('Materiaal en arbeid','Materials and labour','Material und Arbeit'));
+    node('small',resources,t('Voor alle actieve onderdelen','Across active parts','Für alle aktiven Bauteile'));
+    if(active.length){
+      node('div',resources,[...metrics.materials].slice(0,3).map(([m,n])=>n+' × '+(m||'—')).join(' · ')+(metrics.materials.size>3?' …':''));
+      node('div',resources,(metrics.weighed?fmt(metrics.kg)+' kg · ':'')+(metrics.estimates?'≈ ':'')+(metrics.unknown===active.length?'—':fmt(metrics.hours))+' h'+(metrics.unknown?' · '+metrics.unknown+' '+t('onbekend','unknown','unbekannt'):''));
+    }else node('div',resources,'—');
+    title.title=ctx.project+' · '+data.filename;
+    const obj=index.get(selected),row=links.get(selected)?.row;
+    if(obj){
+      const work=effort(obj,data.rate,data.unit);
+      item.textContent=[obj.mark,obj.name,obj.phase&&t('Fase ','Phase ','Phase ')+obj.phase,obj.grid,obj.material,obj.kg!=null&&fmt(obj.kg)+' kg',obj.activity,work.hours!=null&&(work.source==='estimate'?'≈ ':'')+fmt(work.hours)+' h',row?.name].filter(Boolean).join(' · ');
+    }else item.textContent=data.filename+' · '+data.objects.length+' '+t('onderdelen','parts','Bauteile');
+    item.title=item.textContent;
+    badge.textContent=obj?item.textContent:ctx.project+' · '+title.textContent;
+    counts.replaceChildren();
+    for(const [id,label] of [['built',t('Gereed','Done','Fertig')],['active',t('In uitvoering','In progress','In Arbeit')],['future',t('Later','Later','Später')],['review',t('Controleren','Review','Prüfen')],['late',t('Te laat','Late','Verspätet')]]){
+      if(total[id]||id==='built'||id==='active')node('span',counts,total[id]+' '+label,'fd-'+id);
+    }
+    notes.textContent=(!data.grids.length?t('Geen modelassen. ','No model grids. ','Keine Achsen. '):'')+
+      (actual.checked?t('Huidige taakpercentages.','Current task percentages.','Aktuelle Prozentwerte.'):
+        total.review===data.objects.length?t('Koppel taken of maak een planning.','Link tasks or create a schedule.','Zuordnen oder Plan anlegen.'):t('Klik in de tijdlijn of op een onderdeel.','Click the timeline or a part.','Zeitachse oder Bauteil anklicken.'));
+    if(data.warnings.length)notes.textContent+=' ⚠ '+data.warnings.length+' (⋯)';
+  }
+  function pause(){clearInterval(timer);timer=null;play.textContent='▶︎';}
+  function playback(){
+    if(timer){pause();return;}
+    actual.checked=false;
+    if(date>=last||date<first)date=first;
+    play.textContent='Ⅱ';paint();
+    timer=setInterval(()=>{date=plus(date,1);paint();if(date>=last)pause();},450);
+  }
+  function seek(target,id){
+    if(!data)return;
+    pause();actual.checked=false;
+    const r=rows.get(id);
+    date=target||r?.start||date;
+    selected=id?[...links].find(([,link])=>link.row?.id===id)?.[0]||'':'';
+    paint();
+  }
+  let restoring=false;
+  return {scope:ctx.scope,visible:()=>!host.hidden,
+    async toggle(){
+      if(!host.hidden){close();return;}
+      if(data){if(host.hidden){host.hidden=false;api.expanded(true);}paint();return;}
+      if(restoring)return;
+      if(ctx.storage){
+        restoring=true;
+        try{const entry=await localData(ctx.scope);if(entry&&!disposed){saved=true;present(entry);return;}}
+        catch{problem();}
+        finally{restoring=false;}
+      }
+      if(!disposed)importModel();
+    },
+    refresh(next){
+      ctx=next;if(!data)return;
+      rebuild();paint();
+    },
+    seek,
+    destroy(){disposed=true;reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
+  };
+}
