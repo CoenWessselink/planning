@@ -81,7 +81,7 @@ export async function addHomeExperience(out){
   const file=path.join(out,root(l).slice(1),'index.html');let html=await readFile(file,'utf8');const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1],parts=sections(main||'');
   if(parts.length!==7||!parts[1].includes('data-cws-workflow')||!parts[3].includes('data-customer-review'))throw Error('Homepage source changed: '+l);
   let hero=parts[0];const figure=hero.match(/<figure class="hero-board">[\s\S]*?<\/figure>/)?.[0];if(!figure)throw Error('Missing genuine Gantt preview');
-  const lead=t(l,'Plan taken, controleer de capaciteit en zie wie waar werkt.|Planen Sie Aufgaben, prüfen Sie die Kapazität und sehen Sie, wer wo arbeitet.|Schedule tasks, check capacity and see who is working where.');
+  const lead=t(l,'Nodig partners uit in je Gantt-planning. Zij reageren gratis per taak. Jij ziet vóór je beslist wat een nieuwe datum doet met de oplevering.|Laden Sie Partner direkt aus dem Gantt-Diagramm ein. Sie antworten kostenlos pro Vorgang. Prüfen Sie vor der Zusage, ob sich die Übergabe verschiebt.|Invite partners straight from your Gantt chart. They reply to each task for free. See how a new date affects handover before you agree.');
   hero=hero.replace('class="hero"','class="hero hx-hero"').replace(/<p class="lead"[^>]*>[\s\S]*?<\/p>/,'<p class="lead">'+lead+'</p>').replace(/<div class="actions purchase-actions"[^>]*>[\s\S]*?<\/div>/,actions(l)).replace(figure,gallery(l,figure));
   hero=hero.replace(/<p id="trial-help" class="muted">[\s\S]*?<\/p>/,'<p id="trial-help" class="muted">'+t(l,'Log in en kies de proefperiode bij het instellen van je bedrijf. De proefperiode stopt automatisch.|Melden Sie sich an und wählen Sie beim Einrichten Ihres Unternehmens die Testphase. Sie endet automatisch.|Sign in and select the free trial when setting up your company. The trial ends automatically.')+'</p>');
   hero=hero.replace(/<div class="hero-strip">[\s\S]*?<\/div><\/div>(?=<\/section>)/,'');
@@ -92,7 +92,7 @@ export async function addHomeExperience(out){
   const pricing=await readFile(path.join(out,root(l).slice(1),'tarieven/index.html'),'utf8');
   const body=[hero,mobileWorkflow(l),chooser(l,cases,branches,cards),exercise,costs(l,parts[5],pricing)].join('\n');
   if(sections(body).length!==5)throw Error('Homepage must have five sections');
-  html=html.replace(main,body).replace('<body','<body data-home-experience="20261221-r16"').replace('</head>','<link rel="stylesheet" href="/assets/cws-growth/home-experience.css?v=20261221-r16"><script defer src="/assets/cws-growth/home-experience.js?v=20261220-r11"></script></head>');
+  html=html.replace(main,body).replace('<body','<body data-home-experience="20261221-r16"').replace('</head>','<link rel="stylesheet" href="/assets/cws-growth/home-experience.css?v=20261229-keten"><script defer src="/assets/cws-growth/home-experience.js?v=20261220-r11"></script></head>');
   await writeFile(file,html);
  }
  for(const name of ['home-experience.css','home-experience.js'])await writeFile(path.join(out,'assets/cws-growth',name),await readFile(new URL('./'+name,import.meta.url),'utf8'));
