@@ -583,7 +583,7 @@ test('each picker retains its own search and the table can split work from its r
   await expect(search).toHaveValue('Lassen');
 });
 
-test('a stale project form and subsequent loose work package confirm the shared save before closing', async ({page,context,request,baseURL}) => {
+test('a stale project form asks for review and a new work package merges with unrelated project updates', async ({page,context,request,baseURL}) => {
   const company = await fixture(request, baseURL), frame = await openBoard(page,context,baseURL,company);
   const number = 'P-LOS';
   // This is the ordinary module switch, without a document reload.
@@ -614,12 +614,15 @@ test('a stale project form and subsequent loose work package confirm the shared 
   next.state.projects.byId['P-26042'].client = 'Andere opdrachtgever';
   await saveState(request,baseURL,company,next.state,next.version);
   await dialog.getByTestId('dp-save').click();
-  await expect(dialog.getByTestId('dp-compare')).toBeVisible();
-  await expect(dialog.locator('[name="hours"]')).toHaveValue('0,8');
-  await dialog.getByTestId('dp-compare').click();
+  // The new assignment and the concurrent client change touch different records.
   await expect(dialog).toHaveCount(0);
+  const saved = await serverState(request,baseURL,company);
+  expect(saved.state.projects.byId['P-26042'].client).toBe('Andere opdrachtgever');
+  expect(saved.state.planningAssignments.filter(row => row.projectId === number)).toMatchObject([{title:'Los werk na projectaanmaak',hours:0.8}]);
   await page.reload({waitUntil:'domcontentloaded'});
   const final = (await serverState(request,baseURL,company)).state;
+  expect(final.projects.byId[number].name).toBe('Project voor los werk');
+  expect(final.projects.byId['P-26041'].client).toBe('Gewijzigd in ander tabblad');
   expect(final.projects.byId['P-26042'].client).toBe('Andere opdrachtgever');
   expect(final.planningAssignments.filter(row => row.projectId === number)).toMatchObject([{title:'Los werk na projectaanmaak',hours:0.8,employeeIds:[],resourceBookings:[]}]);
 });

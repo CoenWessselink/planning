@@ -60,22 +60,17 @@ async function runPlanners({browser,request,baseURL},run){
   }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
 
-test('F05: two planners explicitly combine different cells and save after review',async({browser,request,baseURL})=>{
+test('F05: independent cell edits are saved automatically and preserve styles and formulas',async({browser,request,baseURL})=>{
   await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
     await Promise.all([a.edit(0,'4'),b.edit(1,'5')]);
+    // save() returns the first response. The planner who received 409
+    // must rebase the edit and submit it without a second click.
     const codes=await Promise.all([a.save(),b.save()]);
     expect([...codes].sort()).toEqual([200,409]);
     const draft=codes[0]===409?a:b;
+    await expect(draft.cell(2)).toHaveText('20');
+    await expect(draft.action('resolve-local')).toHaveCount(0);
     await expect(draft.action('save')).toBeDisabled();
-    await expect(draft.cell(2)).toHaveText(draft===a?'12':'10');
-    await draft.action('combine-changes').click();
-    await expect(draft.cell(2)).toHaveText('20');
-    expect((await stored()).version).toBe(2);
-    await draft.action('undo').click();
-    await expect(draft.cell(2)).toHaveText(draft===a?'10':'12');
-    await draft.action('redo').click();
-    await expect(draft.cell(2)).toHaveText('20');
-    expect(await draft.save()).toBe(200);
     const result=await stored();
     expect(result.version).toBe(3);
     expect(result.document.rows[0]).toMatchObject({assignmentId:'N01',cells:{hours:{text:'4',style:{bold:true}},crew:'5'}});
@@ -85,21 +80,34 @@ test('F05: two planners explicitly combine different cells and save after review
   });
 });
 
-test('F05: a later change to the same cell still conflicts after combining',async({browser,request,baseURL})=>{
+test('F05: a later change to the same cell requires a new decision before saving',async({browser,request,baseURL})=>{
   await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
-    await Promise.all([a.edit(0,'4'),b.edit(1,'5')]);
+    await Promise.all([a.edit(1,'4'),b.edit(1,'5')]);
     expect(await a.save()).toBe(200);
     expect(await b.save()).toBe(409);
-    await expect(b.action('combine-changes')).toBeEnabled();
+    await expect(b.action('save')).toBeDisabled();
+    await expect(b.action('resolve-local')).toBeEnabled();
+    await expect(b.cell(1)).toHaveText('5');
+    expect((await stored()).document.rows[0].cells.crew).toBe('4');
+    // A third change arrives while the second planner considers the conflict.
     await a.edit(1,'8');
     expect(await a.save()).toBe(200);
-    await b.action('combine-changes').click();
+    await b.action('resolve-local').click();
+    await expect(b.cell(2)).toHaveText('10');
+    await b.action('undo').click();
+    await expect(b.cell(2)).toHaveText('8');
+    await b.action('redo').click();
+    await expect(b.cell(2)).toHaveText('10');
     expect(await b.save()).toBe(409);
-    await expect(b.status).toContainText('gewijzigd');
-    await expect(b.action('combine-changes')).toHaveCount(0);
+    await expect(b.action('resolve-remote')).toBeEnabled();
     await expect(b.action('save')).toBeDisabled();
     await expect(b.cell(1)).toHaveText('5');
     expect((await stored()).document.rows[0].cells.crew).toBe('8');
+    await b.action('resolve-remote').click();
+    await expect(b.cell(1)).toHaveText('8');
+    await expect(b.cell(2)).toHaveText('16');
+    await expect(b.action('save')).toBeDisabled();
+    expect((await stored()).version).toBe(3);
   });
 });
 
@@ -109,7 +117,8 @@ test('F05: adding a row leaves the other planner in the standard conflict flow',
     await b.edit(1,'5');
     expect(await a.save()).toBe(200);
     expect(await b.save()).toBe(409);
-    await expect(b.action('combine-changes')).toHaveCount(0);
+    await expect(b.action('resolve-local')).toHaveCount(0);
+    await expect(b.action('resolve-remote')).toHaveCount(0);
     await expect(b.action('save')).toBeDisabled();
     await expect(b.cell(1)).toHaveText('5');
     expect((await stored()).document.rows).toHaveLength(2);
