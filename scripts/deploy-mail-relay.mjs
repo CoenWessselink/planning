@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, acquireReleaseLock, parseArguments, runWrangler, validateMailConfig } from './build-release.mjs';
-import { validateRelease } from './deploy-release.mjs';
+import { requireProductionChecks, validateRelease } from './deploy-release.mjs';
 
 // Copy the complete literal ESM dependency graph, including frozen-workboard
 // permission revalidation. Every byte must still match the verified snapshot.
@@ -53,7 +53,8 @@ export async function deployMailRelay(options, root = ROOT) {
     });
     await validateRelease(options, root);
     await assertMailPackage(directory, manifest.source);
-    const receipt = {schemaVersion: 1, worker: 'cws-planning-mail', commit: manifest.commit,
+    const gate = await requireProductionChecks(manifest.commit);
+    const receipt = {schemaVersion: 1, gate, worker: 'cws-planning-mail', commit: manifest.commit,
       sourceFingerprint: manifest.source.fingerprint, startedAt: new Date().toISOString(),
       publicRoutes: false, sender: 'noreply@cws-planning.com', emailsSentByDeployment: false, scheduledLiveMailRetries: true, requiredMigrations:['0035_service_mail.sql','0040_support_session_scope.sql','0041_platform_operations.sql','0042_activity_notifications.sql','0043_workboard_publications.sql','0044_planning_command_idempotency.sql','0045_board_participants.sql','0046_provider_observations.sql','0047_mail_board_invitation_index.sql']};
     // CreateNew records the attempt before any cloud mutation. An interrupted

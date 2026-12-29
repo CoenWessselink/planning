@@ -2,9 +2,49 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, WRANGLER_VERSION, ENVIRONMENTS, TARGETS, acquireReleaseLock, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, resolveCommit, runWrangler, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from './build-release.mjs';
+  packageSnapshot, parseArguments, resolveCommit, run, runWrangler, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from './build-release.mjs';
 
 function fail(message) { throw new Error(message); }
+
+const repository = 'CoenWessselink/planning';
+const workflow = 'cws-release-gate.yml';
+const requiredJobs = ['source', 'integration', 'website', 'extended',
+  ...Array.from({ length: 8 }, (_, i) => 'app-' + (i + 1))].map(part => 'Controle / ' + part).concat('CWS vrijgave');
+
+// Use only public GitHub metadata. Unknown evidence, old commits and queued
+// or superseded runs block deployment before the first production write.
+export async function requireProductionChecks(commit, request = fetch) {
+  if (!/^[a-f0-9]{40}$/.test(commit)) fail('Volledige GitHub-commit ontbreekt.');
+  async function get(route) {
+    const response = await request('https://api.github.com/repos/' + repository + route, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CWS-Planning-release', 'Cache-Control': 'no-cache' },
+      redirect: 'error', signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) fail('GitHub-bewijs ontbreekt. HTTP ' + response.status);
+    return response.json();
+  }
+  const main = await get('/git/ref/heads/main');
+  if (main.object?.sha !== commit) fail('De geteste versie wijkt af van GitHub main.');
+  const result = await get('/actions/workflows/' + workflow + '/runs?branch=main&event=push&head_sha=' + commit + '&per_page=1');
+  const latest = result.workflow_runs?.[0];
+  if (!Number.isSafeInteger(latest?.id) || latest.head_sha !== commit || latest.head_branch !== 'main' ||
+      latest.event !== 'push' || latest.path !== '.github/workflows/' + workflow ||
+      latest.repository?.full_name !== repository || latest.status !== 'completed' || latest.conclusion !== 'success') {
+    fail('Geen volledig geslaagde GitHub-eindcontrole voor ' + commit + '.');
+  }
+  const { jobs } = await get('/actions/runs/' + latest.id + '/jobs?filter=latest&per_page=100');
+  if (!Array.isArray(jobs) || !jobs.length || jobs.some(job =>
+    job.head_sha !== commit || job.run_id !== latest.id || job.status !== 'completed' || job.conclusion !== 'success')) {
+    fail('GitHub-controle mislukt, niet uitgevoerd of onvolledig.');
+  }
+  for (const name of requiredJobs) {
+    const matching = jobs.filter(job => job.name === name);
+    if (matching.length !== 1) fail('GitHub-controle ontbreekt of is dubbel uitgevoerd: ' + name);
+    const step = name === 'CWS vrijgave' ? 'Blokkeer bij fouten, annulering of ontbrekende resultaten' : 'Test de samengevoegde versie';
+    if (!matching[0].steps?.some(item => item.name === step && item.conclusion === 'success')) fail('Bewijs ontbreekt voor ' + name);
+  }
+  return { commit, runId: latest.id, jobs: requiredJobs.length, checkedAt: new Date().toISOString() };
+}
 
 export async function validateRelease(options, root = ROOT) {
   if (!Object.hasOwn(ENVIRONMENTS, options.environment || '')) fail('Geldige releaseomgeving ontbreekt.');
@@ -39,10 +79,14 @@ export async function deployRelease(options, root = ROOT) {
     // Never publish artifacts changed since the verified manifest.
     for (const target of ['app', 'website', 'demo']) {
       await validateRelease(options, root);
+      if (options.environment === 'production') {
+        const receipt = await requireProductionChecks(manifest.commit);
+        await writeFile(path.join(root, '.release', 'github-' + target + '.json'), JSON.stringify(receipt, null, 2));
+      }
       const directory = path.join(root, '.release', target);
       await runWrangler(['pages', 'deploy', 'dist', `--project-name=${TARGETS[target].project}`,
         `--branch=${manifest.branch}`, `--commit-hash=${manifest.commit}`, '--commit-dirty=false',
-        `--commit-message=CWS Planning R14 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
+        `--commit-message=CWS Planning ${options.environment} ${manifest.commit.slice(0, 12)}`], {
         cwd: directory, logPath: path.join(root, '.release', `deploy-${target}.log`),
       });
       if (target === 'website') await validatePublicRoutes(directory);
@@ -51,6 +95,10 @@ export async function deployRelease(options, root = ROOT) {
       await writeFile(path.join(root, '.release/deployment-result.json'), JSON.stringify({
         environment: options.environment, commit: manifest.commit, results,
       }, null, 2) + '\n');
+    }
+    if (options.environment === 'production') {
+      await run(process.execPath, ['scripts/review-deployment.mjs', '--environment=production',
+        '--expected-billing-mode=live', '--expected-checkout=enabled', '--output=.release/live-review.json'], { cwd: root });
     }
     console.log('Alle drie Pages-deployments zijn uitgevoerd. Controleer de geretourneerde URLs en gescheiden runtimebindingen.');
     return results;
