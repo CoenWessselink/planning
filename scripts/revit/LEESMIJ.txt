@@ -1,0 +1,57 @@
+CWS Planning | Revit naar 4D | formaat 1
+
+BENODIGD
+Autodesk Revit op Windows (API vanaf 2022), met een passende installatie van
+pyRevit en de IronPython-engine. Gebruik je bestaande Revit-licentie. Deze
+extensie leest het geopende RVT-model lokaal. Geen extra clouddienst nodig.
+De extensie verstuurt geen gegevens en wijzigt het RVT-model niet.
+
+INSTALLATIE PER GEBRUIKER
+1. Pak de zip uit. Plaats de volledige map CWS.extension in
+   %APPDATA%\pyRevit\Extensions
+   De structuur moet ...\Extensions\CWS.extension\CWS.tab\Planning.panel\
+   CWS4D.pushbutton\script.py zijn, zonder extra tussenmap.
+2. Staat die map niet in de zoekpaden van pyRevit? Voeg dan de bovenliggende
+   map Extensions toe bij pyRevit > Settings > Custom Extension Directories.
+3. Kies pyRevit > Reload of herstart Revit. Op het tabblad CWS verschijnt
+   onder Planning de knop Exporteer 4D.
+4. Verwijderen kan door je geïnstalleerde map CWS.extension weg te halen
+   en pyRevit opnieuw te laden.
+
+GEBRUIK
+1. Open je lokale .rvt in Revit. Activeer een 3D-weergave met de gewenste
+   objecten. Kies het detailniveau en controleer de zichtbaarheid en fase.
+2. Kies CWS > Planning > Exporteer 4D en bewaar Model.cws4d.json lokaal.
+   Bekijk in de melding hoeveel objecten en stramienen zijn meegenomen.
+3. Open dit .cws4d.json-bestand bij de 4D-import van CWS Planning.
+   Controleer daar de taaktoewijzing en de aantallen voordat je ze toepast.
+4. Herhaal deze stappen voor een modelrevisie, liefst met dezelfde weergave.
+   Vergelijk Revit UniqueId binnen hetzelfde bronmodel. Een nieuw getekend
+   object kan een andere UniqueId hebben ondanks een gelijk merk.
+
+VELDEN EN GRENZEN
+- De export bevat modelgeometrie uit de actieve 3D-weergave en alle benoemde
+  projectstramienen uit het hoofddocument. Ook gebogen en meerdelige assen
+  worden als lijnen met de oorspronkelijke labels uitgelezen. Voor beide
+  geldt het interne Revit-nulpunt, coördinaten in meters, Z omhoog.
+- Ontbrekende stramienen worden niet verzonnen. Het veld Stramien van een
+  object is een aparte eigenschap. Een zone vervangt geen stramien.
+- Voor eigen velden hebben CWS_Montagefase, CWS_Merk, CWS_Stramien,
+  CWS_Zone, CWS_Materiaal, CWS_Activiteit, CWS_kg en CWS_Uren voorrang
+  binnen hetzelfde object. De volledige namenlijst staat boven in script.py.
+  De fase van aanmaak dient als terugval als geen montagefase is ingevuld.
+- Gebruik voor gewicht en uren waarden per exemplaar. Gehele getallen en
+  eenheidsloze getallen betekenen kg en uren. Tekst mag bijvoorbeeld
+  1200,5 kg of 1,75 uur zijn, zonder duizendtalscheiding. De export zet
+  Revit-hoeveelheden voor massa en tijd om naar kg en uren. Geen toedeling
+  van een totaal voor een hele samenstelling aan ieder los onderdeel.
+- Gekoppelde Revit-documenten worden overgeslagen. Open elk bronmodel
+  afzonderlijk. Afwezige geometrie en leesfouten worden geteld.
+- Per export maximaal 64 MiB, 40.000 modelobjecten, 2 miljoen driehoeken,
+  10.000 stramiensegmenten en 300.000 stramienpunten. Gebruik zo nodig
+  een kleiner deelmodel of een lager detailniveau.
+- Het bestand bevat geometrie en projectgegevens. Bewaar het op een
+  locatie met de juiste toegangsrechten.
+
+Informatie over pyRevit en extensies
+https://docs.pyrevitlabs.io/latest/cli/extensions/

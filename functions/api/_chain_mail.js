@@ -51,7 +51,7 @@ function message(row,project,action,events,manager,url) {
   const states=[...new Set(events.filter(e=>e.action!=='comment'&&e.action!=='change').map(e=>c[e.status]).filter(Boolean))].join(' · ');
   const subject=[states||title,line(project.name)].join(' — ').slice(0,190);
   const partner=[row.external_company,row.display_name].filter(Boolean).map(v=>line(v)).join(' · ');
-  const address=[line(row.company_name),partner].filter(Boolean).join(' → ');
+  const address=[line(row.company_name),row.invitedBy&&line(row.invitedBy),partner].filter(Boolean).join(' → ');
   const formatter=new Intl.DateTimeFormat(language,{dateStyle:'medium',timeZone:'UTC'});
   const dt=new Intl.DateTimeFormat(language,{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Amsterdam'});
   const dates=(a,b)=>a?formatter.format(new Date(a))+(a!==b&&b?' – '+formatter.format(new Date(b)):''):'';
@@ -64,6 +64,11 @@ function message(row,project,action,events,manager,url) {
     return part;
   };
   if(isInvitation){
+    if(p.reshare)lines.push({
+      nl:'U mag uw taken verder delen. De projectbeheerder ziet wie u uitnodigt en de reacties van alle partners.',
+      en:'You may share your tasks with other partners. The project manager sees who you invite and all partner responses.',
+      de:'Sie dürfen Ihre Aufgaben weitergeben. Die Projektleitung sieht, wen Sie einladen, und alle Rückmeldungen.'
+    }[language]);
     if(settings.message)lines.push(line(settings.message,1000));
     if(settings.respondBy)lines.push(c.when+' '+dates(settings.respondBy));
     if(action==='permissions')lines.push(c.rights+' · '+[c.read,p.comment&&c.comment,p.print&&c.print,...allowedActions.map(k=>choices[k])].filter(Boolean).join(' · '));

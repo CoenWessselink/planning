@@ -26,7 +26,7 @@
     comment:['Opmerking','Comment','Kommentar'],
     permissions:['Rechten wijzigen','Edit permissions','Rechte ändern'],
     change:['Gewijzigd','Changed','Geändert'],
-    pending:['Nog geen reactie','Awaiting response','Antwort ausstehend'],
+    pending:['Reactie open','Awaiting response','Antwort ausstehend'],
     accepted:['Akkoord','Agreed','Zugestimmt'],
     partial:['Deels akkoord','Partly agreed','Teilweise zugestimmt'],
     counter:['Tegenvoorstel','Counterproposal','Gegenvorschlag'],
@@ -97,6 +97,7 @@
   }
   // Only UI-owned SVG paths are rendered. All project/user text is escaped separately.
   const shapes={
+    tree:'M9 3h6v5H9z M12 8v4 M5 16v-4h14v4 M2 16h6v5H2z M16 16h6v5h-6z',
     user:'M15 20v-1a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v1 M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M18 7v7 M14.5 10.5h7',
     tasks:'M2 5l2 2 4-4 M11 5h10 M2 12l2 2 4-4 M11 12h10 M2 19l2 2 4-4 M11 19h10',
     shield:'M12 2 3.5 6v5c0 6 5 9.5 8.5 11 3.5-1.5 8.5-5 8.5-11V6Z M8 12l2.5 2.5 5.5-6',
@@ -163,13 +164,103 @@
   // Show both actionable exceptions until each has been resolved.
   function categories(item){
     const keys=new Set([status(item.status)]);
-    if(!closed(item))for(const r of item.tasks||[])if(['counter','rejected','review'].includes(r.status))keys.add(r.status);
+    if(!closed(item))for(const r of item.tasks||[])if(['counter','rejected','review','pending'].includes(r.status))keys.add(r.status);
     return keys;
   }
   function counts(items){
     const map=new Map();
     for(const item of items)for(const key of categories(item))map.set(key,(map.get(key)||0)+1);
     return states.filter(key=>map.has(key)).map(key=>[key,map.get(key)]);
+  }
+  const treeTitle=()=>word('Projectketen','Project chain','Projektkette');
+  const partnerTotal=n=>n+' '+(n===1?word('partner','partner','Partner'):word('partners','partners','Partner'));
+  const via=parent=>word('Via ','Via ','Über ')+party(parent);
+  const cascade=()=>word('Ook alle partners die via deze uitnodiging toegang hebben, verliezen die toegang.',
+    'All partners who depend on this invitation will also lose access.',
+    'Alle Partner, die über diese Einladung Zugriff haben, verlieren ihn ebenfalls.');
+  // Keep the entire tree independent of any status or task filter. The API can
+  // return children first. Use invitation IDs, not company names, to join rows.
+  function tree(data){
+    const items=data.invites,byId=new Map(items.map(i=>[i.id,i])),children=new Map();
+    for(const i of items){
+      const parent=byId.get(i.parentId);
+      if(!children.has(parent))children.set(parent,[]);
+      children.get(parent).push(i);
+    }
+    const company=data.companyName||items[0]?.companyName||data.project?.name;
+    const html=['<div class="chain-tree-root">'+icon('tree')+'<strong>'+esc(company)+'</strong></div><ul>'];
+    const stack=[...(children.get(undefined)||[])].reverse(),visited=new Set();
+    while(stack.length){
+      const i=stack.pop();
+      if(!i){html.push('</ul></li>');continue;}
+      if(visited.has(i))continue;
+      visited.add(i);
+      const parent=byId.get(i.parentId),tasks=scopedTasks(i);
+      let start='',end='';
+      for(const row of tasks){
+        if(!start||start>row.start)start=row.start;
+        if(!end||end<row.end)end=row.end;
+      }
+      const count=tasks.length+' '+(tasks.length===1?word('taak','task','Aufgabe'):word('taken','tasks','Aufgaben'));
+      const state=i.blocked&&!closed(i)?'<span class="chain-pill chain-rejected">'+word('Geblokkeerd','Blocked','Gesperrt')+'</span>':
+        [...categories(i)].map(pill).join('');
+      html.push('<li><button type="button" class="chain-tree-row" data-chain-party="'+esc(i.id)+'" data-action="party">'+
+        '<span class="chain-tree-party"><b>'+esc(party(i))+'</b>'+(parent?'<small>'+esc(via(parent))+'</small>':'')+'</span>'+
+        '<span class="chain-tree-work">'+count+(start&&end?' · '+span(start,end):'')+'</span>'+
+        '<span class="chain-tree-status">'+state+'</span></button>');
+      const next=children.get(i);
+      if(next){html.push('<ul>');stack.push(null);for(let n=next.length-1;n>=0;n--)stack.push(next[n]);}
+      else html.push('</li>');
+    }
+    html.push('</ul>');return html.join('');
+  }
+  function treeStrip(f,invites){
+    const {bar,doc,data}=f;
+    // The phone's default read view deliberately hides editing toolbars.
+    // Keep an independent read-only entry point beside its project selector.
+    let mobile=doc.getElementById('mobileChainOverview');
+    const head=doc.querySelector('.mobile-gantt-head');
+    if(!invites.length){mobile?.remove();}
+    else if(head&&(!mobile||f.treeData!==data)){
+      if(!mobile){
+        mobile=doc.createElement('button');mobile.id='mobileChainOverview';mobile.type='button';
+        mobile.setAttribute('aria-haspopup','dialog');
+        mobile.onclick=()=>{if(live(f))open(f.id,{readOnly:true});};
+        head.append(mobile);
+      }
+      mobile.innerHTML=icon('tree')+invites.length;
+      mobile.title=treeTitle()+' · '+partnerTotal(invites.length);
+      mobile.setAttribute('aria-label',mobile.title);
+    }
+    let strip=bar.querySelector('.chain-strip'),panel=bar.querySelector('#chainProjectTree');
+    if(!invites.length){strip?.remove();panel?.remove();return;}
+    if(!strip||!panel){
+      strip?.remove();panel?.remove();
+      strip=doc.createElement('div');strip.className='chain-strip';
+      panel=doc.createElement('div');panel.className='chain-tree';panel.id='chainProjectTree';panel.hidden=true;
+      bar.append(strip,panel);
+      strip.onclick=e=>{
+        const toggle=e.target.closest('.chain-tree-toggle');
+        if(toggle){
+          panel.hidden=!panel.hidden;
+          toggle.setAttribute('aria-expanded',String(!panel.hidden));
+          if(!panel.hidden)panel.innerHTML=tree(f.data);
+          return;
+        }
+        const target=e.target.closest('[data-chain-filter]');
+        if(target&&live(f))open(f.id,{filter:target.dataset.chainFilter});
+      };
+      panel.onclick=e=>{
+        const target=e.target.closest('[data-chain-party]');
+        if(target&&live(f))open(f.id,{inviteId:target.dataset.chainParty});
+      };
+    }else if(f.treeData===data)return;
+    f.treeData=data;
+    strip.innerHTML='<button class="chain-tree-toggle" type="button" aria-controls="chainProjectTree" aria-expanded="'+!panel.hidden+'">'+
+      icon('tree')+treeTitle()+' · '+partnerTotal(invites.length)+'</button>'+counts(invites).map(([k,n])=>
+      '<button type="button" class="chain-pill chain-'+k+'" data-chain-filter="'+k+'">'+t(k)+' <b>'+n+'</b></button>').join('');
+    if(!panel.hidden)panel.innerHTML=tree(data);
+    else panel.replaceChildren();
   }
   function mark(f){
     if(!live(f)||!f.data)return;
@@ -183,19 +274,10 @@
     Object.assign(f,{marked:data,lane,rows,cards,revision,actions});
     window.CWSChainGantt?.render?.({doc,bar,data,id:f.id,revision,open});
     const invites=revision?[]:data.invites.filter(i=>!closed(i));
-    let strip=bar.querySelector('.chain-strip');
+    treeStrip(f,invites);
     if(!invites.length){
-      strip?.remove();
       doc.querySelectorAll('[data-chain-mark]').forEach(n=>n.remove());
       return;
-    }
-    const key=JSON.stringify(counts(invites));
-    if(!strip||strip.dataset.stats!==key){
-      if(!strip){strip=doc.createElement('div');strip.className='chain-strip';bar.append(strip);}
-      strip.dataset.stats=key;
-      strip.innerHTML='<strong>'+t('heading')+'</strong>'+counts(invites).map(([k,n])=>
-        '<button type="button" class="chain-pill chain-'+k+'" data-chain-filter="'+k+'">'+t(k)+' <b>'+n+'</b></button>').join('');
-      strip.onclick=e=>{const target=e.target.closest('[data-chain-filter]');if(target)open(f.id,{filter:target.dataset.chainFilter});};
     }
     const tasks=new Map();
     for(const i of invites)for(const r of i.tasks){
@@ -255,7 +337,8 @@
     active?.dialog.close();
     if(!prior)return;
     const {doc,bar}=prior;
-    bar.querySelectorAll('.chain-strip,[data-chain-invite],[data-chain-open]').forEach(n=>n.remove());
+    doc.getElementById('mobileChainOverview')?.remove();
+    bar.querySelectorAll('.chain-strip,#chainProjectTree,[data-chain-invite],[data-chain-open]').forEach(n=>n.remove());
     doc.querySelectorAll('[data-chain-mark]').forEach(n=>n.remove());
     window.CWSChainGantt?.clear?.(doc);
   }
@@ -293,7 +376,7 @@
     if(!frame){
       frame={doc,bar,id,identity,tick:0,time:0};
       if(!doc.getElementById('chainStyle')){
-        const css=doc.createElement('link');css.rel='stylesheet';css.id='chainStyle';css.href='/css/chain-planning.css?v=20261229-r19';doc.head.append(css);
+        const css=doc.createElement('link');css.rel='stylesheet';css.id='chainStyle';css.href='/css/chain-planning.css?v=chain-tree';doc.head.append(css);
       }
     }
     const url=new URL(location.href);
@@ -405,6 +488,7 @@
   }
   function dispatch(s,control){
     const action=control.dataset.action;
+    if(s.readOnly&&!['close','refresh','filter','party','clear'].includes(action))return;
     if(action==='close'||(action==='back'&&s.importSelection)){s.dialog.close();return;}
     if(action==='preview-mail'||action==='preview-guest'){preview(s,action==='preview-mail');return;}
     if(action==='resume'){s.body.querySelector('.ch-sample')?.remove();s.body.querySelector('form').hidden=false;s.body.scrollTop=0;return;}
@@ -416,11 +500,13 @@
     const invitation=control.closest('[data-idx]'),row=control.closest('[data-rix]');
     if(invitation)s.item=s.data.invites[+invitation.dataset.idx];
     if(row)s.row=s.item.tasks[+row.dataset.rix];
+    if(action==='permissions'&&s.item?.parentId)return;
     if(action==='confirm-revoke'||action==='confirm-remind'){
       void update(s,{action:action.slice(8),inviteId:s.item.id,revision:s.item.revision});return;
     }
     s.view=['invite','review','revoke','remind','comment','permissions','scenario'].includes(action)?action:'list';
     if(action==='filter'){s.filter=control.dataset.filter;s.task='';s.inviteId='';}
+    if(action==='party'){s.filter='';s.task='';s.inviteId=control.dataset.chainParty;}
     if(action==='clear'){s.filter='';s.task='';s.inviteId='';}
     s.dirty=false;s.delivery=null;notice(s,'');render(s);
   }
@@ -428,7 +514,8 @@
     ['comment','message',word('Opmerkingen plaatsen','Post comments','Kommentare schreiben')],
     ['respond','ok',word('Accepteren en afwijzen','Accept and reject','Annehmen und ablehnen')],
     ['counter','counter',word('Andere datums voorstellen','Suggest alternative dates','Andere Termine vorschlagen')],
-    ['print','print',word('Planning afdrukken','Print schedule','Plan drucken')]
+    ['print','print',word('Planning afdrukken','Print schedule','Plan drucken')],
+    ['reshare','tree',word('Taken verder delen','Share tasks onwards','Aufgaben weitergeben')]
   ];
   const asLocal=v=>{
     if(!v)return '';
@@ -472,6 +559,9 @@
   }
   function submitInvite(s,form){
     const editing=s.view==='permissions',input=selection(form,editing);
+    // Keep an unchanged timestamp at full precision. Rounding off seconds
+    // would otherwise shorten access and revoke the entire delegated branch.
+    if(editing&&asLocal(s.item.expiresAt)===form.elements.expires.value)input.expiresAt=s.item.expiresAt||null;
     if(!editing&&!input.taskIds.length){notice(s,word('Kies minstens één taak.','Select at least one task.','Mindestens eine Aufgabe auswählen.'),true);return;}
     if(input.expiresAt&&input.respondBy&&input.respondBy>asLocal(input.expiresAt).slice(0,10)){
       notice(s,word('De reactiedatum valt na het einde van de toegang.','The response date is after access expires.','Die Antwortfrist liegt nach dem Zugriffsende.'),true);return;
@@ -516,7 +606,7 @@
       phases.map((p,n)=>'<option value="'+n+'">'+esc(p.title)+' ('+p.children.size+')</option>').join('')+'</select></label>':'';
     const context=new Set((item.contextTasks||[]).map(r=>String(r.id)));
     const chart=taskChart(tasks);
-    const props={comment:true,respond:true,counter:true,print:false,...item.permissions};
+    const props={comment:true,respond:true,counter:true,print:false,reshare:!editing,...item.permissions};
     const head=(shape,label,side='')=>'<div class="ch-head">'+icon(shape)+'<h3>'+label+'</h3>'+side+'</div>';
     const field=(title,name,attrs='',value='')=>'<label>'+title+'<input '+attrs+' name="'+name+'" value="'+esc(value)+'"></label>';
     const send=editing?word('Rechten opslaan','Save access','Rechte speichern'):word('Uitnodiging versturen','Send invitation','Einladung senden');
@@ -560,6 +650,14 @@
       '<div class="ch-col"><section class="ch-card">'+head('shield',word('Rechten van de gast','Guest permissions','Gastrechte'))+
       '<p>'+word('Voor de geselecteerde werkzaamheden','For the selected tasks','Für die ausgewählten Aufgaben')+'</p>'+
       '<div class="ch-access">'+icon('eye')+word('Planning bekijken','View schedule','Plan ansehen')+'<small>'+icon('lock')+word('Altijd','Always','Immer')+'</small></div>'+roles+
+      '<small class="ch-reshare-help">'+word(
+        'De gast kan eigen partners uitnodigen voor geselecteerde taken en dit recht doorgeven. Taken ter inzage blijven afgeschermd.',
+        'The guest can invite partners for selected tasks and pass this permission on. View-only tasks stay private.',
+        'Der Gast darf eigene Partner für ausgewählte Aufgaben einladen und dieses Recht weitergeben. Aufgaben zur Ansicht bleiben geschützt.')+'</small>'+
+      (editing&&item.permissions?.reshare?'<div class="chain-notice chain-error" data-cascade>'+word(
+        'Als je rechten beperkt, datums en reactieknoppen in de e-mail uitzet of de toegang verkort, verliezen alle partners die via deze gast zijn uitgenodigd hun toegang.',
+        'Restricting permissions, hiding dates and response buttons in emails or shortening access revokes all invitations made through this guest.',
+        'Wenn Sie Rechte einschränken, Termine und Antwortschaltflächen in E-Mails ausblenden oder den Zugriff verkürzen, verlieren alle über diesen Gast eingeladenen Partner ihren Zugang.')+'</div>':'')+
       checkSwitch('directEdit',word('Planning direct wijzigen','Change dates directly','Plan direkt ändern'),false,'change',true)+
       '<div class="ch-safe">'+icon('lock')+word('Wijzigingen vragen eerst akkoord. Interne uren, capaciteit en andere projecten blijven afgeschermd.','Changes require approval. Internal hours, capacity and other projects remain private.','Änderungen erfordern eine Freigabe. Interne Stunden, Kapazitäten und andere Projekte bleiben privat.')+'</div></section>'+
       '<section class="ch-card ch-emails">'+head('mail',word('E-mailmeldingen','Email notifications','E-Mail-Benachrichtigungen'),'<span class="ch-tag ch-yes">'+word('Aan','On','Aktiv')+'</span>')+
@@ -623,6 +721,7 @@
         (v.permissions.respond?'<span class="chain-pill chain-rejected">'+x('Afwijzen','Reject','Ablehnen')+'</span>':'')+'</div></div>').join(''):'')+
       (!mail?others.map(r=>'<div class="chain-row">'+scopeText(false,true)+' · '+esc(r.title)+' · '+dates(r)+'</div>').join(''):'')+
       (!mail&&v.permissions.comment?'<p>'+x('Opmerking plaatsen','Post a comment','Kommentar schreiben')+'</p>':'')+
+      (!mail&&v.permissions.reshare?'<p>'+x('Taken verder delen','Share tasks onwards','Aufgaben weitergeben')+'</p>':'')+
       (mail?'<p class="ch-safe">'+x('Als gast bekijken en reageren','View and respond as a guest','Als Gast ansehen und antworten')+'</p>':'')+'</div></div>';
     if(!mail)window.CWSChainTimeline?.render?.(pane.querySelector('[data-preview-chart]'),{tasks,contextTasks:others,changes:[],impacts:[],lang:lang()});
     pane.querySelector('button').focus();
@@ -720,6 +819,7 @@
   }
   function dashboard(s){
     const invites=s.data.invites||[];
+    const byId=new Map(invites.map(i=>[i.id,i]));
     const overdue=i=>i.respondBy&&!closed(i)&&i.respondBy<asLocal(new Date()).slice(0,10)&&scopedTasks(i).some(r=>['pending','review'].includes(r.status));
     const filter=(key,label,count)=>'<button type="button" class="chain-pill chain-'+(key||'all')+'" data-action="filter" data-filter="'+key+'" aria-pressed="'+(s.filter===key&&!s.task)+'">'+label+' <b>'+count+'</b></button>';
     const task=s.task&&s.data.tasks.find(r=>String(r.id)===s.task);
@@ -728,33 +828,38 @@
       if(s.filter&&(s.filter==='overdue'?!overdue(i):!categories(i).has(s.filter)))continue;
       if(s.task&&(!i.tasks.some(r=>String(r.id)===s.task)||closed(i)))continue;
       const expand=s.task||s.inviteId===i.id||s.filter||invites.length===1;
+      const parent=byId.get(i.parentId);
       const who=[...new Set([i.displayName,i.email].filter(n=>n&&n!==party(i)))].join(' · ');
-      const writable=!i.blocked&&!closed(i);
+      const writable=!s.readOnly&&!i.blocked&&!closed(i);
       const taskRows=i.tasks.map((r,n)=>{
         if(s.task&&String(r.id)!==s.task)return '';
         return '<article class="chain-row" data-rix="'+n+'"><div class="chain-line"><strong>'+esc(r.title)+'</strong>'+pill(r.status)+'</div>'+detail(r)+comments(i,r)+
           (writable&&!r.unavailable&&i.permissions?.comment!==false?actionButton('message',t('postComment'),'comment'):'')+
           (r.unavailable?'<strong>'+word('Taak niet meer beschikbaar','Task no longer available','Aufgabe nicht mehr verfügbar')+'</strong>':
-          r.status==='counter'&&!i.blocked&&!closed(i)?btn(word('Tegenvoorstel beoordelen','Review counterproposal','Gegenvorschlag prüfen'),'review','chain-primary'):'')+'</article>';
+          r.status==='counter'&&writable?btn(word('Tegenvoorstel beoordelen','Review counterproposal','Gegenvorschlag prüfen'),'review','chain-primary'):'')+'</article>';
       }).join('');
       const blocked=i.blocked?'<p class="chain-notice chain-error">'+word('De toegang is geblokkeerd. Controleer de rechten of trek de uitnodiging in.','Access suspended. Check permissions or revoke the invitation.','Zugang gesperrt. Rechte prüfen oder Einladung widerrufen.')+'</p>':'';
       list+='<details class="chain-invite"  data-idx="'+index+'"'+(expand?' open':'')+'><summary><span>'+esc(party(i))+
-        (who?'<small>'+esc(who)+'</small>':'')+'</span>'+(overdue(i)?'<span class="chain-pill chain-rejected">'+word('Te laat','Overdue','Überfällig')+'</span>':'')+[...categories(i)].map(pill).join('')+'</summary>'+
+        (parent?'<small>'+esc(via(parent))+'</small>':'')+(who?'<small>'+esc(who)+'</small>':'')+'</span>'+(overdue(i)?'<span class="chain-pill chain-rejected">'+word('Te laat','Overdue','Überfällig')+'</span>':'')+[...categories(i)].map(pill).join('')+'</summary>'+
         '<div class="chain-content"><div class="chain-line"><small>'+(i.expiresAt?t('expires')+' · '+fmt(i.expiresAt,true):t('noExpiry'))+'</small><small>'+esc(syncLabel(i))+'</small></div>'+blocked+
         (i.respondBy?'<small>'+word('Reactiedatum','Response due','Antwort bis')+' · '+fmt(i.respondBy)+'</small>':'')+
-        (writable?actionButton('shield',t('permissions'),'permissions'):'')+
+        (writable&&!i.parentId?actionButton('shield',t('permissions'),'permissions'):'')+
         (i.deliveryStatus?delivery({deliveryStatus:i.deliveryStatus}):'')+taskRows+history(i)+
-        (closed(i)?'':'<div class="chain-actions">'+(!i.blocked&&scopedTasks(i).some(r=>['pending','review'].includes(r.status))?btn(actionLabel('remind'),'remind'):'')+btn(actionLabel('revoke'),'revoke','chain-danger')+'</div>')+'</div></details>';
+        (s.readOnly||closed(i)?'':'<div class="chain-actions">'+(!i.blocked&&scopedTasks(i).some(r=>['pending','review'].includes(r.status))?btn(actionLabel('remind'),'remind'):'')+btn(actionLabel('revoke'),'revoke','chain-danger')+'</div>')+'</div></details>';
     }
-    s.body.innerHTML='<div class="chain-line">'+actionButton('user',t('share'),'invite','chain-primary')+
-      (invites.some(i=>!closed(i)&&!i.blocked&&scopedTasks(i).some(r=>r.status==='counter'))?actionButton('counter',simulateLabel(),'scenario'):'')+inboxLink()+'</div>'+delivery(s.delivery)+
+    s.body.innerHTML=(invites.length?'<details class="chain-tree-wrap" open><summary>'+treeTitle()+' · '+partnerTotal(invites.filter(i=>!closed(i)).length)+'</summary>'+
+      '<div class="chain-tree">'+tree(s.data)+'</div></details>':'')+
+      (s.readOnly?'':'<div class="chain-line">'+actionButton('user',t('share'),'invite','chain-primary')+
+      (invites.some(i=>!closed(i)&&!i.blocked&&scopedTasks(i).some(r=>r.status==='counter'))?actionButton('counter',simulateLabel(),'scenario'):'')+inboxLink()+'</div>')+delivery(s.delivery)+
       (invites.length?'<div class="chain-filters">'+filter('',t('all'),invites.length)+counts(invites).map(([k,n])=>filter(k,t(k),n)).join('')+
         (invites.some(overdue)?filter('overdue',word('Te laat','Overdue','Überfällig'),invites.filter(overdue).length):'')+'</div>':'')+
       (task?'<div class="chain-line"><strong>'+esc(task.title)+'</strong>'+btn(word('Alle taken','All tasks','Alle Aufgaben'),'clear')+'</div>':'')+
       (list||'<p class="chain-empty">'+t('empty')+'</p>');
     if(s.inviteId){
       const index=invites.findIndex(i=>i.id===s.inviteId);
-      s.body.querySelector('[data-idx="'+index+'"]')?.scrollIntoView({block:'nearest'});
+      const detail=s.body.querySelector('.chain-invite[data-idx="'+index+'"]');
+      detail?.querySelector('summary')?.focus({preventScroll:true});
+      detail?.scrollIntoView({block:'start'});
     }
     s.body.querySelectorAll('[readonly]').forEach(n=>n.onclick=()=>n.select());
   }
@@ -762,13 +867,16 @@
     s.body.onchange=null;s.body.scrollTop=0;
     s.dialog.querySelector('#chainTitle').textContent=s.data.project?.name||s.id;
     s.dialog.dataset.mode=s.view;
+    s.dialog.classList.toggle('chain-readonly',!!s.readOnly);
     s.dialog.querySelector('.chain-top small').textContent=s.view==='invite'?partnerLabel():s.view==='permissions'?t('permissions'):s.view==='review'?t('counter'):t('heading');
     if(s.view==='invite'||s.view==='permissions')return compose(s);
     if(s.view==='comment')return addComment(s);
     if(s.view==='scenario')return scenario(s);
     if(s.view==='review')return review(s);
     if(['revoke','remind'].includes(s.view)){
-      s.body.innerHTML='<h3>'+actionLabel(s.view)+'?</h3><p>'+esc(party(s.item))+' · '+esc(s.item.email)+'</p><div class="chain-actions">'+
+      s.body.innerHTML='<h3>'+actionLabel(s.view)+'?</h3><p>'+esc(party(s.item))+' · '+esc(s.item.email)+'</p>'+
+        (s.view==='revoke'&&(s.item.permissions?.reshare||s.data.invites.some(i=>i.parentId===s.item.id&&!closed(i)))?
+          '<p class="chain-notice chain-error" data-cascade>'+cascade()+'</p>':'')+'<div class="chain-actions">'+
         btn(t('cancel'),'back')+btn(actionLabel(s.view),'confirm-'+s.view,s.view==='revoke'?'chain-danger':'chain-primary')+'</div>';return;
     }
     dashboard(s);

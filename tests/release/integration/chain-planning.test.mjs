@@ -146,7 +146,7 @@ test('R19 context selection is explicit and read-only; snapshot contains no othe
  assert.equal(invite.tasks.length,1);
  assert.deepEqual(invite.contextTasks,[{id:'b',title:'Dak',...day('2027-01-06')}]);
  assert.equal(invite.message,'Graag één reactie per taak');assert.equal(invite.respondBy,'2027-01-03');
- assert.deepEqual(invite.permissions,{comment:true,respond:true,counter:true,print:true});
+ assert.deepEqual(invite.permissions,{comment:true,respond:true,counter:true,print:true,reshare:false});
  assert.doesNotMatch(JSON.stringify(invite),/PRIVATE_NOTE|SECRET_CLIENT|Andere partij|private|admin@example/);
  const taskId='b';
  for(const request of [
@@ -165,7 +165,7 @@ test('R19 context selection is explicit and read-only; snapshot contains no othe
  assert.equal((await f.receive()).invite.revision,1);
 });
 test('R19 permissions are enforced server-side, changes require manager authority and invalidate stale controls',async t=>{
- const off={comment:false,respond:false,counter:false,print:false};
+ const off={comment:false,respond:false,counter:false,print:false,reshare:false};
  const f=await setup(t,{taskIds:['a'],permissions:off,contextTaskIds:['private'],mailActions:false});
  const message=f.sent[0];assert.doesNotMatch(message.html,/Wijzigen|Accepteren|Afwijzen|Staalbouw/);
  const closedState=ok(await f.receive()).invite;
@@ -302,7 +302,7 @@ test('R19 migration defaults preserve old invites and only stale replies fail wh
  const f=await setup(t);
  await f.db.prepare("UPDATE cws_chain SET settings_json='{}' WHERE id=?").bind(f.id).run();
  const invite=ok(await f.receive()).invite;
- assert.deepEqual(invite.permissions,{comment:true,respond:true,counter:true,print:false});
+ assert.deepEqual(invite.permissions,{comment:true,respond:true,counter:true,print:false,reshare:false});
  assert.equal(invite.mailActions,true);assert.equal(invite.message,'');assert.equal(invite.contextTasks.length,0);
  const results=await Promise.all([f.respond(1,accepted),f.act('comment',1,{projectId,note:'Nieuw voorstel volgt.',taskId:'b'},admin)]);
  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);

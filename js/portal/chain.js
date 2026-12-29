@@ -51,7 +51,7 @@
   const answerLabel=word('Mijn reactie','My response','Meine Antwort');
   const initial=new URL(location.href).searchParams;
   let mailAction=initial.has('choice'),focusId='',drafts=new Map(),seq=0,preview=null;
-  const rights=i=>({respond:true,comment:true,counter:true,print:false,...i.permissions});
+  const rights=i=>({respond:true,comment:true,counter:true,print:false,reshare:false,...i.permissions});
   const options=i=>Object.entries(label).filter(([v])=>v==='counter'?rights(i).counter:rights(i).respond);
   function replyTarget(){
     const url=new URL(href(inviteId),location.origin);
@@ -60,6 +60,87 @@
       if(value&&value.length<=160)url.searchParams.set(key,value);
     }
     return url.pathname+url.search;
+  }
+  const shareLabel=word('Verder delen','Share onwards','Weiterteilen');
+  const revokeLabel=word('Toegang intrekken','Revoke access','Zugriff widerrufen');
+  const childName=child=>party(child)||word('Partner','Partner','Partner');
+  // The API returns just this branch. Traverse it from the invited party so
+  // an orphaned entry can never accidentally appear as a direct invitation.
+  function branch(i,open=false){
+    const children=new Map(),seen=new Set([i.id]),rows=[];
+    for(const child of i.children||[]){
+      if(!children.has(child.parentId))children.set(child.parentId,[]);
+      children.get(child.parentId).push(child);
+    }
+    const stack=[{node:i,depth:0}];
+    while(stack.length){
+      const {node,depth,parent}=stack.pop();
+      if(depth){
+        if(seen.has(node.id))continue;
+        seen.add(node.id);
+        const tasks=node.tasks||[];
+        const title=childName(node),count=node.taskCount??tasks.length;
+        rows.push('<details data-child-id="'+esc(node.id)+'" class="guest-level-'+Math.min(3,depth)+'">'+
+          '<summary><span><b>'+esc(title)+'</b><small>'+esc(count)+' '+(count===1?word('taak','task','Aufgabe'):word('taken','tasks','Aufgaben'))+
+          (depth>1?' · '+word('via ','via ','über ')+esc(childName(parent)):'')+'</small></span>'+pill(node.status)+'</summary>'+
+          '<div class="guest-child-tasks">'+tasks.map(task=>'<div class="chain-line"><span>'+esc(task.title)+'</span>'+pill(task.status)+'</div>').join('')+
+          (depth===1?btn(revokeLabel,'undelegate','chain-danger'):'')+'</div></details>');
+      }
+      const list=children.get(node.id)||[];
+      for(let j=list.length-1;j>=0;j--)stack.push({node:list[j],depth:depth+1,parent:node});
+    }
+    return '<details id="guestTree"'+(open?' open':'')+'><summary>'+word('Mijn keten','My partners','Meine Partner')+
+      ' <span>('+rows.length+')</span></summary><div class="guest-branch"><strong>'+esc(party(i))+' · '+word('Jij','You','Sie')+'</strong>'+
+      (rows.join('')||'<small>'+word('Je hebt nog geen partner uitgenodigd.','You have not invited any partners yet.','Sie haben noch keine Partner eingeladen.')+'</small>')+
+      '</div></details>';
+  }
+  function delegation(i){
+    const tasks=i.tasks.filter(task=>!task.unavailable);
+    const canShare=rights(i).reshare&&tasks.length;
+    if(!canShare&&!i.children?.length)return '';
+    return '<section class="guest-delegation">'+branch(i)+
+      (canShare?btn(shareLabel,'delegate','chain-primary'):'')+'</section>';
+  }
+  function openDelegate(i){
+    if(!rights(i).reshare||root.querySelector('#guestDelegate'))return;
+    const dialog=document.createElement('dialog');
+    dialog.className='guest-delegate-dialog';
+    dialog.setAttribute('aria-labelledby','guestDelegateTitle');
+    const tasks=i.tasks.filter(task=>!task.unavailable);
+    dialog.innerHTML='<form class="chain-form" id="guestDelegate" autocomplete="off">'+
+      '<h2 id="guestDelegateTitle">'+shareLabel+' · '+esc(i.projectName)+'</h2>'+
+      '<p>'+word('Kies welke taken je partner krijgt. De projectbeheerder ziet wie je uitnodigt en hoe je partner reageert.',
+        'Select tasks for your partner. The project manager sees who you invite and how they respond.',
+        'Wählen Sie Aufgaben für Ihren Partner. Die Projektleitung sieht, wen Sie einladen und wie Ihr Partner antwortet.')+'</p>'+
+      '<div class="chain-grid"><label>'+word('Bedrijf','Company','Unternehmen')+'<input name="externalCompany" maxlength="140" placeholder="'+
+      word('Aanbevolen voor het overzicht','Recommended for the overview','Für die Übersicht empfohlen')+'"></label>'+
+      '<label>'+word('Contactpersoon','Contact name','Kontaktperson')+'<input name="displayName" maxlength="100"></label>'+
+      '<label>'+word('E-mailadres','Email','E-Mail')+' *<input name="email" type="email" required maxlength="254"></label>'+
+      '<label>'+word('Taal uitnodiging','Email language','Einladungssprache')+'<select name="lang">'+
+      ['nl','en','de'].map((l,n)=>'<option value="'+l+'"'+(lang()===l?' selected':'')+'>'+['Nederlands','English','Deutsch'][n]+'</option>').join('')+'</select></label></div>'+
+      '<fieldset><legend>'+word('Taken delen','Tasks to share','Aufgaben teilen')+'</legend>'+
+      (tasks.length>1?'<label class="chain-check"><input type="checkbox" name="all">'+word('Alle taken','All tasks','Alle Aufgaben')+'</label>':'')+
+      '<div class="guest-share-tasks">'+tasks.map(task=>'<label class="chain-check"><input type="checkbox" name="taskIds" value="'+esc(task.id)+'"><span>'+
+      esc(task.title)+'</span><small>'+esc(range(task))+'</small></label>').join('')+'</div></fieldset>'+
+      '<label class="chain-check guest-reshare"><input type="checkbox" name="reshare" checked>'+
+      word('Deze partner mag de gekozen taken ook verder delen','Allow this partner to share the selected tasks onwards','Dieser Partner darf die ausgewählten Aufgaben weiterteilen')+'</label>'+
+      (i.expiresAt?'<small>'+t('expires')+' '+fmt(i.expiresAt,true)+'</small>':'')+
+      '<div role="alert" class="chain-notice chain-error" hidden></div>'+
+      '<div class="chain-line">'+btn(t('cancel'),'cancel-delegate')+'<button type="submit" class="chain-btn chain-primary">'+
+      word('Uitnodiging versturen','Send invitation','Einladung senden')+'</button></div></form>';
+    dialog.onclose=()=>{dialog.remove();if(stale&&!busy)notice(t('stale'));};
+    root.append(dialog);
+    dialog.showModal();
+  }
+  function revokeChild(i,button){
+    const id=button.closest('[data-child-id]')?.dataset.childId;
+    const child=i.children?.find(c=>c.id===id&&c.parentId===i.id);
+    if(!child)return;
+    const name=childName(child);
+    if(!window.confirm(word('Toegang intrekken voor '+name+' en alle partners daaronder?',
+      'Revoke access for '+name+' and all partners below them?',
+      'Zugriff für '+name+' und alle nachgeordneten Partner widerrufen?')))return;
+    void load({body:{action:'undelegate',inviteId,revision:i.revision,childId:id,childRevision:child.revision}});
   }
   function taskRow(r,index){
     const choices=options(current.invite);
@@ -209,10 +290,10 @@
     document.getElementById('guestIdentity').textContent=[...new Set([i.displayName||i.email,i.externalCompany,guestName].filter(Boolean))].join(' · ');
     root.classList.add('guest-open');document.body.classList.toggle('guest-print',!!rights(i).print);
     root.innerHTML='<div class="chain-line guest-project"><div class="chain-actions"><h1>'+esc(i.projectName)+'</h1><span>'+
-      word('Gedeeld door','Shared by','Geteilt von')+' <b>'+esc(i.companyName)+'</b></span>'+pill(i.status)+'</div>'+
+      word('Gedeeld door','Shared by','Geteilt von')+' <b>'+esc(i.companyName)+'</b>'+(i.invitedBy?' · '+word('via ','via ','über ')+esc(i.invitedBy):'')+'</span>'+pill(i.status)+'</div>'+
       '<div class="chain-actions">'+actions+(rights(i).print?btn(word('Afdrukken','Print','Drucken'),'print'):'')+'</div></div>'+
       '<div role="status" id="chainNotice" class="chain-notice" '+(message?'':'hidden')+'>'+esc(message)+'</div>'+
-      '<div class="guest-layout"><div class="guest-left">'+
+      delegation(i)+'<div class="guest-layout"><div class="guest-left">'+
       (i.message||i.respondBy||i.expiresAt?'<div class="guest-message">'+
        (i.message?'<p>'+esc(i.message)+'</p>':'')+
        (i.respondBy?'<strong>'+word('Reageren uiterlijk op','Respond by','Antwort bis')+' '+fmt(i.respondBy)+'</strong>':'')+
@@ -234,7 +315,7 @@
     }else chart();
   }
   function notice(message){
-    const box=root.querySelector('#chainNotice');
+    const box=root.querySelector('#guestDelegate [role=alert]')||root.querySelector('#chainNotice');
     if(!box)return;
     box.textContent=message||t('error');box.className='chain-notice chain-error';box.hidden=false;
     box.scrollIntoView({block:'nearest'});
@@ -295,12 +376,18 @@
       root.setAttribute('aria-busy','true');root.inert=true;language.disabled=true;
       if(!current)root.textContent=t('loading');
     }
+    const delegationAction=['delegate','undelegate'].includes(body?.action);
     try{
       let message='',result=null;
-      const selection=body?.action==='comment'?saveSelections():[];
+      const selection=body?.action==='comment'||delegationAction?saveSelections():[];
       if(body){
         result=await api({},body);
-        if(body.action==='comment'){
+        if(body.action==='delegate'){
+          message=word('Partner uitgenodigd.','Partner invited.','Partner eingeladen.');
+          root.querySelector('.guest-delegate-dialog')?.close();
+        }else if(body.action==='undelegate'){
+          message=word('Toegang voor deze tak ingetrokken.','Access revoked for this branch.','Zugriff für diesen Zweig widerrufen.');
+        }else if(body.action==='comment'){
           drafts.delete(body.taskId);
           message=word('Opmerking geplaatst.','Comment posted.','Kommentar gesendet.');
         }else message=body.action==='import'?t('import'):word('Je reactie is opgeslagen.','Your response has been saved.','Ihre Antwort wurde gespeichert.');
@@ -311,8 +398,17 @@
       const data=await api(inviteId?{inviteId}:{inbox:1});
       if(automatic&&current&&inviteId){
         if(data.invite.revision!==current.invite.revision){
-          if(dirty){stale=true;notice(t('stale'));return;}
+          if(dirty||root.querySelector('#guestDelegate')){stale=true;notice(t('stale'));return;}
         }else{
+          if(JSON.stringify(data.invite.children)!==JSON.stringify(current.invite.children)){
+            current.invite.children=data.invite.children;
+            const tree=root.querySelector('#guestTree');
+            if(tree){
+              const open=new Set([...tree.querySelectorAll('[data-child-id][open]')].map(el=>el.dataset.childId));
+              tree.outerHTML=branch(current.invite,tree.open);
+              for(const el of root.querySelectorAll('#guestTree [data-child-id]'))el.open=open.has(el.dataset.childId);
+            }
+          }
           if(JSON.stringify(data.invite.contextTasks)!==JSON.stringify(current.invite.contextTasks)){
             current.invite.contextTasks=data.invite.contextTasks;preview=null;seq++;
             const output=root.querySelector('#simulateResult');
@@ -328,16 +424,23 @@
           return;
         }
       }
-      const concurrent=body&&result?.revision!=null&&result.revision!==data.invite?.revision;
+      const expected=result?.revision??(delegationAction?body.revision:null);
+      const concurrent=body&&expected!=null&&expected!==data.invite?.revision;
       if(concurrent)message+=' '+t('stale');
       show(data,message);
       if(body){
         restoreSelections(concurrent?[]:selection);
+        const tree=root.querySelector('#guestTree');
+        if(tree&&delegationAction)tree.open=true;
         root.querySelector('#chainNotice')?.scrollIntoView({block:'nearest'});
       }
     }catch(error){
       if(['CHAIN_CHANGED','STATE_VERSION_CONFLICT'].includes(error.code))stale=true;
-      if(current&&inviteId&&error.code==='CHAIN_SUBSCRIPTION_REQUIRED'){
+      if(delegationAction&&error.code==='CHAIN_FORBIDDEN'){
+        notice(word('Controleer de ontvanger en of je deze taken nog mag delen.',
+          'Check the recipient and whether you can still share these tasks.',
+          'Prüfen Sie den Empfänger und ob Sie diese Aufgaben noch teilen dürfen.'));
+      }else if(current&&inviteId&&error.code==='CHAIN_SUBSCRIPTION_REQUIRED'){
         current.targets=[];const panel=root.querySelector('.chain-import');if(panel)panel.outerHTML=importForm(current);
         root.querySelector('.chain-import').open=true;notice(error.message);
       }else if(current&&inviteId&&![401,403,404,410].includes(error.status))notice(error.message);
@@ -351,6 +454,14 @@
   root.addEventListener('click',e=>{
     const action=e.target.closest('[data-action]')?.dataset.action;
     if(!action)return;
+    if(action==='cancel-delegate'){root.querySelector('.guest-delegate-dialog')?.close();return;}
+    if(action==='delegate'||action==='undelegate'){
+      if(!current?.invite||busy)return;
+      if(stale){notice(t('stale'));return;}
+      if(action==='delegate')openDelegate(current.invite);
+      else revokeChild(current.invite,e.target.closest('button'));
+      return;
+    }
     if(action==='refresh'){if(!dirty||window.confirm(changed)){drafts.clear();void load();}return;}
     if(action==='simulate'){void simulate();return;}
     if(action==='print'&&current?.invite&&rights(current.invite).print){window.print();return;}
@@ -366,6 +477,17 @@
     root.querySelector('#chainCount')?.scrollIntoView({block:'nearest'});
   });
   root.addEventListener('input',e=>{
+    if(e.target.form?.id==='guestDelegate'){
+      const form=e.target.form,all=form.elements.all;
+      if(all){
+        const tasks=[...form.querySelectorAll('[name=taskIds]')];
+        if(e.target===all)for(const task of tasks)task.checked=all.checked;
+        all.checked=tasks.every(task=>task.checked);
+        all.indeterminate=!all.checked&&tasks.some(task=>task.checked);
+      }
+      form.querySelector('[role=alert]').hidden=true;
+      return;
+    }
     if(e.target.id==='standaloneNote'){
       e.target.setCustomValidity('');
       drafts.set(focusId,e.target.value);recalcDirty();return;
@@ -387,6 +509,17 @@
     if(!current||busy)return;
     if(stale){notice(t('stale'));return;}
     const revision=current.invite.revision;
+    if(e.target.id==='guestDelegate'){
+      const fd=new FormData(e.target),taskIds=fd.getAll('taskIds');
+      if(!rights(current.invite).reshare)return;
+      if(!taskIds.length){
+        notice(word('Kies minstens één taak.','Select at least one task.','Mindestens eine Aufgabe auswählen.'));
+        e.target.querySelector('[name=taskIds]')?.focus();return;
+      }
+      void load({body:{action:'delegate',inviteId,revision,taskIds,email:fd.get('email').trim(),
+        externalCompany:fd.get('externalCompany').trim(),displayName:fd.get('displayName').trim(),
+        lang:fd.get('lang'),permissions:{reshare:fd.has('reshare')}}});return;
+    }
     if(e.target.id==='guestComment'){
       if(!rights(current.invite).comment||!current.invite.tasks.some(r=>r.id===focusId&&!r.unavailable))return;
       const input=root.querySelector('#standaloneNote'),note=input.value.trim();

@@ -51,6 +51,31 @@
 .guest-open .chain-btn{min-height:41px}
 #guestTimeline{min-width:0}
 #guestTimeline .ct-name{overflow-wrap:anywhere}
+.guest-delegation{position:relative;min-width:0;background:#fff;border:1px solid var(--c-line);border-radius:10px;padding:0 16px}
+.guest-delegation>[data-action=delegate]{position:absolute;top:7px;right:12px}
+#guestTree>summary{display:list-item;padding:16px 0;font-size:15px;min-height:56px}
+#guestTree:not(:only-child)>summary{margin-right:150px}
+#guestTree>summary>span{font-weight:400}
+.guest-branch{max-height:40vh;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--c-line);padding:12px 0}
+.guest-branch>strong,.guest-branch>small{display:block;padding:4px 0}
+.guest-branch>details{position:relative;margin:5px 0 0 calc(var(--level,1)*19px);border:1px solid var(--c-line);border-radius:8px}
+.guest-branch>.guest-level-2{--level:2}
+.guest-branch>.guest-level-3{--level:3}
+.guest-branch>details:before{content:"";position:absolute;left:-13px;top:-7px;height:33px;width:11px;border:solid #a6bdd8;border-width:0 0 1px 1px;border-radius:0 0 0 5px}
+.guest-branch summary{display:flex;align-items:center;gap:10px;padding:8px 12px;color:#143352;list-style:none}
+.guest-branch summary::-webkit-details-marker{display:none}
+.guest-branch summary:before{content:"›";font-size:21px;color:var(--c-blue)}
+.guest-branch details[open]>summary:before{transform:rotate(90deg)}
+.guest-branch summary>span:first-child{flex:1;min-width:0}
+.guest-child-tasks{background:#f5f9fe;display:grid;gap:8px;padding:10px 14px;border-top:1px solid var(--c-line)}
+.guest-branch summary .chain-pill{max-width:max(48%,123px)}
+.guest-delegate-dialog{color:inherit;width:min(640px,calc(100vw - 20px));max-width:100%;max-height:calc(100dvh - 26px);border:none;border-radius:12px;padding:18px 22px;overscroll-behavior:contain}
+.guest-delegate-dialog::backdrop{background:#0e274764}
+#guestDelegate .guest-share-tasks{max-height:26vh;overflow:auto}
+#guestDelegate .guest-reshare{padding:10px;background:#edf5ff;border-radius:8px}
+#guestDelegate .chain-check{min-height:42px}
+#guestDelegate input{scroll-margin-block:8px}
+#chainGuest[aria-busy=true] #guestDelegate button[type=submit]{opacity:.6;cursor:progress}
 @media(min-width:951px){
  .guest-layout .guest-left{position:sticky;top:10px}
  .guest-head,#guestComment,#chainResponses .guest-task,.guest-buttons{padding:11px 16px}
@@ -68,6 +93,12 @@
  #guestTimeline .ct-scroll{max-height:47vh}
 }
 @media(max-width:610px){
+ .guest-delegation{padding:0 10px}
+ .guest-delegation>[data-action=delegate]{right:7px;top:6px;max-width:45%;padding:7px 9px}
+ #guestTree:not(:only-child)>summary{margin-right:46%}
+ .guest-branch>details{margin-left:calc(var(--level,1)*14px)}
+ .guest-branch summary{padding:7px;gap:6px}
+ .guest-delegate-dialog{padding:14px}
  .chain-page .chain-brand>div{padding:9px 11px;gap:8px;flex-wrap:wrap}
  .chain-brand img{width:29px;height:29px}
  .chain-page .chain-brand select{max-width:109px;padding:6px}
@@ -79,6 +110,7 @@
  .guest-open .chain-btn{min-height:44px}
 }
 @media print{
+ .guest-delegation,.guest-delegate-dialog,.guest-delegate-dialog::backdrop{display:none!important}
  .chain-page:not(.guest-print) #chainGuest,.chain-brand,#guestPanel,.guest-project>.chain-actions:last-child,.guest-left .guest-policy,.chain-import,.chain-notice,#guestTimeline .ct-choices{display:none!important}
  .guest-layout{display:block}
  #guestTimeline .ct-scroll,.guest-open .chain-history ol{max-height:none;overflow:visible}

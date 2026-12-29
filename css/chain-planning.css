@@ -226,3 +226,83 @@ dialog.chain-dialog:is([data-mode=invite],[data-mode=permissions],[data-mode=rev
   .chain-dialog[data-mode=review] .chain-body{min-height:400px}
   .chain-dialog .ch-editor input{scroll-margin-block-start:92px}
 }
+
+/* The same project tree appears in the Gantt frame and the manager dialog. */
+.chain-strip .chain-tree-toggle{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;min-height:32px;background:#fff;border:1px solid #b5cbe4;border-radius:8px;color:#15559b;cursor:pointer;font:700 13px/1.35 ChainOpen,"Open Sans",Arial,sans-serif}
+.chain-strip .chain-tree-toggle:is(:hover,[aria-expanded=true]){background:#e8f2ff;border-color:#78a7de}
+.chain-strip .chain-tree-toggle:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin:-3px 1px 0 4px}
+.chain-strip .chain-tree-toggle[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px}
+.chain-dialog .ch-reshare-help{padding:0 0 11px 28px}
+.chain-tree-wrap{border-radius:11px;border:1px solid #d5e0ed;background:white;min-width:0}
+.chain-tree-wrap>summary{padding:11px 15px}
+.chain-tree-wrap[open]>summary{border-bottom:1px solid #d5e0ed}
+.chain-tree{flex:1 0 100%;min-width:0;max-width:100%;width:100%;overflow:auto;max-height:min(46dvh,420px);overscroll-behavior:contain;color:#143352;background:white;font:14px/1.4 ChainOpen,"Open Sans",Arial,sans-serif;--tree-step:24px}
+#chainProjectTree{border:1px solid #d5e0ed;border-radius:10px;max-height:min(40dvh,380px)}
+.chain-tree,.chain-tree *{box-sizing:border-box}
+.chain-tree[hidden]{display:none!important}
+.chain-tree .chain-tree-root{display:flex;gap:9px;align-items:center;background:#edf5ff;color:#154e8f;font-size:14px;padding:10px 15px;overflow-wrap:anywhere;position:sticky;top:0;z-index:1}
+.chain-tree .chain-tree-root svg{flex:none}
+.chain-tree ul{margin:0;padding:0 0 0 var(--tree-step);list-style:none}
+.chain-tree>ul{padding:0 10px 6px calc(var(--tree-step) + 10px)}
+.chain-tree li{position:relative;padding:3px 0 0;list-style:none;margin:0}
+.chain-tree li:before,.chain-tree li:after{content:"";position:absolute;left:calc(var(--tree-step) / -2);top:0;width:calc(var(--tree-step) / 2);border-left:1px solid #adc6e1;pointer-events:none}
+.chain-tree li:before{height:24px;border-bottom:1px solid #adc6e1;border-bottom-left-radius:5px}
+.chain-tree li:not(:last-child):after{top:22px;bottom:0}
+.chain-tree ul ul ul ul ul ul{--tree-step:0px}
+.chain-tree ul ul ul ul ul ul>li:before,.chain-tree ul ul ul ul ul ul>li:after{display:none}
+.chain-tree button.chain-tree-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 12px;gap:3px 12px;align-items:center;width:100%;height:auto;min-height:41px;padding:6px 10px;border:1px solid #dce7f1;border-radius:7px;background:white;color:#163957;font:inherit;white-space:normal;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+/* The mobile action toolbar fixes ordinary buttons at 34px. Tree rows wrap. */
+#pa-project-toolbar #chainProjectTree button.chain-tree-row{height:auto!important;min-height:42px!important;padding-block:6px!important;font-size:13px!important}
+.chain-tree .chain-tree-row:after{content:"›";font-size:21px;color:#2367b6;line-height:1}
+.chain-tree .chain-tree-row:is(:hover,:focus-visible){background:#f2f7ff;border-color:#6397d2}
+.chain-tree .chain-tree-row:focus-visible{outline:2px solid #176be5;outline-offset:0}
+.chain-tree .chain-tree-party small,.chain-tree .chain-tree-work{display:block;color:#4a627b;font-size:12px;font-weight:400}
+.chain-tree .chain-tree-status{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.chain-tree .chain-tree-status .chain-pill{display:inline-flex;padding:4px 9px;border-radius:20px;max-width:100%;background:var(--chain-bg,#eaf0f7);color:var(--chain-ink,#435b75);font:600 12px/1.3 ChainOpen,"Open Sans",Arial,sans-serif}
+@media(max-width:820px){
+  .chain-tree{--tree-step:14px}
+  .chain-tree button.chain-tree-row{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) 12px;gap:2px 5px}
+  .chain-tree .chain-tree-work{grid-column:1}
+  .chain-tree .chain-tree-status{grid-area:1/2/3/3}
+  .chain-tree .chain-tree-row:after{grid-area:1/3/3/4}
+}
+@media(max-width:540px){
+  .chain-tree{--tree-step:11px}
+  .chain-tree>ul{padding:0 5px 5px calc(var(--tree-step) + 4px)}
+  .chain-tree button.chain-tree-row{grid-template-columns:minmax(0,1fr) 12px;padding:7px 8px}
+  .chain-tree .chain-tree-status{grid-area:3/1;justify-content:flex-start}
+  .chain-tree .chain-tree-row:after{grid-area:1/2/4/3}
+}
+@media print{.chain-tree{display:none!important}}
+
+#mobileChainOverview{display:none!important}
+@media screen{
+  html[data-mobile-mode="view"] body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-head button#mobileChainOverview{
+    display:inline-flex!important;align-items:center;justify-content:center;flex:none;gap:4px;
+    min-width:44px;height:44px;padding:0 6px;border:1px solid #aac9f5;border-radius:8px;
+    color:#0d56ac;background:#edf5ff;font:700 13px/1.2 ChainOpen,Arial,sans-serif;cursor:pointer
+  }
+  .chain-dialog.chain-readonly .chain-tree{max-height:none;overflow:visible}
+  .chain-dialog.chain-readonly .chain-tree-root{position:static}
+}
+@media(max-width:600px){
+  .chain-dialog .chain-top button.chain-btn{padding-inline:6px;flex:1 0 auto;white-space:nowrap}
+  .chain-dialog .chain-top .cws-dialog-expand{font-size:12px!important;min-height:42px}
+}
+/* Reserve space for project selection when the chain and 4D controls are both visible. */
+@media screen{
+  html[data-mobile-mode="view"][data-mobile-landscape] body.r02-gantt:not(.printing):has(#mobileChainOverview):has(#cws4DMobile:not([hidden])){
+    --names:clamp(236px,30vw,244px)
+  }
+  html[data-mobile-mode="view"][data-mobile-landscape] body.r02-gantt:not(.printing):has(#mobileChainOverview):has(#cws4DMobile:not([hidden])):has(.gantt-filter-reset:not([hidden])){
+    --names:288px
+  }
+}
+@media screen and (max-width:389px){
+  html[data-mobile-mode="view"]:not([data-mobile-landscape]) body.r02-gantt:not(.printing) .mobile-gantt-head:has(#mobileChainOverview):has(#cws4DMobile:not([hidden])):has(.gantt-filter-reset:not([hidden])){
+    flex-wrap:wrap;justify-content:space-between
+  }
+  html[data-mobile-mode="view"]:not([data-mobile-landscape]) body.r02-gantt:not(.printing) .mobile-gantt-head:has(#mobileChainOverview):has(#cws4DMobile:not([hidden])):has(.gantt-filter-reset:not([hidden])) #mobileProjectSel{
+    flex-basis:100%
+  }
+}

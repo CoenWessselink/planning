@@ -7,7 +7,7 @@ import {scopedDatabase} from './_tenancy.js';
 import {readActiveState,readCommittedState} from './_state_storage.js';
 import {listChainTasks,saveChainStates} from './_chain_sync.js';
 
-const defaultRights={comment:true,respond:true,counter:true,print:false};
+const defaultRights={comment:true,respond:true,counter:true,print:false,reshare:false};
 export function settingsOf(row){
   const options=JSON.parse(row.settings_json||'{}');
   return {
@@ -101,12 +101,29 @@ export const paidGate=(row,id)=>({sql:`EXISTS(SELECT 1 FROM cws_memberships m JO
 export const allowed=async(db,gate)=>!!(await db.prepare('SELECT 1 AS ok WHERE '+gate.sql).bind(...gate.values).first());
 export function sourceGate(row){
   const auth=projectManagementGate(row.company_id,row.created_by,row.project_id);
-  return {sql:`${auth.sql}
+  // Check the entire ancestry for delegated reads, worker claims and CAS
+  // writes. A missing, expired, disabled or circular path cannot reach a root.
+  const path=row.parent_id?`AND EXISTS (
+    WITH RECURSIVE ancestors(id,parent_id) AS (
+      SELECT id,parent_id FROM cws_chain WHERE id=?
+      UNION SELECT p.id,p.parent_id FROM cws_chain p JOIN ancestors a ON p.id=a.parent_id
+    )
+    SELECT 1 WHERE EXISTS(SELECT 1 FROM ancestors WHERE parent_id IS NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM ancestors a JOIN cws_chain p ON a.id=p.id
+        WHERE p.company_id<>? OR p.project_id<>? OR p.created_by<>? OR p.revoked_at IS NOT NULL
+          OR (p.expires_at IS NOT NULL AND julianday(p.expires_at)<=julianday('now'))
+          OR json_extract(p.settings_json,'$.permissions.reshare') IS NOT 1
+          OR EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=p.company_id AND m.email=p.email COLLATE NOCASE AND m.active=0)
+          OR (p.company_id='internal' AND EXISTS(SELECT 1 FROM app_users u WHERE u.email=p.email COLLATE NOCASE AND u.active=0))
+      )
+  )`:'';
+  return {sql:`${auth.sql} ${path}
     AND EXISTS(SELECT 1 FROM cws_companies c WHERE c.id=? AND ${GANTT_PACKAGE_SQL})
     AND NOT EXISTS(SELECT 1 FROM cws_memberships WHERE company_id=? AND email=? COLLATE NOCASE AND active=0)
     AND (?<>'internal' OR (NOT EXISTS(SELECT 1 FROM app_users WHERE email=? COLLATE NOCASE AND active=0)
       AND NOT EXISTS(SELECT 1 FROM app_users WHERE email=? COLLATE NOCASE AND active=0)))`,
-    values:[...auth.values,row.company_id,row.company_id,row.email,row.company_id,row.email,row.created_by]};
+    values:[...auth.values,...(row.parent_id?[row.parent_id,row.company_id,row.project_id,row.created_by]:[]),row.company_id,row.company_id,row.email,row.company_id,row.email,row.created_by]};
 }
 export const currentSource=(row,source)=>({sql:"EXISTS(SELECT 1 FROM app_state WHERE tenant_id=? AND state_key='main' AND version=?)",values:[row.company_id,source.version]});
 export const currentInvite=row=>({sql:"EXISTS(SELECT 1 FROM cws_chain WHERE id=? AND revision=? AND revoked_at IS NULL AND (expires_at IS NULL OR julianday(expires_at)>julianday('now')))",values:[row.id,row.revision]});
