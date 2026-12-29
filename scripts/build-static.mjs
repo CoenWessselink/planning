@@ -1,3 +1,4 @@
+import {build4D} from './build-4d.mjs';
 import { cp, mkdir, rm, stat, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -81,6 +82,7 @@ await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
   include: ["/api/*", "/assets/website/product-demo.mp4"],
   exclude: []
 }, null, 2) + "\n");
+await build4D(root,dist);
 await splitAppCatalogs(dist);
 import {appCatalog} from './growth/r15/build.mjs';
 appCatalog(dist);

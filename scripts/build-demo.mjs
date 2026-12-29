@@ -1,3 +1,4 @@
+import {build4D} from './build-4d.mjs';
 import {copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -37,6 +38,7 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
     filter: source => path.relative(root, source) !== path.join('assets', 'legal'),
   });
   await rm(path.join(output, 'js/portal'), {recursive: true, force: true});
+  await build4D(root,output);
   for (const film of ['product-demo.mp4','planning-delen.mp4']) await rm(path.join(output, 'assets/website',film), {force:true});
   await mkdir(path.join(output, 'app'), {recursive: true});
   await copyFile(path.join(root, 'index.html'), path.join(output, 'index.html'));
