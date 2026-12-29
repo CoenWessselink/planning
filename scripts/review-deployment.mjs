@@ -16,8 +16,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261229-az21';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261229-az21';
+const SITE_JS_URL = '/assets/website/site.js?v=20261229-qr23';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261229-qr23';
 // Read authored SEO copy, never the deployed HTML or sitemap, as the baseline.
 // Both SEO sources use NL/EN/DE, unlike the website's NL/DE/EN navigation.
 const seoLanguages = ['nl', 'en', 'de'];

@@ -735,7 +735,8 @@
         if(path==="inloggen"){
           const incoming=new URLSearchParams(query);
           const plan=incoming.get("plan");
-          next=incoming.get("next") || (validPlanId(plan)?"/beheer/?"+new URLSearchParams({start:"1",plan}):"/app/");
+          next=incoming.has("next")?(incoming.getAll("next").length===1?incoming.get("next"):""):
+            (validPlanId(plan)?"/beheer/?"+new URLSearchParams({start:"1",plan}):"/app/"+query);
         }else next="/"+path+"/"+query;
       }
       // The same protected-origin allowlist and one-use return flow as mail.
@@ -773,12 +774,21 @@
         const target=validDestination(entry?.url);
         const now=Date.now();
         if(target && Number.isSafeInteger(entry.expires) && entry.expires>now && entry.expires<=now+lifetime){
+          // On first sign-in the app cookie may still be missing. Reach
+          // Access on a protected fixed path outside the old bookmark list.
+          if(config.protectedReturn===true && target.origin===productionApp &&
+            /^\/(?:app|beheer|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?$/.test(target.pathname)){
+            target.pathname='/cws-hervat'+target.pathname.replace(/\/index\.html\/?$/,'/').replace(/\/?$/,'/');
+          }
           location.replace(target.href);
           return;
         }
       }catch(_){ /* Missing, blocked or invalid storage returns to the chooser. */ }
     }
-    const requestedUrl=typeof requested==="string"&&requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
+    // Older links sometimes embedded the original, absolute app address.
+    // Normalize only the three known origins, then run the same path checks.
+    const normalized=typeof requested==="string"?requested.replace(/^https:\/\/(?:planning-cop\.pages\.dev|app\.cws-planning\.(?:com|nl))(?=\/)/i,""):"";
+    const requestedUrl=normalized.startsWith("/")&&!normalized.startsWith("//")?validDestination(normalized):null;
     // A redirect without a fragment inherits a bookmark's original hash.
     if(requestedUrl && location.hash && !invite && !opened && !resume)requestedUrl.hash=location.hash;
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";

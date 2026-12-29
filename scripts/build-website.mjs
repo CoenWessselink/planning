@@ -35,9 +35,13 @@ if(origin){
   if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/')throw new Error('Ongeldige app-origin.');
   // Legacy public bookmarks need the same document-only handler as app links.
   const production=parsed.origin==='https://planning-cop.pages.dev' && process.env.CWS_PUBLIC_ORIGIN==='https://www.cws-planning.com';
-  const destination=production?'https://app.cws-planning.com':parsed.origin;
-  const routes=['app','beheer','uitnodiging',...(production?['revisie','planning-delen','materiaalplanning']:[])];
-  const redirects=routes.flatMap(route=>['/'+route+' '+destination+'/'+route+'/ 302','/'+route+'/* '+destination+'/'+route+'/:splat 302']);
+  // The bridge has a fixed target and reads both the saved query and the
+  // original hash. Preview hosts stay in their own test environment.
+  const routes=['app','beheer','uitnodiging','revisie','planning-delen','materiaalplanning','ketenplanning','login','gantt'];
+  const redirects=production?['','nl/'].flatMap(prefix=>routes.flatMap(route=>
+    ['','/','/index.html','/index.html/'].map(suffix=>'/'+prefix+route+suffix+
+      ' https://www.cws-planning.com/inloggen/oud/'+prefix+route+'/ 302'))):
+    routes.slice(0,3).flatMap(route=>['/'+route+' '+parsed.origin+'/'+route+'/ 302','/'+route+'/* '+parsed.origin+'/'+route+'/:splat 302']);
   await writeFile(path.join(out,'_redirects'),redirects.join('\n')+'\n');
 }
 growth(out,0);

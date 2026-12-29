@@ -108,6 +108,17 @@
       if(D().valid(data.first))first.value=data.first;
       const note=el(main,'div','sv-note');
       const info=el(note,'span');
+      // The visible end of a chart may cut a longer bar short. The source
+      // image alone cannot supply its missing duration, so keep it editable.
+      const lastBar=Math.max(-1,...chart.rows.map(r=>Number.isInteger(r.to)&&!r.group?r.to:-1));
+      const edgeAt=chart.axis.x+(lastBar+1)*chart.axis.step;
+      const clipped=lastBar>=0 && chart.crop.x+chart.crop.w-edgeAt<=chart.axis.step*2.25;
+      const touchesEdge=r=>clipped&&!r.group&&r.to===lastBar;
+      const edge=button(note,'','edge',()=>{
+        const idx=rows.findIndex((r,i)=>i>selected&&r.include&&touchesEdge(r));
+        choose(idx<0?rows.findIndex(r=>r.include&&touchesEdge(r)):idx,true);
+      });
+      edge.classList.add('sv-edge');
       button(note,t('Lege taken nummeren','Number unnamed tasks','Leere Vorgänge nummerieren'),'number',()=>{
         let n=0;
         rows.forEach(r=>{if(!r.group)n++;if(!r.group&&!r.name.trim())r.name=task()+' '+n;});
@@ -206,6 +217,7 @@
         if(!r.group&&Number.isInteger(r.from))pieces.push(t('Kolom','Column','Spalte')+' '+(r.from+1)+'–'+(r.to+1));
         if(r.segments?.length>1)pieces.push(t('Onderbroken balk. Controleer de tussenliggende dagen.','Interrupted bar. Check the gap.','Unterbrochener Balken. Lücke prüfen.'));
         if(r.conflict)pieces.push(t('Tabel en balk verschillen. Controleer de planning.','Table and bar differ. Verify the dates.','Tabelle und Balken weichen ab. Termine prüfen.'));
+        if(touchesEdge(r))pieces.push(t('De balk kan buiten beeld doorlopen. Vergelijk de einddatum met de duur in de tabel.','The bar may continue off screen. Compare the finish with the duration in the table.','Der Balken kann weiterlaufen. Enddatum mit der Dauer in der Tabelle vergleichen.'));
         if(!r.group&&r.actualStart!=null&&r.actualStart!==''&&r.actualDuration!=null&&r.actualDuration!=='')
           pieces.push(t('Realisatie in bron','Actuals in source','Ist-Werte der Quelle')+' · '+r.actualStart+' / '+r.actualDuration);
         if(r.uncertain)pieces.push(t('Controle nodig','Review needed','Prüfen'));
@@ -214,6 +226,9 @@
       function paint(){
         const seen=rows.filter(r=>r.include&&!r.group).length;
         stats.textContent=seen+' '+t('taken','tasks','Vorgänge');
+        const edgeCount=rows.filter(r=>r.include&&touchesEdge(r)).length;
+        edge.hidden=!edgeCount;
+        edge.textContent=t('Controleer laatste kolom','Check last column','Letzte Spalte prüfen')+' ('+edgeCount+')';
         const ready=!!D().shift(first.value,unit.value,0);
         const firstHint=data.anchorLabel&&!first.value?' '+t('Mogelijke start','Possible start','Möglicher Beginn')+' '+String(data.anchorLabel).slice(0,40)+'.':'';
         info.textContent=(ready?t('Controleer de schaal bij de verticale lijn. Oranje markeert onzekere regels.','Check the scale at the vertical line. Orange marks uncertain rows.','Skala an der senkrechten Linie prüfen. Orange markiert unsichere Zeilen.'):problem('axis')+firstHint);
@@ -242,7 +257,7 @@
           line.dataset.visionRow=i;line.setAttribute('aria-pressed',String(selected===i));
           line.classList.toggle('sv-phase',!!r.group);line.classList.toggle('sv-omit',!r.include);
           const issue=!r.group&&closed(dates[i]);
-          line.classList.toggle('sv-check',r.uncertain||!r.name.trim()||issue);
+          line.classList.toggle('sv-check',r.uncertain||!r.name.trim()||issue||touchesEdge(r));
           if(issue){line.title=problem('closed');line.classList.add('sv-closed');}
           const label=el(line,'span','sv-label',r.name||t('Naam invullen','Enter name','Name fehlt'));
           label.style.paddingLeft=Math.min(r.level*9,55)+'px';

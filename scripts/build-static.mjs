@@ -77,6 +77,10 @@ try {
     await cp(path.join(root,"website","public",route),path.join(dist,route),{recursive:true});
   }
 } catch(error){if(error.code!=="ENOENT")throw error;}
+// The account callback enters a protected document path outside the legacy
+// redirect list. Only exact destinations exist, never a user-supplied host.
+const returnDocs=['app','beheer','uitnodiging','revisie','planning-delen','materiaalplanning','ketenplanning','betalen','betalen/status'];
+await writeFile(path.join(dist,'_redirects'),returnDocs.map(p=>'/cws-hervat/'+p+'/ /'+p+'/ 302').join('\n')+'\n');
 await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
   version: 1,
   include: ["/api/*", "/assets/website/product-demo.mp4"],

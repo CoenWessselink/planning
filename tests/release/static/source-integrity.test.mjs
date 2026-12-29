@@ -131,6 +131,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "deploy-release.mjs",
     "export_to_xlsx.mjs",
     "growth",
+    "legacy-pages-redirects.mjs",
     "local-pages-server.mjs",
     "media",
     "mpp-audit",
