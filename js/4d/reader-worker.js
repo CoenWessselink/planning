@@ -101,19 +101,28 @@ function csvRows(data) {
 }
 function joinCSV(objects,data) {
   const [head,...rows]=csvRows(data);
-  const index=new Map(),updates=new Map();
-  function add(k,obj){ if(k)index.set(k,index.has(k)&&index.get(k)!==obj ? null : obj); }
+  const ids=new Map(),marks=new Map(),names=new Map(),pairs=new Map(),codes=new Map(),updates=new Map();
+  const pair=(mark,grid)=>JSON.stringify([mark,grid]);
+  function add(index,k,obj){ if(k)index.set(k,index.has(k)&&index.get(k)!==obj ? null : obj); }
   for(const o of objects){
-    add(o.id,o);add(o.mark,o);add(o.name,o);
-    if(o.mark&&o.grid)add(o.mark+'|'+o.grid,o);
+    add(ids,o.id,o);add(marks,o.mark,o);add(names,o.name,o);
+    for(const k of [o.id,o.mark,o.name])add(codes,k,o);
+    if(o.mark&&o.grid){
+      add(pairs,pair(o.mark,o.grid),o);
+      add(codes,o.mark+'|'+o.grid,o);
+    }
   }
+  const genericCode=head.map(h=>key(text(h).split(/[.:]/).pop())==='code');
   let unmatched=0;
   for(const row of rows){
-    const bag={};
-    for(let i=0;i<head.length;i++)assign(bag,head[i],row[i]);
+    const bag={},generic={};
+    for(let i=0;i<head.length;i++)assign(genericCode[i]?generic:bag,head[i],row[i]);
     const {id,...attrs}=values(bag);
-    const code=id||[attrs.mark,attrs.grid].filter(Boolean).join('|')||attrs.name;
-    const o=index.get(code);
+    // An explicit ID is authoritative. Only a generic Code may address any unique key.
+    const code=generic.id?.value;
+    const o=id?ids.get(id):code?codes.get(code):
+      attrs.mark&&attrs.grid?pairs.get(pair(attrs.mark,attrs.grid)):
+      attrs.mark?marks.get(attrs.mark):names.get(attrs.name);
     if(!o){unmatched++;continue;}
     updates.set(o,updates.has(o)?null:attrs);
   }
@@ -277,17 +286,20 @@ function readIFC(api,model){
     materialCache.set(id,result);
     return result;
   }
-  const propCache=new Map();
+  const propCache=new Map(),assemblyWeights=new Map();
   function properties(id){
     if(propCache.has(id))return propCache.get(id);
-    const set=get(id),bag={};
+    const set=get(id),bag={},assembly={};
     for(const ref of set?.HasProperties||set?.Quantities||[]){
       const p=get(ref);if(!p)continue;
       const v=p.NominalValue??p.WeightValue??p.TimeValue??p.EnumerationValues?.[0]??p.ListValues?.[0];
       if(v==null)continue;
       const unit=get(p.Unit)||units.get(v.name==='IFCMASSMEASURE'?'MASSUNIT':v.name==='IFCTIMEMEASURE'?'TIMEUNIT':'');
-      assign(bag,p.Name,v,key(text(unit?.Prefix)+text(unit?.Name)));
+      // Tekla can repeat the entire assembly mass on every member.
+      const total=key(text(p.Name).split(/[.:]/).pop())==='assemblycastunitweight';
+      assign(total?assembly:bag,p.Name,v,key(text(unit?.Prefix)+text(unit?.Name)));
     }
+    if(assembly.kg)bag.assemblyKg=assembly.kg;
     propCache.set(id,bag);
     return bag;
   }
@@ -300,14 +312,19 @@ function readIFC(api,model){
       for(const ref of refs)for(const [field,item] of Object.entries(properties(ref?.value??ref))){
         const priority=item.priority+bias, old=bag[field];
         if(!old||old.priority>priority)bag[field]={priority,value:item.value};
-        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg'].includes(field)){
+        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg','assemblyKg'].includes(field)){
           // Never silently choose between two equally authoritative quantities or keys.
-          bag[field]={priority,value:['hours','kg'].includes(field)?null:''};
+          bag[field]={priority,value:['hours','kg','assemblyKg'].includes(field)?null:''};
           warn('Tegenstrijdige eigenschappen gevonden. Controleer lege fasen, merken, stramiencodes en hoeveelheden.');
         }
       }
     }
-    const {id:ignore,name:label,kind:skip,...attrs}=values(bag);
+    const {id:ignore,name:label,kind:skip,assemblyKg,...attrs}=values(bag);
+    if(assemblyKg!=null){
+      if(entity.type===W.IFCELEMENTASSEMBLY)attrs.kg=assemblyKg;
+      else if(parent.has(id))assemblyWeights.set(id,assemblyKg);
+      else if(attrs.kg==null)warn('Samenstellingsgewicht zonder bovenliggende samenstelling is niet als stukgewicht gebruikt.');
+    }
     const name=label||text(entity.Name)||text(entity.ObjectType)||text(type?.Name);
     const kind=entity.constructor.name;
     const tag=text(entity.Tag)||text(type?.Tag);
@@ -365,6 +382,12 @@ function readIFC(api,model){
       const seen=new Set(children.map(c=>c[k]).filter(Boolean));
       if(!obj[k]&&seen.size===1)obj[k]=[...seen][0];
       if(k==='material'&&!obj[k])obj[k]=text([...seen].join(' / '));
+    }
+    // Resolve only direct members. A nested assembly may refer to a different total.
+    if(obj.kg==null){
+      const totals=new Set(members.filter(m=>parent.get(m)===id&&assemblyWeights.has(m)).map(m=>assemblyWeights.get(m)));
+      if(totals.size===1)obj.kg=totals.values().next().value;
+      else if(totals.size>1)warn('Tegenstrijdige samenstellingsgewichten genegeerd. Controleer het gewicht in de stuklijst.');
     }
     for(const k of ['kg','hours'])if(obj[k]==null&&children.every(c=>c[k]!=null)){
       const total=children.reduce((sum,c)=>sum+c[k],0);

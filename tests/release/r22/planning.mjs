@@ -191,3 +191,40 @@ test('Alphanumeric phases and axes never become implicit marks',()=>{
 test('Source activity outranks generic installation',()=>{
   assert.equal(link(column('t',{activity:'Transport'}),[task('m','Montage fase 2 merk K101'),task('t','Transport fase 2 merk K101')]).row?.id,'t');
 });
+
+test('Een expliciet merk behoudt achtervoegsels en meerdere delen',()=>{
+  for(const mark of ['K123-A','K123.A','K123_A','K123/A','K-123-A','K123-B.2']){
+    const item=task('t','Montage fase 2 merk '+mark);
+    assert.equal(link(column('juist',{mark}),[item]).reason,'phaseMark',mark);
+    assert.equal(link(column('ander',{mark:'K123'}),[item]).row,undefined,mark);
+  }
+  assert.equal(link(column(),[task('t','Montage fase 2 merk K 101')]).reason,'phaseMark');
+});
+
+test('Ook zonder het woord merk sluit een afwijkend merk een fasematch uit',()=>{
+  for(const mark of ['K-111','K123-A','K9']){
+    const item=task('t','Montage fase 2 '+mark);
+    assert.equal(link(column('juist',{mark}),[item]).reason,'phaseMark');
+    assert.equal(link(column('ander',{mark:'K123'}),[item]).row,undefined);
+  }
+  const axis=task('as','Montage fase 2 stramien C-12');
+  assert.equal(link(column('obj',{grid:'C-12'}),[axis]).reason,'grid');
+});
+
+test('Fase komt uit het veld, dan uit de taak en dan uit de dichtstbijzijnde bovenliggende fase',()=>{
+  const a=task('eigen','Montage fase 2 merk K101',{path:'Hal / Fase 1'});
+  const b=task('pad','Montage merk K101',{path:'Fase 1 / Fase 02 / Staal'});
+  const c=task('veld','Montage fase 3 merk K101',{path:'Fase 1',customFields:{Fase:'02'}});
+  for(const row of [a,b,c]){
+    assert.equal(link(column(),[row]).reason,'phaseMark',row.id);
+    assert.equal(link(column('ander',{phase:'1'}),[row]).row,undefined,row.id);
+  }
+});
+
+test('Geregistreerd gebruikt de CWS-status ook wanneer het percentage nog nul is',()=>{
+  const row={progress:0,start:'2026-12-01',end:'2026-12-04'};
+  assert.equal(phaseAt({...row,status:'Gereed'},'2026-12-05',true),'built');
+  assert.equal(phaseAt({...row,status:'In uitvoering'},'2026-12-04',true),'active');
+  assert.equal(phaseAt({...row,status:'In uitvoering'},'2026-12-05',true),'late');
+  assert.equal(phaseAt({...row,status:'Gereed'},'2026-12-02',false),'active');
+});

@@ -32,10 +32,21 @@ export function organize(objects){
   return [...groups.values()].sort((a,b)=>Number(!a.phase)-Number(!b.phase)||String(a.phase).localeCompare(String(b.phase),'nl',{numeric:true})||
     (typeOf(key(a.name+' '+a.objects[0].kind.replace(/^ifc/i,'')))===0?-1:0)-(typeOf(key(b.name+' '+b.objects[0].kind.replace(/^ifc/i,'')))===0?-1:0));
 }
+function phaseIn(label){
+  return [...label.matchAll(/\b(?:fase|phase|bauphase|stage) ([a-z0-9]+)\b/g)].at(-1)?.[1];
+}
+function markIn(name){
+  // Extract the complete code before key() turns punctuation into spaces.
+  const raw=String(name??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[‐‑‒–—−]/g,'-');
+  const explicit=raw.match(/\b(?:merknummer|merk|marke|mark|pos)[\s:#=._-]+((?:[a-z]+\s+\d+[a-z0-9]*|[a-z0-9]+)(?:[._/-][a-z0-9]+)*)/);
+  if(explicit)return explicit[1];
+  const rest=raw.replace(/\b(?:phase|fase|bauphase|stage|grid|stramien|as|achse)[\s:#=._-]+[a-z0-9]+(?:[._/-][a-z0-9]+)*/g,' ');
+  return rest.match(/\b([a-z]{1,4}[._/-]?\d+[a-z0-9]*(?:[._/-][a-z0-9]+)*)\b/)?.[1];
+}
 function prepare(r){
   const label=key(r.name), s=key([r.path,r.name].join(' '));
-  const phase=field(r,['fase','phase','bauphase','stage','fasenummer'])??s.match(/\b(?:fase|phase|bauphase|stage) ([a-z0-9]+)\b/)?.[1];
-  const mark=field(r,['mark','merk','merknummer','assemblypos','partpos','posnr'])??label.match(/\b(?:merk|mark|merknummer|pos) ([a-z]+ \d+|[a-z0-9]+)\b/)?.[1]??label.replace(/\b(?:phase|fase|bauphase|stage|grid|stramien|as|achse) [a-z0-9]+/g,'').match(/\b([a-z]{1,4}\d{2,})\b/)?.[1];
+  const phase=field(r,['fase','phase','bauphase','stage','fasenummer'])??phaseIn(label)??phaseIn(key(r.path));
+  const mark=field(r,['mark','merk','merknummer','assemblypos','partpos','posnr'])??markIn(r.name);
   return {r,id:String(r.id),label,s,phase:phaseKey(phase),mark:compact(mark),grid:key(field(r,['stramien','grid','as','achse'])??String(r.name).match(/\b(?:stramien|grid|as|achse)\s+([a-z0-9\/.-]+)/i)?.[1]),type:typeOf(label)};
 }
 export function match(objects,rows,manual=new Map()){
@@ -109,9 +120,10 @@ export function totals(objects,rate,unit){
 export function phaseAt(r,date,actual=false){
   if(!r)return 'review';
   if(actual){
-    if(Number(r.progress)>=100||r.status==='done'||r.status==='gereed')return 'built';
+    const status=key(r.status);
+    if(Number(r.progress)>=100||status==='done'||status==='gereed')return 'built';
     if(r.end&&r.end<date)return 'late';
-    return Number(r.progress)>0?'active':'future';
+    return Number(r.progress)>0||status==='in uitvoering'?'active':'future';
   }
   if(!r.start||!r.end||r.unscheduled)return 'review';
   return date>r.end?'built':date>=r.start?'active':'future';

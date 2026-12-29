@@ -48,6 +48,37 @@ try{
     const file=await load('grid.ifc'),timeline=[];
     const grid=await readModel(file,null,p=>timeline.push(p));
     const {meshes,...column}=grid.objects[0];
+    const csvMerge=async rows=>{
+      const parsed=await readModel(file,new File([rows],'lijst.csv'));
+      return [parsed.objects[0].hours,parsed.warnings.length];
+    };
+    const byId=await csvMerge('GUID;Uren\n'+column.id+';9');
+    const byPair=await csvMerge('Merknummer;Stramien;Uren\nK123;A/1;7');
+    const wrongId=await csvMerge('GUID;Code;Uren\nKolom;K123;8');
+    const wrongMark=await csvMerge('Merknummer;Uren\nKolom;8');
+    const duplicate=await csvMerge('GUID;Uren\n'+column.id+';4\n'+column.id+';8');
+    const original=await file.text();
+    // Two members, one assembly. Tekla can attach the same assembly mass to both.
+    async function assembly(first,second,own=false){
+      const extra=`
+#91=IFCELEMENTASSEMBLY('1MEL1sJYfJXR3oz065Np0e',$,'Samenstelling',$,$,#38,$,$,.FACTORY.,.USERDEFINED.);
+#92=IFCCOLUMN('3NKpNTuSvLmgMOwxFYo4wr',$,'Kolom',$,$,#38,#44,$,.COLUMN.);
+#93=IFCRELAGGREGATES('0b5Qo3yCDNKQSqE2rdsDVe',$,$,$,#91,(#45,#92));
+#94=IFCPROPERTYSINGLEVALUE('Assembly Cast Unit Weight',$,IFCMASSMEASURE(${first}.),$);
+#95=IFCPROPERTYSET('05BeW4BCW0x8hOaZp2Y3mG',$,'Member A',$,(#94));
+#96=IFCRELDEFINESBYPROPERTIES('19ACT9Bz5yNlyvK3BcyEgp',$,$,$,(#45),#95);
+#97=IFCPROPERTYSINGLEVALUE('Assembly Cast Unit Weight',$,IFCMASSMEASURE(${second}.),$);
+#98=IFCPROPERTYSET('15BeW4BCW0x8hOaZp2Y3mG',$,'Member B',$,(#97));
+#99=IFCRELDEFINESBYPROPERTIES('29ACT9Bz5yNlyvK3BcyEgp',$,$,$,(#92),#98);
+`;
+      const body=original.replace('(#45,#35)','(#91,#35)').replace('(#45),#61',own?'(#91),#61':'(#45),#61').replace('#86=',extra+'#86=');
+      const model=await readModel(new File([body],'assemblage.ifc'));
+      return [model.objects.length,model.objects[0].meshes.length,model.objects[0].kg,
+        model.warnings.some(w=>w.includes('Tegenstrijdige samenstellingsgewichten'))];
+    }
+    const repeated=await assembly(200,200);
+    const conflict=await assembly(200,210);
+    const own=await assembly(200,200,true);
     const bounds=Array.from({length:3},(_,i)=>{
       const coords=meshes[0].positions.filter((x,j)=>j%3===i);
       return [Math.min(...coords),Math.max(...coords)].map(x=>+x.toFixed(5));
@@ -67,7 +98,7 @@ try{
     const interrupted=readModel(file,null,null,ctrl.signal).catch(e=>e.name);
     ctrl.abort();
     const fail=async file=>readModel(file).then(()=>false,e=>!!e.message);
-    return {grids:grid.grids,warnings:[...grid.warnings,...step.warnings],timeline,column,bounds,
+    return {byId,byPair,wrongId,wrongMark,duplicate,repeated,conflict,own,grids:grid.grids,warnings:[...grid.warnings,...step.warnings],timeline,column,bounds,
       typed,axes:demo.grids.length,phased:demo.objects.filter(o=>o.phase).length,
       cube,cubeMax:Math.max(...cubes[0].positions),cubeTriangles:cubes[0].indices.length/3,
       demo:demo.objects.length,aborted:await interrupted,
@@ -76,6 +107,12 @@ try{
   assert.deepEqual(result.grids,[{label:'A',points:[[11,35,3],[11,40,3]]},{label:'1',points:[[12,37,3],[9,37,3]]}]);
   assert.deepEqual(result.bounds,[[10.8,11.2],[36.9,37.1],[3,6]]); // centred on the two grid axes
   assert.deepEqual(result.warnings,[]);
+  assert.deepEqual(result.byId,[9,0]);
+  assert.deepEqual(result.byPair,[7,0]);
+  for(const key of ['wrongId','wrongMark','duplicate'])assert.deepEqual(result[key],[2.5,1],key);
+  assert.deepEqual(result.repeated,[1,2,200,false]);
+  assert.deepEqual(result.conflict,[1,2,null,true]);
+  assert.deepEqual(result.own,[1,2,123.4,false]);
   assert.equal(result.typed,true);
   assert.equal(result.timeline[0],0);
   assert.equal(result.timeline.at(-1),1);
