@@ -5,9 +5,58 @@ import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
-import { expectedSitemap, reviewSitemap } from '../../../scripts/review-deployment.mjs';
+import { expectedPageTitle, expectedSitemap, reviewPageTitle, reviewRobots, reviewSitemap } from '../../../scripts/review-deployment.mjs';
 import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
 import { readFile } from 'node:fs/promises';
+
+test('final SEO titles follow the published R11 language order and R12 overrides for all 30 affected pages', async () => {
+  const pages = JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url), 'utf8'));
+  const published = [], preview = [];
+  for (const page of pages) for (const language of WEBSITE_LANGUAGES) {
+    const route = localizedPath(page.path, language);
+    if (expectedPageTitle(page, language, true, 'base') !== 'base') published.push(route);
+    if (expectedPageTitle(page, language, false, 'base') !== 'base') preview.push(route);
+  }
+  const cases = ['/voor-wie/staalbouwer/', '/functies/capaciteitsplanning/', '/voor-wie/aannemer/',
+    '/voor-wie/infra/', '/voor-wie/installateur/', '/voor-wie/machinebouwer/', '/voor-wie/productie-montage/',
+    '/functies/modules/planbord/', '/functies/modules/gantt/', '/functies/projectplanning/'];
+  const routes = list => list.flatMap(route => WEBSITE_LANGUAGES.map(l => localizedPath(route,l))).sort();
+  assert.deepEqual(published.sort(), routes(cases));
+  assert.deepEqual(preview.sort(), routes(cases.slice(0,2)));
+  const title = (route, language) => expectedPageTitle(pages.find(page => page.path === route), language, true, 'base');
+  assert.equal(title('/functies/modules/gantt/', 'nl'), 'Gantt-planning maken met taken en mijlpalen | CWS Planning');
+  assert.equal(title('/voor-wie/installateur/', 'en'), 'Job scheduling for installation crews | CWS Planning');
+  assert.equal(title('/voor-wie/installateur/', 'de'), 'Einsatzplanung für Installationsbetriebe | CWS Planning');
+  assert.equal(title('/functies/capaciteitsplanning/', 'de'), 'Kapazitätsplanung berechnen | Excel-Vorlage und Beispiel');
+  assert.equal(title('/voor-wie/staalbouwer/', 'en'), 'Steel fabrication scheduling | 84 columns in 3 weeks');
+  assert.equal(title('/functies/modules/transportplanning/', 'nl'), 'base');
+  assert.equal(title('/inloggen/', 'en'), 'base');
+});
+
+test('title review rejects a stale, missing, duplicated or wrong-language title', () => {
+  const page = {path:'/voor-wie/staalbouwer/',private:false};
+  const expected = expectedPageTitle(page, 'nl', true, 'old');
+  reviewPageTitle('<title>Planningssoftware voor staalbouw | 84 kolommen in 3 weken</title>', expected);
+  reviewPageTitle('<title data-cws-i18n="test">A &amp; B</title>', 'A & B');
+  const current = '<title>' + expected + '</title>';
+  for (const html of ['', current + current, '<title>old</title>',
+    '<title>Planningssoftware voor staalconstructie en montage | CWS Planning</title>',
+    '<title>' + expectedPageTitle(page, 'en', true, 'old') + '</title>']) {
+    assert.throws(() => reviewPageTitle(html, expected));
+  }
+});
+
+test('robots review requires both crawler exclusions and only the assigned production sitemap', () => {
+  const origin = ENVIRONMENTS.production.publicOrigin;
+  const rules = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /cdn-cgi/l/email-protection\n';
+  const live = rules + 'Sitemap: ' + origin + '/sitemap.xml\n';
+  reviewRobots(live.replaceAll('\n', '\r\n'), origin, true);
+  reviewRobots(rules, origin, false);
+  assert.throws(() => reviewRobots(live, origin, false));
+  for (const invalid of [rules, live.replace('Disallow: /api/\n',''),
+    live.replace('Disallow: /cdn-cgi/l/email-protection\n',''), live.replace(origin, 'https://example.test'),
+    live + 'Disallow: /\n']) assert.throws(() => reviewRobots(invalid, origin, true));
+});
 
 test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
   const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261229-az21"><script src="/assets/website/site.js?v=20261229-az21" defer></script>';

@@ -6,6 +6,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENVIRONMENTS } from './build-release.mjs';
+import { cases as seoCases } from './growth/r11/cases.mjs';
+import { pages as seoAnswers } from './growth/r12-copy.mjs';
 import { WEBSITE_LANGUAGES, LANGUAGE_REGIONS, localizedPath, loadWebsiteTranslations } from '../website/i18n.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -16,6 +18,42 @@ const TRUSTED_HOSTS = Object.freeze({
 });
 const SITE_JS_URL = '/assets/website/site.js?v=20261229-az21';
 const SITE_CSS_URL = '/assets/website/site.css?v=20261229-az21';
+// Read authored SEO copy, never the deployed HTML or sitemap, as the baseline.
+// Both SEO sources use NL/EN/DE, unlike the website's NL/DE/EN navigation.
+const seoLanguages = ['nl', 'en', 'de'];
+const caseTitles = new Map(seoCases.filter(([, , title]) => title)
+  .map(([route, , title]) => ['/' + route + '/', title.split('|')]));
+const answerTitles = new Map([
+  ['/voor-wie/staalbouwer/', seoAnswers.steel],
+  ['/functies/capaciteitsplanning/', seoAnswers.capacity],
+]);
+
+export function expectedPageTitle(page, language, production, originalTitle) {
+  const index = seoLanguages.indexOf(language);
+  assert.notEqual(index, -1, 'Onbekende paginataal.');
+  // R12 replaces R11 for two manifest pages, also in noindex previews.
+  if (answerTitles.has(page.path)) return answerTitles.get(page.path)[index][0];
+  // R11 writes titles only for indexable pages, never for private modules.
+  if (production && !page.private && caseTitles.has(page.path)) {
+    const title = caseTitles.get(page.path)[index];
+    assert.ok(title, 'SEO-titel ontbreekt voor ' + language + ' ' + page.path);
+    return title + ' | CWS Planning';
+  }
+  return originalTitle;
+}
+
+export function reviewPageTitle(html, expected) {
+  const titles = [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)];
+  assert.equal(titles.length, 1, 'Verwacht één paginatitel.');
+  assert.equal(decodeEntities(titles[0][1]).trim(), expected, 'Paginatitel wijkt af van de verwachte SEO-titel.');
+}
+
+export function reviewRobots(text, publicOrigin, production) {
+  const expected = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /cdn-cgi/l/email-protection\n'
+    + (production ? 'Sitemap: ' + publicOrigin + '/sitemap.xml\n' : '');
+  assert.equal(text.replace(/\r\n/g, '\n').trim(), expected.trim(), 'robots.txt wijkt af van de publicatieregels.');
+}
+
 // These localized tools and guides are built after website/pages.json. Keep the
 // expected public paths independent of whichever sitemap the live site returns.
 export function expectedSitemap(renderedPages, publicOrigin, production) {
@@ -393,10 +431,12 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
   const searchIntents = JSON.parse(await readFile(path.join(ROOT, 'website/search-intent.json'), 'utf8'));
   const translate = await loadWebsiteTranslations();
-  const renderedPages = pages.flatMap(page => WEBSITE_LANGUAGES.map(language => ({
-    ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:searchIntents[page.path]?.[language]?.title || translate(page.title,language),
-  })));
   const production = args.environment === 'production';
+  const renderedPages = pages.flatMap(page => WEBSITE_LANGUAGES.map(language => ({
+    ...page, basePath:page.path, path:localizedPath(page.path,language), language,
+    title:expectedPageTitle(page, language, production,
+      searchIntents[page.path]?.[language]?.title || translate(page.title,language)),
+  })));
   const sitemap = expectedSitemap(renderedPages, publicOrigin, production);
   const report = {
     schemaVersion: 1, environment: args.environment, startedAt: new Date().toISOString(),
@@ -425,8 +465,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   for (const page of renderedPages) check('page:' + page.path, page.path, async () => {
     const response = await request(new URL(page.path, website), { headers: { Accept: 'text/html' } });
     requireStatus(response, 200); requireType(response, /^text\/html(?:;|$)/i);
-    const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(response.text)?.[1];
-    assert.equal(decodeEntities(title || '').trim(), page.title, 'Paginatitel wijkt af van het manifest.');
+    reviewPageTitle(response.text, page.title);
     assert.equal(attributes(response.text.match(/<html\b[^>]*>/i)?.[0] || '').lang,page.language,'HTML-taal wijkt af van het openbare taalpad.');
     const metas = [...response.text.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
     const robots = metas.filter(meta => meta.name?.toLowerCase() === 'robots');
@@ -458,8 +497,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
 
   check('robots', '/robots.txt', async () => {
     const response = await request(new URL('/robots.txt', website)); requireStatus(response, 200);
-    const expected = 'User-agent: *\nAllow: /\nDisallow: /api/\n' + (production ? `Sitemap: ${publicOrigin}/sitemap.xml\n` : '');
-    assert.equal(response.text.replace(/\r\n/g, '\n').trim(), expected.trim(), 'robots.txt wijkt af van website/generate.mjs.');
+    reviewRobots(response.text, publicOrigin, production);
     return { status: response.status, sitemapAdvertised: production };
   });
   check('sitemap', '/sitemap.xml', async () => {
