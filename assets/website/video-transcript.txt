@@ -1,26 +1,26 @@
 CWS Planning - productintroductie
-Duur: 30 seconden. Fictieve demogegevens, geen klantomgeving.
+Duur: 64 seconden. Fictieve demogegevens, geen klantomgeving.
 
-00 - 03 s
-Uw planning. Direct in beeld.
-Projecten, taken en capaciteit op één plek.
+00 - 08 s
+Vijf bouwprojecten
+Woningen, een appartementencomplex, een bedrijfshal, een brug en een renovatie komen samen in één planning.
 
-03 - 07 s
-Open uw project.
-Van projectenoverzicht naar de juiste planning.
+08 - 16 s
+Alle bouwfasen op één tijdlijn
+Volg het werk van grondwerk en fundering tot installaties en afbouw.
 
-07 - 13 s
-Plan taken en fasen.
-Zet het werk helder op één tijdlijn.
+16 - 24 s
+De kozijnen komen later
+De levering van de kozijnen schuift twee dagen op, naar woensdag. De montage wordt donderdag.
 
-13 - 18 s
-Verschuif met samenhang.
-Verschuif een taak en herbereken de planning.
+24 - 40 s
+Eén ploeg op twee projecten
+De ploeg heeft donderdag 24 uur werk en maar 16 uur beschikbaar. Verplaats 8 uur timmerwerk naar vrijdag.
 
-18 - 25 s
-Stuur op capaciteit.
-Capaciteit, benodigd en verschil direct in beeld.
+40 - 45 s
+De hoogwerker inplannen
+Vandaag staat de hoogwerker bij de brug. Morgen is hij nodig bij de bedrijfshal.
 
-25 - 30 s
-Kies uw demo.
-Ontdek de planning voor uw branche.
+45 - 64 s
+Van planbord naar bouwplaats
+Deel het planbord met onderaannemers. De ploeg bekijkt de dagplanning op de telefoon. Parkzicht wordt op 18 juni opgeleverd.

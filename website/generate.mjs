@@ -37,7 +37,7 @@ const publicPaths = new Set(pages.map(page => page.path));
 const translate = await loadWebsiteTranslations();
 const videoPosterPath = language => language === 'nl'
   ? '/assets/website/product-demo-poster.webp?v=' + video.cacheVersion
-  : '/assets/website/product-demo-poster.' + language + '.png?v=20261204-complete-languages';
+  : '/assets/website/product-demo-poster.' + language + '.png?v=' + video.cacheVersion;
 const config = { localizedRoutes:[...publicPaths], releasedModuleIds:['projecten','gantt','capaciteit','instellingen'], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
@@ -81,7 +81,7 @@ for (const page of pages) {
   const productImageVersion = EXAMPLE_ASSET_VERSION;
   const screenshot = capture + '.png' + productImageVersion;
   content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp' + productImageVersion)
-    .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');
+    .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp?v=' + video.cacheVersion);
   content = content.replaceAll('__CWS_BOARD_SCREEN__', '/assets/website/planning-planbord-' + language + '.png' + productImageVersion).replaceAll('__CWS_MOBILE_GANTT_SCREEN__', '/assets/website/planning-gantt-mobile-' + language + '.png' + productImageVersion);
   content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp' + productImageVersion);
   content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));

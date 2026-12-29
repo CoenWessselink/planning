@@ -80,9 +80,9 @@ window.CWSLocale?.register({
     "en": "Project planning software for construction and fabrication. Schedule projects, people and department hours with Gantt in one overview.",
     "de": "Projektplanungssoftware für Bau und Fertigung. Planen Sie Projekte, Mitarbeitende und Abteilungsstunden mit Gantt in einer Übersicht."
   },
-  "Bekijk video · 30 sec": {
-    "en": "Watch video · 30 sec",
-    "de": "Video ansehen · 30 Sek."
+  "Bekijk video · 64 sec": {
+    "en": "Watch video · 64 sec",
+    "de": "Video ansehen · 64 Sek."
   },
   "Voor staalbouwers, aannemers en projectontwikkelaars.": {
     "en": "For steel fabricators, contractors and property developers.",
@@ -648,17 +648,17 @@ window.CWSLocale?.register({
     "en": "to a clear overview.",
     "de": "zum Überblick."
   },
-  "Bekijk in 30 seconden hoe de bedrijfskeuze, projectplanning en capaciteit op elkaar aansluiten.": {
-    "en": "See in 30 seconds how company selection, project planning and capacity fit together.",
-    "de": "Sehen Sie in 30 Sekunden, wie Unternehmensauswahl, Projektplanung und Kapazität zusammenhängen."
+  "Bekijk in 64 seconden hoe de bedrijfskeuze, projectplanning en capaciteit op elkaar aansluiten.": {
+    "en": "See in 64 seconds how company selection, project planning and capacity fit together.",
+    "de": "Sehen Sie in 64 Sekunden, wie Unternehmensauswahl, Projektplanung und Kapazität zusammenhängen."
   },
   "Een korte productintroductie met geluid, echte sfeerbeelden en fictieve demogegevens.": {
     "en": "A short product introduction with sound, real industry images and fictional demo data.",
     "de": "Eine kurze Produkteinführung mit Ton, echten Branchenbildern und fiktiven Demodaten."
   },
-  "30 seconden · met geluid": {
-    "en": "30 seconds · with sound",
-    "de": "30 Sekunden · mit Ton"
+  "64 seconden · met geluid": {
+    "en": "64 seconds · with sound",
+    "de": "64 Sekunden · mit Ton"
   },
   "Goed om te weten": {
     "en": "Good to know",
@@ -708,9 +708,9 @@ window.CWSLocale?.register({
     "en": ". Then choose an example for steel fabrication, contracting or property development. You can also watch the",
     "de": "an. Wählen Sie danach ein Beispiel für Stahlbau, Bauunternehmen oder Projektentwicklung. Sie können auch zuerst das"
   },
-  "video van 30 seconden": {
-    "en": "30-second video",
-    "de": "30-Sekunden-Video"
+  "video van 64 seconden": {
+    "en": "64-second video",
+    "de": "64-Sekunden-Video"
   },
   "bekijken.": {
     "en": "first.",
@@ -1468,9 +1468,9 @@ window.CWSLocale?.register({
     "en": "Keep development, permits, procurement and construction connected. Review multiple projects through the same schedule and milestones.",
     "de": "Behalten Sie die Zusammenhänge zwischen Entwicklung, Genehmigungen, Einkauf und Realisierung im Blick. Betrachten Sie mehrere Projekte mit derselben Planung und denselben Meilensteinen."
   },
-  "Bekijk de video in 30 seconden.": {
-    "en": "Watch the video in 30 seconds.",
-    "de": "Sehen Sie das Video in 30 Sekunden."
+  "Bekijk de video in 64 seconden.": {
+    "en": "Watch the video in 64 seconds.",
+    "de": "Sehen Sie das Video in 64 Sekunden."
   },
   "De video combineert sfeerbeelden uit de bouw met de CWS-demo en fictieve voorbeeldgegevens.": {
     "en": "The video combines construction images with the CWS demo and fictional sample data.",
@@ -1488,9 +1488,9 @@ window.CWSLocale?.register({
     "en": "CWS Planning · short demonstration",
     "de": "CWS Planning · kurze Demonstration"
   },
-  "30 seconden · met geluid · Nederlandse ondertiteling": {
-    "en": "30 seconds · with sound · Dutch subtitles",
-    "de": "30 Sekunden · mit Ton · niederländische Untertitel"
+  "64 seconden · met geluid · Nederlandse ondertiteling": {
+    "en": "64 seconds · with sound · Dutch subtitles",
+    "de": "64 Sekunden · mit Ton · niederländische Untertitel"
   },
   "Afspelen met geluid": {
     "en": "Play with sound",
@@ -4096,9 +4096,9 @@ window.CWSLocale?.register({
     "en": "Want a first impression?",
     "de": "Möchten Sie einen ersten Eindruck?"
   },
-  "Bekijk de video van 30 seconden": {
-    "en": "Watch the 30-second video",
-    "de": "Sehen Sie das 30-Sekunden-Video"
+  "Bekijk de video van 64 seconden": {
+    "en": "Watch the 64-second video",
+    "de": "Sehen Sie das 64-Sekunden-Video"
   },
   "Uw gegevens": {
     "en": "Your details",
@@ -4724,9 +4724,9 @@ window.CWSLocale?.register({
     "en": "You do not need to pay again while the status is being checked.",
     "de": "Sie müssen nicht erneut zahlen, während der Status geprüft wird."
   },
-  "Zie in 30 seconden hoe u projecten plant, taken verschuift en de capaciteit bewaakt.": {
-    "en": "See how to plan projects, move tasks and manage capacity in 30 seconds.",
-    "de": "Sehen Sie in 30 Sekunden, wie Sie Projekte planen, Aufgaben verschieben und die Kapazität im Blick behalten."
+  "Zie in 64 seconden hoe u projecten plant, taken verschuift en de capaciteit bewaakt.": {
+    "en": "See how to plan projects, move tasks and manage capacity in 64 seconds.",
+    "de": "Sehen Sie in 64 Sekunden, wie Sie Projekte planen, Aufgaben verschieben und die Kapazität im Blick behalten."
   },
   "Een korte productintroductie met geluid en fictieve demogegevens.": {
     "en": "A short product introduction with sound and fictional demo data.",
@@ -6688,13 +6688,13 @@ window.CWSLocale?.register({
     "en": "Record project data and hours per department, and track which projects still need to be scheduled.",
     "de": "Erfassen Sie Projektdaten und Stunden je Abteilung und verfolgen Sie, welche Projekte noch eingeplant werden müssen."
   },
-  "30 seconden · met geluid · ondertiteling in Nederlands, Engels en Duits": {
-    "en": "30 seconds · with sound · Dutch, English and German captions",
-    "de": "30 Sekunden · mit Ton · niederländische, englische und deutsche Untertitel"
+  "64 seconden · met geluid · ondertiteling in Nederlands, Engels en Duits": {
+    "en": "64 seconds · with sound · Dutch, English and German captions",
+    "de": "64 Sekunden · mit Ton · niederländische, englische und deutsche Untertitel"
   },
-  "CWS Planning in 30 seconden": {
-    "en": "CWS Planning in 30 seconds",
-    "de": "CWS Planning in 30 Sekunden"
+  "CWS Planning in 64 seconden": {
+    "en": "CWS Planning in 64 seconds",
+    "de": "CWS Planning in 64 Sekunden"
   },
   "Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.": {
     "en": "A short product introduction with sound and fictional demo data. Projects, tasks, dependencies and capacity.",
@@ -6878,5 +6878,77 @@ window.CWSLocale?.register({
   "Sluit de voorbeeldplanning": {
     "en": "Close the sample schedule",
     "de": "Beispielplanung schließen"
+  },
+  "Vijf bouwprojecten": {
+    "en": "Five construction projects",
+    "de": "Fünf Bauprojekte"
+  },
+  "Woningen, een appartementencomplex, een bedrijfshal, een brug en een renovatie komen samen in één planning.": {
+    "en": "See houses, an apartment building, an industrial hall, a bridge and a renovation in one schedule.",
+    "de": "Wohnhäuser, ein Mehrfamilienhaus, eine Gewerbehalle, eine Brücke und eine Sanierung in einem Terminplan."
+  },
+  "0:00 · Vijf bouwprojecten": {
+    "en": "0:00 · Five construction projects",
+    "de": "0:00 · Fünf Bauprojekte"
+  },
+  "Alle bouwfasen op één tijdlijn": {
+    "en": "All phases on one timeline",
+    "de": "Alle Bauphasen auf einer Zeitachse"
+  },
+  "Volg het werk van grondwerk en fundering tot installaties en afbouw.": {
+    "en": "Follow the work from excavation and foundations to installations and finishing.",
+    "de": "Verfolgen Sie den Bau von den Erd- und Fundamentarbeiten bis zur Haustechnik und zum Ausbau."
+  },
+  "0:08 · Alle bouwfasen op één tijdlijn": {
+    "en": "0:08 · All phases on one timeline",
+    "de": "0:08 · Alle Bauphasen auf einer Zeitachse"
+  },
+  "De kozijnen komen later": {
+    "en": "The frames arrive late",
+    "de": "Die Fensterrahmen kommen später"
+  },
+  "De levering van de kozijnen schuift twee dagen op, naar woensdag. De montage wordt donderdag.": {
+    "en": "The window frames will arrive two days late, on Wednesday. Installation moves to Thursday.",
+    "de": "Die Fensterrahmen kommen zwei Tage später, am Mittwoch. Die Montage verschiebt sich auf Donnerstag."
+  },
+  "0:16 · De kozijnen komen later": {
+    "en": "0:16 · The frames arrive late",
+    "de": "0:16 · Die Fensterrahmen kommen später"
+  },
+  "Eén ploeg op twee projecten": {
+    "en": "One crew, two projects",
+    "de": "Ein Team, zwei Projekte"
+  },
+  "De ploeg heeft donderdag 24 uur werk en maar 16 uur beschikbaar. Verplaats 8 uur timmerwerk naar vrijdag.": {
+    "en": "The crew has 24 hours of work on Thursday and only 16 hours available. Move 8 hours of carpentry to Friday.",
+    "de": "Am Donnerstag stehen für 24 Stunden Arbeit nur 16 Stunden zur Verfügung. Verschieben Sie 8 Stunden Zimmererarbeiten auf Freitag."
+  },
+  "0:24 · Eén ploeg op twee projecten": {
+    "en": "0:24 · One crew, two projects",
+    "de": "0:24 · Ein Team, zwei Projekte"
+  },
+  "De hoogwerker inplannen": {
+    "en": "Scheduling the lift",
+    "de": "Die Hebebühne einplanen"
+  },
+  "Vandaag staat de hoogwerker bij de brug. Morgen is hij nodig bij de bedrijfshal.": {
+    "en": "The lift is at the bridge today. Tomorrow it is needed at the industrial hall.",
+    "de": "Heute steht die Hebebühne an der Brücke. Morgen wird sie an der Gewerbehalle gebraucht."
+  },
+  "0:40 · De hoogwerker inplannen": {
+    "en": "0:40 · Scheduling the lift",
+    "de": "0:40 · Die Hebebühne einplanen"
+  },
+  "Van planbord naar bouwplaats": {
+    "en": "From the board to the site",
+    "de": "Von der Plantafel zur Baustelle"
+  },
+  "Deel het planbord met onderaannemers. De ploeg bekijkt de dagplanning op de telefoon. Parkzicht wordt op 18 juni opgeleverd.": {
+    "en": "Share the planning board with subcontractors. The crew can check the daily schedule on their phones. Parkzicht is due for handover on 18 June.",
+    "de": "Teilen Sie die Plantafel mit den Nachunternehmen. Das Team sieht den Tagesplan auf dem Smartphone. Die Übergabe von Parkzicht ist am 18. Juni."
+  },
+  "0:45 · Van planbord naar bouwplaats": {
+    "en": "0:45 · From the board to the site",
+    "de": "0:45 · Von der Plantafel zur Baustelle"
   }
 });

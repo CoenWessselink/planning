@@ -1,43 +1,43 @@
 {
-  "duration": 30,
-  "cacheVersion": "20261212-video-r03",
+  "duration": 64,
+  "cacheVersion": "20261229-bouw-r02",
   "language": "nl-NL",
   "scenes": [
     {
       "start": 0,
-      "end": 3,
-      "title": "Uw planning. Direct in beeld.",
-      "subtitle": "Projecten, taken en capaciteit op één plek."
+      "end": 8,
+      "title": "Vijf bouwprojecten",
+      "subtitle": "Woningen, een appartementencomplex, een bedrijfshal, een brug en een renovatie komen samen in één planning."
     },
     {
-      "start": 3,
-      "end": 7,
-      "title": "Open uw project.",
-      "subtitle": "Van projectenoverzicht naar de juiste planning."
+      "start": 8,
+      "end": 16,
+      "title": "Alle bouwfasen op één tijdlijn",
+      "subtitle": "Volg het werk van grondwerk en fundering tot installaties en afbouw."
     },
     {
-      "start": 7,
-      "end": 13,
-      "title": "Plan taken en fasen.",
-      "subtitle": "Zet het werk helder op één tijdlijn."
+      "start": 16,
+      "end": 24,
+      "title": "De kozijnen komen later",
+      "subtitle": "De levering van de kozijnen schuift twee dagen op, naar woensdag. De montage wordt donderdag."
     },
     {
-      "start": 13,
-      "end": 18,
-      "title": "Verschuif met samenhang.",
-      "subtitle": "Verschuif een taak en herbereken de planning."
+      "start": 24,
+      "end": 40,
+      "title": "Eén ploeg op twee projecten",
+      "subtitle": "De ploeg heeft donderdag 24 uur werk en maar 16 uur beschikbaar. Verplaats 8 uur timmerwerk naar vrijdag."
     },
     {
-      "start": 18,
-      "end": 25,
-      "title": "Stuur op capaciteit.",
-      "subtitle": "Capaciteit, benodigd en verschil direct in beeld."
+      "start": 40,
+      "end": 45,
+      "title": "De hoogwerker inplannen",
+      "subtitle": "Vandaag staat de hoogwerker bij de brug. Morgen is hij nodig bij de bedrijfshal."
     },
     {
-      "start": 25,
-      "end": 30,
-      "title": "Kies uw demo.",
-      "subtitle": "Ontdek de planning voor uw branche."
+      "start": 45,
+      "end": 64,
+      "title": "Van planbord naar bouwplaats",
+      "subtitle": "Deel het planbord met onderaannemers. De ploeg bekijkt de dagplanning op de telefoon. Parkzicht wordt op 18 juni opgeleverd."
     }
   ]
 }

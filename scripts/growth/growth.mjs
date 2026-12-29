@@ -7,6 +7,7 @@ import path from 'node:path'
 import {content} from './content.mjs'
 const src=import.meta.dirname,read=f=>fs.readFileSync(f,'utf8'),sources=JSON.parse(read(path.join(src,'sources.json')))
 export function growth(out,p){
+const videoVersion=p===0?'?v='+JSON.parse(read(path.join(src,'../../website/product-video.json'))).cacheVersion:''
 const names=['CWS Planning','CWS Materiaal','WeldInspect Pro'],hosts=['https://www.cws-planning.com','https://www.cws-material.nl','https://weldinspectpro.com'],name=names[p],host=hosts[p],langs=['nl','en','de'],root=l=>l===(p===2?'en':'nl')?'/':'/'+l+'/',dir='/assets/cws-growth/',abs=url=>path.join(out,url),write=(url,s)=>{fs.mkdirSync(path.dirname(abs(url)),{recursive:true});fs.writeFileSync(abs(url),s)}
 const map=read(abs('sitemap.xml')),index=map.includes('<loc>'+host+'/</loc>'),extra=[],defaultLang=p===2?'en':'nl'
 for(let f of ['tools.js','style.css','zip.js','LICENSE.txt',...(p===1?['qr.js']:[])])write(dir+f,read(path.join(src,f)))
@@ -32,7 +33,7 @@ const useCases=[
 'Zelf ingericht lasregister|Custom weld register|Eigene Nahtliste']
 for(let [i,l] of langs.entries()){
  const t=s=>s.split('|')[i],home=root(l),demo=home+['demo/','demos/','demo'][p],price=home+['tarieven/',t('tarieven/|pricing/|preise/'),t('prijzen|pricing|pricing')][p],suffix=l==='nl'?'':'-'+l
- const image=['/assets/website/planning-gantt-'+l+'.webp'+EXAMPLE_ASSET_VERSION,'/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4','/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
+ const image=['/assets/website/planning-gantt-'+l+'.webp'+EXAMPLE_ASSET_VERSION,'/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4'+videoVersion,'/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
  const guideRoot = v=>root(v)+'functies/'+['praktijkgids','field-guide','praxiswissen'][langs.indexOf(v)]+'/'
  const newTools = p===0?addPlanningTools({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),guideURL:(v,slug)=>guideRoot(v)+slug+'/'}):null
  const collaboration=p===0?addCollaboration({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),comparisonURL:urls(l,1)}):null
