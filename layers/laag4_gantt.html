@@ -3485,18 +3485,25 @@ var CWS = window.CWS;</script>
     }
     // R22 shares the displayed Gantt model, calendar, permissions and save path.
     // 3D geometry is local to this frame. It never enters the shared store.
-    let dock4D=null,opening4D=false,restoreView4D=null,enteredFull4D=false;
+    let dock4D=null,opening4D=false,restoreView4D=null,restorePhone4D=null,enteredFull4D=false;
     function switch4D(active){
       document.body.classList.toggle('fd-mode',active);
       const full=window.parent.document.getElementById('workspaceFullscreen');
       if(active){
         restoreView4D=UI.view;
         UI.view='both';
+        if(isMobileFrame()||innerWidth<=760){
+          restorePhone4D={mobileView:UI.mobileView,mobileDays:UI.mobileDays,zoom:UI.zoom};
+          UI.mobileView='timeline';
+          // Leave enough days visible around the initial selection on phones.
+          if(overviewDayCount()<7){UI.mobileDays=7;UI.zoom='week';}
+        }
         enteredFull4D=!!full&&!document.body.classList.contains('cws-workspace-full');
         if(enteredFull4D)full.click();
       }else{
         if(restoreView4D)UI.view=restoreView4D;
         restoreView4D=null;
+        if(restorePhone4D){Object.assign(UI,restorePhone4D);restorePhone4D=null;}
         if(enteredFull4D&&document.body.classList.contains('cws-workspace-full'))full?.click();
         enteredFull4D=false;
       }
@@ -3551,10 +3558,21 @@ var CWS = window.CWS;</script>
       }
       return added;
     }
-    const show4DDate=date=>{
+    let followFrame4D=0;
+    const show4DDate=(date,follow=false)=>{
       const line=$("#cws4DDate"),r=UI._timelineRange;
       line.hidden=!date||!r||date<r.start||date>r.end;
       if(!line.hidden)line.style.left=(dayDiff(r.start,date)+.5)*pxPerDay()+"px";
+      if(!date||follow)cancelAnimationFrame(followFrame4D);
+      if(!date||!follow)return;
+      // The scale and sticky table can change on entering fullscreen. Follow
+      // explicit date changes only, so the user can still scroll independently.
+      followFrame4D=requestAnimationFrame(()=>{
+        if(!dock4D?.visible()||line.hidden||UI.printMode)return;
+        const wrap=$("#boardWrap"),x=parseFloat(line.style.left),w=timelineViewportWidth();
+        if(x<wrap.scrollLeft+2||x>wrap.scrollLeft+w-2)
+          wrap.scrollLeft=Math.max(0,x-w*.4);
+      });
     };
     function sync4D(){
       const pid=UI.projectId,enabled=canShow4D(pid);

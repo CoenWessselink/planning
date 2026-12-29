@@ -73,6 +73,7 @@ export function mount(host,initial,api){
     node('code',details,'GUID;Merknummer;Stramien;Fase;Materiaal;kg;Activiteit;Arbeidsuren');
     node('p',details,'IFC ≤ 100 MiB · STEP ≤ 60 MiB · Revit JSON ≤ 64 MiB · CSV ≤ 12 MiB');
     const keep=ctx.storage&&check(body,t('Voor dit project op dit apparaat bewaren','Remember for this project on this device','Für dieses Projekt auf dem Gerät speichern'),saved,()=>{});
+    const replace=saved&&!data?.sample&&check(body,t('Mijn lokaal bewaarde model en koppelingen mogen worden vervangen.','Replace my saved model and links on this device.','Gespeichertes Modell und Zuordnungen auf diesem Gerät ersetzen.'),false,()=>{});
     const progress=node('progress',body);progress.hidden=true;
     async function load(sample=false){
       const abort=reader=new AbortController();
@@ -81,6 +82,10 @@ export function mount(host,initial,api){
         let f=file.files[0];
         if(!sample&&!f)throw Error(t('Kies een model.','Select a model.','Modell auswählen.'));
         if(!sample&&/\.rvt$/i.test(f.name)){details.open=true;throw Error(t('Exporteer eerst vanuit Revit.','Export from Revit first.','Zuerst aus Revit exportieren.'));}
+        if(replace&&!replace.checked){
+          replace.focus();
+          throw Error(t('Bevestig eerst dat je de lokale kopie wilt vervangen.','Confirm replacement of the local copy first.','Bitte das Ersetzen der lokalen Kopie bestätigen.'));
+        }
         progress.hidden=false;progress.removeAttribute('value');
         for(const b of foot.querySelectorAll('button'))b.disabled=true;
         if(sample){
@@ -134,6 +139,11 @@ export function mount(host,initial,api){
     const percent=Math.max(26,Math.min(79,value));
     host.style.setProperty('--fd-split',percent+'vh');split.setAttribute('aria-valuenow',Math.round(percent));
   }
+  split.setAttribute('aria-valuemin','26');split.setAttribute('aria-valuemax','79');
+  const splitSize=new ResizeObserver(()=>{
+    if(!host.hidden&&!host.classList.contains('fd-large'))split.setAttribute('aria-valuenow',Math.round(host.offsetHeight/innerHeight*100));
+  });
+  splitSize.observe(host);
   split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);e.preventDefault();};
   split.onpointermove=e=>{if(split.hasPointerCapture(e.pointerId))resize((e.clientY-host.getBoundingClientRect().top+5)/innerHeight*100);};
   split.ondblclick=()=>host.style.removeProperty('--fd-split');
@@ -144,10 +154,20 @@ export function mount(host,initial,api){
   const prev=btn(controls,'‹',()=>seek(plus(date,-1))),play=btn(controls,'▶︎',playback),next=btn(controls,'›',()=>seek(plus(date,1)));
   prev.title=t('Vorige dag','Previous day','Vortag');next.title=t('Volgende dag','Next day','Nächster Tag');
   play.title=t('Afspelen / pauze','Play / pause','Start / Pause');
-  const calendar=node('input',nav);calendar.type='date';calendar.onchange=()=>seek(calendar.value||date);
+  const calendar=node('input',nav);calendar.type='date';
+  // WebKit can expose a plain text editor. Follow complete dates immediately
+  // and restore the last valid selection on blur if an edit is incomplete.
+  const readDate=()=>{
+    const v=calendar.value;
+    if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||plus(v,0)!==v)return false;
+    if(date!==v)seek(v);
+    return true;
+  };
+  calendar.oninput=readDate;
+  calendar.onchange=calendar.onblur=()=>{if(!readDate())calendar.value=date;};
   const range=node('input',nav);range.type='range';range.min='0';range.step='1';range.oninput=()=>seek(plus(first,+range.value));
   for(const el of [calendar,range])el.setAttribute('aria-label',t('Peildatum','Selected date','Stichtag'));
-  const actual=check(nav,t('Geregistreerd','Reported','Gemeldet'),false,()=>{pause();if(actual.checked)date=ctx.today;paint();});
+  const actual=check(nav,t('Geregistreerd','Reported','Gemeldet'),false,()=>{pause();if(actual.checked)date=ctx.today;paint(true);});
   const future=check(nav,t('Toekomst','Future','Zukunft'),true,()=>paint());
   const grid=check(nav,t('Stramienen','Grids','Achsen'),true,value=>{
     viewer.setGrids(value);level.hidden=!value||level.options.length<3;
@@ -224,9 +244,9 @@ export function mount(host,initial,api){
     rebuild();
     inspect.checked=![...links.values()].some(link=>link.row);
     date=ctx.today>=first&&ctx.today<=last?ctx.today:plus(first,1);
-    paint();
+    paint(true);
   }
-  function paint(){
+  function paint(follow=false){
     if(!data||host.hidden)return;
     const active=[],states=new Map(),total={built:0,active:0,future:0,review:0,late:0};
     for(const [id,link] of links){
@@ -235,7 +255,7 @@ export function mount(host,initial,api){
       states.set(id,(state==='future'&&!future.checked)||(state==='review'&&!inspect.checked)?'hidden':state);
     }
     viewer.update(states,selected);
-    calendar.value=date;range.value=days(first,date);api.date(date);
+    calendar.value=date;range.value=days(first,date);api.date(date,follow);
     title.textContent=actual.checked?t('Gemelde voortgang','Reported progress','Gemeldeter Fortschritt'):t('Volgens planning','As scheduled','Laut Zeitplan');
     project.textContent=ctx.project;zooms.forEach((b,i)=>b.classList.toggle('fd-primary',['day','week','month'][i]===ctx.zoom));
     const metrics=totals(active,data.rate,data.unit);
@@ -268,8 +288,8 @@ export function mount(host,initial,api){
     if(timer){pause();return;}
     actual.checked=false;
     if(date>=last||date<first)date=first;
-    play.textContent='Ⅱ';paint();
-    timer=setInterval(()=>{date=plus(date,1);paint();if(date>=last)pause();},450);
+    play.textContent='Ⅱ';paint(true);
+    timer=setInterval(()=>{date=plus(date,1);paint(true);if(date>=last)pause();},450);
   }
   function seek(target,id){
     if(!data)return;
@@ -277,13 +297,13 @@ export function mount(host,initial,api){
     const r=rows.get(id);
     date=target||r?.start||date;
     selected=id?[...links].find(([,link])=>link.row?.id===id)?.[0]||'':'';
-    paint();
+    paint(true);
   }
   let restoring=false;
   return {scope:ctx.scope,visible:()=>!host.hidden,
     async toggle(){
       if(!host.hidden){close();return;}
-      if(data){if(host.hidden){host.hidden=false;api.expanded(true);}paint();return;}
+      if(data){if(host.hidden){host.hidden=false;api.expanded(true);}paint(true);return;}
       if(restoring)return;
       if(ctx.storage){
         restoring=true;
@@ -298,6 +318,6 @@ export function mount(host,initial,api){
       rebuild();paint();
     },
     seek,
-    destroy(){disposed=true;reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
+    destroy(){disposed=true;splitSize.disconnect();reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
   };
 }
