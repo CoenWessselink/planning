@@ -303,6 +303,12 @@ export function studio(env){
     const list=node('dl',p);
     function line(k,v){if(v!==''&&v!=null){node('dt',list,k);node('dd',list,String(v));}}
     for(const k of Object.keys(titleMap))line(keyName(k),values[k]);
+    line(t('Gebouw','Building','Gebäude'),source.building);
+    line(t('Verdieping','Storey','Geschoss'),source.storey);
+    line('Zone',source.zone);
+    if(source.area!=null)line(t('Oppervlak','Area','Fläche'),fmt(source.area)+' m²');
+    if(source.volume!=null)line(t('Inhoud','Volume','Volumen'),fmt(source.volume)+' m³');
+    for(const task of source.ifcTasks||[])line('IFC',[task.name,task.start,task.end].filter(Boolean).join(' · '));
     line('IFC Tag',source.tag);line('STEP ID',source.expressId&&'#'+source.expressId);
     if(subid)line(t('Samenstelling','Assembly','Baugruppe'),o.id);
     const raw=sourceRows(source);
@@ -565,6 +571,7 @@ export function studio(env){
       b.disabled=!delta[k].size;b.style.borderLeft='5px solid #'+changeColor[k].toString(16).padStart(6,'0');
     }
     node('p',p,t('Vervallen onderdelen staan in de lijst. Onzekere overeenkomsten vragen controle.','Removed parts are listed. Review uncertain matches.','Entfallene Teile sind aufgelistet. Unklare Treffer prüfen.'));
+    if(env.assist&&env.ctx.editable)btn(p,t('Planning bijwerken','Update schedule','Plan aktualisieren'),()=>env.assist('update',null,delta),'fd-primary');
     btn(p,t('Alles tonen','Show all','Alles zeigen'),()=>{only=null;hidden.clear();choose([]);});
     btn(p,'CSV',()=>{
       const rows=[['Status','Merk','Fase','ID','Vorige ID']];
@@ -584,6 +591,7 @@ export function studio(env){
     };
     entry('find',t('Zoeken en filteren','Search and filter','Suchen und filtern'),find);
     entry('select',t('Selectie en draaipunt','Selection and pivot','Auswahl und Drehpunkt'),choicePanel);
+    if(env.assist&&env.ctx.editable)entry('generate',t('Planning genereren','Generate schedule','Plan erstellen'),()=>env.assist('auto',new Set(chosen),delta));
     entry('process',t('Werkvolgorde plannen','Schedule operations','Arbeitsfolge planen'),workPlan,!chosen.size||!env.ctx.editable);
     entry('phases',t('Fasen en groepen','Phases and groups','Phasen und Gruppen'),phasePanel);
     entry('labels',t('Tekst in 3D','3D labels','3D-Beschriftung'),labelPanel);
@@ -689,6 +697,8 @@ export function studio(env){
   Object.assign(env,{labels:labelLayer,settings:()=>({stage:mode,phase,phaseMode,colors:lastColors,proposals:env.data.proposals,labelFields,labels:scope!=='none',grids:env.grids,clip})});
   Object.defineProperties(env,{states:{get:()=>lastStates},links:{get:()=>stageLinks(mode)}});
   return {handlers,selectPick,viewState,stop,dismiss,
+    compare(previous){return compareModels(previous.objects,env.data.objects);},
+    scheduleView(){only=null;hidden.clear();choose([]);showMode('schedule');},
     load(){
       stop();dismiss();chosen.clear();only=null;hidden.clear();locked=false;clip=null;partView=false;subid='';items.clear();labelPoints.clear();delta=null;
       modeSelect.querySelector('[value=revision]')?.remove();

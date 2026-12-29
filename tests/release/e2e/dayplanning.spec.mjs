@@ -613,11 +613,19 @@ test('a stale project form and subsequent loose work package confirm the shared 
   const next = await serverState(request,baseURL,company);
   next.state.projects.byId['P-26042'].client = 'Andere opdrachtgever';
   await saveState(request,baseURL,company,next.state,next.version);
+  // No project was added or removed this time. The competing client edit
+  // is independent of the assignment and must be preserved on automatic retry.
+  const writes=[];
+  const track=response=>{
+    if(response.request().method()==='PUT'&&new URL(response.url()).pathname==='/api/state')
+      writes.push(response.status());
+  };
+  page.on('response',track);
   await dialog.getByTestId('dp-save').click();
-  await expect(dialog.getByTestId('dp-compare')).toBeVisible();
-  await expect(dialog.locator('[name="hours"]')).toHaveValue('0,8');
-  await dialog.getByTestId('dp-compare').click();
   await expect(dialog).toHaveCount(0);
+  page.off('response',track);
+  expect(writes).toEqual([409,200]);
+  expect((await serverState(request,baseURL,company)).version).toBe(next.version+2);
   await page.reload({waitUntil:'domcontentloaded'});
   const final = (await serverState(request,baseURL,company)).state;
   expect(final.projects.byId['P-26042'].client).toBe('Andere opdrachtgever');
