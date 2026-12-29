@@ -22,19 +22,27 @@ const methods=['passkey','mail','google','code'];
 
 // All hosts in this suite are fixtures. The test only loads files from the
 // local Pages build, and exercises the real document Worker and login script.
-async function install(context,baseURL,{missingMetadata=false,appOrigin=protectedOrigin,sessionCheck=false}={}){
+async function install(context,baseURL,{missingMetadata=false,appOrigin=protectedOrigin,sessionCheck=false,protectedReturn=false}={}){
   expect(new URL(baseURL).hostname).toBe('127.0.0.1');
   const login=await context.request.get(baseURL+'/inloggen/');
   expect(login.ok()).toBe(true);
   const html=(await login.text())
     .replace(/(<script type="application\/json" id="cws-public-config">)([^<]+)/,(_,tag,data)=>
-      tag+JSON.stringify({...JSON.parse(data),publicOrigin:website,appOrigin}))
+      tag+JSON.stringify({...JSON.parse(data),publicOrigin:website,appOrigin,protectedReturn}))
     .replaceAll('href="/beheer/', 'href="'+protectedOrigin+'/beheer/');
   const visits=[];
   await context.route('**/*',async route=>{
     const req=route.request(), url=new URL(req.url());
     url.hash='';
     visits.push({url,referer:req.headers().referer});
+    if(url.origin===website && url.pathname.startsWith('/inloggen/oud/')){
+      const response=await withHeaders({request:new Request(url),env:{CWS_PUBLIC_URL:website},next:()=>{throw Error('Missing document bridge')}});
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+    }
+    if(protectedReturn && url.origin===protectedOrigin && url.pathname.startsWith('/cws-hervat/')){
+      const result=new URL(url); result.pathname=result.pathname.slice('/cws-hervat'.length);
+      return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(result.href)+'+location.hash)</script>'});
+    }
     if(url.origin===app && req.isNavigationRequest()){
       const response=await handleRequest(new Request(url,{headers:req.headers()}),()=>{throw Error('Unexpected origin request');});
       if(response.status===302){
@@ -230,6 +238,7 @@ test('redirect rules keep private deep links out of the public URL and retain a 
   for(const [suffix,expected] of [
     ['?next=/','/app/?lang=nl'],
     ['?next=/beheer/#tab-private','/beheer/?lang=nl#tab-private'],
+    ['?app=gantt&projectId=projectA&qrCompany=coA#task-7','/app/?app=gantt&projectId=projectA&qrCompany=coA#task-7'],
     ['#cws-alias/?project=test-private','/app/?project=test-private'],
     ['#cws-alias/inloggen/?next='+encodeURIComponent('/beheer/?company=company-private&lang=de'),'/beheer/?company=company-private&lang=de'],
     ['#cws-alias/revisie/index.html?lang=en&token=test%2Fpart-private','/revisie/?lang=en&token=test%2Fpart-private'],
@@ -422,4 +431,28 @@ test('P10 no session data or destination enters the status request, and invalid 
   await expect(page).toHaveURL(protectedOrigin+next);
   expect(checks).toEqual(Array(3).fill({url:protectedOrigin+'/api/signin-status',referer:undefined,body:null}));
   expect(visits.filter(v=>v.url.origin===account)).toHaveLength(0);
+});
+
+for(const width of [1440,390,844])test('old bookmark to one protected return, project and fragment kept · '+width,async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL,{sessionCheck:true,protectedReturn:true});
+  await page.setViewportSize({width,height:width===844?390:850});
+  for(const [path,next] of [
+    ['app/index.html?app=gantt&projectId=a%2Bb-private&qrCompany=co-private#list','/app/?app=gantt&projectId=a%2Bb-private&qrCompany=co-private#list'],
+    ['ketenplanning/?projectId=abc-private#comment','/ketenplanning/?projectId=abc-private#comment'],
+    ['inloggen/?plan=cws-jaar','/beheer/?start=1&plan=cws-jaar'],
+    ['login/?next='+encodeURIComponent('https://app.cws-planning.nl/revisie/?id=r-private'),'/revisie/?id=r-private'],
+  ]){
+    visits.length=0;
+    await page.goto(chooser+'oud/'+path,{waitUntil:'commit'});
+    await expect(page.locator('[data-login-method]')).toHaveCount(4);
+    await page.locator('[data-login-method=onetimepin]').click();
+    await expect(page).toHaveURL(protectedOrigin+next);
+    expect(visits.filter(v=>v.url.origin===account)).toHaveLength(1);
+    expect(visits.filter(v=>v.url.pathname.startsWith('/cws-hervat/'))).toHaveLength(1);
+    for(const {url,referer} of visits.filter(v=>[website,account].includes(v.url.origin)&&!v.url.pathname.startsWith('/inloggen/oud/')))
+      expect(url.href+(referer||'')).not.toContain('-private');
+  }
+  await page.goto(chooser+'oud/login/?next=https%3A%2F%2Foutside.example%2Fapp%2F',{waitUntil:'commit'});
+  await expect(page.locator('[data-login-copy]')).toContainText('onvolledig');
+  await expect(page.locator('[data-login-method]')).toHaveCount(0);
 });
