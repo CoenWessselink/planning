@@ -1,5 +1,5 @@
 'use strict';
-// Classic worker: both pinned readers are local IIFE distributions.
+// Classic worker: the pinned readers are local IIFE distributions.
 // Do not derive asset URLs from model metadata, CSV headers or file names.
 const vendor = new URL('/assets/4d/vendor/',self.location.origin).href;
 const maxObjects = 40000, maxTriangles = 2000000;
@@ -112,17 +112,18 @@ function csvRows(data) {
 }
 function joinCSV(objects,data) {
   const [head,...rows]=csvRows(data);
-  const ids=new Map(),marks=new Map(),names=new Map(),pairs=new Map(),codes=new Map(),updates=new Map();
+  const ids=new Map(),elementIds=new Map(),marks=new Map(),names=new Map(),pairs=new Map(),codes=new Map(),updates=new Map();
   const pair=(mark,grid)=>JSON.stringify([mark,grid]);
   function add(index,k,obj){ if(k)index.set(k,index.has(k)&&index.get(k)!==obj ? null : obj); }
   for(const o of objects){
-    add(ids,o.id,o);add(marks,o.mark,o);add(names,o.name,o);
+    add(ids,o.id,o);add(elementIds,o.elementId,o);add(marks,o.mark,o);add(names,o.name,o);
     for(const k of [o.id,o.mark,o.name])add(codes,k,o);
     if(o.mark&&o.grid){
       add(pairs,pair(o.mark,o.grid),o);
       add(codes,o.mark+'|'+o.grid,o);
     }
   }
+  const elementKey=elementIds.size?head.findIndex(h=>['revitid','elementid','revitelementid'].includes(key(h))):-1;
   const genericCode=head.map(h=>key(text(h).split(/[.:]/).pop())==='code');
   let unmatched=0;
   for(const row of rows){
@@ -131,15 +132,16 @@ function joinCSV(objects,data) {
     const {id,...attrs}=values(bag);
     // An explicit ID is authoritative. Only a generic Code may address any unique key.
     const code=generic.id?.value;
-    const o=id?ids.get(id):code?codes.get(code):
+    const elementId=text(row[elementKey]);
+    const o=id?ids.get(id):elementId?elementIds.get(elementId):code?codes.get(code):
       attrs.mark&&attrs.grid?pairs.get(pair(attrs.mark,attrs.grid)):
       attrs.mark?marks.get(attrs.mark):names.get(attrs.name);
-    if(!o){unmatched++;continue;}
+    if(!o||(elementId&&elementIds.get(elementId)!==o)){unmatched++;continue;}
     updates.set(o,updates.has(o)?null:attrs);
   }
   let applied=0;
   for(const [obj,attrs] of updates)if(attrs){Object.assign(obj,attrs);applied++;}
-  if(!applied)warn('Geen eenduidige CSV-koppelingen gevonden. Gebruik GlobalId, Code of Merknummer met Stramien.');
+  if(!applied)warn('Geen eenduidige CSV-koppelingen gevonden. Gebruik GlobalId, een uniek Revit ElementId, Code of Merknummer met Stramien.');
   else if(unmatched||applied<rows.length)warn((rows.length-applied)+' CSV-regel(s) zonder unieke koppeling zijn overgeslagen.');
 }
 
@@ -505,27 +507,39 @@ self.onmessage=async({data:{file,format,csv}})=>{
   try {
     progress(.02);
     const bytes=new Uint8Array(await file.arrayBuffer());
-    const header=new TextDecoder().decode(bytes.subarray(0,65536));
-    check(/ISO-10303-21\s*;/i.test(header)&&/FILE_SCHEMA\s*\(/i.test(header),'Onbekend bestandsformaat. Kies een ongecomprimeerd IFC- of STEP-bestand.');
-    const isIFC=format==='ifc';
-    check(isIFC===/FILE_SCHEMA\s*\(\s*\(\s*'IFC/i.test(header),'De inhoud van het bestand past niet bij de gekozen extensie.');
-    loading=true;
-    progress(.06);
     let result;
-    if(isIFC){
-      importScripts(vendor+'web-ifc-api-iife.js');
-      const api=new WebIFC.IfcAPI();
-      await api.Init(()=>vendor+'web-ifc.wasm',true);
-      api.SetLogLevel(WebIFC.LogLevel.LOG_LEVEL_OFF);
-      loading=false;progress(.15);
-      const handle=api.OpenModel(bytes,{COORDINATE_TO_ORIGIN:false,MEMORY_LIMIT:536870912,CIRCLE_SEGMENTS:12});
-      check(handle>=0,'Deze IFC-versie kon niet worden geopend. Gebruik IFC2x3, IFC4 of IFC4.3.');
-      try{progress(.25);result=readIFC(api,handle);}finally{api.CloseModel(handle);}
+    if(format==='rvt'){
+      check(bytes.length>=512&&[208,207,17,224,161,177,26,225].every((n,i)=>bytes[i]===n),'Dit bestand is geen geldig Revit-project (.rvt).');
+      loading=true;
+      importScripts(vendor+'rvt-bindings.js','./rvt-geometry.js','./rvt-reader.js');
+      progress(.06);
+      const response=await fetch(vendor+'rvt-2f6d55bc.wasm',{mode:'same-origin',redirect:'error'});
+      if(!response.ok)throw Error();
+      await self.CwsRvt.init(response);
+      loading=false;progress(.12);
+      result=readRvtProject(bytes,self.CwsRvt);
     }else{
-      importScripts(vendor+'occt-import-js.js');
-      const lib=await occtimportjs({locateFile:()=>vendor+'occt-import-js.wasm',print(){},printErr(){}});
-      loading=false;progress(.17);
-      result=readSTEP(lib,bytes);
+      const header=new TextDecoder().decode(bytes.subarray(0,65536));
+      check(/ISO-10303-21\s*;/i.test(header)&&/FILE_SCHEMA\s*\(/i.test(header),'Onbekend bestandsformaat. Kies een ongecomprimeerd IFC- of STEP-bestand.');
+      const isIFC=format==='ifc';
+      check(isIFC===/FILE_SCHEMA\s*\(\s*\(\s*'IFC/i.test(header),'De inhoud van het bestand past niet bij de gekozen extensie.');
+      loading=true;
+      progress(.06);
+      if(isIFC){
+        importScripts(vendor+'web-ifc-api-iife.js');
+        const api=new WebIFC.IfcAPI();
+        await api.Init(()=>vendor+'web-ifc.wasm',true);
+        api.SetLogLevel(WebIFC.LogLevel.LOG_LEVEL_OFF);
+        loading=false;progress(.15);
+        const handle=api.OpenModel(bytes,{COORDINATE_TO_ORIGIN:false,MEMORY_LIMIT:536870912,CIRCLE_SEGMENTS:12});
+        check(handle>=0,'Deze IFC-versie kon niet worden geopend. Gebruik IFC2x3, IFC4 of IFC4.3.');
+        try{progress(.25);result=readIFC(api,handle);}finally{api.CloseModel(handle);}
+      }else{
+        importScripts(vendor+'occt-import-js.js');
+        const lib=await occtimportjs({locateFile:()=>vendor+'occt-import-js.wasm',print(){},printErr(){}});
+        loading=false;progress(.17);
+        result=readSTEP(lib,bytes);
+      }
     }
     const {objects}=result;
     check(objects.length,'Geen zichtbare 3D-objecten gevonden. Controleer de exportinstellingen.');

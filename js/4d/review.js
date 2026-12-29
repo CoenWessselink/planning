@@ -19,6 +19,10 @@ export function review({data,ctx,selected,t,fmt,node,modal,btn,check,api,update,
   const intro=node('div',body,null,'fd-intro');
   node('b',intro,data.filename+' · '+ctx.project);
   const summary=node('p',intro);
+  if(data.rvt){
+    const count=data.rvt.approximate;
+    node('small',intro,t('RVT · controleer aansluitingen en ontbrekende onderdelen. Vereenvoudigde blokken','RVT · verify joints and missing elements. Simplified boxes','RVT · Anschlüsse und fehlende Bauteile prüfen. Vereinfachte Quader')+' · '+count);
+  }
   if(data.warnings.length||!data.grids.length){
     const warnings=node('details',body);
     node('summary',warnings,t('Aandachtspunten bij import','Import notes','Importhinweise'));
@@ -64,7 +68,7 @@ export function review({data,ctx,selected,t,fmt,node,modal,btn,check,api,update,
   function filter(){
     offset=0;
     const q=search.value.toLowerCase().trim();
-    list=data.objects.filter(o=>(!issues.checked||!links.get(o.id)?.row)&&(!q||[o.id,o.kind,o.mark,o.phase,o.name,o.grid,o.material,o.activity,links.get(o.id)?.row?.name].join(' ').toLowerCase().includes(q)));
+    list=data.objects.filter(o=>(!issues.checked||!links.get(o.id)?.row)&&(!q||[o.id,o.elementId,o.level,o.kind,o.mark,o.phase,o.name,o.grid,o.material,o.activity,links.get(o.id)?.row?.name].join(' ').toLowerCase().includes(q)));
     groups=scope.value==='group'?organize(list):list.map(o=>({objects:[o]}));
     draw();
   }
@@ -82,6 +86,10 @@ export function review({data,ctx,selected,t,fmt,node,modal,btn,check,api,update,
       const line=node('tr',tbody),id=node('td',line);
       btn(id,[o.phase||'—',o.mark||'—'].join(' / '),()=>{d.close();show(o.id);}).title=o.id;
       const desc=node('td',line,os.length+' × '+o.name);
+      if(data.rvt){
+        const note=[os.length===1&&o.elementId&&'ID '+o.elementId,os.length===1&&o.level,os.some(p=>p.approximate)&&t('Vereenvoudigd','Simplified','Vereinfacht')].filter(Boolean).join(' · ');
+        if(note)node('small',desc,note);
+      }
       const axes=[...new Set(os.map(p=>p.grid).filter(Boolean))];
       node('small',desc,axes.slice(0,4).join(' · ')+(axes.length>4?' …':''));
       const mat=node('td',line,[...x.materials.keys()].map(m=>m||'—').join(', '));

@@ -115,6 +115,48 @@ test('legacy app entry, invitations and mobile bookmarks resume once at the prot
   }
 });
 
+test('Gantt login starts with the four CWS choices and restores Gantt after each method',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL,{sessionCheck:true});
+  const link=chooser+'?next='+encodeURIComponent('/app/?app=gantt');
+  for(const [index,method] of methods.entries()){
+    visits.length=0;
+    await page.setViewportSize(index%2?{width:390,height:844}:{width:1440,height:900});
+    await page.goto(link);
+    const choices=page.locator('[data-login-method]');
+    await expect(choices).toHaveCount(4);
+    await expect(page.locator('a[href^="'+protectedOrigin+'"]')).toHaveCount(0);
+    expect(visits.some(v=>v.url.origin===protectedOrigin)).toBe(false);
+    await choices.nth(index).click();
+    await expect(page).toHaveURL(protectedOrigin+'/app/?app=gantt&lang=nl');
+    expect(visits.filter(v=>v.url.origin===account).map(v=>v.url.searchParams.get('method'))).toEqual([method]);
+  }
+});
+
+test('production QR opens CWS login and privately restores the selected Gantt project',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL,{sessionCheck:true});
+  await page.goto(protectedOrigin+'/app/');
+  await page.evaluate(()=>{
+    const project='P-1 + á/project-private',company={companyId:'co-private'};
+    const projects={order:[project],byId:{[project]:{id:project,name:'Test'}}};
+    window.CWS={storageStatus:{stateSource:'remote-d1'},getState:()=>({projects}),hasPermission:p=>p==='view_planning'};
+    window.CWSCompany={get:()=>company,moduleAllowed:app=>app==='gantt',planningOnly:()=>false};
+    window.CWS_ProjectAccess={selectedProject:()=>project,canManage:()=>true};
+    const frame=document.createElement('div');frame.id='appFrame';frame.dataset.loadedApp='gantt';document.body.append(frame);
+  });
+  await page.addScriptTag({url:'/js/core/project-qr.js'});
+  await page.evaluate(()=>window.CWSProjectQR.open());
+  const next='/app/?'+new URLSearchParams({app:'gantt',projectId:'P-1 + á/project-private',qrCompany:'co-private'});
+  const link=await page.locator('#cws-project-qr a').getAttribute('href');
+  expect(link).toBe(chooser+'#cws-open?'+new URLSearchParams({next}));
+  visits.length=0;
+  await page.goto(link);
+  await expect(page.locator('[data-login-method]')).toHaveCount(4);
+  await page.locator('[data-login-method="onetimepin"]').click();
+  await expect(page).toHaveURL(protectedOrigin+next);
+  for(const {url,referer} of visits.filter(v=>[website,account].includes(v.url.origin)))
+    expect(url.href+(referer||'')).not.toContain('-private');
+});
+
 test('opening a deep-link choice in a fresh tab keeps the method and private destination',async({page,context,baseURL})=>{
   const visits=await install(context,baseURL);
   const next='/betalen/status/?orderId=order-private&company=company-private#payment';
