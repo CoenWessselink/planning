@@ -8,7 +8,7 @@
   const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
   function hash(value){let n=2166136261;for(const c of String(value)){n^=c.charCodeAt(0);n=Math.imul(n,16777619);}return(n>>>0).toString(36);}
   const definitions=[
-    ['hierarchyType','Project / subproject / fase / taak',['regeltype','onderdeeltype','row type','record type','hierarchy type']],
+    ['hierarchyType','Project / subproject / fase / taak',['regeltype','onderdeeltype','zeilentyp','row type','record type','hierarchy type']],
     ['hierarchyCode','Hiërarchiecode',['hierarchiecode','wbs','wbs code','outline code']],
     ['parentProject','Bovenliggend project',['bovenliggend project','hoofdproject','parent project','parent project id','parent project number']],
     ['projectId','Project-ID',['project id','project uuid','cws id']],
@@ -23,7 +23,8 @@
     ['nonWorking','Niet werkbaar / verlof',['niet werkbaar','verlof','afwezig','non working','leave','holiday','abwesend','urlaub']],
     ['start','Geplande start',['datum','date','start','startdatum','geplande start','planned start','start date','beginn','anfang','von']],
     ['end','Gepland einde',['einde','einddatum','gepland einde','planned finish','end date','end','finish','ende','bis']],
-    ['actualEnd','Werkelijk gereed',['gereed op','actual finish','actual end','completed on','fertig am']],
+    ['actualStart','Werkelijke start',['werkelijke start','actual start','actual start date','tatsachlicher anfang','ist start']],
+    ['actualEnd','Werkelijk gereed',['gereed op','actual finish','actual end','completed on','fertig am','werkelijk gereed','tatsachliches ende']],
     ['deadline','Deadline',['deadline','uiterste datum','due date','frist']],
     ['deliveryDate','Gewenste leverdatum',['leverdatum','gewenste leverdatum','delivery date','desired delivery','liefertermin']],
     ['hours','Benodigde uren',['uren','uur','uren totaal','benodigde uren','begroot','hours','estimated hours','total hours','stunden','aufwand','80u']],
@@ -217,6 +218,8 @@
     const projectDescription=projectList&&recognition.proposals.some(p=>norm(p.label)==='omschrijving'&&mapping[p.column]==='name');
     const workNumber=recognition.proposals.some(p=>p.reason==='WORK_NUMBER_REVIEW'&&mapping[p.column]==='nr');
     const seen=new Set();let group=null;
+    const vision=sheet.sourceType==='image'&&sheet.visionHierarchy===true;
+    const ancestors=[],occurrences=new Map();let visionProject='';
     const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)||/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
     const value=(row,id)=>row.values[Object.keys(mapping).find(col=>mapping[col]===id)]??'';
     for(const row of sheet.rows.filter(r=>r.rowNo>recognition.headerRow)){
@@ -243,7 +246,7 @@
         if(nonempty(v)&&(row.ocrConfidence?.[column]<75||row.ocrReviewRequired?.includes(column))&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
         if(field==='nr'&&workNumber&&nonempty(v)&&options.target!=='board'&&!review.workNumber)
           record.issues.push({code:'WORK_NUMBER_REVIEW',field});
-        if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
+        if(['start','end','actualStart','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
           const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
           if(parsed.week&&proposal?.reason==='FINISH_WEEK_REVIEW'&&options.target!=='board'){
@@ -311,12 +314,35 @@
       if(record.values.start&&record.values.end&&record.values.end<record.values.start)record.issues.push({code:'END_BEFORE_START',field:'end'});
       const identity=options.target==='hierarchy'?[(['mspdi','primavera','asta','ganttproject','cws-office'].includes(sheet.sourceType)&&record.values.taskId)||record.values.hierarchyCode||record.values.taskId||record.values.nr||record.values.name||record.values.task,record.values.hierarchyType]:options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:options.target==='calendar'?[record.values.email||record.values.person||'company',record.values.start,record.values.end,record.values.isWorking,record.values.nonWorking]:[record.values.projectId||record.values.nr||record.values.name];
       if(sheet.sourceProjectKey)record.source.projectKey=String(sheet.sourceProjectKey);
+      if(vision){
+        // The image has no trustworthy external IDs. Match a repeated label
+        // only within the same project and ancestry, never by its row number.
+        const v=record.values,level=row.visionLevel;
+        record.source.vision=true;
+        if(options.target!=='hierarchy')record.issues.push({code:'HIERARCHY_CONFIRM_REQUIRED'});
+        if(row.rowNo===2){
+          visionProject='image:'+hash(stable([v.nr?'nr':'name',businessKey(v.nr||v.name)]));
+          if(v.hierarchyType!=='project'||!v.name)record.issues.push({code:'PROJECT_REQUIRED'});
+        }else{
+          if(!visionProject||!Number.isInteger(level)||level<0||level>20||level>ancestors.length)record.issues.push({code:'HIERARCHY_PARENT_REQUIRED'});
+          else{
+            ancestors.length=level;
+            record.source.visionParent=ancestors[level-1]||'';
+            const token=stable([record.source.visionParent,v.hierarchyType,businessKey(v.task)]);
+            const count=(occurrences.get(token)||0)+1;occurrences.set(token,count);
+            ancestors.push(hash(stable([token,count])));
+            identity[0]=ancestors[level];
+          }
+        }
+        record.source.projectKey=visionProject;
+      }
       if(sheet.sourceType==='cws-office'){
         const first=sheet.rows[1]?.values||[];
         record.source.projectKey='table:'+stable([first[1]?'nr':'name',businessKey(first[1]||first[2])]);
       }
       record.key=hash(stable([options.target||'projects',...(record.source.projectKey?[record.source.projectKey]:[]),...identity.map((v,i)=>i===0&&(record.values.nr||record.values.projectId||record.values.taskId)||i===1&&options.target==='tasks'&&record.values.taskId?businessKey(v):norm(v)||businessKey(v))]));
       record.source.identity=record.key;
+      if(vision&&row.rowNo!==2&&ancestors.length)ancestors[ancestors.length-1]=record.key;
       if(seen.has(record.key))record.issues.push({code:'DUPLICATE_SOURCE',field:'nr'});seen.add(record.key);
       if(options.target==='projects'&&!record.values.name&&!record.values.nr)record.issues.push({code:'PROJECT_REQUIRED',field:'name'});
       if(options.target==='tasks'&&!record.values.task)record.issues.push({code:'TASK_REQUIRED',field:'task'});
@@ -436,7 +462,7 @@
   const businessKey=v=>text(v).normalize('NFC').toLowerCase();
   function resolveProject(state,row,options){
     const projects=Object.values(state.projects?.byId||{}),v=row.values;
-    const chosen=options.projectMatches?.[row.key]||v.projectId||options.projectId;
+    const chosen=options.projectMatches?.[row.key]||v.projectId||(!row.source?.vision&&options.projectId);
     if(chosen)return projects.filter(p=>p.id===chosen);
     if(row.source?.projectKey&&row.source.type==='primavera'&&v.hierarchyType==='project'&&(!v.nr||row.source.projectKey==='p6:'+v.nr)){
       const linked=projects.filter(p=>p.importSource?.projectKey===row.source.projectKey);
@@ -509,7 +535,7 @@
   // of long values, never a second copy of the workbook, notes or attachments.
   function facts(record,schedule){
     const out={};
-    for(const field of ['name','nr','client','status','actualEnd','deadline','deliveryDate','progress','department','duration','milestone','predecessor','parentId','notes','customFields','actualHours','remainingHours','plannedHours','machineHours','quantity','deptHours','person','team','machine','equipment','resourceIds','employeeIds','teamIds','resourceBookings']){
+    for(const field of ['name','nr','client','status','actualStart','actualEnd','deadline','deliveryDate','progress','department','duration','milestone','predecessor','parentId','notes','customFields','actualHours','remainingHours','plannedHours','machineHours','quantity','deptHours','person','team','machine','equipment','resourceIds','employeeIds','teamIds','resourceBookings']){
       if(nonempty(record?.[field]))out[field]=record[field];
     }
     out.start=schedule?.start||record?.start||null;out.end=schedule?.end||record?.end||null;
@@ -545,13 +571,20 @@
     const output=clone(rows),known=new Map(),remember=project=>{for(const key of [project.id,project.nr])if(nonempty(key)){const normalized=businessKey(key);known.set(normalized,[...(known.get(normalized)||[]).filter(p=>p.id!==project.id),project]);}};
     for(const project of Object.values(state.projects?.byId||{}))remember(project);
     let rootId='',currentId='',phase='';
+    const visionPhases=new Set();
     for(const row of output){
       const v=row.values,kind=hierarchyProposal(v);
+      if(row.source.vision&&row.source.row===2){rootId='';currentId='';phase='';visionPhases.clear();}
       if(row.selected===false){if(kind==='project'){rootId='';currentId='';phase='';}else if(kind==='subproject'){currentId='';phase='';}else if(kind==='phase')phase='';continue;}
       row.hierarchyProposal=kind;row.source.hierarchy={kind,code:v.hierarchyCode||'',...(Number.isInteger(v.hierarchyIndent)?{indent:v.hierarchyIndent}:{}),parentProjectId:''};
       const issue=code=>row.issues.push({code});
       if(!kind){issue('HIERARCHY_TYPE_REQUIRED');continue;}
       if(!options.hierarchyConfirmed)issue('HIERARCHY_CONFIRM_REQUIRED');
+      if(row.source.vision){
+        if(row.source.row===2?kind!=='project':!['phase','task'].includes(kind))issue('HIERARCHY_TYPE_REQUIRED');
+        if(row.source.visionParent&&!visionPhases.has(row.source.visionParent))issue('HIERARCHY_PARENT_REQUIRED');
+        if(kind==='phase')visionPhases.add(row.source.identity);
+      }
       v.hierarchyType=kind;
       if(['project','subproject'].includes(kind)){
         row.target='projects';v.name=v.name||v.task;const matches=resolveProject(state,row,options);let id=matches[0]?.id||'IMP-'+row.key;
@@ -567,7 +600,7 @@
         row.target='tasks';v.task=v.task||v.name;
         const explicit=v.projectId||v.nr,projects=explicit?known.get(businessKey(explicit))||[]:currentId?[{id:currentId}]:[];
         if(projects.length!==1)issue('PROJECT_MATCH_REQUIRED');else{v.projectId=projects[0].id;if(explicit&&currentId!==v.projectId){currentId=v.projectId;phase='';}}
-        if(kind==='phase'){phase=v.task;v.phase='';}else if(phase&&!v.phase&&!['mspdi','primavera','asta','ganttproject','cws-office'].includes(row.source?.type))v.phase=phase;
+        if(kind==='phase'){phase=v.task;v.phase='';}else if(!row.source.vision&&phase&&!v.phase&&!['mspdi','primavera','asta','ganttproject','cws-office'].includes(row.source?.type))v.phase=phase;
         row.source.hierarchy.parentProjectId=v.projectId||'';
       }
     }
@@ -687,7 +720,7 @@
       }return next;
     };
     const contextFields=['projectId','nr','name','hierarchyType','hierarchyCode','hierarchyIndent','parentProject','parentProjectId'];
-    const targetFields={projects:[...contextFields,'client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields','status'],tasks:[...contextFields,'taskId','task','phase','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone','person','team','machine','equipment','status','start','end','predecessor','peopleCount','hoursPerPersonDay','effortFormula','deriveFrom'],resources:['name','person','email','kind','department','notes','customFields','hours',...weekdayHours.map(([id])=>id)],calendar:['person','email','start','end','isWorking','nonWorking','duration']};
+    const targetFields={projects:[...contextFields,'client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields','status'],tasks:[...contextFields,'taskId','task','phase','department','hours','notes','customFields','actualStart','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone','person','team','machine','equipment','status','start','end','predecessor','peopleCount','hoursPerPersonDay','effortFormula','deriveFrom'],resources:['name','person','email','kind','department','notes','customFields','hours',...weekdayHours.map(([id])=>id)],calendar:['person','email','start','end','isWorking','nonWorking','duration']};
     const done=value=>/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(norm(value));
     const projectStatus=value=>done(value)?'Gereed':/^(ingepland|planned|geplant|in uitvoering|in progress|in bearbeitung)$/.test(norm(value))?'Ingepland':/^(in te plannen|te plannen|not planned|not started|niet gestart|nicht geplant|nee|no)$/.test(norm(value))?'In te plannen':null;
 
@@ -718,7 +751,7 @@
           if(allocation)next.deptHours={...next.deptHours,[allocation.dept]:allocation.hours};
           if(v.hierarchyType==='subproject'&&(!old||selected('hierarchyType')||selected('parentProject'))){if(!draft.projects?.byId?.[v.parentProjectId]||v.parentProjectId===id)throw Error('HIERARCHY_PARENT_REQUIRED');next.parentProjectId=v.parentProjectId;next.projectKind='subproject';}
           // A single-project exchange file carries no evidence of a change to the parent.
-          const standalone=['mspdi','primavera','asta','ganttproject','cws-office','mpp'].includes(row.source?.type);
+          const standalone=row.source.vision||['mspdi','primavera','asta','ganttproject','cws-office','mpp'].includes(row.source?.type);
           if(v.hierarchyType==='project'&&(!old||!standalone&&selected('hierarchyType'))){next.parentProjectId='';next.projectKind='project';}
           if(incoming('status')&&nonempty(v.status)){
             const status=projectStatus(v.status);if(!status)throw Error('STATUS_UNKNOWN');
@@ -734,21 +767,42 @@
         }else if(target==='tasks'){
           if(matches.length!==1)throw Error(matches.length?'PROJECT_AMBIGUOUS':'PROJECT_MATCH_REQUIRED');
           const pid=matches[0].id,model=clone(draft.ganttV2?.byProject?.[pid]||{rows:[],sched:{},revisions:[]});
+          const vision=row.source.vision===true;
+          const sameImageRow=r=>r.importSource?.vision===true&&r.importSource?.identity===row.source.identity&&r.importSource?.projectKey===row.source.projectKey;
+          const storeRow=(next,old)=>{
+            if(old){model.rows[model.rows.indexOf(old)]=next;return;}
+            if(!vision||!next.parentId){model.rows.push(next);return;}
+            // Gantt calculates phase totals over consecutive descendants.
+            // A new child on a revision belongs before the next sibling phase.
+            let i=model.rows.findIndex(t=>t.id===next.parentId)+1;
+            while(i<model.rows.length&&model.rows[i].level>=next.level)i++;
+            model.rows.splice(i,0,next);
+          };
+          const placeImageRow=(next,old)=>{
+            if((incoming('actualStart')||incoming('actualEnd'))&&next.actualStart&&next.actualEnd&&next.actualStart>next.actualEnd)throw Error('END_BEFORE_START');
+            if(!vision||old&&!selected('hierarchyCode'))return;
+            const key=row.source.visionParent;
+            if(!key){delete next.parent;delete next.parentId;next.level=0;return;}
+            const parents=model.rows.filter(t=>t.type==='summary'&&t.importSource?.vision&&t.importSource.identity===key&&t.importSource.projectKey===row.source.projectKey);
+            if(parents.length!==1||parents[0].id===next.id)throw Error('HIERARCHY_PARENT_REQUIRED');
+            next.parent=next.parentId=parents[0].id;next.level=(parents[0].level||0)+1;
+          };
           if(v.hierarchyType==='phase'){
             if(!v.task)throw Error('TASK_REQUIRED');
             if(nonempty(v.hours)||v.start||v.end)throw Error('HIERARCHY_PHASE_VALUES');
-            const candidates=model.rows.filter(r=>r.importSource?.key===row.key||['summary','phase'].includes(r.type)&&businessKey(r.name)===businessKey(v.task));if(candidates.length>1)throw Error('PHASE_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPF-'+row.key;
+            const candidates=model.rows.filter(r=>vision?sameImageRow(r)&&r.type==='summary':r.importSource?.key===row.key||['summary','phase'].includes(r.type)&&businessKey(r.name)===businessKey(v.task));if(candidates.length>1)throw Error('PHASE_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPF-'+row.key;
             if(old)item.existing=true;
             if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
-            const next=update(old||{id,type:'summary',level:0,name:v.task,department:'(Geen)'},v,['task','department','notes','customFields'],{task:'name'});
-            if(stable(old)!==stable(next)){next.importSource={...row.source,key:row.key};if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);change(['ganttV2','byProject',pid],model);item.action=old?'update':'add';item.id=id;item.projectId=pid;item.diff=[{field:'phase',before:old||null,after:next}];}continue;
+            const next=update(old||{id,type:'summary',level:0,name:v.task,department:'(Geen)'},v,['task','department','notes','customFields',...(vision?['actualStart','actualEnd','progress']:[])],{task:'name'});
+            placeImageRow(next,old);
+            if(stable(old)!==stable(next)){next.importSource={...row.source,key:row.key};storeRow(next,old);change(['ganttV2','byProject',pid],model);item.action=old?'update':'add';item.id=id;item.projectId=pid;item.diff=[{field:'phase',before:old||null,after:next}];}continue;
           }
-          const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||!t.importSource?.taskId&&t.importSource?.key===row.key):t.importSource?.key===row.key||businessKey(t.name)===businessKey(v.task));
+          const candidates=model.rows.filter(t=>vision?sameImageRow(t)&&t.type==='task':v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||!t.importSource?.taskId&&t.importSource?.key===row.key):t.importSource?.key===row.key||businessKey(t.name)===businessKey(v.task));
           if(candidates.length>1)throw Error('TASK_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPT-'+row.key;
           if(old)item.existing=true;
             if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
           if(!old&&model.rows.some(r=>r.id===id))throw Error('TASK_AMBIGUOUS');
-          const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone'],{task:'name',hours:'manualHours'});
+          const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualStart','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone'],{task:'name',hours:'manualHours'});
           if(!next.department)next.department='(Geen)';
           taskResources(draft,next,v,incoming,item);
           if(nonempty(v.status)&&(!options.updateFields||options.updateFields.includes('status'))){const status=norm(v.status);if(/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status))next.status='Gereed';else if(/^(in uitvoering|in progress|started|bezig|in bearbeitung)$/.test(status))next.status='In uitvoering';else if(/^(niet gestart|not started|gepland|planned|geplant|nee|no)$/.test(status))next.status='Niet gestart';else throw Error('STATUS_UNKNOWN');}
@@ -768,7 +822,9 @@
           if(dated&&Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
           let workdays=0;if(scheduleChanged&&dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
           if(scheduleChanged){if(dated){sc.workdays=next.milestone?0:workdays;sc.explicitRange=true;}else{delete sc.workdays;delete sc.explicitRange;}if(dated&&!workdays&&!next.milestone)throw Error('NO_WORKDAYS');}
-          if(incoming('phase')){
+          if(vision&&scheduleChanged&&selected('duration')&&dated)next.duration=sc.workdays;
+          placeImageRow(next,old);
+          if(!vision&&incoming('phase')){
             if(nonempty(v.phase)){
               const phases=model.rows.filter(t=>['summary','phase'].includes(t.type)&&norm(t.name)===norm(v.phase));if(phases.length>1)throw Error('PHASE_AMBIGUOUS');
               const phase=phases[0]||{id:'IMPF-'+hash(pid+'|'+norm(v.phase)),name:v.phase,type:'summary',level:0,department:next.department};if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.parentId=phase.id;next.level=1;
@@ -776,7 +832,7 @@
           }
           if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||incoming('predecessor')){
             next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
-            if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);
+            storeRow(next,old);
             if(sc.start||sc.end)model.sched[id]=sc;else delete model.sched[id];change(['ganttV2','byProject',pid],model);
             item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=incoming('predecessor')?v.predecessor||'':null;
             item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:model.sched[id]||null}];

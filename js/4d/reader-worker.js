@@ -31,6 +31,14 @@ const aliases = {
   grid:'assemblycastunitpositioncode assemblypositioncode positioncode stramienpositie stramiencode stramien stramienen gridposition gridlocation gridcode grid raster aspositie assen achse',
   name:'naam name objectname benaming omschrijving description bezeichnung',
   kind:'ifcclass ifctype ifcentity ifcentiteit kind type objecttype categorie category',
+  profile:'assemblycastunitmainpartprofile mainpartprofile profilename profielnaam profile profiel sectionname sectionprofile section doorsnede querschnitt profil',
+  position:'partpositioncode onderdeelpositie position locatie location',
+  building:'building buildingname gebouw gebouwnaam gebaude gebaudename',
+  storey:'storey buildingstorey storeyname floorname level verdieping bouwlaag verdiepingnaam niveau geschoss ebene etage',
+  zone:'montagevak montagezone vak werkvak erectionzone installationzone workzone zone zonename bereich abschnitt',
+  length:'netlength length lengte lange lengthm lengtem lengthmm lengtemm lengthcm lengtecm partlength cutlength snijlengte boltlength grosslength',
+  area:'netarea netsidearea netfloorarea netfootprintarea netceilingarea nettooppervlakte nettooppervlak nettoflache area oppervlak oppervlakte flache netprojectedarea projectedarea grossarea grosssidearea grossfloorarea grossfootprintarea grossceilingarea brutooppervlakte brutoflache netsurfacearea surfacearea grosssurfacearea',
+  volume:'netvolume nettovolume nettovolumen volume inhoud volumen grossvolume brutovolume bruttovolumen',
   material:'materiaal materiaaltekla materiaalnaam materiaalkwaliteit material materialname materialgrade grade staalsoort staalkwaliteit structuralmaterial werkstoff',
   kg:'assemblycastunitweight netweight netweightkg nettogewicht gewichtkg weightkg masskg massakg kg gewicht weight mass massa grossweight brutogewicht gewichtton weightton',
   hours:'arbeidsuren werkuren montageuren manuren uren uur laborhours labourhours manhours workhours plannedhours worktime laborhour labourhour labourtime labortime hours hour arbeidsduur tijduren minuten minutes stunden',
@@ -48,37 +56,54 @@ function amount(v,field,unit='') {
       return Number.isFinite(hours)?hours:null;
     }
   }
-  const m = /^\+?(\d[\d.,]*(?:e[+-]?\d+)?)([a-z]*)$/.exec(raw);
+  const m = /^\+?(\d[\d.,]*(?:e[+-]?\d+)?)([a-z]+[23]?)?$/.exec(raw.normalize('NFKC').replace('^',''));
   if (!m) return null;
   const u = m[2] || unit;
   let str=m[1];
   if (str.includes('.')&&str.includes(',')) str=str.lastIndexOf('.')>str.lastIndexOf(',')?str.replaceAll(',',''):str.replaceAll('.','');
   const n=Number(str.replace(',','.'));
-  const factor=field==='kg' ? ({'':1,kg:1,kilogram:1,g:.001,gram:.001,t:1000,ton:1000,tonne:1000,lb:.45359237,lbs:.45359237})[u] :
+  const factor=typeof u==='number'?u:
+    field==='length' ? ({m:1,meter:1,metre:1,cm:.01,mm:.001,ft:.3048,in:.0254})[u] :
+    field==='area' ? ({m2:1,cm2:1e-4,mm2:1e-6,ft2:.09290304})[u] :
+    field==='volume' ? ({m3:1,cm3:1e-6,mm3:1e-9,ft3:.028316846592,l:.001})[u] :
+    field==='kg' ? ({'':1,kg:1,kilogram:1,g:.001,gram:.001,t:1000,ton:1000,tonne:1000,lb:.45359237,lbs:.45359237})[u] :
     ({'':1,h:1,u:1,uur:1,uren:1,hr:1,hrs:1,hour:1,hours:1,min:1/60,minuten:1/60,minutes:1/60,minute:1/60,s:1/3600,second:1/3600,seconds:1/3600})[u];
   return Number.isFinite(n*factor) && n>=0 ? n*factor : null;
 }
+function attribute(attr){
+  let k=key(attr);
+  if(!fields.has(k))k=key(text(attr).split(/[.:]/).pop());
+  const suffix=k.match(/((?:mm|cm|m|ft)[23])$/)?.[1];
+  if(suffix)k=k.slice(0,-suffix.length);
+  return {k,def:fields.get(k),suffix};
+}
 function assign(bag,attr,v,unit='') {
-  let k=key(attr), def=fields.get(k);
-  if(!def){
-    k=key(text(attr).split(/[.:]/).pop());
-    def=fields.get(k);
-  }
+  const {k,def,suffix}=attribute(attr);
   if (!def || !text(v)) return;
   let {field,priority}=def;
   if(field==='material'&&!(v=materialText(v)))return;
+  if(field==='profile'&&['undefined','notdefined','null'].includes(key(v)))return;
+  if(['partpositionnumber','partpos','partmark','deelnummer','posnummer','positie','positienummer'].includes(k))bag.partMark??={priority,value:text(v)};
   if (['labor','labour','arbeid'].includes(k) && amount(v,'hours')!==null) {field='hours';priority=40;}
-  if (bag[field]?.priority<=priority) return;
-  if (field==='kg'||field==='hours') {
+  if (bag[field]?.priority<priority || (bag[field]?.priority===priority&&!Object.hasOwn(dimensions,field)))return;
+  if (field==='length'||field==='area'||field==='volume'){
+    v=amount(v,field,suffix||k.match(/(mm|cm|m)$/)?.[1]||unit);
+    if(v===null){warn('Maat zonder bruikbare waarde of eenheid. Controleer lengtes, oppervlakken en volumes.');return;}
+  } else if (field==='kg'||field==='hours') {
     unit=k.endsWith('kg')?'kg':k.endsWith('ton')?'ton':k==='minuten'||k==='minutes'?'min':unit;
     v=amount(v,field,unit);
     if (v===null){warn('Enkele gewichten of arbeidsuren hadden een onbekende eenheid of waarde. Ze zijn leeg gelaten.');return;}
   } else v=text(v);
+  if(bag[field]?.priority===priority&&bag[field].value!==v){
+    bag[field].value=null;
+    warn('Tegenstrijdige waarden in één set. Controleer de hoeveelheden en uren.');
+    return;
+  }
   bag[field]={priority,value:v};
 }
 function values(bag){return Object.fromEntries(Object.entries(bag).map(([field,item])=>[field,item.value]));}
 function product(id,name,kind,attrs,meshes) {
-  return {id:text(id),name:text(name)||text(kind),kind:text(kind),mark:'',phase:'',grid:'',material:'',activity:'',kg:null,hours:null,...attrs,meshes};
+  return {id:text(id),name:text(name)||text(kind),kind:text(kind),mark:'',phase:'',grid:'',material:'',profile:'',activity:'',kg:null,hours:null,length:null,area:null,volume:null,storey:'',building:'',zone:'',ifcTasks:[],...attrs,meshes};
 }
 
 // A quote-aware parser is needed for Excel exports with decimal commas or embedded delimiters.
@@ -170,18 +195,25 @@ function mesh(vertex,index,matrix=null) {
   return {positions,indices};
 }
 
-// Grid axes use IFC project units and local placements. They are never inferred from marks.
-function readAxes(get,each,unit) {
-  function scale(u,depth=0){
-    if(depth>4||!u)return NaN;
-    if(u.ConversionFactor){
-      const f=get(u.ConversionFactor);
-      return Number(f.ValueComponent.value)*scale(get(f.UnitComponent),depth+1);
-    }
-    const prefix=new Map([['',1],['MILLI',.001],['CENTI',.01],['DECI',.1],['MICRO',1e-6],['KILO',1000]]);
-    return text(u.Name)==='METRE'?prefix.get(text(u.Prefix)):NaN;
+// Convert each dimension independently. IFC commonly combines mm, m² and m³.
+const dimensions={
+  length:['LENGTHUNIT','METRE',1,1],area:['AREAUNIT','SQUARE_METRE',2,1],
+  volume:['VOLUMEUNIT','CUBIC_METRE',3,1],kg:['MASSUNIT','GRAM',1,.001],
+  hours:['TIMEUNIT','SECOND',1,1/3600]
+};
+const siPrefixes=new Map([['',1],['MILLI',.001],['CENTI',.01],['DECI',.1],['MICRO',1e-6],['KILO',1000]]);
+function scaleOf(get,u,field,depth=0){
+  if(depth>4||!u)return NaN;
+  const [dimension,base,exponent,ratio]=dimensions[field];
+  if(text(u.UnitType)!==dimension)return NaN;
+  if(u.ConversionFactor){
+    const f=get(u.ConversionFactor),multiplier=Number(f?.ValueComponent?.value);
+    return multiplier>0?multiplier*scaleOf(get,get(f?.UnitComponent),field,depth+1):NaN;
   }
-  const metres=scale(unit);
+  return text(u.Name)===base?siPrefixes.get(text(u.Prefix))**exponent*ratio:NaN;
+}
+// Grid axes use IFC project units and local placements. They are never inferred from marks.
+function readAxes(get,each,metres) {
   // IFC2x3 directions are plain numbers, IFC4 wraps them in IfcReal.
   const coords=a=>[Number(a[0]?.value??a[0]),Number(a[1]?.value??a[1]),Number(a[2]?.value??a[2]??0)];
   const point=ref=>coords(get(ref).Coordinates);
@@ -268,7 +300,9 @@ function readIFC(api,model){
       if(u)units.set(text(u.UnitType),u);
     }
   });
-  const grids=readAxes(get,each,units.get('LENGTHUNIT'));
+  const scales=new Map(Object.entries(dimensions).map(([field,[unit]])=>[field,scaleOf(get,units.get(unit),field)]));
+  const metres=scales.get('length');
+  const grids=readAxes(get,each,metres);
   each(W.IFCRELDEFINESBYPROPERTIES,r=>{
     const refs=[r.RelatingPropertyDefinition].flat();
     for(const item of r.RelatedObjects||[])for(const ref of refs)link(sets,item.value,ref?.value);
@@ -279,11 +313,85 @@ function readIFC(api,model){
   each(W.IFCRELASSOCIATESMATERIAL,r=>{
     for(const item of r.RelatedObjects||[])link(materials,item.value,r.RelatingMaterial?.value);
   });
+  // The spatial hierarchy is distinct from the assembly hierarchy. A product can
+  // be contained in a space within a storey or inherit a parent assembly's storey.
+  const aggregate=new Map(),container=new Map(),zoneOf=new Map(),spatialCache=new Map();
+  function unique(map,id,value){
+    if(!id||!value)return;
+    check(++nLinks<=2000000,'Te veel IFC-relaties. Kies een kleiner deelmodel.');
+    if(map.has(id)&&map.get(id)!==value){
+      map.set(id,null);
+      warn('Meerdere ruimtelijke indelingen gevonden. Controleer de gebouw-, bouwlaag- en vakindeling.');
+    }else map.set(id,value);
+  }
   for(const type of [W.IFCRELAGGREGATES,W.IFCRELNESTS])each(type,r=>{
-    if(get(r.RelatingObject)?.type===W.IFCELEMENTASSEMBLY){
-      for(const o of r.RelatedObjects||[])parent.set(o.value,r.RelatingObject.value);
+    const owner=r.RelatingObject?.value;
+    if(!owner)return;
+    const assembly=api.GetLineType(model,owner)===W.IFCELEMENTASSEMBLY;
+    for(const o of r.RelatedObjects||[]){
+      unique(aggregate,o.value,owner);
+      if(assembly)parent.set(o.value,owner);
     }
   });
+  each(W.IFCRELCONTAINEDINSPATIALSTRUCTURE,r=>{
+    for(const element of r.RelatedElements||[])unique(container,element.value,r.RelatingStructure?.value);
+  });
+  each(W.IFCRELASSIGNSTOGROUP,r=>{
+    const group=get(r.RelatingGroup);
+    if(group?.type!==W.IFCZONE)return;
+    for(const element of r.RelatedObjects||[])unique(zoneOf,element.value,text(group.Name)||text(group.LongName));
+  });
+  each(W.IFCRELREFERENCEDINSPATIALSTRUCTURE,r=>{
+    const zone=get(r.RelatingStructure);
+    if(zone?.type!==W.IFCSPATIALZONE)return;
+    for(const element of r.RelatedElements||[])unique(zoneOf,element.value,text(zone.Name)||text(zone.LongName));
+  });
+  function spatial(id,depth=0){
+    if(!id||depth>128)return {};
+    const owner=container.has(id)?container.get(id):aggregate.get(id);
+    if(owner&&!spatialCache.has(owner)){
+      // Only resolve each shared parent once, even for thousands of products.
+      spatialCache.set(owner,{});
+      const result={...spatial(owner,depth+1)};
+      const type=api.GetLineType(model,owner);
+      const dim=type===W.IFCBUILDING?'building':type===W.IFCBUILDINGSTOREY?'storey':type===W.IFCSPATIALZONE?'zone':'';
+      if(dim){
+        const item=get(owner);
+        result[dim]=text(item?.Name)||text(item?.LongName);
+      }
+      spatialCache.set(owner,result);
+    }
+    const result=spatialCache.get(owner)||{};
+    return zoneOf.has(id)?{...result,zone:zoneOf.get(id)||''}:result;
+  }
+
+  // Keep the task's own dates (local calendar day); elapsed time is not labour.
+  const tasks=new Map(),taskLinks=new Map();
+  function dateOf(v){
+    const value=text(v).split('T')[0];
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return '';
+    const n=Date.parse(value);
+    return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?value:'';
+  }
+  each(W.IFCTASK,r=>{
+    const time=get(r.TaskTime);
+    const task={id:text(r.GlobalId)||'ifc-task-'+r.expressID,name:text(r.Name)||text(r.Identification)||text(r.TaskId),
+      start:dateOf(time?.ScheduleStart),end:dateOf(time?.ScheduleFinish)};
+    if(task.start&&task.end&&task.end<task.start){
+      task.start=task.end='';
+      warn('Een IFC-taak heeft ongeldige plandatums. Controleer de planning.');
+    }
+    tasks.set(r.expressID,task);
+  });
+  if(tasks.size){
+    each(W.IFCRELASSIGNSTOPROCESS,r=>{
+      const task=tasks.get(r.RelatingProcess?.value);
+      if(task)for(const obj of r.RelatedObjects||[])link(taskLinks,obj.value,task);
+    });
+    each(W.IFCRELASSIGNSTOPRODUCT,r=>{
+      for(const obj of r.RelatedObjects||[])link(taskLinks,r.RelatingProduct?.value,tasks.get(obj.value));
+    });
+  }
   const materialCache=new Map();
   function material(ref,depth=0){
     const id=ref?.value??ref;
@@ -299,22 +407,69 @@ function readIFC(api,model){
     materialCache.set(id,result);
     return result;
   }
-  const propCache=new Map(),assemblyWeights=new Map();
+  const measureKinds=new Map([
+    ['IFCLENGTHMEASURE','length'],['IFCPOSITIVELENGTHMEASURE','length'],['IFCAREAMEASURE','area'],
+    ['IFCVOLUMEMEASURE','volume'],['IFCMASSMEASURE','kg'],['IFCTIMEMEASURE','hours']
+  ]);
+  const propCache=new Map(),assemblyWeights=new Map(),sourceValues=new Map();
+  let propertyBudget=8*1024*1024;
   function properties(id){
     if(propCache.has(id))return propCache.get(id);
-    const set=get(id),bag={},assembly={};
+    const set=get(id),bag={},assembly={},raw=[];
     for(const ref of set?.HasProperties||set?.Quantities||[]){
       const p=get(ref);if(!p)continue;
-      const v=p.NominalValue??p.WeightValue??p.TimeValue??p.EnumerationValues?.[0]??p.ListValues?.[0];
+      const v=p.NominalValue??p.WeightValue??p.TimeValue??p.LengthValue??p.AreaValue??p.VolumeValue??p.EnumerationValues?.[0]??p.ListValues?.[0];
       if(v==null)continue;
-      const unit=get(p.Unit)||units.get(v.name==='IFCMASSMEASURE'?'MASSUNIT':v.name==='IFCTIMEMEASURE'?'TIMEUNIT':'');
+      const keyName=[text(set.Name),text(p.Name)].filter(Boolean).join(' · ');
+      const rawValue=text(v);
+      if(keyName&&rawValue){
+        const cost=keyName.length+rawValue.length+40;
+        if(raw.length<96&&cost<=propertyBudget){raw.push([keyName,rawValue]);propertyBudget-=cost;}
+        else warn('Niet alle extra IFC-velden passen in de eigenschappenlijst. De automatische herkenning blijft actief.');
+      }
+      const {k,def}=attribute(p.Name);
+      if(!def)continue;
+      const {field}=def;
+      let scale='';
+      if(Object.hasOwn(dimensions,field)){
+        const measure=measureKinds.get(v.name);
+        if(measure&&measure!==field){
+          warn('Eigenschap en maateenheid komen niet overeen. Controleer de hoeveelheden en uren.');
+          continue;
+        }
+        if(p.Unit){
+          scale=scaleOf(get,get(p.Unit),field);
+          if(!Number.isFinite(scale)){
+            warn('Onbekende maat- of tijdseenheid overgeslagen. Controleer de hoeveelheden en uren.');
+            continue;
+          }
+        }else if(['length','area','volume'].includes(field)||measure)scale=scales.get(field);
+      }
       // Tekla can repeat the entire assembly mass on every member.
-      const total=key(text(p.Name).split(/[.:]/).pop())==='assemblycastunitweight';
-      assign(total?assembly:bag,p.Name,v,key(text(unit?.Prefix)+text(unit?.Name)));
+      assign(k==='assemblycastunitweight'?assembly:bag,p.Name,v,scale);
     }
     if(assembly.kg)bag.assemblyKg=assembly.kg;
+    if(raw.length)sourceValues.set(id,raw);
     propCache.set(id,bag);
     return bag;
+  }
+  // Follow mapped representations and boolean base solids to their swept section.
+  const profileCache=new Map();
+  function section(ref,depth=0){
+    if(!ref||depth>12)return '';
+    const id=ref.value;
+    if(profileCache.has(id))return profileCache.get(id);
+    profileCache.set(id,'');
+    // Tessellated geometry has no swept profile. Avoid reading large index lists twice.
+    const type=api.GetLineType(model,id);
+    if(type===W.IFCTRIANGULATEDFACESET||type===W.IFCPOLYGONALFACESET)return '';
+    const line=get(ref);
+    if(!line)return '';
+    const refs=line.Representations||line.Items||[line.MappingSource||line.MappedRepresentation||line.FirstOperand||line.SweptArea];
+    const values=new Set(refs.slice(0,40).map(r=>section(r,depth+1)).filter(Boolean));
+    const name=materialText(line.ProfileName)||(values.size===1?[...values][0]:'');
+    profileCache.set(id,name);
+    return name;
   }
   const fallbackTags=new Set();
   function metadata(entity){
@@ -325,22 +480,30 @@ function readIFC(api,model){
       for(const ref of refs)for(const [field,item] of Object.entries(properties(ref?.value??ref))){
         const priority=item.priority+bias, old=bag[field];
         if(!old||old.priority>priority)bag[field]={priority,value:item.value};
-        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg','assemblyKg'].includes(field)){
+        else if(old.priority===priority&&old.value!==item.value&&['phase','mark','grid','hours','kg','assemblyKg','length','area','volume','building','storey','zone','profile','position','partMark'].includes(field)){
           // Never silently choose between two equally authoritative quantities or keys.
-          bag[field]={priority,value:['hours','kg','assemblyKg'].includes(field)?null:''};
+          bag[field]={priority,value:['hours','kg','assemblyKg','length','volume','area'].includes(field)?null:''};
           warn('Tegenstrijdige eigenschappen gevonden. Controleer lege fasen, merken, stramiencodes en hoeveelheden.');
         }
       }
     }
     const {id:ignore,name:label,kind:skip,assemblyKg,...attrs}=values(bag);
+    attrs.expressId=id;
+    attrs.sourceSets=[...direct,...defaults].map(r=>sourceValues.get(r?.value??r)).filter(Boolean);
     if(assemblyKg!=null){
       if(entity.type===W.IFCELEMENTASSEMBLY)attrs.kg=assemblyKg;
       else if(parent.has(id))assemblyWeights.set(id,assemblyKg);
       else if(attrs.kg==null)warn('Samenstellingsgewicht zonder bovenliggende samenstelling is niet als stukgewicht gebruikt.');
     }
     const name=label||text(entity.Name)||text(entity.ObjectType)||text(type?.Name);
+    if(!bag.profile&&[W.IFCBEAM,W.IFCCOLUMN,W.IFCPLATE,W.IFCMEMBER,W.IFCPILE].includes(entity.type)){
+      const desc=text(entity.Description);
+      attrs.profile=section(entity.Representation)||(/^(?:HE[ABM]|IPE|IPN|UPE|UPN|UNP|RHS|SHS|CHS|PL|L|Ø)\d[\d.,*x× -]*$/i.test(desc)?desc:'');
+    }
+    if(!attrs.profile)attrs.objectType=text(entity.ObjectType)||text(type?.Name);
     const kind=entity.constructor.name;
     const tag=text(entity.Tag)||text(type?.Tag);
+    if(tag)attrs.tag=tag;
     if(!bag.mark&&tag){
       attrs.mark=tag;
       fallbackTags.add(text(entity.GlobalId));
@@ -351,7 +514,8 @@ function readIFC(api,model){
     }
     let uid=text(entity.GlobalId);
     if(!uid){uid='ifc-local-'+self.crypto.randomUUID();warn('Een of meer objecten missen een GlobalId. Hun koppelingen gelden alleen voor deze import.');}
-    return product(uid,name,kind,attrs,[]);
+    const ifcTasks=[...new Set(taskLinks.get(id))];
+    return product(uid,name,kind,{...spatial(id),...attrs,ifcTasks},[]);
   }
   progress(.37);
   const loaded=new Map();
@@ -393,8 +557,16 @@ function readIFC(api,model){
   for(const [id,members]of groups){
     if(members.length===1&&id===members[0]) {objects.push(loaded.get(id));continue;}
     const obj=metadata(get(id)),children=members.filter(m=>!ancestors.has(m)).map(m=>loaded.get(m));
-    for(const child of children)for(const m of child.meshes)obj.meshes.push(m);
-    for(const k of ['phase','grid','mark','activity','material']){
+    for(const child of children){
+      // Share a single descriptor across a member's meshes. Assembly quantities
+      // stay on the parent and cannot be summed once per triangle group.
+      const member={id:child.id,mark:child.partMark||child.mark,name:child.name,kind:child.kind,profile:child.profile,
+        material:child.material,phase:child.phase,kg:child.kg,length:child.length,area:child.area,volume:child.volume,
+        position:child.position||child.partMark||'',grid:child.grid,tag:child.tag,expressId:child.expressId,sourceSets:child.sourceSets};
+      for(const m of child.meshes){m.member=member;obj.meshes.push(m);}
+    }
+    if(!obj.ifcTasks.length)obj.ifcTasks=[...new Set(children.flatMap(c=>c.ifcTasks))];
+    for(const k of ['phase','grid','mark','activity','material','profile','building','storey','zone']){
       const seen=new Set(children.map(c=>c[k]).filter(Boolean));
       if(!obj[k]&&seen.size===1)obj[k]=[...seen][0];
       if(k==='material'&&!obj[k])obj[k]=text([...seen].join(' / '));
@@ -405,11 +577,14 @@ function readIFC(api,model){
       if(totals.size===1)obj.kg=totals.values().next().value;
       else if(totals.size>1)warn('Tegenstrijdige samenstellingsgewichten genegeerd. Controleer het gewicht in de stuklijst.');
     }
-    for(const k of ['kg','hours'])if(obj[k]==null&&children.every(c=>c[k]!=null)){
+    for(const k of ['kg','hours','area','volume','length'])if(obj[k]==null&&children.every(c=>c[k]!=null)){
       const total=children.reduce((sum,c)=>sum+c[k],0);
       if(Number.isFinite(total))obj[k]=total;
     }
     objects.push(obj);
+  }
+  for(const obj of objects){
+    if(!obj.activity&&obj.ifcTasks.length===1)obj.activity=obj.ifcTasks[0].name;
   }
   const provisional=objects.filter(o=>fallbackTags.has(o.id)).length;
   if(provisional)warn(provisional+' object(en) gebruiken de IFC-tag als voorlopig merk. Controleer of dit geen intern elementnummer is.');
@@ -546,7 +721,9 @@ self.onmessage=async({data:{file,format,csv}})=>{
     check(objects.length<=maxObjects,'Het model bevat meer dan 40.000 zichtbare objecten. Importeer een deelmodel.');
     check(new Set(objects.map(o=>o.id)).size===objects.length,'Dubbele objectcodes gevonden. Controleer de export om onjuiste koppelingen te voorkomen.');
     progress(.9);
+    if(format==='rvt')for(const o of objects)o.storey ||= o.level||'';
     if(csv)joinCSV(objects,new Uint8Array(await csv.arrayBuffer()));
+    for(const o of objects){o.position ||= o.partMark||'';o.length ??= null;}
     const transfers=[];
     for(const o of objects)for(const m of o.meshes)transfers.push(m.positions.buffer,m.indices.buffer);
     progress(.98);

@@ -134,7 +134,7 @@
   function open(){
     if(dialog?.isConnected){dialog.focus();return;}
     session={companyId:window.CWSCompany?.get?.()?.companyId,step:1,sourceReviews:new WeakMap(),hourReviews:new WeakMap(),workbook:null,sheets:[],fileName:'',target:'projects',year:new Date().getFullYear(),yearConfirmed:false,inheritGroups:false,createResources:false,mode:'both',mappings:{},headers:{},sheetTargets:{},layouts:{},coverageConfirmed:{},selection:{},sourcePages:{},resultPage:0,imageLayoutConfirmed:{},projectMatches:{},updateFields:[...M.fields.map(f=>f.id),'customFields'],clearFields:[],plan:null,busy:false,pending:false,profiles:copy(api()?.getState?.()?.settings?.excelImportProfiles||[])};
-    const css=document.createElement('link');css.rel='stylesheet';css.href='/css/smart-import.css?v=20261229-import-plus';if(!document.querySelector('[data-si-style]')){css.dataset.siStyle='';document.head.append(css);}
+    const css=document.createElement('link');css.rel='stylesheet';css.href='/css/smart-import.css?v=20261229-vision1';if(!document.querySelector('[data-si-style]')){css.dataset.siStyle='';document.head.append(css);}
     dialog=document.createElement('dialog');dialog.className='cws-smart-import';dialog.setAttribute('aria-label',t('Slim importeren'));
     dialog.innerHTML='<header class="dialog-header"><h2>'+esc(t('Slim importeren'))+'</h2><button type="button" data-si-close aria-label="'+esc(t('Sluiten'))+'">×</button></header><ol></ol><main></main><div class="si-error" data-si-error role="alert"></div><footer><button type="button" data-si-back>'+esc(t('Vorige'))+'</button><button type="button" data-si-close>'+esc(t('Annuleren'))+'</button><button type="button" class="primary" data-si-next></button></footer>';
     dialog.addEventListener('change',event=>{
@@ -228,7 +228,7 @@
       }
       const learning=window.CWSImportLearning;
       if(learning&&api().hasPermission?.('admin_settings')){
-        learning.stage(plan,session,api().getState().settings,learning.changes(session,selectedSheets(),analyze,partTarget));
+        learning.stage(plan,session,api().getState().settings,learning.changes(session,selectedSheets().filter(s=>!s.visionHierarchy),analyze,partTarget));
       }
     }
     session.rows=rows;session.plan=plan;session.version=api().getRemoteVersion?.();return plan;
@@ -288,7 +288,8 @@
       if(photos.length){
         const scanner=await window.CWSSmartImportImages.open(photos,{onRecognized:sheets=>{
           attach();
-          load({fileName:photos.map(file=>file.name).join(', '),notices:photoNotices,sheets},{append:true});
+          load({fileName:photos.map(file=>file.name).join(', '),notices:[...photoNotices,...sheets.flatMap(s=>s.notices||[])],
+            suggestedTarget:sheets.every(s=>s.visionHierarchy)?'hierarchy':undefined,sheets},{append:true});
         }});
         if(photoNotices.length&&scanner?.isConnected){
           const help=document.createElement('p');help.className='si-summary';help.textContent=photoNotices.join(' ');scanner.querySelector('main')?.prepend(help);
@@ -412,11 +413,11 @@
     bindFields();
     if(session.step===1&&session.workbook&&canEditSession()){
       const learning=window.CWSImportLearning;
-      learning?.mountLayout({dialog,session,sheets:selectedSheets(),cw,saved:api().getState()?.settings?.[learning.property]});
+      learning?.mountLayout({dialog,session,sheets:selectedSheets().filter(s=>!s.visionHierarchy),cw,saved:api().getState()?.settings?.[learning.property]});
     }
     if([2,3].includes(session.step)&&canEditSession()){
       const learning=window.CWSImportLearning;
-      learning?.mount({dialog,session,sheets:selectedSheets(),analyze,partTarget,cw,fieldLabel,render,
+      learning?.mount({dialog,session,sheets:selectedSheets().filter(s=>!s.visionHierarchy),analyze,partTarget,cw,fieldLabel,render,
         admin:api().hasPermission?.('admin_settings'),saved:api().getState()?.settings?.[learning.property]});
     }
     if(session.step>=4)window.CWSImportRevisions?.mount({dialog,session,cw,fieldLabel,render});
@@ -444,7 +445,7 @@
     if(!previous&&added.length&&added.every(sheet=>sheet.timelineTable)&&canEdit('tasks'))session.target='tasks';
     if(!previous){
       session.construction=null;
-      const proposal=added.length===1&&canUseConstruction()&&constructionProposal(added[0]);
+      const proposal=added.length===1&&!added[0].visionHierarchy&&canUseConstruction()&&constructionProposal(added[0]);
       if(proposal){
         const sheet=added[0];
         session.construction={sheet,sourceKey:proposal.sourceKey};
@@ -459,6 +460,9 @@
     }else if(!previous&&!session.construction&&chosen.length===1&&canEdit('tasks')){
       const fields=Object.values(analyze(chosen[0]).mapping);
       if(fields.includes('task')&&!fields.includes('hierarchyType')&&!fields.includes('hierarchyCode'))session.target='tasks';
+    }
+    for(const sheet of added)if(sheet.visionHierarchy){
+      session.headers[sheet.name]=1;session.mappings[sheet.name]={...sheet.visionMapping};
     }
     session.sheets.push(...chosen.map(s=>s.name));render();
   }
