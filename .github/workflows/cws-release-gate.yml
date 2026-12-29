@@ -1,0 +1,92 @@
+name: CWS Planning eindcontrole
+on:
+  push:
+    branches-ignore: ['backup/**']
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each job gets a clean checkout, local database and synthetic users.
+# Never deploy or provide Cloudflare, mail or payment credentials here.
+jobs:
+  checks:
+    name: Controle / ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [source, integration, website, extended, app-1, app-2, app-3, app-4, app-5, app-6, app-7, app-8]
+    env:
+      CI: 'true'
+      PART: ${{ matrix.part }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+      - name: Controleer versie en installeer vaste pakketten
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Installeer browsers en onafhankelijke PDF-controle
+        if: matrix.part != 'source' && matrix.part != 'integration'
+        run: |
+          if [ "$PART" = extended ]; then
+            npx --no-install playwright install --with-deps chromium webkit
+            sudo apt-get install -y --no-install-recommends ffmpeg
+            python3 -m venv "$RUNNER_TEMP/viewer"
+            "$RUNNER_TEMP/viewer/bin/pip" install 'playwright==1.51.0' 'Pillow==11.3.0'
+          else
+            npx --no-install playwright install --with-deps chromium
+          fi
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Test de samengevoegde versie
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "CWS $PART $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          npm run build
+          case "$PART" in
+            source)
+              npm run lint
+              npm run test:unit
+              npm run test:static
+              npm run test:runtime
+              npm run build:demo
+              ;;
+            integration) npm run test:integration ;;
+            website) npm run test:e2e:website ;;
+            app-*) npm run test:e2e -- --shard="${PART#app-}/8" --workers=1 --retries=0 ;;
+            extended)
+              export CHROMIUM_BIN="$(node -p "require('playwright').chromium.executablePath()")"
+              export RVT_FIXTURE="$RUNNER_TEMP/20_T_U_Roof.rvt"
+              curl -fLsS --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' -o "$RUNNER_TEMP/model.zip" https://github.com/user-attachments/files/34048901/R2025_TU_Roof.zip
+              unzip -p "$RUNNER_TEMP/model.zip" '*20_T_U_Roof.rvt' > "$RVT_FIXTURE"
+              echo "206ae9dff395a2cb76bb8e23302d5b71928534ab294eaa6d22f1e72b6f6a7ddc  $RVT_FIXTURE" | sha256sum --check
+              CWS_PUBLIC_ORIGIN=https://www.cws-planning.com CWS_APP_ORIGIN=https://planning-cop.pages.dev CWS_PUBLIC_INDEXING=false npm run build:website
+              npm run test:extended
+              "$RUNNER_TEMP/viewer/bin/python" tests/release/r22/viewer.py
+              ;;
+            *) exit 1 ;;
+          esac
+          echo "Geslaagd: $PART" >> "$GITHUB_STEP_SUMMARY"
+  gate:
+    name: CWS vrijgave
+    if: always()
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Blokkeer bij fouten, annulering of ontbrekende resultaten
+        env:
+          RESULT: ${{ needs.checks.result }}
+        run: |
+          echo "CWS $GITHUB_SHA — $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$RESULT" = success

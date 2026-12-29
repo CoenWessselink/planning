@@ -19,9 +19,10 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 12_000 },
   fullyParallel: false,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
+  forbidOnly: !!process.env.CI,
   workers: 1,
-  reporter: [["list"], ["html", { outputFolder: `playwright-report/${testProfile}`, open: "never" }]],
+  reporter: [["list"], ...(process.env.CI ? [["./tests/release/helpers/required-results.mjs"]] : []), ["html", { outputFolder: `playwright-report/${testProfile}`, open: "never" }]],
   outputDir: `playwright-artifacts/${testProfile}`,
   webServer: {
     command: `node scripts/local-pages-server.mjs --profile=${testProfile} --port=${testPort} --reset${prebuilt ? "" : " --build"}`,
