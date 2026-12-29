@@ -91,11 +91,14 @@
     dialog.setAttribute('aria-label',t('Afbeelding / foto herkennen'));
     dialog.innerHTML='<header class="dialog-header"><h2>'+esc(t('Afbeelding / foto herkennen'))+'</h2><button type="button" data-image-close aria-label="'+esc(t('Sluiten'))+'">×</button></header><main><p>'+esc(t('Herkenning gebeurt op dit apparaat. Je controleert de tekst en de planning vóór het importeren.'))+'</p><p>'+esc(t('Gebruik scherpe beelden met complete kolomkoppen. Handschrift, kleine tekst en reflecties kunnen extra correctie vereisen.'))+'</p><section aria-label="'+esc(t('Afbeeldingen en volgorde'))+'"><div data-image-queue></div><p role="status" data-image-duplicates></p></section><div class="si-image-tools"><button type="button" data-image-rotate>'+esc(t('90° draaien'))+'</button><button type="button" data-image-perspective>'+esc(t('Vier hoeken aanwijzen'))+'</button><button type="button" data-image-reset>'+esc(t('Uitsnede herstellen'))+'</button></div><div class="si-image-crop-grid"><div data-image-preview></div><section><p data-image-title></p><label><input type="checkbox" data-image-handwriting> '+esc(t('Handschrift of whiteboard: alle herkende velden begeleiden en controleren'))+'</label><label><input type="checkbox" data-image-full> '+esc(t('Hele afbeelding lezen, inclusief de tijdlijn'))+'</label><fieldset><legend>'+esc(t('Uitsnede in procenten'))+'</legend>'+[['left','Links',0],['top','Boven',0],['right','Rechts',100],['bottom','Onder',100]].map(([key,label,v])=>'<label>'+esc(t(label))+'<input type="number" data-image-crop="'+key+'" min="0" max="100" value="'+v+'"></label>').join('')+'</fieldset><p data-image-hint></p><ul data-image-warnings></ul><p role="status" aria-live="polite" data-image-progress></p><p class="si-error" data-image-error role="alert"></p></section></div></main><footer><button type="button" data-image-close>'+esc(t('Annuleren'))+'</button><button type="button" class="primary" data-image-recognize disabled>'+esc(t('Deze afbeelding herkennen'))+'</button></footer>';
     document.body.append(dialog);dialog.showModal();const output=dialog.querySelector('[data-image-progress]'),failure=dialog.querySelector('[data-image-error]'),recognizeButton=dialog.querySelector('[data-image-recognize]');
-    const close=async(cancel=true)=>{if(cancel){token.cancelled=true;if(worker){const current=worker;worker=null;await current.terminate().catch(()=>{});}for(const [id,image]of images)if(!initialIds.has(id)){URL.revokeObjectURL(image.url);image.bitmap?.close?.();images.delete(id);}}dialog.close();dialog.remove();active=null;previous?.isConnected&&previous.focus({preventScroll:true});};
+    const vision=document.createElement('section');vision.className='sv-suggest';vision.hidden=true;
+    dialog.querySelector('.si-image-tools').before(vision);
+    const close=async(cancel=true)=>{if(cancel){token.cancelled=true;token.dismiss?.();if(worker){const current=worker;worker=null;await current.terminate().catch(()=>{});}for(const [id,image]of images)if(!initialIds.has(id)){URL.revokeObjectURL(image.url);image.bitmap?.close?.();images.delete(id);}}dialog.close();dialog.remove();active=null;previous?.isConnected&&previous.focus({preventScroll:true});};
     dialog.querySelectorAll('[data-image-close]').forEach(button=>button.onclick=()=>close());dialog.addEventListener('cancel',event=>{event.preventDefault();void close();});
     function controls(){
       const available=!!item?.bitmap&&!queue[index]?.sheet;
       for(const node of dialog.querySelectorAll('[data-image-rotate],[data-image-perspective],[data-image-reset],[data-image-handwriting],[data-image-full],[data-image-crop]'))node.disabled=busy||!available;
+      const choice=vision.querySelector('input');if(choice)choice.disabled=busy||!available;
       recognizeButton.disabled=busy||(!available&&(queue.some(entry=>!entry.sheet)||!queue.some(entry=>entry.sheet)));
       recognizeButton.textContent=t(available?'Deze afbeelding herkennen':'Afbeeldingen overnemen');
     }
@@ -120,6 +123,10 @@
       const canvas=rotated(item),host=dialog.querySelector('[data-image-preview]');host.replaceChildren(canvas);canvas.style.width='auto';canvas.style.maxWidth='100%';canvas.style.height='auto';canvas.style.maxHeight='60dvh';canvas.style.objectFit='contain';
       const sample=document.createElement('canvas'),scale=Math.min(1,512/Math.max(canvas.width,canvas.height));sample.width=Math.max(1,Math.round(canvas.width*scale));sample.height=Math.max(1,Math.round(canvas.height*scale));const sampleContext=sample.getContext('2d',{willReadFrequently:true});sampleContext.drawImage(canvas,0,0,sample.width,sample.height);item.quality=I().quality(sampleContext.getImageData(0,0,sample.width,sample.height).data,sample.width,sample.height);if(item.width<480||item.height<160)item.quality.warnings.push('IMAGE_SMALL');
       dialog.querySelector('[data-image-warnings]').innerHTML=item.quality.warnings.map(code=>'<li>'+esc(t(qualityText[code]||code))+'</li>').join('');
+      // Detect the chart before drawing the manual selection frame. A failed
+      // suggestion must never prevent an ordinary photo from being read.
+      try{window.CWSVision?.suggest(vision,item,canvas);}
+      catch{item.vision=null;vision.hidden=true;}
       const ctx=canvas.getContext('2d');ctx.strokeStyle='#176be8';ctx.lineWidth=Math.max(2,canvas.width/350);ctx.strokeRect(canvas.width*item.crop.left/100,canvas.height*item.crop.top/100,canvas.width*(item.crop.right-item.crop.left)/100,canvas.height*(item.crop.bottom-item.crop.top)/100);
       dialog.querySelector('[data-image-title]').textContent=(index+1)+' / '+queue.length+' · '+item.fileName;
       dialog.querySelector('[data-image-full]').checked=!!item.fullImage;
@@ -128,7 +135,7 @@
       canvas.onclick=event=>{if(busy||!item.markCorners)return;const rect=canvas.getBoundingClientRect();item.corners.push({x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height});const ctx=canvas.getContext('2d');ctx.fillStyle='#176be8';const point=item.corners.at(-1);ctx.beginPath();ctx.arc(point.x*canvas.width,point.y*canvas.height,Math.max(6,canvas.width/150),0,Math.PI*2);ctx.fill();dialog.querySelector('[data-image-hint]').textContent=t('Hoeken gekozen')+': '+item.corners.length+'/4';if(item.corners.length===4)item.markCorners=false;};
     }
     async function current(){
-      const attempt=++loadingCurrent;item=null;failure.textContent='';dialog.querySelector('[data-image-preview]').replaceChildren();dialog.querySelector('[data-image-warnings]').replaceChildren();renderQueue();
+      const attempt=++loadingCurrent;if(item)item.vision=null;item=null;vision.hidden=true;failure.textContent='';dialog.querySelector('[data-image-preview]').replaceChildren();dialog.querySelector('[data-image-warnings]').replaceChildren();renderQueue();
       const entry=queue[index];if(!entry||entry.sheet){controls();return;}
       try{const decoded=await decode(entry.file);if(token.cancelled||attempt!==loadingCurrent)return;item=decoded;preview();}
       catch(error){failure.textContent=t(error.message==='IMAGE_FORMAT'?'Gebruik PNG, JPEG of WebP. Exporteer HEIC/HEIF eerst naar JPEG of PNG.':error.message==='IMAGE_LIMIT'?'Gebruik maximaal 10 afbeeldingen, elk 12 MB en 20 megapixels.':'Deze afbeelding kan niet worden geopend.');}
@@ -137,15 +144,31 @@
     dialog.querySelector('[data-image-rotate]').onclick=()=>{if(busy||!item)return;item.rotation=(item.rotation+90)%360;item.corners=[];preview();};
     dialog.querySelector('[data-image-reset]').onclick=()=>{if(busy||!item)return;item.crop={left:0,top:0,right:100,bottom:100};item.corners=[];item.markCorners=false;preview();};
     dialog.querySelector('[data-image-perspective]').onclick=()=>{if(busy||!item)return;item.corners=[];item.markCorners=true;dialog.querySelector('[data-image-hint]').textContent=t('Klik linksboven, rechtsboven, rechtsonder en linksonder op het document.');preview();};
-    dialog.querySelector('[data-image-full]').onchange=event=>{if(!busy&&item)item.fullImage=event.target.checked;};
-    dialog.querySelector('[data-image-handwriting]').onchange=event=>{if(!busy&&item)item.handwriting=event.target.checked;};
+    dialog.querySelector('[data-image-full]').onchange=event=>{if(!busy&&item){item.fullImage=event.target.checked;preview();}};
+    dialog.querySelector('[data-image-handwriting]').onchange=event=>{if(!busy&&item){item.handwriting=event.target.checked;preview();}};
     dialog.querySelectorAll('[data-image-crop]').forEach(input=>input.onchange=()=>{if(!busy&&item){item.crop[input.dataset.imageCrop]=Number(input.value);preview();}});
-    async function finish(){const sheets=I().overlaps(queue.filter(entry=>entry.sheet).map(entry=>entry.sheet));if(!sheets.length)return;await onRecognized?.(sheets);await close(false);}
+    async function finish(){
+      const approved=queue.filter(entry=>entry.sheet).map(entry=>entry.sheet);
+      const plain=I().overlaps(approved.filter(sheet=>!sheet.visionHierarchy));
+      const sheets=approved.map(sheet=>sheet.visionHierarchy?sheet:plain.shift());if(!sheets.length)return;await onRecognized?.(sheets);await close(false);}
     recognizeButton.onclick=async()=>{
       if(busy)return;if(!item){try{if(!queue.some(entry=>!entry.sheet))await finish();}catch(error){failure.textContent=t('Herkenning is niet gelukt. Probeer een kleinere uitsnede of plak de tekst.');}return;}busy=true;failure.textContent='';renderQueue();
       try{
         if(item.markCorners&&item.corners.length!==4)throw Error('IMAGE_GEOMETRY');
-        const entry=queue[index],sheet=await recognize(item,token,(progress)=>{if(!token.cancelled)output.textContent=t('Afbeelding herkennen…')+' '+Math.round((Number(progress)||0)*100)+'%';});entry.sheet=sheet;item=null;
+        const entry=queue[index],progress=value=>{
+          if(!token.cancelled)output.textContent=t('Afbeelding herkennen…')+' '+Math.round((Number(value)||0)*100)+'%';
+        };
+        if(item.vision&&item.bars!==false){
+          const reader=await engine(progress).catch(()=>null);if(token.cancelled)return;
+          const sheet=await window.CWSVision.read(item,reader,token,progress);
+          if(!sheet||token.cancelled){output.textContent='';return;}
+          item.vision=null;item.recognized=true;item.bitmap.close();item.bitmap=null;
+          entry.sheet=sheet;
+        }else{
+          entry.sheet=await recognize(item,token,progress);
+          item.vision=null;
+        }
+        item=null;
         index=queue.findIndex(entry=>!entry.sheet);
         if(index>=0){output.textContent=t('Volgende afbeelding controleren');await current();}else await finish();
       }catch(error){if(!token.cancelled)failure.textContent=t(error.message==='IMAGE_CROP_INVALID'?'Kies een geldige uitsnede.':error.message==='IMAGE_GEOMETRY'?'Controleer de vier hoeken en de uitsnede.':error.message==='IMAGE_NO_TEXT'?'Geen leesbare tekst gevonden. Kies een scherpere foto of plak de tekst.':'Herkenning is niet gelukt. Probeer een kleinere uitsnede of plak de tekst.');}

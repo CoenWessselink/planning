@@ -1179,6 +1179,10 @@
     "en": "Working days",
     "de": "Arbeitstage"
   },
+  "Werkelijke start": {
+    "en": "Actual start",
+    "de": "Tatsächlicher Anfang"
+  },
   "Werkelijk gereed": {
     "en": "Actual completion date",
     "de": "Tatsächliches Fertigstellungsdatum"
