@@ -84,6 +84,12 @@ try{
  await frame.locator('[data-ct-inline="a"].ct-state-counter').waitFor();
  assert.equal(await frame.locator('[data-ct-inline="c"].ct-effect').count(),1);
  assert.match(await frame.locator('[data-ct-inline="a"].ct-state-counter').innerText(),/bouw@example.test/);
+ // A scale-only redraw keeps the table but must restore the partner overlays.
+ for(const scale of ['day','week']){
+   await frame.locator('[data-zoom="'+scale+'"]').click();
+   await frame.locator('[data-ct-inline="a"].ct-state-counter').waitFor();
+   await frame.locator('[data-ct-inline="c"].ct-effect').waitFor();
+ }
  await frame.locator('[data-ct-open]').click();
  const panel=owner.locator('.ct-dialog');
  await panel.locator('.ct-state-counter').waitFor();

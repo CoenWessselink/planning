@@ -177,7 +177,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if(!canWrite()||isRevisionView())return {ok:false,errors:["Deze planning is alleen-lezen."]};
       const before=new Set(storedRevisions(id).map(r=>String(r.id))),clean=cleanModel(model);
       const result=save.call(this,id,clean,meta);if(result?.ok===false||localMode())return result;
-      for(const revision of clean.revisions)if(!before.has(String(revision.id))&&!revision._durableRevision&&!revision._directSaved)void postRevision(id,revision).catch(error=>showError(getFrameDoc(),error));
+      const publish=clean.revisions.filter(revision=>!before.has(String(revision.id))&&!revision._durableRevision&&!revision._directSaved);
+      for(const revision of publish)void postRevision(id,revision).catch(error=>showError(getFrameDoc(),error));
+      // Only a store that has accepted and scheduled the edit can defer this
+      // bridge. Revision publication and explicit saves still flush immediately.
+      if(result?.deferred && !publish.length && ["gantt_task_moved","gantt_task_resized"].includes(meta.action))return result;
       void postProjectGantt(id,clean,meta.action||"gantt-save").catch(error=>showError(getFrameDoc(),error));return result;
     };
     api.__r02RevisionBridge=true;api.__v126DurableBridgeInstalled=true;api.__v126DurableBridgeMarker=MARKER;return true;

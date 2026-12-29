@@ -177,8 +177,10 @@
     const revision=doc.defaultView.CWS_GanttFrameAPI?.getUi?.()?.revisionId;
     const rows=doc.querySelector('#tableRows')?.firstElementChild,cards=doc.querySelector('#mobileGanttList')?.firstElementChild;
     const actions=bar.querySelector('.pa-actions');
-    if(f.marked===data&&f.rows===rows&&f.cards===cards&&f.revision===revision&&f.actions===actions)return;
-    Object.assign(f,{marked:data,rows,cards,revision,actions});
+    // Scale changes can reuse the task table while replacing every chart lane.
+    const lane=doc.querySelector('#lanes .lane[data-id]');
+    if(f.marked===data&&f.lane===lane&&f.rows===rows&&f.cards===cards&&f.revision===revision&&f.actions===actions)return;
+    Object.assign(f,{marked:data,lane,rows,cards,revision,actions});
     window.CWSChainGantt?.render?.({doc,bar,data,id:f.id,revision,open});
     const invites=revision?[]:data.invites.filter(i=>!closed(i));
     let strip=bar.querySelector('.chain-strip');
@@ -227,9 +229,12 @@
     if(!live(f)||f.loading||document.hidden||window.CWS?.hasPendingChanges?.())return;
     f.loading=true;f.time=Date.now();const tick=++f.tick;
     try{
-      const data=await api({projectId:f.id});
+      const full=valid(active)&&active.id===f.id;
+      const data=await api({projectId:f.id,...(full?{}:{markers:'1'})});
       if(live(f)&&f.tick===tick){
-        f.data=data;mark(f);
+        // Opening a dialog invalidates the in-flight marker request above.
+        if(!f.data||JSON.stringify(f.data)!==JSON.stringify(data))f.data=data;
+        mark(f);
         if(valid(active)&&active.id===f.id&&!active.busy&&active.data&&JSON.stringify(data)!==JSON.stringify(active.data)){
           if(active.dirty||active.view!=='list')notice(active,t('stale'),true);
           else{active.data=data;render(active);}

@@ -46,3 +46,31 @@ test('moving an unrelated obstacle reroutes crossing dependencies without recrea
   const result=await frame.evaluate(()=>{const grid=document.querySelector('#lanes').getBoundingClientRect(),bar=document.querySelector('.bar[data-id="T1"]').getBoundingClientRect(),box={left:bar.left-grid.left,right:bar.right-grid.left,top:bar.top-grid.top,bottom:bar.bottom-grid.top},route=CWS_GanttFrameAPI.getDependencyRoutes()[0];let crossed=false;for(let i=1;i<route.points.length;i++){const a=route.points[i-1],b=route.points[i];if(a.y===b.y&&a.y>box.top&&a.y<box.bottom&&Math.min(a.x,b.x)<box.right&&Math.max(a.x,b.x)>box.left)crossed=true;if(a.x===b.x&&a.x>box.left&&a.x<box.right&&Math.min(a.y,b.y)<box.bottom&&Math.max(a.y,b.y)>box.top)crossed=true;}return {crossed,reused:window.__oldDependencyNode===document.querySelector('#depSvg .dep-line'),savedStart:CWS.getState().ganttV2.byProject['DRAG-PERF'].sched.T1.start};});
   expect(result).toEqual({crossed:false,reused:true,savedStart:iso(16)});await page.keyboard.press('Escape');await page.mouse.up();
 });
+
+test('R21 keeps the header fixed, reuses unchanged cells on zoom and prepares complete print rows on demand',async({page,request,baseURL})=>{
+  const count=100;
+  await seed(request,baseURL,fixture(count));
+  const frame=await open(page,count);
+  const headers={'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal'};
+  const get=async suffix=>{
+    const response=await request.get('/api/chain-planning?projectId='+PROJECT+suffix,{headers});
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  expect((await get('&markers=1')).tasks).toEqual([]);
+  expect((await get('')).tasks).toHaveLength(count);
+  const header=frame.locator('#ganttTable thead'),wrap=frame.locator('#boardWrap');
+  const top=(await header.boundingBox()).y;
+  await wrap.evaluate(w=>{w.scrollTop=900;});
+  await expect.poll(()=>header.evaluate(h=>h.style.getPropertyValue('--cws-gantt-scroll-y'))).toBe('900px');
+  expect(Math.abs((await header.boundingBox()).y-top)).toBeLessThan(1);
+  expect(await wrap.evaluate(w=>w.style.getPropertyValue('--cws-gantt-scroll-y'))).toBe('');
+  await frame.evaluate(()=>{window.firstTask=document.querySelector('#tableRows tr[data-id]');});
+  await frame.locator('[data-zoom="day"]').click();
+  expect(await frame.evaluate(()=>document.querySelector('#tableRows tr[data-id]')===window.firstTask)).toBe(true);
+  await expect(frame.locator('#mobileGanttList > *,#printTaskTable > *')).toHaveCount(0);
+  await frame.evaluate(()=>dispatchEvent(new Event('beforeprint')));
+  await expect(frame.locator('#printTaskTable tbody tr')).toHaveCount(count);
+  await frame.evaluate(()=>dispatchEvent(new Event('afterprint')));
+  await expect(frame.locator('#printTaskTable > *')).toHaveCount(0);
+});

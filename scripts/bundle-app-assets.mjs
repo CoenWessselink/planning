@@ -29,7 +29,8 @@ function partitionScripts(records) {
 
 // Concatenate only consecutive classic assets in their existing directory.
 // Source pages stay readable; templates, inline code and load order stay intact.
-export async function bundleAppAssets(output, documents = ['index.html', 'app/index.html', 'layers/laag14_afdelingsplanning.html']) {
+export async function bundleAppAssets(output, documents = ['index.html', 'app/index.html', 'layers/laag14_afdelingsplanning.html',
+  'layers/laag4_gantt.html','layers/laag3_projecten.html','layers/laag5_capaciteit.html','layers/laag10_instellingen.html']) {
   const generated = new Map(), compiled = new Map();
   async function bundle(tags, document, kind) {
     const records = [];

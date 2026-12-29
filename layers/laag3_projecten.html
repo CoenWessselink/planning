@@ -55,6 +55,8 @@
     .projects-infinite-panel .table-wrap{max-height:calc(100vh - 300px);}
   }
   .mobile-projects-view{display:none}
+  .projects-infinite-panel .table-wrap,.projects-infinite-panel{overflow-anchor:none}
+  .projects-infinite-panel tr[data-window-space] td{padding:0!important;height:0!important;border:0!important}
   @media (max-width:767px), (pointer:coarse) and (max-width:1000px) and (max-height:540px), (pointer:coarse) and (max-width:1024px) and (orientation:portrait){
     body{background:#f3f7fc!important;padding:0!important}
     .projects-infinite-panel{min-height:100dvh;border:0!important;border-radius:0!important;box-shadow:none!important;background:#f3f7fc!important}
@@ -191,7 +193,7 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261221-mobile"></script>
+<script src="../js/core/ui.js?v=20261229-r21"></script>
 <script src="../js/core/project-dialog.js?v=20261221-r15"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
@@ -323,10 +325,9 @@ var CWS = window.CWS;</script>
       if(!k) return;
       if(labels[k]) th.textContent=labels[k];
       th.style.display = (vis[k]===false) ? 'none' : '';
-      table.querySelectorAll('tbody tr').forEach(tr=>{
-        const td=Array.from(tr.cells).find(cell=>cell.dataset.key===k);
-        if(td) td.style.display = (vis[k]===false) ? 'none' : '';
-      });
+    });
+    table.querySelectorAll('tbody td[data-key]').forEach(td=>{
+      td.style.display = vis[td.dataset.key]===false?'none':'';
     });
   }
 
@@ -544,11 +545,10 @@ var CWS = window.CWS;</script>
   }
 
   const mobileViewer=()=>parent.CWSMobileView?.state().viewer===true;
-  function renderMobileCards(st, active, idsAll){
-    const viewing=mobileViewer();
+  function renderMobileCards(st, active, idsAll, reuse){
     const summary=document.getElementById("mobileProjectSummary");
     const chips=document.getElementById("mobileStatusChips");
-    const cards=document.getElementById("mobileProjectCards");
+    const cards=mobileCards;
     const mobileSearch=document.getElementById("mobileProjectSearch");
     if(!summary || !chips || !cards) return;
     summary.textContent = CWSL.text`${idsAll.length} projecten in ${active.toLowerCase()}`;
@@ -558,6 +558,23 @@ var CWS = window.CWS;</script>
       page=1;
       render();
     });
+    if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
+    if(!idsAll.length){
+      mobileWindow.set([],()=>null);
+      cards.replaceChildren(...buildCards(st,[]).children);
+    }else{
+      mobileWindow.set(idsAll,id=>{
+        const node=buildCards(st,[id]).firstElementChild;
+        const project=st.projects.byId[id];
+        node.dataset.cwsRowKey=id;
+        node.dataset.cwsRowLabel=[project.nr||id,project.name].filter(Boolean).join(" · ");
+        return node;
+      },reuse);
+    }
+  }
+
+  function buildCards(st,idsAll){
+    const viewing=mobileViewer(), cards=document.createElement('div');
     const allowed=key=>window.parent.CWSCompany?.moduleAllowed?.(key)!==false;
     const boardAllowed=allowed("capaciteit-dagplanning"),ganttAllowed=allowed("gantt"),capacityAllowed=allowed("capaciteit");
     cards.innerHTML = idsAll.length ? idsAll.map(id=>{
@@ -610,7 +627,7 @@ var CWS = window.CWS;</script>
     });
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openCapacity).find(item=>item.key==="capaciteit")?.action());
     CWSPersonalPlanning.cards(cards,render);
-    if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
+    return cards;
   }
 
   function statusSelect(projectId, cur){
@@ -642,13 +659,21 @@ var CWS = window.CWS;</script>
 
   let projectSelection = null;
 
-  function applyFuzzy(){
-    const value = (document.getElementById('fuzzyQ').value || '').toLowerCase().trim();
-    document.querySelectorAll('#rows tr').forEach(row=>{
-      row.style.display = (!value || row.textContent.toLowerCase().includes(value)) ? '' : 'none';
+  // Secondary filtering must include matches outside the rendered window.
+  function matchingIds(st,active,q,source=null){
+    const search=norm(q);
+    const ids=source ? (search ? source.ids.filter(id=>source.terms.get(id).includes(search)) : source.ids)
+                     : filteredIds(st,active,q);
+    const value=norm(document.getElementById('fuzzyQ').value);
+    if(!value)return ids;
+    return ids.filter(id=>{
+      const p=st.projects.byId[id];
+      return [p.nr||id,p.name,p.client,CWSL.t(ProjectStatus.statusFor(st,id)),p.needHours??0,p.start,
+        importedProjectParent(st,p),...Object.values(p.deptHours||{})].map(norm).join(' ').includes(value);
     });
-    projectSelection?.refresh();
   }
+
+  function applyFuzzy(){render(true);}
 
   function editableCell(text, onCommit){
     const td=document.createElement("td");
@@ -714,30 +739,60 @@ var CWS = window.CWS;</script>
     const language=window.CWSLocale?.get?.()||'nl',label=language==='en'?'Child project of':language==='de'?'Teilprojekt von':'Subproject van';
     return label+' '+[parent.nr,parent.name].filter(Boolean).join(' — ');
   }
-  function render(){
-    const st = CWS.getState();
-    const depts = ensureDeptColumns(st);
+  const tbody=document.getElementById('rows'), mobileCards=document.getElementById('mobileProjectCards');
+  const panel=document.querySelector('.projects-infinite-panel'),tableWrap=tbody.closest('.table-wrap');
+  const isMobileList=()=>getComputedStyle(mobileCards.parentElement).display!=='none';
+  let activeIds=[], showingCards=null, activeQuery='', activeDeptList=[], searchIndex=null;
+  const desktopWindow=UI.rowWindow({host:tbody,scroller:tableWrap,refresh:()=>{
+    projectSelection?.refresh();
+    applyProjectColumnSettings(CWS.getState(),activeDeptList);
+  }});
+  const mobileWindow=UI.rowWindow({host:mobileCards,scroller:panel,cards:true,refresh:()=>projectSelection?.refresh()});
+
+  function render(reuse=false){
+    const st=CWS.getState(),mobile=isMobileList();
     const targetTab=applyGlobalSearchProjectTarget(st);
     const savedTab=st.ui.lastTab==='Te plannen'?ProjectStatus.PENDING:st.ui.lastTab;
-    const active = targetTab || (TABS.includes(savedTab) ? savedTab : "Alle");
-    if(st.ui.lastTab !== active){ try{ CWS.setUi(x=>{ x.lastTab = active; }); }catch(_e){} }
-    renderTabs(active);
+    const active=targetTab || (TABS.includes(savedTab)?savedTab:'Alle');
+    if(st.ui.lastTab!==active){ try{ CWS.setUi(x=>{ x.lastTab=active; }); }catch(_e){} }
+    const q=document.getElementById('search').value;
+    const query=JSON.stringify([q,document.getElementById('fuzzyQ').value,active,sortKey,sortDir]);
+    const scroller=mobile?panel:tableWrap;
+    if(query!==activeQuery)scroller.scrollTop=0;
+    activeQuery=query;
+    // Keep the tab order and normalized terms during typing only. Refresh on
+    // every data, favorite, layout or sort change. Exports read current state.
+    if(!reuse || searchIndex?.projects!==st.projects || searchIndex.active!==active){
+      const ids=filteredIds(st,active,'');
+      const terms=new Map(ids.map(id=>{
+        const p=st.projects.byId[id];
+        return [id,[p.nr,p.name,p.client,p.status,p.start].map(norm).join(' | ')];
+      }));
+      searchIndex={projects:st.projects,active,ids,terms};
+      reuse=false;
+    }
+    activeIds=matchingIds(st,active,q,searchIndex);
+    if(showingCards!==mobile){
+      showingCards=mobile;
+      if(mobile)desktopWindow.set([],()=>null);
+      else mobileWindow.set([],()=>null);
+      reuse=false;
+    }
+    if(mobile)renderMobileCards(st,active,activeIds,reuse);
+    else{
+      if(!reuse){renderTabs(active);activeDeptList=ensureDeptColumns(st);}
+      tbody.dataset.mode=PROJECTS_INFINITE_SCROLL?'infinite-scroll':'paged';
+      desktopWindow.set(activeIds,id=>buildProjectRow(st,activeDeptList,id),reuse);
+    }
+    const countEl=document.getElementById('count');
+    if(countEl)countEl.textContent=CWSL.text`${activeIds.length} projecten • Alles op 1 pagina • Infinite scroll`;
+    for(const id of ['prev','next']){
+      const button=document.getElementById(id);
+      button.disabled=true;button.setAttribute('aria-hidden','true');button.tabIndex=-1;
+    }
+  }
 
-    const q = document.getElementById("search").value;
-    const idsAll = filteredIds(st, active, q);
-    renderMobileCards(st, active, idsAll);
-
-    // V55: alles op één pagina, dus geen slice/paginering meer.
-    const pages = 1;
-    page = 1;
-    const ids = idsAll;
-
-    const tbody = document.getElementById("rows");
-    tbody.innerHTML="";
-    tbody.dataset.mode = PROJECTS_INFINITE_SCROLL ? "infinite-scroll" : "paged";
-    tbody.dataset.renderedCount = String(ids.length);
-
-    ids.forEach(id=>{
+  function buildProjectRow(st,depts,id){
       const p = st.projects.byId[id] || {};
       const tr=document.createElement("tr");
       tr.dataset.cwsRowKey = String(id);
@@ -826,20 +881,13 @@ var CWS = window.CWS;</script>
       });
 
       [tdNr,tdName,tdClient,tdStatus,tdNeed, ...deptTds, tdStart].forEach(td=>tr.appendChild(td));
-      tbody.appendChild(tr);
-    });
-
-    applyFuzzy();
-    applyProjectColumnSettings(st, depts);
-
-    const countEl = document.getElementById("count");
-    if(countEl) countEl.textContent = CWSL.text`${idsAll.length} projecten • Alles op 1 pagina • Infinite scroll`;
-    const prevBtn = document.getElementById("prev");
-    const nextBtn = document.getElementById("next");
-    if(prevBtn){ prevBtn.disabled = true; prevBtn.setAttribute("aria-hidden","true"); prevBtn.tabIndex = -1; }
-    if(nextBtn){ nextBtn.disabled = true; nextBtn.setAttribute("aria-hidden","true"); nextBtn.tabIndex = -1; }
+      return tr;
   }
 
+  window.addEventListener('resize',()=>{if(showingCards!==isMobileList())render();});
+  window.addEventListener('pagehide',e=>{
+    if(!e.persisted){desktopWindow.destroy();mobileWindow.destroy();}
+  });
   // events
   document.querySelectorAll("thead th").forEach(th=>{
     const k = th.dataset.key;
@@ -861,13 +909,13 @@ var CWS = window.CWS;</script>
   document.getElementById("newProject").addEventListener("click", (e)=>{ e.preventDefault(); openProjectModal(null); });
   document.getElementById("mobileNewProject")?.addEventListener("click", (e)=>{ e.preventDefault(); openProjectModal(null); });
 
-  document.getElementById("search").addEventListener("input", ()=>{ page=1; render(); });
+  document.getElementById("search").addEventListener("input", ()=>{ page=1; render(true); });
   document.getElementById('fuzzyQ').addEventListener('input', applyFuzzy);
   document.getElementById('clearQ').addEventListener('click', ()=>{ document.getElementById('fuzzyQ').value=''; applyFuzzy(); });
   document.getElementById("mobileProjectSearch")?.addEventListener("input", (e)=>{
     document.getElementById("search").value = e.target.value;
     page=1;
-    render();
+    render(true);
   });
   document.getElementById("mobileFilterBtn")?.addEventListener("click", ()=>{
     const chips=document.getElementById("mobileStatusChips");
@@ -890,7 +938,7 @@ var CWS = window.CWS;</script>
   window.addEventListener("keydown",(e)=>{
     if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k"){
       e.preventDefault();
-      document.getElementById("search").focus();
+      document.getElementById(isMobileList()?"mobileProjectSearch":"search").focus();
     }
   });
 
@@ -901,7 +949,7 @@ var CWS = window.CWS;</script>
     const st = CWS.getState();
     const active = TABS.includes(st.ui.lastTab) ? st.ui.lastTab : "Alle";
     const q = document.getElementById("search").value;
-    const idsAll = filteredIds(st, active, q);
+    const idsAll = matchingIds(st, active, q);
     const depts = getDeptList(st);
     const headers = [CWSL.t("Projectnummer"),CWSL.t("Projectnaam"),CWSL.t("Opdrachtgever"),CWSL.t("Status"),CWSL.t("Uren benodigd"), ...depts.map(d=>`${d.name} (u)`), CWSL.t("Startdatum")];
     const rows = [["Tab", active], ["Filter", q], [], headers];
@@ -920,7 +968,7 @@ var CWS = window.CWS;</script>
     const active = TABS.includes(st.ui.lastTab) ? st.ui.lastTab : "Alle";
     const q = document.getElementById("search").value;
     const depts=getDeptList(st),columns=mergedProjectColumns(st,depts).filter(col=>col.visible!==false).map(col=>({key:col.key,label:col.label||col.key,...(col.key.startsWith('dept:')?{departmentId:col.key.slice(5)}:{})}));
-    const ids=[...document.querySelectorAll('#rows tr[data-cws-row-key]')].filter(row=>row.style.display!=='none'&&!row.hidden).map(row=>row.dataset.cwsRowKey);
+    const ids=matchingIds(st,active,q);
     const rows=ids.map(id=>{const p=st.projects.byId[id]||{},status=ProjectStatus.statusFor(st,id);return{id,status,departmentIds:UI.projectDepartmentIds(st,id),values:{needHours:Number(p.needHours)||0,...Object.fromEntries(depts.map(dept=>['dept:'+dept.id,Number(p.deptHours?.[dept.id])||0])),...Object.fromEntries(columns.map(col=>[col.key,col.key.startsWith('dept:')?(p.deptHours?.[col.key.slice(5)]??0):col.key==='status'?status:p[col.key]??'']))}};});
     UI.printTable({key:'projects',title:CWSL.t('Projecten — ')+active,subtitle:[q?'Filter: '+q:'',document.getElementById('fuzzyQ').value?'Tekstfilter: '+document.getElementById('fuzzyQ').value:''].filter(Boolean).join(' · '),columns,rows,departments:depts,selectedIds:projectSelection?.getSelectedKeys?.()||[],summary:(visible,chosen)=>CWSL.text`${visible.length} projecten · ${visible.reduce((sum,row)=>sum+Number(row.values[chosen.department&&chosen.department!=='__unassigned__'?'dept:'+chosen.department:'needHours']||0),0).toLocaleString(CWSL.locale())} uur ${chosen.department&&chosen.department!=='__unassigned__'?CWSL.t('in de gekozen afdeling'):'benodigd'}`});
   });
@@ -1099,6 +1147,7 @@ var CWS = window.CWS;</script>
   const canEditProjects = CWS.projects?.canEdit();
   projectSelection = UI.attachTableSelection({
     table:document.getElementById('rows').closest('table'),
+    getFilteredKeys:()=>activeIds,
     getAllKeys:()=>{const projects=CWS.getState().projects;return (projects?.order||Object.keys(projects?.byId||{})).filter(id=>projects?.byId?.[id]);},
     onEdit:id=>openProjectModal(id),
     rowActions:projectDestinations,
@@ -1128,7 +1177,7 @@ var CWS = window.CWS;</script>
   };
   let projectsViewing=mobileViewer();
   window.addEventListener("cws:mobile-view",()=>{
-    if(projectsViewing===mobileViewer())return;
+    if(projectsViewing===mobileViewer()&&showingCards===isMobileList())return;
     projectsViewing=mobileViewer();
     if(projectsViewing){
       mobileMoreSheet.classList.remove("show");

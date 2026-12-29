@@ -54,6 +54,9 @@ test('phone can show a whole week, retains names and date through zoom/rotation/
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
   expect((await frame.locator('#boardWrap').boundingBox()).height).toBeGreaterThan(260);
   const before=await business(page),first=await geometry(frame);
+  await frame.locator('body').evaluate(()=>window.CWSMobileActions.legend());
+  await expect(frame.locator('#ganttViewSheet .gantt-view-key').first()).toContainText('Werkpakket 1');
+  await frame.locator('#ganttViewSheet .gantt-sheet-head button').tap();
   await expect(frame.locator('#mobileNewProject')).toBeHidden();
   await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').tap();
   await expect(frame.locator('#ganttViewTitle')).toHaveText('Werkpakket 1');

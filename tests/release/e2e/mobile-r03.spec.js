@@ -50,7 +50,15 @@ async function open(page,app){
     await expect(frame.locator(app==='gantt'?'#mobileGanttList':'#capMobileCards')).toBeHidden();
     await enableEditing(page);
   }
-  await expect(frame.locator(app==="gantt"?"[data-mobile-row]":"[data-mobile-department]").first()).toBeAttached();return frame;
+  // R21 omits the duplicate hidden phone list on desktop. Check the actual
+  // task table before exercising revision, archive and PDF operations there.
+  if(app==="gantt" && page.viewportSize().width>=768){
+    await expect(frame.locator("#tableRows tr[data-id]").first()).toBeVisible();
+    await expect(frame.locator("#mobileGanttList [data-mobile-row]")).toHaveCount(0);
+  }else{
+    await expect(frame.locator(app==="gantt"?"[data-mobile-row]":"[data-mobile-department]").first()).toBeAttached();
+  }
+  return frame;
 }
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 

@@ -360,6 +360,10 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
     return mineCache.ids;
   }
   function matches(item, includeRange = true, departmentFilter = view.departmentId, groups = view.layout === "board" ? view.groups : [], destinationStock = false) {
+    // Exclude other periods before resolving resources, teams and conflicts.
+    // Backlog and print callers can deliberately request the entire range.
+    if (includeRange && (!item.date || item.date < lastRange.start || item.date > lastRange.end)) return false;
+    if (includeRange && hideWeekend() && isWeekend(item.date)) return false;
     // A regenerated Gantt cache includes explicit zero-day allocations. They do
     // not extend a booking or create extra resize targets in the daily views.
     if (item.source === "gantt" && item.hoursSource === "task-day-override" && item.hours === 0 &&
@@ -384,8 +388,6 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       const hay = [item.title, item.notes, projectName(item.projectId), phaseName(item), deptName(item.departmentId), ...people.map(resourceName), ...ids.map(resourceName),...teams.map(team=>team.name)].join(" ").toLocaleLowerCase();
       if (!hay.includes(view.query.toLocaleLowerCase())) return false;
     }
-    if (includeRange && hideWeekend() && item.date && isWeekend(item.date)) return false;
-    if (includeRange && (!item.date || item.date < lastRange.start || item.date > lastRange.end)) return false;
     if (view.freeOnly && groups.some(key => resourceGroup(key) && !groupValues(item,key).length)) return false;
     return true;
   }
@@ -2241,8 +2243,10 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
           dateInput.value !== view.date && M().validDate(dateInput.value)) {
         return finishDateEdit();
       }
-      if (field === "query") { view.query = event.target.value; saveView(); render(); }
-      if (field === "paletteQuery") { paletteQueries[view.panel] = event.target.value; render(); }
+      // Combine input events arriving in one frame. Save the final query
+      // synchronously so navigating away cannot discard the current filter.
+      if (field === "query") { view.query = event.target.value; saveView(); scheduleRender(); }
+      if (field === "paletteQuery") { paletteQueries[view.panel] = event.target.value; scheduleRender(); }
     };
     el.ondblclick = event => {
       const resize=event.target.closest("[data-column-resize]");
@@ -3145,7 +3149,7 @@ const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classic
       if(id&&id.length<=200&&expected&&expected===company?.companyId&&!company.supportSession){params.delete('boardId');params.delete('expectedCompany');W.parent.history.replaceState(null,'',W.parent.location.pathname+'?'+params.toString()+W.parent.location.hash);W.CWSBoardGrid?.open({boardId:id});}}
     catch(_){}
   }
-  function destroy() { W.removeEventListener("cws:mobile-view",scheduleRender); keyboardRun=null; phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
+  function destroy() { if(raf){cancelAnimationFrame(raf);raf=0;} W.removeEventListener("cws:mobile-view",scheduleRender); keyboardRun=null; phoneMedia.removeEventListener("change",scheduleRender);personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
   W.CWS_DayPlanningBoard = {
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
     classicPrintSnapshot,

@@ -239,3 +239,11 @@ html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworki
 html[data-theme="dark"] body.capacity-r02 .matrix #bodyRows :is(.total-row,.department-title) td :is(span,strong,button) {
   color:inherit!important;
 }
+
+/* R21. Empty areas retain the full scroll range and must not anchor the viewport. */
+#matrix[data-windowed] {overflow-anchor:none}
+#matrix [data-cap-gap] td,#matrix td[data-cap-skip] {
+  border:0!important;padding:0!important;min-height:0!important;line-height:0;
+  pointer-events:none;overflow:hidden
+}
+#matrix [data-cap-measure] {visibility:hidden}

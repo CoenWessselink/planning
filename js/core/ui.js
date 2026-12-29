@@ -375,7 +375,133 @@ const UI = (() => {
   // Selection belongs to the view, never to the saved planning state. Call
   // refresh after a filter/render, using stable record keys in data-cws-row-key.
   const tableSelections = new WeakMap();
-  const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
+  // Render only the viewport plus a small buffer. The caller retains the full
+  // filtered order for selection, export and print. Ordinary tables opt out.
+  function rowWindow({host, scroller, cards=false, refresh}) {
+    const buffer=cards?4:8, fallback=cards?240:44, threshold=cards?32:80;
+    let keys=[], make, frame=0, live=new Map(), first=-1, last=-1, pitch=fallback;
+    let columns=1, gap=0, heights=new Map(), offsets=[], revision=0;
+    const table=cards?null:host.closest('table');
+    function spacer() {
+      const row=document.createElement(cards?'div':'tr');
+      row.setAttribute('aria-hidden','true');
+      row.dataset.windowSpace='';
+      if(cards) row.style.gridColumn='1/-1';
+      else {
+        const cell=row.insertCell();
+        cell.style.cssText='padding:0!important;border:0!important;height:0!important;line-height:0';
+      }
+      return row;
+    }
+    const before=spacer(),after=spacer();
+    function size(node,pixels) {
+      if(!cards) node.cells[0].colSpan=table.tHead.rows[0].cells.length||1;
+      node.style.height=Math.max(0,pixels-gap)+'px';
+    }
+    function layout() {
+      const style=cards?getComputedStyle(host):null;
+      columns=cards?Math.max(1,style.gridTemplateColumns.split(' ').length):1;
+      gap=cards?parseFloat(style.rowGap)||0:0;
+      offsets=[0];
+      for(let i=0;i<keys.length;i+=columns) {
+        offsets.push(offsets.at(-1)+(heights.get(i)??pitch));
+      }
+    }
+    function lineAt(y) {
+      let lo=0,hi=offsets.length-1;
+      while(lo<hi){const mid=(lo+hi)>>1;if(offsets[mid+1]<=y)lo=mid+1;else hi=mid;}
+      return Math.min(lo,offsets.length-2);
+    }
+    function draw(force=false, target=null) {
+      if(!make)return;
+      const virtual=keys.length>threshold;
+      let start=0,end=keys.length;
+      if(virtual) {
+        const y=target===null?scroller.getBoundingClientRect().top-host.getBoundingClientRect().top:offsets[Math.floor(target/columns)];
+        const a=lineAt(y),b=lineAt(y+scroller.clientHeight);
+        if(!force && first<=Math.max(0,(a-2)*columns) && last>=Math.min(keys.length,(b+3)*columns))return;
+        start=Math.max(0,(a-buffer)*columns);
+        end=Math.min(keys.length,(b+buffer+1)*columns);
+      }
+      const next=new Map(), nodes=[], gen=revision;
+      if(start){size(before,offsets[start/columns]);nodes.push(before);}
+      for(let i=start;i<end;i++) {
+        const key=keys[i],node=live.get(key)||make(key,i);
+        if(cards){node.setAttribute('aria-posinset',String(i+1));node.setAttribute('aria-setsize',String(keys.length));}
+        else node.setAttribute('aria-rowindex',String(i+2));
+        nodes.push(node);next.set(key,node);
+      }
+      if(end<keys.length){size(after,offsets.at(-1)-offsets[end/columns]);nodes.push(after);}
+      // Commit an editor before it leaves the buffer. Its blur may synchronously
+      // start another render, in which case that newer view takes precedence.
+      const focused=document.activeElement;
+      if(host.contains(focused) && !nodes.some(n=>n.contains(focused))) {
+        focused.blur();
+        if(gen!==revision)return;
+      }
+      const keep=new Set(nodes);
+      for(const node of [...host.children])if(!keep.has(node))node.remove();
+      let cursor=host.firstElementChild;
+      for(const node of nodes) {
+        if(node===cursor)cursor=cursor.nextElementSibling;
+        else host.insertBefore(node,cursor);
+      }
+      first=start;last=end;live=next;
+      host.dataset.renderedCount=String(live.size);
+      host.dataset.filteredCount=String(keys.length);
+      table?.setAttribute('aria-rowcount',String(keys.length+1));
+      refresh();
+      if(!virtual)return;
+      // Use measured row heights for wrapped labels, variable density and grids.
+      const measured=[];
+      for(let i=start;i<end;i+=columns) {
+        const height=live.get(keys[i]).getBoundingClientRect().height;
+        if(height>0){heights.set(i,height+gap);measured.push(height+gap);}
+      }
+      if(measured.length) {
+        if(!start)pitch=measured.sort((a,b)=>a-b)[measured.length>>1];
+        layout();
+        if(start)size(before,offsets[start/columns]);
+        if(end<keys.length)size(after,offsets.at(-1)-offsets[end/columns]);
+      }
+    }
+    function scroll() {
+      if(keys.length<=threshold||frame)return;
+      frame=requestAnimationFrame(()=>{frame=0;draw();});
+    }
+    function keyboard(e) {
+      if(keys.length<=threshold||!['Tab','ArrowUp','ArrowDown'].includes(e.key))return;
+      if(e.key!=='Tab'&&!e.target.matches('.cws-row-selector'))return;
+      const row=e.target.closest(cards?'[data-project-id]':'[data-cws-row-key]');
+      if(!row)return;
+      const i=keys.indexOf(cards?row.dataset.projectId:row.dataset.cwsRowKey);
+      const next=i+(e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)?-1:1);
+      if(next>=0&&next<keys.length&&(next<first||next>=last))draw(true,next);
+    }
+    const observer=new ResizeObserver(()=>{
+      if(keys.length>threshold&&host.isConnected){heights.clear();layout();draw(true);}
+    });
+    observer.observe(scroller);
+    scroller.addEventListener('scroll',scroll,{passive:true});
+    host.addEventListener('keydown',keyboard,true);
+    return {
+      set(order,build,reuse=false) {
+        revision++;
+        const same=reuse&&order.length===keys.length&&order.every((key,i)=>keys[i]===key);
+        keys=order;make=build;
+        if(same){if(first>0&&scroller.scrollTop===0)draw(true);return;}
+        if(!reuse)live.clear();
+        heights.clear();layout();draw(true);
+      },
+      destroy(){
+        cancelAnimationFrame(frame);observer.disconnect();
+        scroller.removeEventListener('scroll',scroll);host.removeEventListener('keydown',keyboard,true);
+        live.clear();keys=[];make=null;
+      }
+    };
+  }
+
+  const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null, getFilteredKeys=null,
     getExportRows=null, filename='selectie.csv', onEdit=null, rowActions=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel=CWSL.t('buiten filter') } = {}) => {
     if (!table) return null;
     if (tableSelections.has(table)) return tableSelections.get(table);
@@ -407,6 +533,7 @@ const UI = (() => {
     else (table.closest('.table-wrap') || table).before(bar);
     const rows = () => Array.from(table.tBodies).flatMap(body => Array.from(body.rows)).filter(row => row.dataset.cwsRowKey != null && !row.hidden && row.style.display !== 'none');
     const keyOf = row => String(row.dataset.cwsRowKey);
+    const filteredKeys = () => getFilteredKeys ? getFilteredKeys() : rows().map(keyOf);
     const keys = () => Array.from(selected);
     const labelOf = row => getRowLabel?.(keyOf(row), row) || row.dataset.cwsRowLabel || row.querySelector('td:not(.cws-selection-cell)')?.textContent?.trim() || 'rij';
     const rowByKey = key => rows().find(row => keyOf(row) === key);
@@ -414,8 +541,8 @@ const UI = (() => {
 
     const update = () => {
       const shown = rows();
-      const visibleKeys = new Set(shown.map(keyOf));
-      const visibleSelected = shown.filter(row => selected.has(keyOf(row))).length;
+      const visibleKeys = new Set(getFilteredKeys ? filteredKeys() : shown.map(keyOf));
+      const visibleSelected = keys().filter(key => visibleKeys.has(key)).length;
       shown.forEach(row => {
         const checked = selected.has(keyOf(row));
         row.classList.toggle('cws-row-selected', checked);
@@ -425,9 +552,9 @@ const UI = (() => {
       });
       const all = table.querySelector('.cws-select-visible');
       if (all) {
-        all.checked = shown.length > 0 && visibleSelected === shown.length;
-        all.indeterminate = visibleSelected > 0 && visibleSelected < shown.length;
-        all.disabled = shown.length === 0;
+        all.checked = visibleKeys.size > 0 && visibleSelected === visibleKeys.size;
+        all.indeterminate = visibleSelected > 0 && visibleSelected < visibleKeys.size;
+        all.disabled = !visibleKeys.size;
         all.setAttribute('aria-label', all.checked ? CWSL.t('Zichtbare rijen deselecteren') : CWSL.t('Zichtbare rijen selecteren'));
       }
       const hidden = keys().filter(key => !visibleKeys.has(key)).length;
@@ -438,7 +565,7 @@ const UI = (() => {
       });
     };
     const selectRange = (key, additive=false) => {
-      const visible = rows().map(keyOf);
+      const visible = filteredKeys();
       const start = visible.indexOf(anchor);
       const end = visible.indexOf(key);
       if (!additive) selected.clear();
@@ -453,7 +580,7 @@ const UI = (() => {
       } else { selected.clear(); selected.add(key); anchor = key; }
       update();
     };
-    const selectVisible = () => { rows().forEach(row => selected.add(keyOf(row))); update(); };
+    const selectVisible = () => { filteredKeys().forEach(key => selected.add(key)); update(); };
     const clear = () => { selected.clear(); anchor = null; update(); };
     const focusRow = key => rowByKey(key)?.querySelector('.cws-row-selector')?.focus({ preventScroll: true });
     const closeMenu = (restoreFocus=false) => {
@@ -538,7 +665,7 @@ const UI = (() => {
     };
     const onClick = event => {
       if (event.target.closest('.cws-select-visible')) {
-        rows().forEach(row => { if (event.target.checked) selected.add(keyOf(row)); else selected.delete(keyOf(row)); });
+        filteredKeys().forEach(key => { if (event.target.checked) selected.add(key); else selected.delete(key); });
         update(); return;
       }
       const row = event.target.closest('tbody tr[data-cws-row-key]');
@@ -584,7 +711,7 @@ const UI = (() => {
     };
     const refresh = () => {
       closeMenu();
-      if (getAllKeys) {
+      if (getAllKeys && (selected.size || anchor)) {
         const existing = new Set(getAllKeys().map(String));
         selected.forEach(key => { if (!existing.has(key)) selected.delete(key); });
         if (anchor && !existing.has(anchor)) anchor = null;
@@ -615,7 +742,8 @@ const UI = (() => {
     table.addEventListener('keydown', onKey);
     bar.addEventListener('click', onBarClick);
     const openRowMenu = (key,event,origin) => {
-      const row = rowByKey(String(key));
+      const card=origin?.closest?.('.mobile-project-card[data-cws-row-key]');
+      const row = rowByKey(String(key)) || (card && keyOf(card)===String(key) ? card : null);
       if (row) openMenu(row,event,origin);
     };
     const api = { refresh, clear, selectVisible, openRowMenu, getSelectedKeys:keys, bar, destroy:() => {
@@ -923,6 +1051,7 @@ const UI = (() => {
     // legacy datasets without IDs. These keys are never added to stored rows.
     let rowKeys = [];
     let rowSnapshots = [];
+    let filteredRowKeys = [];
     let nextRowKey = 0;
     let selection = null;
     const snapshotRow = row => ({ id:row?.id == null || row.id === '' ? null : String(row.id), raw:JSON.stringify(row) });
@@ -931,16 +1060,15 @@ const UI = (() => {
       rowSnapshots = rows.map(snapshotRow);
     };
     const reconcileKeys = rows => {
-      const available = new Set(rowKeys.map((_, index) => index));
-      const nextKeys = rows.map(row => {
-        const snapshot = snapshotRow(row);
-        const match = Array.from(available).find(index => snapshot.id !== null
-          ? snapshot.id === rowSnapshots[index]?.id
-          : snapshot.raw === rowSnapshots[index]?.raw);
-        if (match == null) return `row-${++nextRowKey}`;
-        available.delete(match);
-        return rowKeys[match];
-      });
+      const available = new Map();
+      const identity = snapshot => snapshot.id===null ? 'raw:'+snapshot.raw : 'id:'+snapshot.id;
+      // Consume duplicates in their original order, including legacy rows.
+      for(let index=rowSnapshots.length-1;index>=0;index--){
+        const id=identity(rowSnapshots[index]);
+        if(!available.has(id))available.set(id,[]);
+        available.get(id).push(rowKeys[index]);
+      }
+      const nextKeys = rows.map(row=>available.get(identity(snapshotRow(row)))?.pop() ?? `row-${++nextRowKey}`);
       rememberRows(rows, nextKeys);
     };
     const writeRows = (fn) => {
@@ -1069,9 +1197,15 @@ const UI = (() => {
       return placeholder + options + retained;
     };
 
+    let previousFilter='';
     const render = () => {
       const rows = readRows();
       const state = CWS.getState();
+      if(employeeWindow){
+        const filter=JSON.stringify([activeFilter,els.q.value]);
+        if(previousFilter!==filter)tableWrap.scrollTop=0;
+        previousFilter=filter;
+      }
       reconcileKeys(rows);
       if (tabs) {
         const items = filters.getItems?.(rows, state) || [];
@@ -1117,11 +1251,11 @@ const UI = (() => {
       }
       els.headRow.appendChild(thAct);
 
-      els.body.innerHTML = '';
-      let shown = 0;
-      rows.forEach((r, idx) => {
-        if (!matchesView(r, state)) return;
-        shown++;
+      const indices = [], departmentChoices=new Map();
+      rows.forEach((row,idx)=>{if(matchesView(row,state))indices.push(idx);});
+      filteredRowKeys=indices.map(index=>rowKeys[index]);
+      function makeRow(key,position){
+        const idx=indices[position], r=rows[idx];
         const tr = document.createElement('tr');
         tr.dataset.idx = String(idx);
         if(typeof onOpenRow==='function')tr.addEventListener('dblclick',event=>{event.preventDefault();onOpenRow({row:r,index:idx});});
@@ -1157,7 +1291,8 @@ const UI = (() => {
             return;
           }
           if(isDepartment){
-            td.innerHTML = CWSL.html`<select class="input" data-kind="department">${departmentOptionsHtml(cellVal)}</select>`;
+            if(!departmentChoices.has(cellVal))departmentChoices.set(cellVal,departmentOptionsHtml(cellVal));
+            td.innerHTML = CWSL.html`<select class="input" data-kind="department">${departmentChoices.get(cellVal)}</select>`;
             const sel = td.querySelector('select');
             sel.addEventListener('change', () => {
               writeRows(arr => { const rr = arr[idx] || {}; rr[c.key] = sel.value; arr[idx] = rr; return arr; });
@@ -1201,10 +1336,16 @@ const UI = (() => {
         tdA.querySelector('[data-act=del]').disabled = !editable();
         tdA.querySelector('[data-act=del]').addEventListener('click', () => deleteRow(tr.dataset.cwsRowKey));
         tr.appendChild(tdA);
-        els.body.appendChild(tr);
-      });
-      els.count.textContent = CWSL.text`${shown} items`;
-      selection?.refresh();
+        return tr;
+      }
+      if(employeeWindow) employeeWindow.set(filteredRowKeys,makeRow);
+      else {
+        const fragment=document.createDocumentFragment();
+        filteredRowKeys.forEach((key,i)=>fragment.appendChild(makeRow(key,i)));
+        els.body.replaceChildren(fragment);
+        selection?.refresh();
+      }
+      els.count.textContent = CWSL.text`${indices.length} items`;
     };
 
     top.addEventListener('click', (e) => {
@@ -1253,7 +1394,8 @@ const UI = (() => {
       buttons[next]?.click();
     });
 
-    selection = attachTableSelection({ table, getAllKeys:() => rowKeys,
+    const employeeWindow=tableKey==='settings.employees' ? rowWindow({host:els.body, scroller:tableWrap, refresh:()=>selection?.refresh()}) : null;
+    selection = attachTableSelection({ table, getAllKeys:() => rowKeys, getFilteredKeys:employeeWindow?()=>filteredRowKeys:null,
       getExportRows:exportRows, filename:`${tableKey}-selectie.csv`, onDelete:editable() ? deleteRow : null,
       onEdit:key => {
         render();
@@ -1267,14 +1409,14 @@ const UI = (() => {
       subtitle,
       contentEl: wrap,
       actions: [ { label: CWSL.t('Sluiten'), className: 'btn', onClick: ({close}) => close() } ],
-      onClose:() => selection.destroy()
+      onClose:() => {employeeWindow?.destroy();selection.destroy();}
     });
     // Opening an empty table is read-only. Its first explicit edit creates it.
     render();
     return api;
   };
 
-  return { toast, confirmDelete, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printFrame, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, confirmDelete, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printFrame, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, rowWindow, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

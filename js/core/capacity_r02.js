@@ -6,7 +6,16 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   const CWS=window.CWS, M=window.CWS_CapacityModel;
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const fmt=v=>Number(v||0).toLocaleString(CWSL.locale(),{maximumFractionDigits:2});
+  const formatters=new Map();
+  function formats(){
+    const locale=CWSL.locale();
+    if(!formatters.has(locale))formatters.set(locale,{
+      hours:new Intl.NumberFormat(locale,{maximumFractionDigits:2}),
+      date:new Intl.DateTimeFormat(locale,{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"})
+    });
+    return formatters.get(locale);
+  }
+  const fmt=v=>formats().hours.format(Number(v||0));
   const inputHours=v=>String(M.round(v)).replace(".",",");
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
@@ -83,7 +92,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       pref.status=project.status==="In te plannen"?"In te plannen":"Ingepland";
       pref.capacityView=pref.status==="Ingepland"?"official":"forecast";
       pref.showProjects=true;pref.mobileView="matrix";pref.open[target.projectId]=true;
-      selected.clear();selected.add("project:"+target.projectId);
+      selected.clear();selected.add("project:"+target.projectId);pendingProject="project:"+target.projectId;
     }
     const dept=target.dept||st().resources?.byId?.[target.resourceId]?.dept;if(dept)pref.dept=String(dept);
     const targetDate=String(target.date||"").slice(0,10);
@@ -119,7 +128,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   }
   function heatClass(needed,available){if(needed>available)return"bad";if(available>0&&needed>available*.85)return"warn";if(needed>0)return"ok";return"neutral";}
   function percent(needed,available){return available>0?`${fmt(100*needed/available)}%`:needed>0?`Tekort ${fmt(needed)} u`:"—";}
-  function datesLabel(start,end){const opts={day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"};return `${M.date(start).toLocaleDateString(CWSL.locale(),opts)} – ${M.date(end).toLocaleDateString(CWSL.locale(),opts)}`;}
+  function datesLabel(start,end){const {date}=formats();return `${date.format(M.date(start))} – ${date.format(M.date(end))}`;}
   function periodKey(){return pref.mode==="day"?"dayWeeks":pref.mode==="month"?"months":"weeks";}
   function renderPeriodControls(){
     const custom=!!periodDraft||pref.range==="custom",unit=CWSL.t(["day","week"].includes(pref.mode)?"weken":"maanden");
@@ -243,13 +252,14 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       reset.onclick=()=>choose(()=>{pref.dept="";pref.status="Ingepland";selected.clear();});
       button.after(reset);
     }
-    const stats=periodMetricRows(),projects=model.columns.map(()=>new Set());
+    const stats=periodMetricRows(),projects=model.columns.map(()=>new Set()),columnByDay=new Map(),catalogue=st().projects.byId;
+    model.columns.forEach((column,i)=>M.rangeDays(column.start,column.end).forEach(day=>columnByDay.set(day,i)));
     for(const f of model.facts){
       if(pref.dept&&pref.dept!==f.dept)continue;
-      const i=model.columns.findIndex(c=>c.start<=f.date&&c.end>=f.date);
-      if(i>=0&&f.hours)projects[i].add(st().projects.byId[f.projectId]?.name||f.projectId);
+      const i=columnByDay.get(f.date);
+      if(i!==undefined&&f.hours)projects[i].add(catalogue[f.projectId]?.name||f.projectId);
     }
-    $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${viewing()?1:showStatus?5:4}"><strong>${viewing()&&metric.key==="difference"?CWSL.t("Verschil"):metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
+    $("#capacitySummaryRows").innerHTML=stats.map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${viewing()?1:showStatus?5:4}"><strong>${viewing()&&metric.key==="difference"?CWSL.t("Verschil"):metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
       const column=model.columns[index],sign=metric.key==="difference"?(value<0?" capacity-negative":value>0?" capacity-positive":" capacity-zero"):"";
       return CWSL.html`<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end)+" · "+percent(stats[1].values[index],stats[0].values[index])+" · "+[...projects[index]].join(", "))}" data-usage="${metric.key==="capacity"?" · "+percent(stats[1].values[index],value):metric.key==="difference"&&value<0?" h":""}">${fmt(value)}</td>`;
     }).join("")}</tr>`).join("");
@@ -269,6 +279,121 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     }
     return out.map(row=>({...row,summary:rowTotals(row)}));
   }
+  // Only the interactive body is windowed. Header, summaries, export and print
+  // use the complete model. Row and column indices always address that model.
+  let gridWindow=null,gridFrame=0,pendingProject="",nativePrint=false;
+  function refreshWindow(){
+    if(!gridWindow||gridFrame)return;
+    gridFrame=requestAnimationFrame(()=>{gridFrame=0;gridWindow?.paint();});
+  }
+  function createGridWindow({body,wrap,span,rowHTML,cellHTML,reader}){
+    const count=model.columns.length,offsets=[0];
+    const mounted=new Map();
+    const pin=()=>inlineEdit?rows.findIndex(row=>row.id===inlineEdit.rowId):-1;
+    // Measure a single lightweight label per row, never the project x day
+    // product. This includes wrapped mobile labels and expanded departments.
+    function measure(){
+      const probe=document.createElement("tbody");
+      probe.dataset.capMeasure="";
+      probe.setAttribute("aria-hidden","true");
+      probe.innerHTML=rows.map((row,i)=>rowHTML(row,i,null,null)).join("");
+      body.before(probe);
+      sizeProjectColumn(probe);
+      const measured=Array.from(probe.rows,row=>row.getBoundingClientRect().height||36);
+      for(let i=0;i<rows.length;i++)offsets[i+1]=offsets[i]+measured[i];
+      probe.remove();
+    }
+    function rowAt(pos){
+      let lo=0,hi=rows.length;
+      while(lo<hi){const mid=(lo+hi)>>1;if(offsets[mid+1]<=pos)lo=mid+1;else hi=mid;}
+      return Math.min(rows.length-1,lo);
+    }
+    const startY=()=>body.getBoundingClientRect().top-wrap.getBoundingClientRect().top+wrap.scrollTop-wrap.clientTop;
+    let previous="";
+    function paint(force=false){
+      const index=pin(),active=document.activeElement?.closest?.("#bodyRows tr[data-row-index]");
+      const focus=active?Number(active.dataset.rowIndex):-1;
+      const top=wrap.scrollTop-startY(),height=wrap.clientHeight||innerHeight;
+      const detail=inlineEdit?.details?.offsetHeight||0;
+      const first=Math.max(0,Math.floor(rowAt(top-detail)/4)*4-5);
+      const last=Math.min(rows.length,Math.ceil((rowAt(top+height)+1)/4)*4+5);
+      const head=$("#headRow .period-column"),step=head?.getBoundingClientRect().width||pref.columnWidth;
+      const fixed=head?.offsetLeft||0;
+      // Either the prefix is sticky or it scrolls out on a narrow device.
+      const left=Math.max(0,wrap.scrollLeft-($("#matrix").classList.contains("prefix-scrolls")?fixed:0));
+      const from=Math.min(count-1,Math.max(0,Math.floor(left/step/3)*3-4));
+      const to=Math.min(count,Math.ceil((wrap.scrollLeft+wrap.clientWidth-fixed)/step/3)*3+5);
+      const end=Math.max(from+1,to),key=[first,last,from,end,index,focus].join("/");
+      if(!force&&previous===key)return;
+      previous=key;
+      const needed=new Set();
+      for(let i=first;i<last;i++)needed.add(i);
+      if(index>=0)needed.add(index);
+      if(focus>=0)needed.add(focus);
+      for(const [i,tr] of mounted)if(!needed.has(i)){tr.remove();mounted.delete(i);}
+      body.querySelectorAll("tr[data-cap-gap]").forEach(node=>node.remove());
+      let cursor=body.firstElementChild,at=0;
+      function gap(stop){
+        if(stop<=at)return;
+        const spacer=document.createElement("tr");spacer.dataset.capGap="";
+        spacer.setAttribute("aria-hidden","true");
+        const cell=spacer.insertCell();cell.colSpan=span;
+        cell.style.height=(offsets[stop]-offsets[at])+"px";
+        body.insertBefore(spacer,cursor);
+      }
+      for(const i of [...needed].sort((a,b)=>a-b)){
+        gap(i);
+        let tr=mounted.get(i);
+        // Keep the actual input and focused button connected across scrolls.
+        const pinned=i===index?inlineEdit.col:i===focus?document.activeElement?.closest("[data-col]")?.dataset.col:null;
+        const a=pinned==null?from:Math.min(from,+pinned),b=pinned==null?end:Math.max(end,+pinned+1);
+        if(!tr){
+          const html=rowHTML(rows[i],i,a,b);
+          if(cursor)cursor.insertAdjacentHTML("beforebegin",html);
+          else body.insertAdjacentHTML("beforeend",html);
+          tr=cursor?cursor.previousElementSibling:body.lastElementChild;
+          mounted.set(i,tr);
+        }else if(tr._start!==a||tr._end!==b){
+          // Reuse the overlapping cells during sideways movement.
+          tr.querySelectorAll("[data-cap-skip]").forEach(node=>node.remove());
+          for(const cell of tr.querySelectorAll("[data-col]")){
+            const col=+cell.dataset.col;
+            if(col<a||col>=b)cell.remove();
+          }
+          const prefix=skipDays(a)+cellHTML(rows[i],i,a,Math.min(b,tr._start));
+          const suffix=cellHTML(rows[i],i,Math.max(a,tr._end),b)+skipDays(count-b);
+          const retained=tr.querySelector("[data-col]");
+          if(retained)retained.insertAdjacentHTML("beforebegin",prefix);
+          else tr.insertAdjacentHTML("beforeend",prefix);
+          tr.insertAdjacentHTML("beforeend",suffix);
+        }
+        tr._start=a;tr._end=b;
+        cursor=tr.nextElementSibling;
+        if(cursor?.hasAttribute("data-cap-inline-details"))cursor=cursor.nextElementSibling;
+        at=i+1;
+      }
+      gap(rows.length);
+    }
+    function reveal(id,col=null){
+      const i=rows.findIndex(row=>row.id===id);if(i<0)return;
+      const y=startY()+offsets[i];
+      if(y<wrap.scrollTop+$("#matrix thead").offsetHeight||y+offsets[i+1]-offsets[i]>wrap.scrollTop+wrap.clientHeight)
+        wrap.scrollTop=Math.max(0,y-wrap.clientHeight/2);
+      if(col!==null){
+        const header=$("#headRow").querySelectorAll("[data-period-start]")[col];
+        if(header){
+          const prefix=$("#matrix").classList.contains("prefix-scrolls")?0:$("#headRow .period-column").offsetLeft;
+          if(header.offsetLeft<wrap.scrollLeft+prefix)wrap.scrollLeft=header.offsetLeft-prefix;
+          else if(header.offsetLeft+header.offsetWidth>wrap.scrollLeft+wrap.clientWidth)wrap.scrollLeft=header.offsetLeft+header.offsetWidth-wrap.clientWidth;
+        }
+      }
+      paint(true);
+    }
+    return {paint,reveal,measure};
+  }
+  function skipDays(span){
+    return span>0?`<td data-cap-skip aria-hidden="true" colspan="${span}"></td>`:"";
+  }
   function renderTable(){
     captureInlineEditor();
     const table=$("#matrix");
@@ -284,28 +409,50 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     table.style.width=`max(100%, calc(var(--label-width) + ${totalsWidth}${model.columns.length*pref.columnWidth}px))`;
     $("#headRow").innerHTML=CWSL.html`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?CWSL.html('<th class="status-column" scope="col">Status</th>'):""}${reader?"":CWSL.html`<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>`}${model.columns.map(c=>CWSL.html`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
     renderPeriodSummary(showStatus);
-    const palette=reportCellPalette(),html=rows.map((r,ri)=>{
-      const expandable=r.kind==="project",sub=r.kind==="projectDept";
-      const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
-      const label=CWSL.html`<div class="row-label">${!reader&&r.kind==="project"?CWSL.html`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?CWSL.html`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
-      const cells=r.values.map((v,i)=>{
+    const palette=reportCellPalette(),body=$("#bodyRows"),wrap=$("#matrixWrap");
+    const span=(reader?1:showStatus?5:4)+model.columns.length;
+    const windowed=!nativePrint&&(rows.length>72||rows.length*model.columns.length>2400);
+    table.toggleAttribute("data-windowed",windowed);
+    function cellHTML(r,ri,start,end){
+      let html="";
+      for(let i=start;i<end;i++){
+        const v=r.values[i];
         const c=model.columns[i],action=r.kind==="unlinked"?"sources":"planned";
         let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de uren direct in dit veld te wijzigen.`;
         if(reader)title=[r.label,c.label,fmt(v)+" "+CWSL.t("uur")].join(" · ");
         if(v>0)cn+=" has-hours "+(r.summary.remaining<0?"over-budget":"within-budget");
         const colors=palette(r,i),color=colors.background;if(colors.labels)title+=` Afdeling: ${colors.labels}.`;
         if(c.nonWorking){cn+=" nonworking";title="Geen werkdagen volgens de bedrijfskalender. "+title;}
-        return CWSL.html`<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${reader?"sources":action}" title="${esc(title)}">${hourButton(v?fmt(v):"",reader?title:hourCellLabel(action,r,i))}</td>`;
-      }).join("");
+        html+=CWSL.html`<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${reader?"sources":action}" title="${esc(title)}">${hourButton(v?fmt(v):"",reader?title:hourCellLabel(action,r,i))}</td>`;
+      }
+      return html;
+    }
+    function rowHTML(r,ri,a,b){
+      const expandable=r.kind==="project",sub=r.kind==="projectDept";
+      const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
+      const label=CWSL.html`<div class="row-label">${!reader&&r.kind==="project"?CWSL.html`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?CWSL.html`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
+      if(a===null)return `<tr class="${cls}"><td class="sticky">${label}</td></tr>`;
+      const cells=skipDays(a)+cellHTML(r,ri,a,b)+skipDays(model.columns.length-b);
       const summary=r.summary,availableButton=r.kind!=="unlinked",plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":"positive";
       const availableText=summary.available===null?"—":fmt(summary.available),plannedText=summary.planned===null?"—":fmt(summary.planned);
       return CWSL.html`<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?CWSL.html`<td class="status-column">${esc(CWSL.t(r.status||""))}</td>`:""}${reader?"":CWSL.html`<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>`}${cells}</tr>`;
-    }).join("");
-    $("#bodyRows").innerHTML=html;
-    sizeProjectColumn();
+    }
+    gridWindow=null;
+    if(windowed){
+      const top=wrap.scrollTop,left=wrap.scrollLeft;
+      gridWindow=createGridWindow({body,wrap,span,rowHTML,cellHTML,reader});
+      gridWindow.measure();
+      body.replaceChildren();
+      gridWindow.paint(true);
+      wrap.scrollTop=top;wrap.scrollLeft=left;
+      gridWindow.paint();
+    }else{
+      body.innerHTML=rows.map((row,i)=>rowHTML(row,i,0,model.columns.length)).join("");
+      sizeProjectColumn();
+    }
     if(inlineEdit)mountInlineEditor();
   }
-  function sizeProjectColumn(){
+  function sizeProjectColumn(probe){
     const table=$("#matrix"),wrap=$("#matrixWrap");if(!table||!wrap||!table.getBoundingClientRect().width)return;
     if(viewing()){
       const width=Math.min(210,Math.max(112,Math.round(wrap.clientWidth*.36)));
@@ -316,7 +463,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     }
     const numeric=value=>Number.parseFloat(value)||0,textWidth=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().width;};
     let needed=0;
-    for(const cell of $$("#headRow>.sticky,#bodyRows>tr>.sticky")){
+    for(const cell of [$("#headRow>.sticky"),...$$(":scope > tr > .sticky",probe?.dataset?.capMeasure!==undefined?probe:$("#bodyRows"))]){
       const style=getComputedStyle(cell),label=$(".row-label",cell);let content=0;
       if(label){
         const parts=[...label.children],labelStyle=getComputedStyle(label);content=numeric(labelStyle.columnGap)*Math.max(0,parts.length-1);
@@ -377,7 +524,10 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       const picker = $("#capacityProjectSearch");
       picker.setItems(model.projects.map(p=>({id:String(p.id),label:[p.nr||p.code,p.name||p.id].filter(Boolean).join(" · ")})),selected.size===1?[...selected][0].replace(/^project:/,""):"");
       $(".capacity-titlebar h1").textContent=CWSL.t(pref.status==="Ingepland"?"Capaciteit":"Prognose");
-      rows=buildRows();renderTable();renderMobile();sizeProjectColumn();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
+      $(".cap-shell").classList.toggle("compact",pref.compact);
+      rows=buildRows();renderMobile();renderTable();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
+      gridWindow?.paint();
+      if(pendingProject){gridWindow?.reveal(pendingProject);pendingProject="";}
       const totals=periodTotals();$("#availablePill").textContent=fmt(totals.available)+CWSL.t(" u");$("#plannedPill").textContent=fmt(totals.planned)+CWSL.t(" u");$("#remainingPill").textContent=fmt(totals.remaining)+CWSL.t(" u");$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.toggle("zero",totals.remaining===0);$("#pctPill").textContent=percent(totals.planned,totals.available);$("#totalPill").textContent=CWSL.text`Capaciteit ${fmt(totals.available)} u · Benodigd ${fmt(totals.planned)} u in de gekozen periode`;
       $("#capacityKpiPeriod").textContent=datesLabel(model.start,model.end);
       $("#availablePill").title=CWSL.t("Beschikbare afdelingsuren in de gekozen periode. Klik om de personeelscapaciteit te wijzigen.");$("#plannedPill").title=CWSL.t("Opgetelde ingeplande uren in de gekozen periode. Klik om deze daguren te wijzigen.");
@@ -587,9 +737,16 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
   }
   function finishInlineEditor(session,options={}){
     const cells=$$("td[data-hour-action]",$("#bodyRows")).filter(cell=>["budget","planned"].includes(cell.dataset.hourAction)),index=cells.indexOf(session.cell),next=options.next?cells[index+options.next]:null;
-    const nextTarget=next?{rowId:next.closest("tr").dataset.rowId,col:next.dataset.col===undefined?null:Number(next.dataset.col),action:next.dataset.hourAction}:null;
+    let nextTarget=next?{rowId:next.closest("tr").dataset.rowId,col:next.dataset.col===undefined?null:Number(next.dataset.col),action:next.dataset.hourAction}:null;
+    if(options.next&&gridWindow){
+      let i=rows.findIndex(row=>row.id===session.rowId);
+      let c=(session.col??(session.action==="budget"?-2:-1))+options.next;
+      if(c>=model.columns.length){i++;c=-2;}
+      if(c< -2){i--;c=model.columns.length-1;}
+      nextTarget=rows[i]&&rows[i].kind!=="unlinked"?{rowId:rows[i].id,col:c<0?null:c,action:c===-2?"budget":"planned"}:null;
+    }
     inlineEdit=null;render();
-    if(nextTarget){const row=rows.find(item=>item.id===nextTarget.rowId),cell=inlineTargetCell({...session,...nextTarget,scope:nextTarget.col===null?session.scope:model.columns[nextTarget.col]});if(row&&cell)openInlineEditor(cell,row,nextTarget.col,nextTarget.action);}
+    if(nextTarget){gridWindow?.reveal(nextTarget.rowId,nextTarget.col);const row=rows.find(item=>item.id===nextTarget.rowId),cell=inlineTargetCell({...session,...nextTarget,scope:nextTarget.col===null?session.scope:model.columns[nextTarget.col]});if(row&&cell)openInlineEditor(cell,row,nextTarget.col,nextTarget.action);}
     else if(options.focus||options.next){inlineTargetCell(session)?.querySelector("button")?.focus({preventScroll:true});}
   }
   function cancelInlineEditor(focus=true){const session=inlineEdit;if(!session)return;inlineEdit=null;render();if(focus)inlineTargetCell(session)?.querySelector("button")?.focus({preventScroll:true});}
@@ -845,6 +1002,18 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
     });
   }
   function bind(){
+    const wrap=$("#matrixWrap");
+    wrap.addEventListener("scroll",refreshWindow,{passive:true});
+    if(typeof ResizeObserver!=="undefined")new ResizeObserver(refreshWindow).observe(wrap);
+    let printPosition=null;
+    window.addEventListener("beforeprint",()=>{
+      if(!gridWindow)return;
+      printPosition=[wrap.scrollLeft,wrap.scrollTop];nativePrint=true;renderTable();
+    });
+    window.addEventListener("afterprint",()=>{
+      if(!nativePrint)return;
+      nativePrint=false;renderTable();wrap.scrollTo(...printPosition);gridWindow?.paint();
+    });
     installMobileActions();
     $("#capacityScenario").onclick=capacityScenario;
     const picker = $("#capacityProjectSearch");
@@ -855,6 +1024,7 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       const id=event.detail;
       if(!model.projects.some(p=>String(p.id)===id))return;
       choose(()=>{pref.showProjects=true;pref.mobileView="matrix";selected.clear();selected.add("project:"+id);});
+      gridWindow?.reveal("project:"+id);
       const tr=$('#bodyRows tr[data-row-id="'+CSS.escape("project:"+id)+'"]');
       tr?.scrollIntoView({block:"nearest"});
     });
@@ -908,7 +1078,8 @@ CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitäts
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"&&$("#modalBack").hidden&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();rows.filter(r=>r.kind==="project").forEach(r=>selected.add(r.id));render();}
     });
     document.addEventListener("pointerdown",e=>{if(!e.target.closest(".cap-popup")&&!e.target.closest("#viewMenuBtn")&&!e.target.closest("[data-menu-row]")&&!e.target.closest("#capMobileMore"))resetMenus();});
-    window.addEventListener("resize",()=>{resetMenus();sizeProjectColumn();});window.matchMedia("(min-width:761px)").addEventListener("change",scheduleRender);document.fonts?.ready?.then(sizeProjectColumn);document.fonts?.addEventListener?.("loadingdone",sizeProjectColumn);const unsubscribe=CWS.subscribe?.(scheduleRender);if(typeof unsubscribe==="function")window.addEventListener("pagehide",unsubscribe,{once:true});
+    const resizeGrid=()=>{if(gridWindow){gridWindow.measure();gridWindow.paint(true);}else sizeProjectColumn();};
+    window.addEventListener("resize",()=>{resetMenus();resizeGrid();});window.matchMedia("(min-width:761px)").addEventListener("change",scheduleRender);document.fonts?.ready?.then(resizeGrid);document.fonts?.addEventListener?.("loadingdone",resizeGrid);const unsubscribe=CWS.subscribe?.(scheduleRender);if(typeof unsubscribe==="function")window.addEventListener("pagehide",unsubscribe,{once:true});
   }
   window.CWS_ModuleBeforeLeave=()=>{const accepted=commitInlineEditor();if(!accepted)$("[data-cap-inline-hours]",inlineEdit?.editor)?.focus({preventScroll:true});return accepted;};
   window.CWS_CapacityR02={render,getPreferences:()=>structuredClone(pref),getModel:()=>model,getRows:()=>structuredClone(rows),getOutputRows:(options={})=>outputRows(rows,!!options.includePeriodSummary),currentPrintHtml};

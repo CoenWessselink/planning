@@ -199,7 +199,10 @@ async function get(context){
     else if(!closed(row))row.blocked=true;
     invites.push(await view(db,row,project,source,{sender:true}));
   }
-  return json({ok:true,project,version:source.version,tasks:listChainTasks(source.state,pid),invites});
+  // R21: background markers have no use for a complete task list when the
+  // project has no invitations. Keep the validated manager and project checks.
+  const markersOnly=q.get('markers')==='1'&&!invites.length;
+  return json({ok:true,project,version:source.version,tasks:markersOnly?[]:listChainTasks(source.state,pid),invites});
 }
 
 async function invite(context,body,ctx,source,project){

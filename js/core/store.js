@@ -109,8 +109,12 @@ window.CWS = window.CWS || {};
   const V85_D1_CHUNKED_STATE_STREAMING_LOAD_FIX = "v85-d1-chunked-state-streaming-load-fix";
   const V82_REMOTE_WARN_BYTES = 900_000;
 
-  const createRemoteSaveSnapshot = (candidate=state) => {
-    const snapshot = deepClone(candidate || {});
+  const createRemoteSaveSnapshot = (candidate=state, forImmediateEncoding=false) => {
+    // Only the synchronous encoder may share read-only branches. Detached
+    // snapshots used for recovery or while awaiting the server stay isolated.
+    const snapshot = forImmediateEncoding
+      ? { ...candidate, meta:{...candidate?.meta}, ...(candidate?.ui?{ui:{...candidate.ui}}:{}) }
+      : deepClone(candidate || {});
     snapshot.meta = snapshot.meta || {};
     snapshot.meta.v82D1StateSizeAndSaveFix = true;
     snapshot.meta.v82RemoteProjectionAt = new Date().toISOString();
@@ -562,9 +566,8 @@ window.CWS = window.CWS || {};
   };
   const writeLocalSnapshot = (snapshot) => {
     try{
-      const projected = createRemoteSaveSnapshot(snapshot);
-      const raw = JSON.stringify(projected);
-      const bytes = remoteSnapshotBytes(projected);
+      const raw = JSON.stringify(createRemoteSaveSnapshot(snapshot,true));
+      const bytes = new TextEncoder().encode(raw).byteLength;
       if(isLocalTestMode()){
         localTestStorage().setItem(LOCAL_TEST_STATE_KEY,raw);
         storageStatus.lastLocalSnapshotBytes=bytes;
@@ -1319,7 +1322,9 @@ window.CWS = window.CWS || {};
   const prepareStateSaveBody = async (stateJson, projectedBytes) => {
     // Compress only the existing raw-state request. The server independently
     // limits decoded bytes and applies the same identity, schema and CAS guards.
-    if(projectedBytes < 700000 || typeof CompressionStream !== "function" || typeof Blob !== "function" || typeof Response !== "function") return { body:stateJson, compressed:false };
+    // Also cover medium-sized schedules. Avoid allocating a stream for tiny
+    // strings even when a caller supplies a conservative byte estimate.
+    if(projectedBytes < 65536 || stateJson.length < 16384 || typeof CompressionStream !== "function" || typeof Blob !== "function" || typeof Response !== "function") return { body:stateJson, compressed:false };
     try{
       const stream = new Blob([stateJson], {type:"application/json; charset=utf-8"}).stream().pipeThrough(new CompressionStream("gzip"));
       const body = await new Response(stream).arrayBuffer();
@@ -1615,7 +1620,7 @@ window.CWS = window.CWS || {};
       const saveOwner = `${storageStatus.companyId || ""}\n${currentUser.email || ""}`;
       const saveBaseVersion = remoteVersion;
       const intentionalDestructive = reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
-      const remoteSnapshot = (isScopedProjectUser() || hasScopedProjectWrite()) ? createProjectRemoteSnapshot(snapshot) : isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot);
+      const remoteSnapshot = (isScopedProjectUser() || hasScopedProjectWrite()) ? createProjectRemoteSnapshot(snapshot) : isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot,true);
       if(!intentionalDestructive) protectAgainstCatastrophicOverwrite(remoteSnapshot, "remote save");
       // V82: send a pruned remote projection. The Worker stores large states in
       // D1 chunks, while transient UI/diagnostic data stays local only.
@@ -1673,7 +1678,8 @@ window.CWS = window.CWS || {};
       }
       remoteVersion = Number(data.version || remoteVersion);
       storageStatus.remoteVersion = remoteVersion;
-      remoteBaseSnapshot = deepClone(remoteSnapshot);
+      // Confirm the exact bytes prepared before the asynchronous upload.
+      remoteBaseSnapshot = JSON.parse(stateJson);
       storageStatus.label = data?.v82?.chunked ? "Gedeelde planning" : "Gedeelde planning";
       storageStatus.lastRemoteBytes = data?.bytes || remoteSnapshotBytes(snapshot);
       storageStatus.lastRemoteChunked = Boolean(data?.v82?.chunked);
@@ -1820,6 +1826,9 @@ window.CWS = window.CWS || {};
     // The response confirms the sent snapshot, never edits made while awaiting it.
     const pending = !samePlanning(state, remoteBaseSnapshot);
     if(pending){
+      // A newer drag is already part of the next queue iteration. The local
+      // snapshot below covers it, so do not send it again when its timer fires.
+      if(deferredPersistenceTimer){clearTimeout(deferredPersistenceTimer);deferredPersistenceTimer=null;}
       remoteSaveQueued = true;
       remoteSaveQueuedReason = remoteSaveQueuedReason || "queued-user-mutation";
     }
@@ -1841,6 +1850,12 @@ window.CWS = window.CWS || {};
     return true;
   };
 
+  const rememberPendingBase = () => {
+    if(storageStatus.mode==="api" && remoteBaseSnapshot){
+      try{if(!localStorage.getItem(KEY_PENDING_BASE))safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:remoteBaseSnapshot}));}catch(_){}
+    }
+  };
+
   const flushRemoteSaveQueue = (reason="user-mutation") => {
     if(storageStatus.projectAccessChanged)return Promise.resolve(false);
     if(isLocalTestMode()){
@@ -1857,6 +1872,7 @@ window.CWS = window.CWS || {};
       deferredPersistenceTimer = null;
       // The Gantt bridge can flush before its delayed local persistence runs.
       // Preserve that edit locally even if the following PUT is rejected.
+      rememberPendingBase();
       writeLocalSnapshot(state);
     }
     if(storageStatus.conflictResolving) return conflictRetryPromise || Promise.resolve(false);
@@ -2340,9 +2356,7 @@ window.CWS = window.CWS || {};
         return ok;
       }
       state.meta=state.meta||{};state.meta.dirty=true;
-      if(storageStatus.mode==="api" && remoteBaseSnapshot){
-        try{if(!localStorage.getItem(KEY_PENDING_BASE))safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:remoteBaseSnapshot}));}catch(_){}
-      }
+      rememberPendingBase();
       rememberLastGoodSnapshot(state, "before-save");
       writeLocalSnapshot(state);
       lastUserActionAt = new Date().toISOString();
@@ -2361,6 +2375,22 @@ window.CWS = window.CWS || {};
     // repainted. This preserves the tenant state while preventing the perceived
     // browser freeze during moving/resizing bars.
     if(deferredPersistenceTimer) clearTimeout(deferredPersistenceTimer);
+    if(!isLocalTestMode() && storageStatus.mode==="api" &&
+        (reason==="gantt_task_moved" || reason==="gantt_task_resized")){
+      // The central queue, explicit Save and navigation all see pending work
+      // immediately. An explicit flush also cancels this timer and snapshots
+      // the edit locally before sending it. Never enqueue a second PUT if an
+      // in-flight save has already drained this edit.
+      storageStatus.unsynced=true;
+      deferredPersistenceTimer=setTimeout(()=>{
+        if(storageStatus.projectAccessChanged || !state.meta?.dirty){
+          deferredPersistenceTimer=null;
+          return;
+        }
+        void flushRemoteSaveQueue(reason);
+      },90);
+      return;
+    }
     deferredPersistenceTimer = setTimeout(() => {
       deferredPersistenceTimer = null;
       try{
@@ -2375,6 +2405,16 @@ window.CWS = window.CWS || {};
     }, 180);
   };
 
+  // A mobile tab can be suspended between pointerup and the pending write.
+  // Keep the accepted draft for recovery, without sending on a hidden page.
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden && deferredPersistenceTimer && !storageStatus.projectAccessChanged &&
+       !storageStatus.conflictActionRequired && !storageStatus.conflictResolving){
+      rememberPendingBase();
+      writeLocalSnapshot(state);
+    }
+  });
+
   const notify = () => {
     if(storageStatus.booting) storageStatus.rendersDuringBoot += 1;
     subs.forEach(fn => { try{ fn(state); }catch(_){ } });
@@ -2383,7 +2423,8 @@ window.CWS = window.CWS || {};
   const getState = () => state;
 
   const tenantProjection = (source) => {
-    const clone = deepClone(source);
+    // Comparison only deletes root-level UI branches, then encodes immediately.
+    const clone = {...source};
     delete clone.ui;
     delete clone.uiState;
     delete clone.sessionState;
@@ -2411,8 +2452,9 @@ window.CWS = window.CWS || {};
       recordWarning(`setState tijdens boot geblokkeerd (${options.reason || "onbekend"}).`);
       return state;
     }
-    const before = deepClone(state);
-    const draft = deepClone(state);
+    const serialized = JSON.stringify(state);
+    const before = JSON.parse(serialized);
+    const draft = JSON.parse(serialized);
     const resultValue = mutator(draft);
     const next = resultValue && typeof resultValue === "object" && !Array.isArray(resultValue) ? resultValue : draft;
 
@@ -2436,7 +2478,6 @@ window.CWS = window.CWS || {};
       return state;
     }
 
-    normalizeState(next);
     rebuildGanttHoursByDay(next);
     if(viewerBlocked(before, next)){
       try{ window.UI?.toast?.("Viewer heeft alleen leesrechten."); }catch(_){}
@@ -2483,8 +2524,9 @@ window.CWS = window.CWS || {};
     }
     const fn = typeof payload === "function" ? payload : mutator;
     if(typeof fn !== "function") throw new Error(CWSL.t("CWS.mutate vereist een mutatiefunctie."));
-    const before = deepClone(state);
-    const draft = deepClone(state);
+    const serialized = JSON.stringify(state);
+    const before = JSON.parse(serialized);
+    const draft = JSON.parse(serialized);
     let resultValue;
     try{
       resultValue = fn(draft, payload);
@@ -2522,7 +2564,9 @@ window.CWS = window.CWS || {};
         row.duration = workdays;
       }
     }
-    rebuildGanttHoursByDay(next);
+    // The draft has already been normalized above. Apply the final schedule
+    // before distributing hours, including every rescheduled successor.
+    applyGanttHours(next, action==="gantt_task_moved" || action==="gantt_task_resized");
     if(viewerBlocked(before, next)){
       try{ window.UI?.toast?.("Viewer heeft alleen leesrechten."); }catch(_){}
       return { ok:false, errors:["Viewer heeft alleen leesrechten."], state };
@@ -2549,7 +2593,7 @@ window.CWS = window.CWS || {};
     }
     notify();
     storageAdapter.audit(action, payloadMeta);
-    return { ok:true, state };
+    return { ok:true, state, deferred:deferPersistence };
   };
 
   const historyIndex = (source,options={}) => {
@@ -3248,10 +3292,8 @@ window.CWS = window.CWS || {};
     let d = d0;
     let scanned = 0;
     while(d <= d1 && scanned < MAX_GANTT_DATE_SCAN_DAYS){
-      if(isWorkdayUTC(st, d)){
-        const iso = isoDateUTC(d);
-        if(!getGlobalNonWorkISO(st, iso)) out.push(iso);
-      }
+      const iso = isoDateUTC(d);
+      if(!getGlobalNonWorkISO(st, iso)) out.push(iso);
       d = addDaysUTC(d, 1);
       scanned += 1;
     }
@@ -3372,7 +3414,27 @@ window.CWS = window.CWS || {};
     return Math.round(total * 1000000) / 1000000;
   };
 
-  const getGanttTaskGroups = (st) => {
+  // Only numeric day distributions and date ranges are reusable, never
+  // project data, bookings or rows from a previous user. Keep one generation,
+  // tied to the live projection, out of undo snapshots and network payloads.
+  const ganttDayCaches = new WeakMap();
+  const ganttDayCache = target => {
+    const settings=target.settings || {};
+    const calendar=JSON.stringify([settings.calendar,settings.nonWorking,settings.tables?.calendar]);
+    const prior=ganttDayCaches.get(state.gantt);
+    const previous=prior?.calendar===calendar ? prior : null;
+    const current={calendar,ranges:new Map(),distributions:new Map()};
+    const lookup=(slot,key,compute)=>{
+      const map=current[slot];
+      if(map.has(key))return map.get(key);
+      const value=previous?.[slot].get(key) ?? compute();
+      map.set(key,value);
+      return value;
+    };
+    return {current,lookup};
+  };
+
+  const getGanttTaskGroups = (st, cache) => {
     const groups = new Map();
     const byProject = st?.ganttV2?.byProject || {};
     Object.entries(byProject).forEach(([projectId, model]) => {
@@ -3383,7 +3445,9 @@ window.CWS = window.CWS || {};
         const sc = sched[row.id] || {};
         if(!sc.start || !sc.end) return;
         const dept = String(row.department || row.dept || row.afdeling || "(Geen)").trim() || "(Geen)";
-        const days = getTaskWorkdays(st, sc.start, sc.end);
+        const start=String(sc.start).slice(0,10), end=String(sc.end).slice(0,10);
+        const days = cache ? cache.lookup("ranges",JSON.stringify([start,end]),()=>getTaskWorkdays(st,sc.start,sc.end))
+          : getTaskWorkdays(st, sc.start, sc.end);
         // A task can receive an explicit allocation on a nonworking day. Such
         // a task has no automatic share until it has actual working days.
         const key = `${projectId}|${dept}`;
@@ -3391,8 +3455,7 @@ window.CWS = window.CWS || {};
         groups.get(key).tasks.push({
           row,
           index,
-          start: String(sc.start).slice(0,10),
-          end: String(sc.end).slice(0,10),
+          start, end,
           days,
           hoursMode: ganttTaskHoursMode(row),
           explicitHours: ganttTaskHoursMode(row) === "manual" ? ganttTaskManualHours(row) : 0,
@@ -3424,10 +3487,21 @@ window.CWS = window.CWS || {};
 
   // The automatic/manual base distribution remains unchanged. Explicit day
   // values replace that day's base only; they never consume or redivide budget.
-  const calculateGanttDailyAllocation = target => {
+  const distributeTaskDays = (task,baseTaskHours,overrides) => {
+    const perDay = task.days.length ? ganttRoundHours(baseTaskHours / task.days.length) : 0;
+    const dayHours={};
+    task.days.forEach(iso=>{dayHours[iso]=perDay;});
+    Object.entries(overrides).forEach(([iso,hours])=>{
+      if(ganttIsoDate(iso)&&iso>=task.start&&iso<=task.end&&Number.isFinite(hours)&&hours>=0)dayHours[iso]=hours;
+    });
+    const taskHours=ganttRoundHours(Object.values(dayHours).reduce((sum,hours)=>sum+hours,0));
+    return {dayHours,taskHours};
+  };
+
+  const calculateGanttDailyAllocation = (target,cache,collectTasks=true) => {
     const hoursByDay = {};
     const sourcesByDay = {};
-    const taskGroups = getGanttTaskGroups(target);
+    const taskGroups = getGanttTaskGroups(target,cache);
     const tasks = [];
 
     taskGroups.forEach(group => {
@@ -3454,14 +3528,16 @@ window.CWS = window.CWS || {};
         }
 
         const baseTaskHours = task.days.length ? ganttRoundHours(taskHours) : 0;
-        const perDay = task.days.length ? ganttRoundHours(baseTaskHours / task.days.length) : 0;
-        const overrides=ganttDailyOverrides(task.row), dayHours={};
-        task.days.forEach(iso=>{dayHours[iso]=perDay;});
-        Object.entries(overrides).forEach(([iso,hours])=>{
-          if(ganttIsoDate(iso)&&iso>=task.start&&iso<=task.end&&Number.isFinite(hours)&&hours>=0)dayHours[iso]=hours;
-        });
-        taskHours=ganttRoundHours(Object.values(dayHours).reduce((sum,hours)=>sum+hours,0));
-        tasks.push({...task,projectId:group.projectId,dept:group.dept,dayHours,taskHours,baseTaskHours});
+        // Re-evaluate the department budget first. A resize or manual change
+        // can alter the share of tasks outside the edited selection.
+        const overrides=ganttDailyOverrides(task.row);
+        const distribution=cache ? cache.lookup("distributions",
+          JSON.stringify([task.start,task.end,baseTaskHours,overrides]),
+          ()=>distributeTaskDays(task,baseTaskHours,overrides))
+          : distributeTaskDays(task,baseTaskHours,overrides);
+        const {dayHours}=distribution;
+        taskHours=distribution.taskHours;
+        if(collectTasks)tasks.push({...task,projectId:group.projectId,dept:group.dept,dayHours,taskHours,baseTaskHours});
         Object.entries(dayHours).forEach(([iso,hours]) => {
           if(!hours&&!Object.prototype.hasOwnProperty.call(overrides,iso))return;
           hoursByDay[iso] = hoursByDay[iso] || {};
@@ -3505,9 +3581,15 @@ window.CWS = window.CWS || {};
 
   const rebuildGanttHoursByDay = (target=state) => {
     normalizeState(target);
+    return applyGanttHours(target,false);
+  };
+  const applyGanttHours = (target,reuseDays) => {
     target.gantt = target.gantt || { hoursByDay:{}, sourcesByDay:{} };
     const previousSignature = ganttHoursSignature(target.gantt);
-    const {hoursByDay,sourcesByDay,validation}=calculateGanttDailyAllocation(target);
+    const cache=reuseDays ? ganttDayCache(target) : null;
+    const {hoursByDay,sourcesByDay,validation}=calculateGanttDailyAllocation(target,cache,false);
+    if(cache)ganttDayCaches.set(target.gantt,cache.current);
+    else ganttDayCaches.delete(target.gantt);
     target.gantt.hoursByDay = hoursByDay;
     target.gantt.sourcesByDay = sourcesByDay;
     target.gantt.projectDeptHoursValidation = validation;
@@ -3745,21 +3827,36 @@ window.CWS = window.CWS || {};
   // them and uses the existing automatic/manual distribution again.
   const reconcileGanttDailyHours = (target,projectId,savedModel,mutationMeta={}) => {
     const changedOrigins=new Set(),previous=target.ganttV2?.byProject?.[projectId];if(!previous)return changedOrigins;
+    const oldById=new Map(),assignmentsByTask=new Map();
+    for(const old of previous.rows||[]){
+      const id=String(old.id);
+      if(!oldById.has(id))oldById.set(id,old);
+    }
+    for(const assignment of target.planningAssignments||[]){
+      if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId)!==String(projectId))continue;
+      const id=String(assignment.sourceTaskId||assignment.ganttTaskId);
+      if(!assignmentsByTask.has(id))assignmentsByTask.set(id,[]);
+      assignmentsByTask.get(id).push(assignment);
+    }
+    const resetIds=new Set(mutationMeta.resetDailyHoursFor?.map(String));
+    const sourceFields=["hoursMode","hoursSource","allocationMode","manualHours","hours","dailyHoursOverrides","dailyHoursBaseWeight","allocationWeight","weight"];
     for(const row of savedModel.rows||[]){
-      const old=(previous.rows||[]).find(r=>String(r.id)===String(row.id));if(!old)continue;
+      const id=String(row.id),old=oldById.get(id);if(!old)continue;
       const oldSchedule=previous.sched?.[row.id]||{},schedule=savedModel.sched?.[row.id]||{};
       const startChanged=schedule.start!==oldSchedule.start,endChanged=schedule.end!==oldSchedule.end;
-      const delta=ganttIsoDate(schedule.start)&&ganttIsoDate(oldSchedule.start)?Math.round((new Date(schedule.start+"T00:00:00Z")-new Date(oldSchedule.start+"T00:00:00Z"))/86400000):0;
-      const oldLength=getTaskWorkdays(target,oldSchedule.start,oldSchedule.end).length,newLength=getTaskWorkdays(target,schedule.start,schedule.end).length;
-      // Infer the source move from the actual ranges, exactly as the server
-      // does. An action label alone must never change source provenance.
-      const moving=startChanged&&endChanged&&oldLength===newLength;
-      const reset=ganttTaskHoursMode(old)!==ganttTaskHoursMode(row)||ganttTaskHoursMode(row)==="manual"&&ganttTaskManualHours(old)!==ganttTaskManualHours(row)||mutationMeta.resetDailyHoursFor?.map(String).includes(String(row.id));
-      const sourceFields=["hoursMode","hoursSource","allocationMode","manualHours","hours","dailyHoursOverrides","dailyHoursBaseWeight","allocationWeight","weight"];
-      const sourceChanged=startChanged||endChanged||String(row.department||row.dept||row.afdeling||"(Geen)").trim()!==String(old.department||old.dept||old.afdeling||"(Geen)").trim()||sourceFields.some(key=>JSON.stringify(row[key])!==JSON.stringify(old[key]));
-      for(const assignment of target.planningAssignments||[]){
-        if(!sourceChanged&&!reset)continue;
-        if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId)!==String(projectId)||String(assignment.sourceTaskId||assignment.ganttTaskId)!==String(row.id))continue;
+      const reset=resetIds.has(id)||ganttTaskHoursMode(old)!==ganttTaskHoursMode(row)||ganttTaskHoursMode(row)==="manual"&&ganttTaskManualHours(old)!==ganttTaskManualHours(row);
+      const assignments=assignmentsByTask.get(id);
+      if(!startChanged&&!endChanged&&!reset){
+        if(!assignments)continue;
+        const sameDept=String(row.department||row.dept||row.afdeling||"(Geen)").trim()===String(old.department||old.dept||old.afdeling||"(Geen)").trim();
+        if(sameDept&&!sourceFields.some(key=>JSON.stringify(row[key])!==JSON.stringify(old[key])))continue;
+      }
+      // Only a moved source or an explicit day correction needs both calendar
+      // scans. A normal row without either has no day identity to carry over.
+      if(!assignments&&!Object.keys(ganttDailyOverrides(row)).length&&!reset)continue;
+      const moving=startChanged&&endChanged&&getTaskWorkdays(target,oldSchedule.start,oldSchedule.end).length===getTaskWorkdays(target,schedule.start,schedule.end).length;
+      const delta=moving&&ganttIsoDate(schedule.start)&&ganttIsoDate(oldSchedule.start)?Math.round((new Date(schedule.start+"T00:00:00Z")-new Date(oldSchedule.start+"T00:00:00Z"))/86400000):0;
+      for(const assignment of assignments||[]){
         // A department-planning move remains at its explicit destination. Only
         // its original task-day identity follows a later Gantt task move.
         if(moving&&ganttIsoDate(assignment.sourceDate))assignment.sourceDate=isoDateUTC(addDaysUTC(new Date(assignment.sourceDate+"T00:00:00Z"),delta));
@@ -3829,13 +3926,22 @@ window.CWS = window.CWS || {};
           savedModel,
           { preserveExplicitRange, preserveTaskSchedules }
         );
-        const allocation=calculateGanttDailyAllocation(draft);
-        for(const assignment of draft.planningAssignments||[]){
-          if(!changedOrigins.has(String(assignment.id)))continue;
-          const task=allocation.tasks.find(t=>t.projectId===String(projectId)&&String(t.row.id)===String(assignment.sourceTaskId||assignment.ganttTaskId));
-          if(task)assignment.sourceHours=task.dayHours[assignment.sourceDate]||0;
+        // Reassigned day bookings follow the source task, using its original
+        // project budget. Other projects cannot contribute to that budget.
+        // mutate() owns the one complete final allocation and validation.
+        if(changedOrigins.size){
+          const scoped={...draft,ganttV2:{byProject:{[projectId]:draft.ganttV2.byProject[projectId]}}};
+          const tasks=new Map();
+          for(const task of calculateGanttDailyAllocation(scoped).tasks){
+            const id=String(task.row.id);
+            if(!tasks.has(id))tasks.set(id,task);
+          }
+          for(const assignment of draft.planningAssignments||[]){
+            if(!changedOrigins.has(String(assignment.id)))continue;
+            const task=tasks.get(String(assignment.sourceTaskId||assignment.ganttTaskId));
+            if(task)assignment.sourceHours=task.dayHours[assignment.sourceDate]||0;
+          }
         }
-        rebuildGanttHoursByDay(draft);
       });
     },
     generatePhases(projectId){
@@ -3866,7 +3972,7 @@ window.CWS = window.CWS || {};
           });
         });
         draft.ganttV2.byProject[projectId] = model;
-        rebuildGanttHoursByDay(draft);
+        // mutate() performs the final distribution after normalization.
       });
     },
     recalculateHours(){
