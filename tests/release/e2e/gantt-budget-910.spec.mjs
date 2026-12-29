@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {startModuleTrial} from '../helpers/module-trial.mjs';
 
 test('new project without a task template keeps department names and hours in Gantt and Capacity', async ({page, baseURL}) => {
   expect(new URL(baseURL).hostname).toBe('127.0.0.1');
@@ -10,6 +11,7 @@ test('new project without a task template keeps department names and hours in Ga
     startTrial:true, starterDemo:true, language:'nl'
   }});
   expect(created.status()).toBe(201);
+  await startModuleTrial(page.request, headers, (await created.json()).company, 'capaciteit');
   await page.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
   await page.clock.setFixedTime(new Date('2026-12-14T10:00:00Z'));
   const f = page.frameLocator('#appFrame');

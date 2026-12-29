@@ -1,5 +1,6 @@
 import {enableMobileEditing} from '../helpers/mobile-view.mjs';
 import {test, expect} from '@playwright/test';
+import {startModuleTrial} from '../helpers/module-trial.mjs';
 
 const translations = [
   ['nl', 'Afdelingen beheren', 'Nieuw', 'Sluiten', 'Vul de naam van de medewerker in.', 1440],
@@ -17,6 +18,7 @@ for (const [lang, manage, add, close, nameError, width] of translations) {
       startTrial:true, starterDemo:false
     }});
     expect(created.status()).toBe(201);
+    await startModuleTrial(page.request, headers, (await created.json()).company, 'planbord');
     await page.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
     await page.clock.setFixedTime(new Date('2026-12-14T10:00:00Z'));
     const f = page.frameLocator('#appFrame');
@@ -109,6 +111,7 @@ test('planners can schedule but cannot manage departments or add employees', asy
   }});
   expect(created.status()).toBe(201);
   const {company}=await created.json();
+  await startModuleTrial(page.request, headers, company, 'planbord');
   const added=await page.request.put('/api/users', {headers:{...headers,'X-CWS-Company':company.id, Cookie:'cws_company='+company.id},
     data:{email:planner,role:'planner',displayName:'Planner',active:true}});
   expect(added.ok(), await added.text()).toBe(true);
