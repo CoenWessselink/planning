@@ -23,7 +23,8 @@
   .home-page .hx-hero { padding-top:20px; }
   .home-page .hx-hero > .hero-layout { grid-template-columns:minmax(0,1fr); gap:16px; }
   .hx-hero .hero-copy { max-width:none; }
-  .hx-hero .hero-copy .eyebrow,.hx-hero .hero-copy .lead,.hx-hero .hx-window-title { display:none; }
+  .hx-hero .hero-copy .eyebrow,.hx-hero .hx-window-title { display:none; }
+  .home-page .hx-hero .hero-copy .lead { display:block; margin:9px 0 6px; font-size:16px; line-height:1.45; }
   .home-page .hx-hero .hero-copy h1 { font-size:clamp(25px,6.6vw,35px); line-height:1.15; }
   .hx-hero .hero-copy .customer-proof { margin:13px 0; padding:10px 12px; }
   .hx-hero .customer-proof blockquote { font-size:14px; line-height:1.45; }

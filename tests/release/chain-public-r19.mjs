@@ -18,8 +18,24 @@ try{
   });
   const dir=lang==='nl'?'/':'/'+lang+'/';
   await page.goto(base+dir,{waitUntil:'domcontentloaded'});
-  const href=await page.locator('.cp-teaser a').getAttribute('href');
+  for(const width of [320,1366]){
+   await page.setViewportSize({width,height:850});
+   const lead=page.locator('.hx-hero .hero-copy .lead');
+   assert.ok(await lead.isVisible());
+   assert.match(await lead.innerText(),/gratis per taak|each task for free|kostenlos pro Vorgang/);
+  }
+  const promo=page.locator('.cp-teaser.cp-goal');
+  assert.match(await promo.innerText(),/ter wereld|in the world|der Welt/);
+  const href=await promo.locator('a[href$="#partner-demo"]').getAttribute('href');
+  const guide=await promo.locator('a.cp-more').getAttribute('href');
   assert.ok(href.startsWith(dir+'functies/'));
+  assert.ok(guide.startsWith(dir+'functies/'));
+  await page.goto(base+guide);
+  // The home language helper can add ?lang= to an already localized URL.
+  const destination=new URL(href,base);
+  const target=await page.locator('.cp-teaser a[href$="#partner-demo"]').first().getAttribute('href');
+  assert.equal(new URL(target,base).pathname,destination.pathname);
+  assert.equal(new URL(target,base).hash,'#partner-demo');
   await page.goto(base+href);
   assert.equal(await page.locator('h1').count(),1);
   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://www.cws-planning.com'+new URL(href,base).pathname);

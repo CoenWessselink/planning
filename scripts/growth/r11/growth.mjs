@@ -53,7 +53,7 @@ export function grow(out){
    const append=(html,box)=>html.replace('</main>',box+'</main>');
    const access=anchor(base+'voor-wie/staalbouwer/','Staalbouw|Steel fabrication|Stahlbau')+anchor(base+'voor-wie/aannemer/','Aannemers|Contractors|Bauunternehmen')+anchor(fn+'capaciteitsplanning/','Capaciteitsplanning|Collaborative capacity planning|Kapazitätsplanung')+anchor(base+'voor-wie/productie-montage/','Montageplanning|Installation scheduling|Montageplanung')+Object.entries(sectors).map(([k,[name]])=>anchor(base+'voor-wie/'+k+'/',name)).join('');
    update(base,html=>{
-    if(l==='en')html=meta(html,'Online planning software for construction and production','Plan projects, workshop hours and crews together. Try a live scheduling example and download a free Excel template.');
+    // Homepage titles and descriptions come from website/search-intent.json in every language.
     const at=html.indexOf('<section class="workweek"'),end=html.lastIndexOf('</section>',at);
     assert(end>0);
     return html.slice(0,end)+'<nav class="r11-home container" aria-label="'+t('Direct naar|Quick links|Direkt zu')+'"><div class="r11-links">'+access+all+'</div></nav>'+html.slice(end).replace('</main>',block('Uitgewerkte planningen|Worked schedules|Planungsbeispiele','',refs)+'</main>');

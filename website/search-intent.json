@@ -1,14 +1,14 @@
 {
   "/": {
     "nl": {
-      "title": "Planningssoftware voor bouw en productie | CWS Planning",
-      "description": "Van project naar een haalbare werkplanning. Plan taken in Gantt, controleer capaciteit en verdeel mensen en middelen op het planbord. Probeer CWS 14 dagen.",
+      "title": "Planningssoftware voor bouw en ketenplanning | CWS Planning",
+      "description": "Nodig onderaannemers uit in je Gantt-planning. Partners reageren gratis. Zie vóór je akkoord gaat wat een nieuwe montagedatum doet met de oplevering.",
       "h1": "Planningssoftware voor bouw, productie en montage.",
-      "scenario": "Van losse Excel-planningen naar één projectoverzicht",
+      "scenario": "Van staallevering tot oplevering",
       "steps": [
-        "Leg de volgorde van projecten en taken vast voordat u medewerkers indeelt.",
-        "Vergelijk benodigde uren met de beschikbare capaciteit per afdeling.",
-        "Controleer een wijziging in Gantt en bespreek dezelfde planning met uw team."
+        "Nodig de montagepartner uit voor de levering en de montage.",
+        "Laat de partner de levering bevestigen en een nieuwe montagedatum voorstellen.",
+        "Bekijk in Gantt wat er met de dakmontage en de oplevering gebeurt."
       ],
       "boundary": "Kies een branchevoorbeeld en test de werkwijze met fictieve gegevens. Een planningstool vervangt geen calculatie-, boekhoud- of constructieberekeningspakket.",
       "links": [
@@ -20,14 +20,14 @@
       ]
     },
     "de": {
-      "title": "Planungssoftware für Bau und Fertigung | CWS Planning",
-      "description": "Vom Projekt zum machbaren Arbeitsplan. Vorgänge im Gantt planen, Kapazität prüfen und Menschen und Betriebsmittel auf der Plantafel einsetzen. 14 Tage testen.",
+      "title": "Bauzeitenplan und Gewerke koordinieren | CWS Planning",
+      "description": "Planen Sie Fertigung und Montage im Gantt-Diagramm. Partner antworten kostenlos. Prüfen Sie vor der Zusage, wie sich neue Termine auf die Übergabe auswirken.",
       "h1": "Planungssoftware für Bau, Fertigung und Montage.",
-      "scenario": "Von einzelnen Excel-Plänen zur gemeinsamen Projektübersicht",
+      "scenario": "Von der Stahllieferung bis zur Übergabe",
       "steps": [
-        "Legen Sie die Reihenfolge von Projekten und Vorgängen fest, bevor Sie Personal zuordnen.",
-        "Vergleichen Sie benötigte Stunden mit der verfügbaren Kapazität je Abteilung.",
-        "Prüfen Sie Änderungen im Gantt-Plan und besprechen Sie denselben Stand im Team."
+        "Laden Sie den Montagebetrieb zu Lieferung und Montage ein.",
+        "Der Partner bestätigt die Lieferung und schlägt einen anderen Montagetermin vor.",
+        "Prüfen Sie im Gantt-Diagramm die Folgen für Dachmontage und Übergabe."
       ],
       "boundary": "Wählen Sie ein Branchenbeispiel und testen Sie den Ablauf mit fiktiven Daten. Ein Planungstool ersetzt weder Kalkulation noch Buchhaltung oder statische Berechnungen.",
       "links": [
@@ -39,14 +39,14 @@
       ]
     },
     "en": {
-      "title": "Construction and production scheduling software | CWS Planning",
-      "description": "From project to a feasible work schedule. Schedule tasks in Gantt, check capacity and allocate people and equipment on the planning board. Try CWS for 14 days.",
+      "title": "Construction scheduling software for teams | CWS Planning",
+      "description": "Plan fabrication and installation in one Gantt chart. Invite subcontractors to reply for free and see how a new date affects handover before you agree.",
       "h1": "Scheduling software for construction and manufacturing.",
-      "scenario": "From separate Excel schedules to a shared project overview",
+      "scenario": "From steel delivery to handover",
       "steps": [
-        "Set the order of projects and tasks before assigning people.",
-        "Compare required hours with the available capacity of each department.",
-        "Review changes in Gantt and discuss the same schedule with your team."
+        "Invite your steel erector to review delivery and installation dates.",
+        "Let them confirm delivery and propose a new start for installation.",
+        "Check the impact on roofing and handover in the Gantt chart."
       ],
       "boundary": "Choose an industry example and test the workflow with fictional data. A scheduling tool does not replace estimating, accounting or structural analysis software.",
       "links": [
