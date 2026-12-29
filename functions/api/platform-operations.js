@@ -1,3 +1,4 @@
+import { storageSource } from './_file_usage.js';
 import {latestProviderObservation} from './_provider_observations.js';
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,prepareAudit,verifyRequiredSchema} from './_shared.js';
 import {requirePlatformContext} from './_tenancy.js';
@@ -40,7 +41,8 @@ async function attention(db){
   for(const [stream,table,id,where,time]of mailTables){const rows=await db.prepare(`SELECT q.${id} AS id,q.company_id,c.name AS company_name,COALESCE(q.${time},q.created_at) AS at FROM ${table} q JOIN cws_companies c ON c.id=q.company_id WHERE ${where} ORDER BY at DESC LIMIT 100`).all();add(rows,'mail-'+stream,'error','E-mail mislukt, niet ingesteld of acceptatie onzeker','Mailstatus controleren',r=>companyLink(r.company_id)+'#operator-mail-status');}
   add(await db.prepare("SELECT id,created_at AS at FROM cws_inbox_notifications WHERE status IN('failed','not_configured') ORDER BY created_at DESC LIMIT 100").all(),'mail-inbox','error','Website- of supportmelding kon niet worden verstuurd','Meldingen controleren',()=>'/beheer/?tab=platform#operator-mail-status');
   add(await db.prepare("SELECT t.id,t.company_id,c.name AS company_name,t.updated_at AS at FROM cws_support_tickets t JOIN cws_companies c ON c.id=t.company_id WHERE t.status<>'resolved' ORDER BY t.updated_at DESC LIMIT 100").all(),'support','attention','Open supportticket','Ticket behandelen',r=>'/beheer/?tab=support&companyId='+encodeURIComponent(r.company_id));
-  add(await db.prepare("SELECT c.id,c.id AS company_id,c.name AS company_name,MAX(f.created_at) AS at FROM cws_companies c JOIN cws_files f ON f.company_id=c.id WHERE c.file_quota_bytes>0 GROUP BY c.id HAVING SUM(f.size_bytes)>=c.file_quota_bytes*0.9 ORDER BY c.id LIMIT 100").all(),'storage','attention','Documentopslag heeft ten minste 90% van de bedrijfsruimte bereikt','Opslag bekijken',r=>companyLink(r.company_id,'usage'));
+  const source=await storageSource(db);
+  add(await db.prepare(`SELECT c.id,c.id AS company_id,c.name AS company_name,MAX(f.created_at) AS at FROM cws_companies c JOIN ${source} f ON f.company_id=c.id WHERE c.file_quota_bytes>0 GROUP BY c.id HAVING SUM(f.size_bytes)>=c.file_quota_bytes*0.9 ORDER BY c.id LIMIT 100`).all(),'storage','attention','Documentopslag heeft ten minste 90% van de bedrijfsruimte bereikt','Opslag bekijken',r=>companyLink(r.company_id,'usage'));
   return items.sort((a,b)=>(a.severity==='error'?0:1)-(b.severity==='error'?0:1)||String(b.at||'').localeCompare(String(a.at||'')));
 }
 export async function onRequestGet(context){try{

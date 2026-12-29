@@ -76,8 +76,12 @@ async function run(ctx,width){
     await expect(el('#boardWrap')).toBeVisible();
     await expect(el('.fd-item')).toContainText('18 onderdelen');
     await expect(el('.fd-canvas canvas[data-renderer]')).toBeVisible();
-    await checkDate('2026-12-01',0,16);
+    await checkDate('2026-11-25',0,0);
     await expect(el('.fd-future')).toHaveText('2 Later');
+    await expect(el('.fd-soon')).toHaveText('16 Binnen 7 dagen');
+    await checkDate('2026-12-01',0,16);
+    await expect(el('.fd-soon')).toHaveText('2 Binnen 7 dagen');
+    await expect(el('.fd-future')).toHaveCount(0);
     await checkDate('2026-12-03',16,2);
     await expect(el('.fd-resources')).toContainText('S355');
     await expect(el('.fd-resources')).toContainText('2,5 h');
