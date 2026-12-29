@@ -1,8 +1,8 @@
 import { supportsInvoiceText } from './_billing_pdf.js';
 import { language } from './_navigation.js';
-import { COMPANY_MODULES, effectiveCompanyModules } from './_module_scope.js';
+import { isModularPlan, COMPANY_MODULES, effectiveCompanyModules } from './_module_scope.js';
 import { cleanString, httpError, normalizeEmail, readJsonBody } from './_validation.js';
-import { legalPackage, publicLegalPackage, assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
+import { LEGAL_PACKAGE_VERSION, legalPackage, publicLegalPackage, assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
 
 const MOLLIE_ORIGIN = 'https://api.mollie.com';
 const KEY_PATTERN = /^(test|live)_[A-Za-z0-9]{10,}$/;
@@ -62,14 +62,32 @@ export function planView(plan, config, { hideUnapproved = true } = {}) {
     currency:config.currency, seatLimit:Number(plan.seat_limit), moduleIds,
     // Keep the commercial entitlement intact while describing only modules a
     // customer can actually open in this release, using the authorization scope.
-    availableModuleIds:effectiveCompanyModules({moduleIds}), enabled:Boolean(Number(plan.enabled)) };
+    availableModuleIds:effectiveCompanyModules({plan_key:plan.id,moduleIds}), enabled:Boolean(Number(plan.enabled)) };
+}
+// The modular tariff and the matching terms are one offer. Never publish
+// drafts below the legacy agreement or fall back to a wildcard plan.
+const priceTable = Object.freeze({
+  'gantt-month':3900, 'gantt-year':39900, 'gantt-capacity-month':5400,
+  'gantt-planboard-month':5400, 'complete-month':5900, 'complete-year':59900
+});
+function matchesOffer(id, interval, type, amount, seat, modules, taxRate) {
+  const expected=effectiveCompanyModules({plan_key:id, moduleIds:['*']});
+  return Object.hasOwn(priceTable,id) && priceTable[id]===amount && seat===5 && taxRate===2100 &&
+    type==='recurring' && interval===(id.endsWith('-year')?'year':'month') &&
+    Array.isArray(modules) && modules.length===expected.length && expected.every(key=>modules.includes(key));
+}
+function offers(config) {
+  const modular=config.terms_version===LEGAL_PACKAGE_VERSION && config.plans.some(p=>isModularPlan(p.id)&&Number(p.enabled));
+  return config.plans.filter(p=>isModularPlan(p.id) ? modular &&
+    matchesOffer(p.id,p.interval,p.payment_type,p.amount_cents,p.seat_limit,parseJson(p.module_ids_json),config.tax_rate_bps)
+    : !modular);
 }
 export async function catalog(db, env) {
   const config = await getBillingConfig(db);
   const runtime = runtimeBilling(env);
   const legal = await legalPackage(config.terms_version);
   const configReady = Number(config.enabled) && Number(config.approved) && config.terms_version;
-  const plans = config.plans.map(plan => planView(plan, config));
+  const plans = offers(config).map(plan => planView(plan, config));
   const orderIntakeAvailable = Boolean(configReady && plans.some(plan => plan.enabled && plan.amountCents > 0));
   const checkoutAvailable = orderIntakeAvailable && runtime.ready;
   return { ok:true, orderIntakeAvailable, checkoutAvailable, mode:runtime.mode, reason:checkoutAvailable ? null : 'Betalen is nog niet beschikbaar. Neem contact op voor de mogelijkheden.',
@@ -113,6 +131,9 @@ export async function saveSettings(db, identity, body) {
     if(p.enabled && amount == null)throw httpError('Een actief pakket heeft een prijs nodig.',400,'PLAN_PRICE_REQUIRED');
     const modules=Array.isArray(p.moduleIds)?[...new Set(p.moduleIds)]:['*'];
     if(!modules.length||modules.length>40||modules.some(m=>m!=='*'&&!COMPANY_MODULES.includes(m)))throw httpError('Modulekeuze is ongeldig.',400,'PLAN_MODULES_INVALID');
+    if(isModularPlan(id) && p.enabled && (termsVersion!==LEGAL_PACKAGE_VERSION ||
+      !matchesOffer(id,p.interval,p.paymentType,amount,Number(p.seatLimit??5),modules,taxRateBps)))
+      throw httpError('Controleer de moduleprijs, vijf accounts, rechten en de bijbehorende voorwaarden.',400,'MODULAR_OFFER_INVALID');
     return {id,name:cleanString(p.name,{max:120,allowEmpty:false,field:'Pakketnaam'}),interval:p.interval,type:p.paymentType,amount,seat:integer(p.seatLimit??5,1,100000,'Gebruikerslimiet'),modules,enabled:p.enabled===true?1:0};
   });
   await db.batch([
@@ -156,7 +177,7 @@ export async function billingPlan(db, env, planId) {
   const config=await getBillingConfig(db),runtime=runtimeBilling(env);
   if(!Number(config.enabled)||!Number(config.approved))throw httpError('Betalen is nog niet beschikbaar.',503,'BILLING_NOT_ENABLED');
   if(!runtime.ready)throw httpError('Betalen is nog niet beschikbaar.',503,runtime.reasons[0]);
-  const plan=config.plans.find(p=>p.id===planId&&Number(p.enabled)&&Number(p.amount_cents)>0);
+  const plan=offers(config).find(p=>p.id===planId&&Number(p.enabled)&&Number(p.amount_cents)>0);
   if(!plan)throw httpError('Dit pakket is niet beschikbaar.',400,'PLAN_UNAVAILABLE');
   return{config,runtime,plan,view:planView(plan,config),legal:await legalPackage(config.terms_version)};
 }

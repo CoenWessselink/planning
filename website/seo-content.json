@@ -1,13 +1,13 @@
 {
   "/": {
     "title": "Projectplanning software voor bouw en productie | CWS Planning",
-    "description": "Plan projecten, medewerkers en afdelingscapaciteit met Gantt en een gedeeld overzicht. Bekijk de gratis tools, praktijkgidsen en demo.",
+    "description": "Maak uw Gantt-planning, nodig bouwpartners uit en stem wijzigingen af. Gasten reageren gratis. Vanaf €39 per maand voor vijf gebruikers, excl. btw.",
     "label": "Home",
     "h1": "Projectplanning.<br>Grip op <span>capaciteit.</span>"
   },
   "/functies/": {
     "title": "Functies voor projectplanning en capaciteit | CWS Planning",
-    "description": "Bekijk de vier klantmodules Projecten, Gantt, Capaciteit en Instellingen. Plan taken, vergelijk afdelingsuren en richt uw bedrijfsomgeving in.",
+    "description": "Plan in Gantt en nodig partners uit om samen datums af te spreken. Breid uw planning naar keuze uit met Capaciteit en Planbord.",
     "label": "Functies",
     "h1": "Alle functies voor<br><span class=\"blue\">uw projectplanning.</span>"
   },
@@ -109,8 +109,8 @@
     "label": "Demo"
   },
   "/tarieven/": {
-    "title": "Tarieven: €59 per maand of €599 per jaar | CWS Planning",
-    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier klantmodules. Bekijk de pakketten en voorwaarden.",
+    "title": "Gantt vanaf €39 per maand of €399 per jaar | CWS Planning",
+    "description": "Gantt met gratis gasten vanaf €39 per maand voor vijf gebruikers. Kies Capaciteit of Planbord voor €15 extra per maand of Compleet voor €59. Excl. btw.",
     "label": "Tarieven",
     "h1": "Tarieven voor<br><span class=\"blue\">uw bedrijfs&shy;planning.</span>"
   },

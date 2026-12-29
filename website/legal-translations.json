@@ -1414,5 +1414,105 @@
   "7621 GR Borne": {
     "en": "7621 GR Borne",
     "de": "7621 GR Borne"
+  },
+  "Versie cws-av-2026-12-29-v2 · 29 december 2026": {
+    "en": "Version cws-av-2026-12-29-v2 · 29 December 2026",
+    "de": "Version cws-av-2026-12-29-v2 · 29. Dezember 2026"
+  },
+  "Deze voorwaarden gelden voor zakelijke abonnementen op CWS Planning. Samen met de gekozen bestelling, de verwerkersovereenkomst en de afspraken over gegevens en overstappen vormen zij het contractpakket cws-b2b-2026-12-29-v3, gedateerd 29 december 2026.": {
+    "en": "These terms apply to business subscriptions to CWS Planning. Together with the selected order, the data processing agreement and the data and switching arrangements, they form contract package cws-b2b-2026-12-29-v3, dated 29 December 2026.",
+    "de": "Diese Bedingungen gelten für geschäftliche Abonnements von CWS Planning. Zusammen mit der gewählten Bestellung, der Vereinbarung zur Auftragsverarbeitung und den Vereinbarungen zu Daten und Anbieterwechsel bilden sie das Vertragspaket cws-b2b-2026-12-29-v3 vom 29. Dezember 2026."
+  },
+  "Versie cws-dpa-2026-12-29-v2 · 29 december 2026": {
+    "en": "Version cws-dpa-2026-12-29-v2 · 29 December 2026",
+    "de": "Version cws-dpa-2026-12-29-v2 · 29. Dezember 2026"
+  },
+  "Deze verwerkersovereenkomst hoort bij contractpakket cws-b2b-2026-12-29-v3. Zij geldt voor persoonsgegevens die CWS Planning in opdracht van de zakelijke klant verwerkt. De klant wordt geïdentificeerd door de bij het contract behorende bestelling en bedrijfsomgeving.": {
+    "en": "This data processing agreement belongs to contract package cws-b2b-2026-12-29-v3. It applies to personal data that CWS Planning processes on behalf of the business customer. The customer is identified by the order and company workspace associated with the contract.",
+    "de": "Diese Vereinbarung zur Auftragsverarbeitung gehört zum Vertragspaket cws-b2b-2026-12-29-v3. Sie gilt für personenbezogene Daten, die CWS Planning im Auftrag des Geschäftskunden verarbeitet. Der Kunde wird durch die zum Vertrag gehörende Bestellung und Unternehmensumgebung identifiziert."
+  },
+  "Versie cws-exit-2026-12-29-v2 · 29 december 2026": {
+    "en": "Version cws-exit-2026-12-29-v2 · 29 December 2026",
+    "de": "Version cws-exit-2026-12-29-v2 · 29. Dezember 2026"
+  },
+  "Deze afspraken maken deel uit van contractpakket cws-b2b-2026-12-29-v3. Ze regelen uw eigen gegevensexport en de afwikkeling bij een overstap of beëindiging, mede op grond van hoofdstuk VI van de Europese Dataverordening.": {
+    "en": "These arrangements form part of contract package cws-b2b-2026-12-29-v3. They govern your own data export and the handling of a switch or termination, including under Chapter VI of the European Data Act.",
+    "de": "Diese Vereinbarungen sind Bestandteil des Vertragspakets cws-b2b-2026-12-29-v3. Sie regeln Ihren eigenen Datenexport und die Abwicklung bei einem Wechsel oder einer Beendigung, unter anderem auf Grundlage von Kapitel VI der europäischen Datenverordnung."
+  },
+  "Elk pakket omvat één bedrijfsomgeving met maximaal vijf persoonlijke gebruikersaccounts. Gantt en ketenplanning zijn inbegrepen. Uitgenodigde gasten kunnen kosteloos reageren binnen de gegeven rechten. Overname en synchronisatie in een eigen bedrijfsplanning vereisen een eigen betaald abonnement.": {
+    "en": "Each plan includes one company workspace with up to five personal accounts, Gantt and partner scheduling. Invited guests can respond free of charge within their permissions. Importing and syncing work into their own company schedule requires a paid subscription.",
+    "de": "Jedes Paket umfasst einen Unternehmensbereich mit bis zu fünf persönlichen Konten, Gantt und unternehmensübergreifender Planung. Eingeladene Gäste können im Rahmen ihrer Rechte kostenlos reagieren. Die Übernahme und Synchronisierung mit der eigenen Unternehmensplanung erfordert ein eigenes kostenpflichtiges Abonnement."
+  },
+  "Bij een maandabonnement kost Capaciteit of Planbord afzonderlijk € 15 per maand extra, exclusief btw. Compleet bevat beide modules. Bij jaarbetaling zijn alleen Gantt en Compleet beschikbaar. Vóór de bestelling ziet de klant het totaal inclusief btw.": {
+    "en": "For monthly billing, Capacity or Planning board individually costs an extra €15 per month excluding VAT. Complete includes both. Annual billing is available for Gantt and Complete only. The total including VAT is shown before ordering.",
+    "de": "Bei monatlicher Zahlung kosten Kapazität oder Plantafel einzeln je 15 € zusätzlich pro Monat zzgl. MwSt. Komplett enthält beide Module. Jährliche Zahlung ist nur für Gantt und Komplett möglich. Vor der Bestellung wird der Gesamtbetrag inkl. MwSt. angezeigt."
+  },
+  "Een bedrijfsbeheerder kan een ontbrekende module één keer per bedrijf 14 dagen gratis proberen. De proef stopt vanzelf of eerder op verzoek. Een proef leidt nooit automatisch tot een betaalde uitbreiding.": {
+    "en": "A company administrator can try each optional module once per company for 14 days. The trial ends automatically or earlier on request. It never converts automatically to a paid add-on.",
+    "de": "Ein Unternehmensadministrator kann jedes noch nicht enthaltene Modul pro Unternehmen einmal 14 Tage kostenlos testen. Der Test endet automatisch oder auf Wunsch früher. Es erfolgt keine automatische Umwandlung in ein kostenpflichtiges Modul."
+  },
+  "Een beheerder bevestigt de nieuwe pakketprijs en de verlengdatum voordat het pakket wijzigt. De wijziging gaat in bij de volgende geslaagde verlengingsbetaling. Tot die tijd blijft het betaalde pakket beschikbaar. Bij het uitschakelen van een module blijven de gegevens binnen de bedrijfsomgeving bewaard volgens de geldende bewaartermijnen.": {
+    "en": "An administrator confirms the new price and renewal date before changing plans. The change takes effect on the next successful renewal payment. The existing paid plan remains available until then. Data for disabled modules stays in the company workspace under the applicable retention periods.",
+    "de": "Ein Administrator bestätigt den neuen Preis und den Verlängerungstermin. Der Wechsel wird mit der nächsten erfolgreichen Verlängerungszahlung wirksam. Bis dahin bleibt das bezahlte Paket verfügbar. Daten deaktivierter Module bleiben entsprechend den geltenden Aufbewahrungsfristen im Unternehmensbereich gespeichert."
+  },
+  "Gantt per maand": {
+    "en": "Gantt per month",
+    "de": "Gantt pro Monat"
+  },
+  "€ 39,00": {
+    "en": "€ 39,00",
+    "de": "€ 39,00"
+  },
+  "€ 8,19": {
+    "en": "€ 8,19",
+    "de": "€ 8,19"
+  },
+  "€ 47,19": {
+    "en": "€ 47,19",
+    "de": "€ 47,19"
+  },
+  "Gantt met Capaciteit per maand": {
+    "en": "Gantt with Capacity per month",
+    "de": "Gantt mit Kapazität pro Monat"
+  },
+  "€ 54,00": {
+    "en": "€ 54,00",
+    "de": "€ 54,00"
+  },
+  "€ 11,34": {
+    "en": "€ 11,34",
+    "de": "€ 11,34"
+  },
+  "€ 65,34": {
+    "en": "€ 65,34",
+    "de": "€ 65,34"
+  },
+  "Gantt met Planbord per maand": {
+    "en": "Gantt with Planning board per month",
+    "de": "Gantt mit Plantafel pro Monat"
+  },
+  "Compleet per maand": {
+    "en": "Complete per month",
+    "de": "Komplett pro Monat"
+  },
+  "Gantt per jaar": {
+    "en": "Gantt per year",
+    "de": "Gantt pro Jahr"
+  },
+  "€ 399,00": {
+    "en": "€ 399,00",
+    "de": "€ 399,00"
+  },
+  "€ 83,79": {
+    "en": "€ 83,79",
+    "de": "€ 83,79"
+  },
+  "€ 482,79": {
+    "en": "€ 482,79",
+    "de": "€ 482,79"
+  },
+  "Compleet per jaar": {
+    "en": "Complete per year",
+    "de": "Komplett pro Jahr"
   }
 }

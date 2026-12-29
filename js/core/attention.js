@@ -62,7 +62,7 @@ window.CWS = window.CWS || {};
   }
   function overridesCount(st){ return Object.values(st.capacity?.availabilityOverrides||{}).reduce((n,days)=>n+Object.keys(days||{}).length,0); }
   function attentionItems(st, options={}){
-    const items=[]; const projects=projectList(st).filter(p=>p.status!=='Gereed'); const demand=options.demand || capacityDemandByWeekDept(st);
+    const items=[]; const projects=projectList(st).filter(p=>p.status!=='Gereed'); const company=window.CWSCompany||window.parent?.CWSCompany;
     projects.forEach(p=>{
       const s=progressSummary(st,p.id);
       const hasGantt=s.tasks.length>0;
@@ -72,10 +72,12 @@ window.CWS = window.CWS || {};
       s.overdue.forEach(t=>items.push({severity:'red',type:'task_overdue',projectId:p.id,taskId:t.row.id,title:CWSL.t('Taak verlopen'),message:CWSL.text`${p.nr||p.id} · ${t.row.name||t.row.id} is verlopen en ${clampPct(t.row.progress)}% gereed.`,module:'gantt',action:'Open Gantt'}));
       s.blocked.forEach(t=>items.push({severity:'red',type:'task_blocked',projectId:p.id,taskId:t.row.id,title:CWSL.t('Taak geblokkeerd/aandacht'),message:`${p.nr||p.id} · ${t.row.name||t.row.id}: ${t.row.feedback||t.row.why||t.row.status||CWSL.t('aandacht nodig')}.`,module:'projectoverzicht',action:'Open voortgang'}));
       s.tasks.filter(t=>!t.row.department).forEach(t=>items.push({severity:'orange',type:'task_no_dept',projectId:p.id,taskId:t.row.id,title:CWSL.t('Taak zonder afdeling'),message:CWSL.text`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen afdeling.`,module:'gantt',action:'Open Gantt'}));
-      s.tasks.filter(t=>!t.row.resource&&!t.row.resourceId&&!(t.row.employeeIds||[]).length).forEach(t=>items.push({severity:'orange',type:'task_no_resource',projectId:p.id,taskId:t.row.id,title:CWSL.t('Taak zonder resource'),message:CWSL.text`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen resource.`,module:'gantt',action:'Open Gantt'}));
+      if(company?.resourcesAllowed?.()!==false)s.tasks.filter(t=>!t.row.resource&&!t.row.resourceId&&!(t.row.employeeIds||[]).length).forEach(t=>items.push({severity:'orange',type:'task_no_resource',projectId:p.id,taskId:t.row.id,title:CWSL.t('Taak zonder resource'),message:CWSL.text`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen resource.`,module:'gantt',action:'Open Gantt'}));
       const lastTs=s.latestFeedbackAt||p.statusUpdatedAt||"";
       if(s.status!=='Gereed' && s.tasks.length && lastTs){ const age=dayDiff(lastTs.slice(0,10), todayIso()); if(age>7) items.push({severity:'orange',type:'stale_feedback',projectId:p.id,title:CWSL.t('Terugkoppeling ouder dan 7 dagen'),message:CWSL.text`${p.nr||p.id} heeft al ${age} dagen geen recente terugkoppeling.`,module:'projectoverzicht',action:'Open voortgang'}); }
     });
+    if(company?.moduleAllowed?.('capaciteit')===false)return items;
+    const demand=options.demand || capacityDemandByWeekDept(st);
     Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept,wk),label=window.CWS?.departments?.label?.(dept,st)||'Zonder afdeling'; if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:CWSL.t('Tekort personeelscapaciteit'),message:CWSL.text`${label} ${wk}: benodigd ${needed} u / personeelscapaciteit ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:CWSL.t('Personeelscapaciteit bijna vol'),message:CWSL.text`${label} ${wk}: ${needed} u van ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
     if(options.includeOverrides!==false && overridesCount(st)>0) items.push({severity:'blue',type:'capacity_overrides',title:CWSL.t('Handmatige capaciteitsafwijkingen'),message:CWSL.text`${overridesCount(st)} handmatige dagcapaciteit-overrides actief.`,module:'capaciteit',action:'Open Capaciteit'});
     return items;

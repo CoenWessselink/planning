@@ -54,7 +54,7 @@ STYLES = {
 
 
 def canonical_text(doc):
-    chunks = [doc["title"], "Versie: " + doc["version"], "Datum: 3 december 2026"]
+    chunks = [doc["title"], "Versie: " + doc["version"], "Datum: " + doc.get("dateLabel","3 december 2026")]
     intro = doc.get("intro", [])
     chunks.extend([intro] if isinstance(intro, str) else intro)
     for section in doc["sections"]:
@@ -77,7 +77,7 @@ def para(value, style="body", markup=False):
 
 
 def render_pdf(doc, filename):
-    story = [para("CWS PLANNING", "brand"), para(doc["title"], "title"), para("Versie " + doc["version"] + " | 3 december 2026", "meta")]
+    story = [para("CWS PLANNING", "brand"), para(doc["title"], "title"), para("Versie " + doc["version"] + " | " + doc.get("dateLabel","3 december 2026"), "meta")]
     intro = doc.get("intro", [])
     for p in ([intro] if isinstance(intro, str) else intro):
         story.append(para(p))
@@ -143,10 +143,17 @@ def build():
         stem = document_stem(doc)
         content = canonical_text(doc)
         text_path, pdf_path = OUT / (stem + ".txt"), OUT / (stem + ".pdf")
-        text_path.write_text(content, encoding="utf-8")
-        pages = render_pdf(doc, pdf_path)
+        if text_path.exists():
+            if text_path.read_text(encoding="utf-8") != content:
+                raise RuntimeError("New version required for " + stem)
+            with pdfplumber.open(pdf_path) as existing:
+                pages = len(existing.pages)
+        else:
+            pages = render_pdf(doc, pdf_path)
+            text_path.write_text(content, encoding="utf-8")
         immutable_html = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>' + escape(doc["title"]) + ' | CWS Planning</title><link rel="stylesheet" href="/assets/website/site.css?v=20261203-legal-seo"></head><body class="content-page"><main id="document-inhoud">' + render_document(doc) + '</main></body></html>'
-        (OUT / (stem + ".html")).write_text(immutable_html, encoding="utf-8")
+        if not (OUT / (stem + ".html")).exists():
+            (OUT / (stem + ".html")).write_text(immutable_html, encoding="utf-8")
         record = {"id": doc["id"], "title": doc["title"], "version": doc["version"], "url": "/assets/legal/" + stem + ".html", "pageUrl": document_path(doc), "pdfUrl": "/assets/legal/" + stem + ".pdf", "textUrl": "/assets/legal/" + stem + ".txt", "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(), "pdfSha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(), "content": content}
         documents.append(record)
         summary.append({"id": doc["id"], "pages": pages, "bytes": pdf_path.stat().st_size, "sha256": record["sha256"], "pdfSha256": record["pdfSha256"]})

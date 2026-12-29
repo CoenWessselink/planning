@@ -46,7 +46,7 @@ async function selectFreshCompany(context, baseURL, label) {
 test('R05 desktop visitor can move 40 hours, see both capacity consequences and restore the example', async ({page}) => {
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
-  await expect(page.getByRole('heading',{level:1})).toHaveText('Planningssoftware voor bouw, productie en montage.',{useInnerText:true});
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Iedereen zijn eigen planning. Samen één afgestemde bouwplanning.',{useInnerText:true});
   await expect(page.locator('main > .home-video-section')).toBeVisible();
   await expect(page.locator('.hero-copy .purchase-actions a[data-trial-link]')).toHaveText('14 dagen gratis proberen');
   await expect(page.locator('.hero-copy .purchase-actions a:not([data-trial-link])')).toHaveText(['Direct bestellen','Bekijk de bouwfilms','Demo aanvragen']);
@@ -101,7 +101,7 @@ for (const width of [360,390]) {
     await nav.getByRole('link',{name:'Functies',exact:true}).click();
     await expect(page).toHaveURL(/\/functies\/$/);
     await expect(page.getByRole('navigation',{name:'Hoofdnavigatie',exact:true})).toBeHidden();
-    await expect(page.locator('.module-card')).toHaveCount(4);
+    await expect(page.locator('.module-card')).toHaveCount(5);
     await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('instellingen');
     const settings = page.getByRole('article').filter({has:page.getByRole('heading',{name:'Instellingen',exact:true})});
     await expect(settings).toBeVisible();
@@ -239,7 +239,17 @@ test('Published tariffs stay visible while an unconfigured checkout remains clos
   await page.goto('/tarieven/');
   const catalog = await (await loaded).json();
   expect(catalog.checkoutAvailable).toBe(false);
-  await expect(page.locator('[data-plan-price]')).toHaveText(['€ 59,00','€ 599,00']);
+  const publicPrices={
+    'gantt-month':'€ 39,00','gantt-year':'€ 399,00',
+    'gantt-capacity-month':'€ 54,00','gantt-planboard-month':'€ 54,00',
+    'complete-month':'€ 59,00','complete-year':'€ 599,00'
+  };
+  await expect(page.locator('[data-plan-price]')).toHaveCount(Object.keys(publicPrices).length);
+  for(const [id,price] of Object.entries(publicPrices)){
+    const card=page.locator('[data-plan-id="'+id+'"]');
+    await expect(card.locator('[data-plan-price]')).toHaveText(price);
+    await expect(card.locator('[data-plan-action]')).toHaveAttribute('href','/contact/?interest=tarieven');
+  }
   await expect(page.getByText('Online bestellen is nog niet beschikbaar',{exact:false})).toBeVisible();
   const projectRow = page.getByRole('row').filter({hasText:'Projecten en planning'});
   await expect(projectRow.getByRole('cell')).toHaveText(['Projecten en planning','Werkvoorraad, fasen, taken en afhankelijkheden samenbrengen.']);

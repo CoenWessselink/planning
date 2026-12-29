@@ -1,3 +1,4 @@
+import {onRequestGet as moduleGet,onRequestPost as modulePost} from '../../../functions/api/billing/modules.js';
 import { readFile } from 'node:fs/promises';
 import mailWorker from '../../../workers/mail-relay/index.mjs';
 import { dispatchBillingMail, dispatchInvoiceMail } from '../../../functions/api/_billing_email.js';
@@ -106,6 +107,14 @@ function fakeMollie(t){
       }
     }
     const sub=/^\/v2\/customers\/(cst_\w+)\/subscriptions\/(sub_\w+)$/.exec(url.pathname);
+    if(sub&&method==='PATCH'){
+      const agreement=state.subscriptions.get(sub[2]);
+      if(!agreement||agreement.customerId!==sub[1]||agreement.status!=='active')return reply({},404);
+      if(state.rejectPatch)return reply({},422);
+      Object.assign(agreement,body);
+      if(state.losePatchResponse)throw Error('Simulated connection loss after provider update');
+      return reply(agreement);
+    }
     if(sub&&['GET','DELETE'].includes(method)){const s=state.subscriptions.get(sub[2]);if(!s||s.customerId!==sub[1])return reply({},404);if(method==='DELETE')s.status='canceled';return reply(s);}
     throw new Error('Unexpected mocked Mollie request '+method+' '+url.pathname);
   };
@@ -1389,4 +1398,169 @@ test('replaying an old invoice preserves any historical counter gap without reus
   const rows=f.db.sqlite.prepare('SELECT * FROM cws_billing_invoices ORDER BY id').all();
   assert.deepEqual(rows[0],first);
   assert.deepEqual(rows.map(row=>row.id),[first.id,10]);
+});
+
+// R20 uses the same checkout, order snapshots, invoices and provider simulator.
+async function modularFixture(t,planId='gantt-month'){
+  const f=await fixture(t,{trialWorkspace:true});
+  await f.db.exec("UPDATE cws_billing_config SET terms_version='cws-b2b-2026-12-03-v2'");
+  await f.db.exec(await readFile('scripts/activate-modules-r20.sql','utf8'));
+  const api='/api/billing/modules';
+  const module=async(body,options={})=>{
+    const r=await (body?modulePost:moduleGet)(f.ctx(api,{...(body?{method:'POST',body}:{}),...options}));
+    return {status:r.status,...await r.json()};
+  };
+  const offer=await catalog(f.db,f.env);
+  const purchase=async(id=planId)=>{
+    const start=await f.begin({planId:id,method:'ideal',acceptRecurring:true,acceptBusiness:true,
+      legalDigest:offer.legal.sha256,termsVersion:offer.termsVersion});
+    assert.equal(start.response.status,200,JSON.stringify(start.data));
+    const payment=await f.markPaid(start.data.orderId,new Date().toISOString());
+    const paid=await f.notify(payment.id);
+    assert.equal(paid.status,200,await paid.clone().text());
+    return {payment,sub:[...f.provider.subscriptions.values()][0]};
+  };
+  const switchTo=(view,id)=>({action:'change',planId:id,expectedPlanId:view.scheduledPlanId||view.planId,
+    expectedTotalCents:view.plans.find(p=>p.id===id).totalCents,expectedDate:view.changeDate,confirm:true});
+  return {...f,module,offer,purchase,switchTo};
+}
+test('R20 six prices and VAT match the versioned documents and five seats, with old terms still verifiable',async t=>{
+  const f=await modularFixture(t);
+  assert.deepEqual(Object.fromEntries(f.offer.plans.map(p=>[p.id,[p.amountCents,p.totalCents]])),{
+    'gantt-month':[3900,4719],'gantt-year':[39900,48279],'gantt-capacity-month':[5400,6534],
+    'gantt-planboard-month':[5400,6534],'complete-month':[5900,7139],'complete-year':[59900,72479]});
+  assert.ok(f.offer.plans.every(p=>p.seatLimit===5&&p.enabled&&!p.moduleIds.includes('*')));
+  for(const plan of f.offer.plans)assert.deepEqual(plan.availableModuleIds,plan.moduleIds);
+  assert.equal(f.offer.termsVersion,'cws-b2b-2026-12-29-v3');
+  const previous=await legalPackage('cws-b2b-2026-12-03-v2');
+  assert.notEqual(previous.sha256,f.offer.legal.sha256);
+  assert.doesNotMatch(previous.content[0].content,/Gantt met Planbord/);
+  const terms=await legalPackage(f.offer.termsVersion);
+  for(const doc of terms.content)assert.equal(await readFile('.'+doc.url.replace('.html','.txt'),'utf8'),doc.content);
+  for(const plan of f.offer.plans)assert.ok(terms.content[0].content.includes('€ '+(plan.totalCents/100).toFixed(2).replace('.',',')));
+  assert.equal((await f.begin({planId:'test-year'})).data.code,'PLAN_UNAVAILABLE');
+  assert.equal(f.provider.calls.length,0);
+});
+test('R20 separate one-time trials last 14 days, require the correct admin and never charge',async t=>{
+  const f=await modularFixture(t),view=await f.module();
+  assert.equal(view.planId,'gantt-trial');assert.equal(view.modules.capaciteit.active,false);assert.equal(view.modules.planbord.active,false);
+  const ask={action:'trial',moduleId:'planbord'};
+  assert.equal((await f.module(ask,{headers:{'X-CWS-Company':'company_b'}})).status,409);
+  assert.equal((await f.module({...ask,moduleId:'constructor'})).status,400);
+  assert.equal((await f.module(ask,{company:'company_b'})).status,403);
+  await f.db.exec("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES('company_a','reader@example.test','Viewer','viewer',1)");
+  assert.equal((await f.module(ask,{email:'reader@example.test'})).status,403);
+  const at=Date.now(),both=await Promise.all([f.module(ask),f.module(ask)]);
+  assert.deepEqual(both.map(x=>x.status).sort(),[200,409],JSON.stringify(both));
+  const result=await f.module();assert.equal(result.modules.capaciteit.active,false);assert.equal(result.modules.planbord.active,true);
+  assert.ok(Math.abs(Date.parse(result.modules.planbord.trialUntil)-at-14*86400000)<15000);
+  const withCap=await f.module({...ask,moduleId:'capaciteit'});assert.equal(withCap.modules.capaciteit.active,true);
+  const end=await f.module({...ask,action:'endTrial'});assert.equal(end.modules.planbord.active,false);
+  assert.equal(end.modules.capaciteit.active,true);assert.equal((await f.module(ask)).status,409);
+  assert.equal(f.provider.calls.length,0);
+  assert.equal(await f.db.prepare('SELECT count(*) n FROM cws_billing_orders').first('n'),0);
+});
+for(const initial of ['gantt-month','gantt-capacity-month','gantt-planboard-month','complete-month','gantt-year','complete-year']){
+  test('R20 checkout, paid access and correct next payment for '+initial,async t=>{
+    const f=await modularFixture(t,initial);
+    const {sub}=await f.purchase();
+    const view=await f.module(),plan=f.offer.plans.find(p=>p.id===initial);
+    assert.equal(view.planId,initial);assert.equal(view.canChange,true,JSON.stringify(view));
+    assert.equal(sub.metadata.cwsPlanId,initial);assert.equal(sub.amount.value,(plan.totalCents/100).toFixed(2));
+    assert.equal(sub.interval,initial.endsWith('-year')?'12 months':'1 month');
+    for(const id of ['capaciteit','planbord']){
+      assert.equal(view.modules[id].included,plan.moduleIds.includes(id));
+      assert.equal(view.modules[id].active,plan.moduleIds.includes(id));
+      if(view.modules[id].included)assert.equal((await f.module({action:'trial',moduleId:id})).status,409);
+    }
+    const change=f.switchTo(view,initial.endsWith('-year')?'gantt-capacity-month':'complete-year');
+    assert.equal((await f.module(change)).status,409);
+    assert.equal(f.provider.calls.filter(c=>c.method==='PATCH').length,0);
+  });
+}
+test('R20 change at renewal, same-price add-ons, duplicate delivery, reversal and no second subscription',async t=>{
+  const f=await modularFixture(t,'gantt-capacity-month'),{sub,payment}=await f.purchase();
+  const view=await f.module(),change=f.switchTo(view,'gantt-planboard-month');
+  for(const bad of [{confirm:false},{expectedPlanId:'gantt-month'},{expectedTotalCents:5400},{expectedDate:'2030-10-10'}]){
+    assert.ok((await f.module({...change,...bad})).status>=400);
+  }
+  assert.equal(f.provider.calls.filter(c=>c.method==='PATCH').length,0);
+  const scheduled=await f.module(change);
+  assert.equal(scheduled.scheduledPlanId,change.planId,JSON.stringify(scheduled));assert.equal(scheduled.planId,view.planId);
+  assert.equal(scheduled.modules.capaciteit.active,true);assert.equal(scheduled.modules.planbord.active,false);
+  assert.equal((await f.module(change)).status,409);
+  assert.equal(f.provider.subscriptions.size,1);assert.equal(f.provider.payments.size,1);
+  assert.equal(sub.metadata.cwsPlanId,change.planId);assert.equal(sub.amount.value,'65.34');
+  const createdAt=view.changeDate+'T00:01:00Z';
+  const p={id:'tr_modulepayment1',customerId:payment.customerId,mode:'live',subscriptionId:sub.id,metadata:sub.metadata,status:'paid',
+    createdAt,paidAt:createdAt,amount:sub.amount,method:'directdebit'};
+  f.provider.payments.set(p.id,p);
+  for(let i=0;i<2;i++){const r=await f.notify(p.id);assert.equal(r.status,200,await r.clone().text());}
+  const result=await f.module();assert.equal(result.planId,change.planId);assert.equal(result.scheduledPlanId,null);
+  assert.equal(result.modules.capaciteit.active,false);assert.equal(result.modules.planbord.active,true);
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM cws_billing_invoices WHERE kind='invoice'").first('n'),2);
+  assert.equal(await f.db.prepare("SELECT plan_id FROM cws_billing_orders WHERE sequence_type='first'").first('plan_id'),view.planId);
+  p.amountRefunded=p.amount;
+  assert.equal((await f.notify(p.id)).status,200);
+  assert.equal((await f.module()).planId,view.planId);
+});
+test('R20 pending provider instruction recovers after lost reply, supports undo and protects current data',async t=>{
+  const f=await modularFixture(t),{sub}=await f.purchase();
+  const initial=await f.module(),change=f.switchTo(initial,'complete-month');
+  f.provider.losePatchResponse=true;
+  const lost=await f.module(change);assert.equal(lost.code,'MODULE_CHANGE_PENDING');
+  assert.equal((await f.module()).pendingChange,true);
+  const synced=await f.module({action:'reconcile'});
+  assert.equal(synced.scheduledPlanId,'complete-month');assert.equal(synced.modules.capaciteit.active,false);
+  const agreement=await jsonBody(await overview(f.ctx('/api/billing/overview')));
+  assert.equal(agreement.paymentAgreement.totalCents,7139);
+  assert.equal(agreement.orders[0].totalCents,4719);
+  f.provider.losePatchResponse=false;
+  const undo=await f.module(f.switchTo(synced,'gantt-month'));
+  assert.equal(undo.scheduledPlanId,null);assert.equal(sub.amount.value,'47.19');
+  assert.equal(f.provider.calls.filter(c=>c.method==='PATCH').length,2);
+});
+test('R20 catalog switch is idempotent and preserves the exact legacy agreement, invoice, provider schedule and company',async t=>{
+  const f=await fixture(t),v2='cws-b2b-2026-12-03-v2';
+  await saveSettings(f.db,{email:'admin@example.test'},{...approvedConfig,termsVersion:v2});
+  const old=await catalog(f.db,f.env);
+  const {data}=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true,acceptBusiness:true,legalDigest:old.legal.sha256,termsVersion:v2});
+  const payment=await f.markPaid(data.orderId,new Date().toISOString());
+  assert.equal((await f.notify(payment.id)).status,200);
+  const snapshot=()=>JSON.stringify(['cws_companies','cws_billing_orders','cws_billing_subscriptions','cws_billing_invoices','cws_legal_acceptances']
+    .map(table=>f.db.sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()));
+  const saved=snapshot(),requests=f.provider.calls.length,activation=await readFile('scripts/activate-modules-r20.sql','utf8');
+  await f.db.exec(activation);await f.db.exec(activation);
+  assert.equal((await catalog(f.db,f.env)).plans.length,6);
+  assert.equal(snapshot(),saved);
+  const legacy=await jsonBody(await moduleGet(f.ctx('/api/billing/modules')));
+  assert.equal(legacy.modular,false);assert.equal(legacy.canChange,false);
+  assert.equal(f.provider.calls.length,requests);
+  const agreement=await jsonBody(await overview(f.ctx('/api/billing/overview')));
+  assert.equal(agreement.paymentAgreement.contract.version,v2);
+  assert.equal(agreement.paymentAgreement.totalCents,11979);
+});
+test('R20 unauthorized activation and conflicting historical plan codes do not switch the catalog',async t=>{
+  const f=await fixture(t,{configure:false});
+  const activation=await readFile('scripts/activate-modules-r20.sql','utf8');
+  await f.db.exec(activation);
+  assert.equal((await catalog(f.db,f.env)).checkoutAvailable,false);
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM cws_billing_plans WHERE id='gantt-month'").first('n'),0);
+  await f.db.exec("UPDATE cws_billing_config SET approved=1,enabled=1,terms_version='cws-b2b-2026-12-03-v2'; INSERT INTO cws_billing_plans(id,name,interval,payment_type,amount_cents) VALUES('gantt-month','Old','month','recurring',1200)");
+  await f.db.exec(activation);
+  assert.equal((await catalog(f.db,f.env)).termsVersion,'cws-b2b-2026-12-03-v2');
+  assert.equal(await f.db.prepare("SELECT amount_cents FROM cws_billing_plans WHERE id='gantt-month'").first('amount_cents'),1200);
+});
+test('R20 simultaneous changes are serialized and a rejected renewal does not deliver paid rights',async t=>{
+  const f=await modularFixture(t),{sub,payment}=await f.purchase();
+  const view=await f.module();
+  const replies=await Promise.all(['complete-month','gantt-planboard-month'].map(id=>f.module(f.switchTo(view,id))));
+  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+  assert.equal(f.provider.calls.filter(c=>c.method==='PATCH').length,1);
+  const p={id:'tr_rejectedmodule',customerId:payment.customerId,mode:'live',subscriptionId:sub.id,metadata:sub.metadata,status:'failed',
+    createdAt:view.changeDate+'T00:01:00Z',amount:sub.amount,method:'directdebit'};
+  f.provider.payments.set(p.id,p);
+  assert.equal((await f.notify(p.id)).status,200);
+  const result=await f.module();
+  assert.equal(result.planId,'gantt-month');assert.equal(result.modules.planbord.included,false);
 });

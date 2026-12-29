@@ -3,7 +3,7 @@
     "nl": {
       "title": "Planningssoftware voor bouw en ketenplanning | CWS Planning",
       "description": "Nodig onderaannemers uit in je Gantt-planning. Partners reageren gratis. Zie vóór je akkoord gaat wat een nieuwe montagedatum doet met de oplevering.",
-      "h1": "Planningssoftware voor bouw, productie en montage.",
+      "h1": "Iedereen zijn eigen planning. Samen één afgestemde bouwplanning.",
       "scenario": "Van staallevering tot oplevering",
       "steps": [
         "Nodig de montagepartner uit voor de levering en de montage.",
@@ -22,7 +22,7 @@
     "de": {
       "title": "Bauzeitenplan und Gewerke koordinieren | CWS Planning",
       "description": "Planen Sie Fertigung und Montage im Gantt-Diagramm. Partner antworten kostenlos. Prüfen Sie vor der Zusage, wie sich neue Termine auf die Übergabe auswirken.",
-      "h1": "Planungssoftware für Bau, Fertigung und Montage.",
+      "h1": "Jeder plant für sich. Alle stimmen den Bauzeitenplan gemeinsam ab.",
       "scenario": "Von der Stahllieferung bis zur Übergabe",
       "steps": [
         "Laden Sie den Montagebetrieb zu Lieferung und Montage ein.",
@@ -41,7 +41,7 @@
     "en": {
       "title": "Construction scheduling software for teams | CWS Planning",
       "description": "Plan fabrication and installation in one Gantt chart. Invite subcontractors to reply for free and see how a new date affects handover before you agree.",
-      "h1": "Scheduling software for construction and manufacturing.",
+      "h1": "Each partner keeps their own schedule. Everyone agrees on the dates.",
       "scenario": "From steel delivery to handover",
       "steps": [
         "Invite your steel erector to review delivery and installation dates.",
@@ -61,7 +61,7 @@
   "/functies/": {
     "nl": {
       "title": "Werkwijze: project, planning, capaciteit en planbord | CWS Planning",
-      "description": "Van project naar een haalbare werkplanning: maak projecten aan, plan taken in Gantt, controleer capaciteit en verdeel de inzet op het planbord.",
+      "description": "Plan projecten in Gantt, deel taken met partners en stem wijzigingen af. Voeg de betaalde modules Capaciteit en Planbord afzonderlijk toe wanneer u ze nodig hebt.",
       "h1": "Kies de juiste werkwijze voor uw planning",
       "scenario": "Van project naar uitvoering",
       "steps": [
@@ -80,7 +80,7 @@
     },
     "de": {
       "title": "Ablauf: Projekt, Terminplan, Kapazität und Plantafel | CWS Planning",
-      "description": "Vom Projekt zum machbaren Arbeitsplan: Projekte anlegen, Vorgänge im Gantt planen, Kapazität prüfen und den Einsatz auf der Plantafel verteilen.",
+      "description": "Planen Sie Projekte in Gantt und stimmen Sie Änderungen mit Partnern ab. Kapazität und Plantafel sind einzeln buchbare, kostenpflichtige Erweiterungen.",
       "h1": "Den passenden Planungsablauf wählen",
       "scenario": "Vom Projekt zur Ausführung",
       "steps": [
@@ -99,7 +99,7 @@
     },
     "en": {
       "title": "Workflow: project, schedule, capacity and planning board | CWS Planning",
-      "description": "From project to a feasible work schedule: create projects, schedule tasks in Gantt, check capacity and allocate work on the planning board.",
+      "description": "Plan projects in Gantt, share tasks with partners and agree on changes. Add Capacity and Planning board independently when you need them.",
       "h1": "Choose the right workflow for your schedule",
       "scenario": "From project to delivery",
       "steps": [
@@ -385,7 +385,7 @@
   "/functies/modules/planbord/": {
     "nl": {
       "title": "Digitaal planbord voor projecten en dagelijkse inzet | CWS Planning",
-      "description": "Bespreek de dagelijkse inzet vanuit een planbord. Koppel de uitvoering aan projecten en controleer de samenhang met Gantt en capaciteit.",
+      "description": "Verdeel werk over medewerkers en machines per dag, week of maand. Planbord is een betaalde uitbreiding op Gantt en werkt ook zonder Capaciteit.",
       "h1": "Een digitaal planbord voor werk, mensen en middelen",
       "scenario": "Wat bespreekt u tijdens de dag- of weekstart?",
       "steps": [
@@ -402,7 +402,7 @@
     },
     "de": {
       "title": "Digitale Plantafel für Projekte und täglichen Einsatz | CWS Planning",
-      "description": "Den täglichen Einsatz an einer digitalen Plantafel besprechen. Ausführung mit Projekten verbinden und Gantt-Plan sowie Kapazität gemeinsam prüfen.",
+      "description": "Verteilen Sie Arbeit pro Tag, Woche oder Monat auf Personal und Maschinen. Die kostenpflichtige Plantafel für Gantt funktioniert auch ohne Kapazität.",
       "h1": "Eine digitale Plantafel für Arbeit, Personal und Betriebsmittel",
       "scenario": "Was gehört in die Tages- oder Wochenbesprechung?",
       "steps": [
@@ -419,7 +419,7 @@
     },
     "en": {
       "title": "Digital planning board for projects and daily assignments | CWS Planning",
-      "description": "Discuss daily assignments on a digital planning board. Connect execution to projects and review Gantt schedules and capacity together.",
+      "description": "Assign work to staff and machines by day, week or month. Planning board is a paid add-on to Gantt and works independently of Capacity.",
       "h1": "A digital board for work, people and equipment",
       "scenario": "What should a daily or weekly planning meeting cover?",
       "steps": [

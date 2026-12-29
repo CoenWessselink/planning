@@ -1,3 +1,4 @@
+import {ASSIGNMENT_PACKAGE_SQL,boardAvailable,isModularPlan,requireModule} from './_module_scope.js';
 import {customerMailUrl} from './_mail_layout.js';
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit} from './_shared.js';
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
@@ -49,6 +50,7 @@ export function safeWork(state,item,resources=Object.fromEntries(globalThis.CWS_
 }
 function companyAvailable(company){
   if(!company)throw httpError('Deze bedrijfsomgeving is niet beschikbaar.',403,'PLANNING_SHARE_COMPANY_UNAVAILABLE');
+  if(isModularPlan(company.plan_key)&&!boardAvailable(company))deny();
   const trial=trialView(company);
   if(!company||company.status!=='active'||(company.billing_access_until&&Date.parse(company.billing_access_until)<=Date.now())||(trial.enabled&&trial.status!=='active'&&!company.billing_access_until))throw httpError('Deze gedeelde planning is niet beschikbaar. Neem contact op met de afzender.',403,'PLANNING_SHARE_COMPANY_UNAVAILABLE');
 }
@@ -71,7 +73,7 @@ function authorityGate(companyId,email,departmentId,stateVersion){
   return {sql:`EXISTS(SELECT 1 FROM app_state s WHERE s.tenant_id=? AND s.state_key='main' AND s.version=?)
     AND EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
       WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1 AND m.access_scope='company'
-      AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
+      AND ${ASSIGNMENT_PACKAGE_SQL} AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
       AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
       AND (m.role IN ('admin','planner') OR (m.role='afdelingsplanner' AND EXISTS(SELECT 1 FROM json_each(m.department_ids_json) d WHERE d.value=?)))
       AND (m.company_id<>'internal' OR EXISTS(SELECT 1 FROM app_users u WHERE lower(u.email)=lower(m.email) AND u.active=1 AND u.role=m.role)))`,
@@ -109,6 +111,7 @@ export async function onRequestGet(context){
     const url=new URL(context.request.url),token=url.searchParams.get('token');
     if(token){const found=await tokenContext(context,token);return json({ok:true,share:view(found.row,found.currentFingerprint),work:found.work,companyName:short(found.company.name,240),currentFingerprint:found.currentFingerprint,hasCompanyAccess:found.hasCompanyAccess,grantsCompanyAccess:false});}
     const {db,user,tenantId}=await requireCompanyContext(context);await ensureShareSchema(db);
+    if(isModularPlan(user.planKey))requireModule(user,'planbord');
     const assignmentId=required(url.searchParams.get('assignmentId'),'Werkpakket'),current=await readActiveState(db,{recover:false}),state=current.state||{},item=findAssignment(state,assignmentId);authorize(user,state,item);
     const currentFingerprint=await fingerprint(safeWork(state,item));
     const result=await db.prepare('SELECT * FROM cws_planning_shares WHERE company_id=? AND assignment_id=? ORDER BY created_at DESC LIMIT 200').bind(tenantId,assignmentId).all();
@@ -134,6 +137,7 @@ async function respond(context,body){
 }
 async function create(context,body){
   const {db,rawDb,identity,user,tenantId,company}=await requireCompanyContext(context,{requireExpectedCompany:true});await ensureShareSchema(db);
+  if(isModularPlan(user.planKey))requireModule(user,'planbord');
   const current=await readActiveState(db,{recover:false}),state=current.state||{},assignmentId=required(body.assignmentId,'Werkpakket'),item=findAssignment(state,assignmentId);authorize(user,state,item);
   const email=normalizeEmail(body.email);if(/[<>\u0000-\u001f]/.test(email))throw httpError('Het e-mailadres is ongeldig.',400,'EMAIL_INVALID');
   const displayName=cleanString(body.displayName||email.split('@')[0],{max:100,field:'Naam',allowEmpty:false});
@@ -170,6 +174,7 @@ async function create(context,body){
 }
 async function revoke(context,body){
   const {db,identity,user,tenantId}=await requireCompanyContext(context,{requireExpectedCompany:true});await ensureShareSchema(db);
+  if(isModularPlan(user.planKey))requireModule(user,'planbord');
   const id=required(body.id,'Gedeeld werkpakket'),row=await db.prepare('SELECT * FROM cws_planning_shares WHERE id=? AND company_id=?').bind(id,tenantId).first();
   if(!row)throw httpError('Gedeeld werkpakket niet gevonden.',404,'PLANNING_SHARE_NOT_FOUND');
   const current=await readActiveState(db,{recover:false}),state=current.state||{};authorize(user,state,row);

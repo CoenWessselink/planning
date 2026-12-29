@@ -7,7 +7,7 @@ const root=l=>l==='nl'?'/':'/'+l+'/';
 const pages={
   nl:['planning-delen','planning-delen-opdrachtgever',/tegenvoorstel/i,/gratis/i,/abonnement/i],
   en:['share-project-schedules','share-schedules-with-clients',/propos|suggest/i,/free/i,/subscription/i],
-  de:['projektplanung-teilen','planung-mit-auftraggebern-teilen',/Gegenvorschl/i,/kostenlos/i,/Abo/]
+  de:['projektplanung-teilen','planung-mit-auftraggebern-teilen',/Gegenvorschl|schlagen Sie einen (?:neuen Montagetermin|anderen Beginn oder ein anderes Ende) vor/i,/kostenlos/i,/Abo/]
 };
 const url=(lang,idx)=>root(lang)+'functies/'+pages[lang][idx]+'/';
 
@@ -41,7 +41,8 @@ for(const lang of Object.keys(pages)){
       const node=JSON.parse(html.match(/application\/ld\+json">([^<]+)</)[1])['@graph'][0];
       assert.equal(node.inLanguage,lang);
       assert.equal(node.url,item.loc);
-      assert.equal(node.name,html.match(/<h1>(.*?)<\/h1>/)[1]);
+      assert.equal(node.name,html.match(/<title>(.*?)<\/title>/)[1]);
+      assert.equal(node.headline,html.match(/<h1>(.*?)<\/h1>/)[1]);
       assert.equal(node.description,html.match(/name="description" content="(.*?)"/)[1]);
       titles.add(node.name);
       const main=html.match(/<main>(.*?)<\/main>/s)[1];

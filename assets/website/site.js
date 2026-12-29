@@ -147,9 +147,24 @@
   }
   const money = (cents, currency = "EUR") => Number.isSafeInteger(cents) ? new Intl.NumberFormat(L.locale(), { style:"currency", currency }).format(cents / 100) : "—";
   const text = (selector, value, root = document) => { const element = $(selector, root); if (element) CWSUI.setText(element, value); };
-  const planName = plan => ["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(plan?.name) ? _t(plan.name) : plan?.name || "";
+  const modulePlans = new Map([
+    ["gantt-month",["Gantt","Gantt","Gantt"]],
+    ["gantt-year",["Gantt","Gantt","Gantt"]],
+    ["gantt-capacity-month",["Gantt + Capaciteit","Gantt + Capacity","Gantt + Kapazität"]],
+    ["gantt-planboard-month",["Gantt + Planbord","Gantt + Planning board","Gantt + Plantafel"]],
+    ["complete-month",["Compleet","Complete","Komplett"]],
+    ["complete-year",["Compleet","Complete","Komplett"]]
+  ]);
+  const moduleCopy = values => values[({nl:0,en:1,de:2})[L.get()] ?? 0];
+  const planName = plan => modulePlans.has(plan?.id) ? moduleCopy(modulePlans.get(plan.id))
+    : ["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(plan?.name) ? _t(plan.name) : plan?.name || "";
   const availableModules = plan => Array.isArray(plan?.availableModuleIds) ? plan.availableModuleIds : null;
   const planModuleLabel = plan => {
+    if (modulePlans.has(plan?.id)) {
+      return (plan.id.startsWith("complete-")
+        ? moduleCopy(["Gantt, Capaciteit en Planbord","Gantt, Capacity and Planning board","Gantt, Kapazität und Plantafel"])+" · " : "")
+        + moduleCopy(["Partners gratis uitnodigen","Free guest participation","Kostenlose Gastteilnahme"]);
+    }
     const modules=availableModules(plan);
     return modules ? modules.length + _t(" modules") : _t("Projectplanning en capaciteit");
   };
@@ -1148,13 +1163,30 @@
       const catalog = await getCatalog();
       const acceptsOrders = catalog.mode !== "test" && (catalog.orderIntakeAvailable ?? (catalog.checkoutAvailable && catalog.mode === "live"));
       const plans = Array.isArray(catalog.plans) ? catalog.plans : [];
+      // During a rolling upgrade a host may still serve the two legacy tariffs.
+      // Do not match several different packages by monthly/yearly period alone.
+      const legacy = $("#legacy-pricing");
+      if (legacy && plans.some(plan => plan.enabled) && !plans.some(plan => plan.enabled && modulePlans.has(plan.id))) {
+        $("[data-plan-grid]").replaceWith(legacy.content.cloneNode(true));
+      }
+      let orderable = false;
       $$("[data-plan-interval]").forEach(card => {
-        // Published tariff information remains useful while checkout is closed.
-        // Never replace it with amounts from a provider test environment.
-        const plan = (acceptsOrders || catalog.mode === "live") ? plans.find(item => item.interval === card.dataset.planInterval && item.enabled) : null;
+        // Never replace published prices with amounts from a provider test environment.
+        const plan = (acceptsOrders || catalog.mode === "live") ? plans.find(item => item.interval === card.dataset.planInterval && item.enabled
+          && (!card.dataset.planId || item.id === card.dataset.planId)) : null;
         const priced = Number.isSafeInteger(plan?.amountCents) && plan.amountCents > 0;
         if (!priced) return;
         text("[data-plan-price]", () => money(plan.amountCents, plan.currency), card);
+        if (card.dataset.planId) {
+          if (acceptsOrders) {
+            const action = $("[data-plan-action]",card);
+            orderable = true;
+            action.href = publicOrderLink(plan.id);
+            CWSUI.setText(action, () => _t(plan.interval === "month" ? "Kies maandbetaling" : "Kies jaarbetaling"));
+            action.setAttribute("aria-label", planName(plan)+" · "+action.textContent+" · "+money(plan.amountCents,plan.currency));
+          }
+          return;
+        }
         const period = plan.interval === "year" ? _t("jaar") : _t("maand");
         text("[data-plan-tax]", () => _t("Exclusief btw · ") + (plan.paymentType === "recurring" ? _t("per ") : _t("voor één ")) + period, card);
         const description = $(".plan-description", card);
@@ -1167,11 +1199,12 @@
         text("[data-plan-limits]", () => limits.join(" · "), card);
         const action = $("[data-plan-action]", card);
         if (acceptsOrders) {
+          orderable = true;
           action.href = publicOrderLink(plan.id);
           CWSUI.setText(action, () => _t(plan.interval === "month" ? "Kies maandbetaling" : "Kies jaarbetaling"));
         }
       });
-      if (notice) CWSUI.setText(notice, () => acceptsOrders
+      if (notice) CWSUI.setText(notice, () => orderable
         ? _t("De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond.")
         : _t("De tarieven staan hierboven. Online bestellen is nog niet beschikbaar; u kunt de demo aanvragen of informatie vragen over uw pakket."));
     } catch (_) {
@@ -1329,7 +1362,7 @@
     }
     if(paymentBlocked)return;
     const legal=catalog.legal;
-    if(catalog.termsVersion==='cws-b2b-2026-12-03-v2'&&(!legal||legal.version!==catalog.termsVersion||!/^[a-f0-9]{64}$/.test(legal.sha256||'')||!Array.isArray(legal.documents)||['terms','processing','exit'].some(id=>!legal.documents.some(doc=>doc.id===id)))){
+    if(['cws-b2b-2026-12-03-v2','cws-b2b-2026-12-29-v3'].includes(catalog.termsVersion)&&(!legal||legal.version!==catalog.termsVersion||!/^[a-f0-9]{64}$/.test(legal.sha256||'')||!Array.isArray(legal.documents)||['terms','processing','exit'].some(id=>!legal.documents.some(doc=>doc.id===id)))){
       message.hidden=false;CWSUI.setText(messageText, () => _t('De contractdocumenten zijn niet volledig geladen. Open de betaalpagina opnieuw; er is geen betaling gestart.'));return;
     }
     if(legal){
@@ -1406,6 +1439,17 @@
       text("[data-checkout-identity]",() => _t("Aangemeld als ")+paymentContext.email);
     }
     const planSelect = checkout.elements.planId;
+    if (plans.some(plan => modulePlans.has(plan.id))) {
+      // Keep structural equivalents adjacent. Never replace a draft or a
+      // stored order with a different period or a cheaper default package.
+      const order = Array.from(modulePlans.keys());
+      const rank = item => modulePlans.has(item.id) ? order.indexOf(item.id) : order.length;
+      plans.sort((a,b) => rank(a) - rank(b));
+      text("[data-checkout-stage='0'] .form-intro", () => tr(
+        "Bij elk pakket kunnen vijf gebruikers plannen en kunnen gasten gratis reageren. Capaciteit en Planbord zijn afzonderlijk beschikbaar of samen in Compleet.",
+        "Every plan includes five users and free guest replies. Choose Capacity or Planning board separately, or get both with Complete.",
+        "Jedes Paket umfasst fünf Benutzer und kostenlose Gastreaktionen. Kapazität und Plantafel sind einzeln oder zusammen im Komplettpaket erhältlich."),checkout);
+    }
     plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; CWSUI.setText(option, () => planName(plan) + " · " + (plan.paymentType === "recurring" ? _t("per ") : _t("één ")) + (plan.interval === "year" ? _t("jaar") : _t("maand")) + (plan.paymentType === "oneoff" ? _t(" vooruit") : "")); planSelect.append(option); });
     const selected = resumeOrder ? plans[0].id : draft?.planId ?? search.get("plan");
     if (plans.some(plan => plan.id === selected)) planSelect.value = selected;
@@ -1420,11 +1464,18 @@
       const label=document.createElement("label");label.className="plan-option";
       const radio=document.createElement("input");radio.type="radio";radio.name="planChoice";radio.value=plan.id;radio.checked=plan.id===planSelect.value;radio.required=true;radio.disabled=Boolean(resumeOrder);
       const copy=document.createElement("span");copy.className="plan-option-copy";
-      const title=document.createElement("strong");CWSUI.setText(title, () => plan.interval==="year"?_t("Per jaar"):_t("Per maand"));
+      const title=document.createElement("strong");
+      if(modulePlans.has(plan.id)) {
+        const packageName=document.createElement("strong");
+        CWSUI.setText(packageName,()=>planName(plan));
+        copy.append(packageName);
+        title.className="plan-choice-period";
+      }
+      CWSUI.setText(title, () => plan.interval==="year"?_t("Per jaar"):_t("Per maand"));
       const price=document.createElement("span");price.className="plan-option-price";CWSUI.setText(price, () => money(plan.amountCents,plan.currency));
       const description=document.createElement("small");CWSUI.setText(description, () => _t("Excl. btw · ")+(plan.paymentType==="recurring"?_t("automatische verlenging"):_t("eenmalig vooruit")));
       copy.append(title,price,description);label.append(radio,copy);
-      const monthly=plans.find(item=>item.interval==="month"&&item.paymentType===plan.paymentType&&item.currency===plan.currency&&item.seatLimit===plan.seatLimit&&JSON.stringify(item.moduleIds)===JSON.stringify(plan.moduleIds));
+      const monthly=plans.find(item=>item.interval==="month"&&(!modulePlans.has(plan.id)||item.id===plan.id.replace(/-year$/,"-month"))&&item.paymentType===plan.paymentType&&item.currency===plan.currency&&item.seatLimit===plan.seatLimit&&JSON.stringify(item.moduleIds)===JSON.stringify(plan.moduleIds));
       if(plan.interval==="year"&&monthly&&monthly.amountCents*12>plan.amountCents){const saving=document.createElement("span");saving.className="plan-saving";CWSUI.setText(saving, () => _t("Bespaar ")+money(monthly.amountCents*12-plan.amountCents,plan.currency)+_t(" per jaar"));copy.append(saving);}
       radio.addEventListener("change",()=>{if(radio.checked&&!paymentBlocked&&!checkoutBusy){planSelect.value=radio.value;void updatePlan();}});
       planOptions.append(label);

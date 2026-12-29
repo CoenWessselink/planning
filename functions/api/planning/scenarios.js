@@ -1,6 +1,6 @@
 import { authorityStatements, checkSource, materialAdvisory, verifyReleaseChanges } from '../_release_evidence.js';
 import { requireCompanyContext } from '../_tenancy.js';
-import { requireModule } from '../_module_scope.js';
+import { requireAssignmentAccess } from '../_module_scope.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse, prepareAudit } from '../_shared.js';
 import { assertDayPlanningChanges, readJsonBody } from '../_validation.js';
 import { materialStateAuthority } from '../_material_authority.js';
@@ -145,7 +145,7 @@ export async function onRequestPost(context) {
     const ctx = await requireCompanyContext(context, { requireExpectedCompany: true });
     ctx.env = context.env;
     if (!canWriteState(ctx.user)) throw httpError('Scenarioplanning vereist een planner of beheerder.', 403, 'WRITE_FORBIDDEN');
-    requireModule(ctx.user, 'afdelingsplanning', 'planbord', 'capaciteit', 'werkvoorraad');
+    requireAssignmentAccess(ctx.user);
     const input = await readJsonBody(context.request, 64_000);
     if (input?.action === 'preview') return await preview(ctx, input);
     if (input?.action === 'confirm') return await confirm(ctx, input);

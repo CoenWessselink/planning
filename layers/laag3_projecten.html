@@ -239,7 +239,7 @@ var CWS = window.CWS;</script>
       const deptOpts=getDeptList(st).map(d=>({id:d.id, label:d.name||d.id}));
       UI.openTableManager({
         title:CWSL.t('Projecturen per afdeling'),
-        subtitle:CWSL.t('Benodigde uren (bron voor Gantt/Capaciteit)'),
+        subtitle:window.parent.CWSCompany?.moduleAllowed?.('capaciteit')===false?CWSL.t('Benodigde uren'):CWSL.t('Benodigde uren (bron voor Gantt/Capaciteit)'),
         tableKey:'projects.deptHours',
         statePath:'projects.deptHours',
         columns:[

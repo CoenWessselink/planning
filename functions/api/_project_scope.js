@@ -3,7 +3,7 @@
 import { httpError, assertDayPlanningShape, assertDayPlanningChanges, isDayPlanningRecord } from './_validation.js';
 import { departmentIndex, authorizeDepartmentState } from './_department_scope.js';
 import { availableProject } from './_project_members.js';
-import { GANTT_PACKAGE_SQL } from './_module_scope.js';
+import { GANTT_PACKAGE_SQL,reconcileHiddenBookings } from './_module_scope.js';
 import '../../js/core/capacity-r02-model.js';
 import '../../js/core/gantt-hierarchy.js';
 import { calculateProjectSources } from './_gantt_sources.js';
@@ -641,7 +641,10 @@ function authorizeDepartmentAndProjectGrant(current, incoming, user) {
 export function authorizeProjectState(current, incoming, user) {
   if (!isProjectScoped(user)) {
     if (!canWriteProjectState(user) || ['admin', 'planner'].includes(norm(user?.role))) {
-      if (['admin', 'planner'].includes(norm(user?.role))) assertDayPlanningChanges(current, incoming);
+      if (['admin', 'planner'].includes(norm(user?.role))) {
+        reconcileHiddenBookings(current,incoming,user);
+        assertDayPlanningChanges(current, incoming);
+      }
       return incoming;
     }
     if (norm(user?.role) === 'afdelingsplanner') {
@@ -692,6 +695,7 @@ export function authorizeProjectState(current, incoming, user) {
   }
   if (incoming.planningAssignments !== undefined) result.planningAssignments = mergeAssignments(current.planningAssignments, before, incoming.planningAssignments, p, resources);
   refreshChangedProjects(result, changed);
+  reconcileHiddenBookings(current,result,user);
   assertDayPlanningChanges(current, result);
   return result;
 }

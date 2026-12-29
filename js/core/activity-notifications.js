@@ -46,7 +46,7 @@
   }catch(error){if(box.isConnected)message.textContent=error.message;}
  }
  async function appendInbox(host){
-  if(company()?.moduleAllowed&&!company().moduleAllowed('capaciteit'))return;
+  if(company()?.moduleAllowed&&!company().moduleAllowed('capaciteit-dagplanning'))return;
   const section=node('section');section.dataset.taskNotificationInbox='';section.append(node('h3',t('Taakmeldingen')),node('p',t('Kanaal: melding in CWS')),node('p',t('Hier staan maximaal 100 recente taakmeldingen.')));host.append(section);
   try{const data=await request('/api/planning/activity-notifications');if(!section.isConnected)return;if(!data.messages.length)section.append(node('p',t('Geen taakmeldingen.')));
    for(const item of data.messages){const article=node('article');article.dataset.taskNotification=item.key;article.append(node('strong',item.title),node('p',(item.kind==='mention'?t('Je bent genoemd'):t(fields[item.field]))+' · '+item.actor+' · '+new Date(item.at.includes('T')?item.at:item.at.replace(' ','T')+'Z').toLocaleString(L.locale?.()||'nl-NL')));if(item.text)article.append(node('p',item.text));

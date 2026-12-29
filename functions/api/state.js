@@ -1,5 +1,6 @@
 import { planboardTransport } from "./_planboard_transport.js";
-import { authorizeModuleState, hasModule } from "./_module_scope.js";
+import { moduleStateView,restoreModuleState } from "./_module_state.js";
+import { authorizeModuleState, hasModule,isModularPlan,moduleWriteStatements } from "./_module_scope.js";
 import { verifyReleaseChanges } from "./_release_evidence.js";
 import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
@@ -167,6 +168,10 @@ export async function onRequestGet(context) {
         resolved={...resolved,state,raw,bytes:byteLength(raw),checksum:await sha256Hex(raw),chunked:false,chunkCount:0,manifest:null};
       }
     }
+    if (resolved.exists && isModularPlan(user.planKey)) {
+      const state=moduleStateView(resolved.state,user),raw=JSON.stringify(state);
+      resolved={...resolved,state,raw,bytes:byteLength(raw),checksum:await sha256Hex(raw),chunked:false,chunkCount:0,manifest:null};
+    }
     const headers = responseMeta(resolved, user);
     headers["X-CWS-Marker"] = MARKER;
     headers["X-CWS-Recovered-Truncated-State"] = resolved.recovered ? "1" : "0";
@@ -255,6 +260,10 @@ export async function onRequestPut(context) {
     if(incoming.baseVersion!==activeVersion){
       return json({ok:false,error:"State is gewijzigd door een andere gebruiker. Herlaad eerst de actuele versie.",code:"STATE_VERSION_CONFLICT",currentVersion:activeVersion,baseVersion:incoming.baseVersion,marker:MARKER},409);
     }
+    if (isModularPlan(user.planKey)) {
+      // A project editor must only merge back their own original projection.
+      incoming.state=restoreModuleState(projectStateView(current.state||{},user),incoming.state,user);
+    }
     if(!isProjectScoped(user)&&!canManageTrash(user)&&current.state?.projectTrash&&!Object.hasOwn(incoming.state||{},'projectTrash')){
       // Company users without project-edit access did not receive these copies.
       incoming.state.projectTrash=structuredClone(current.state.projectTrash);
@@ -275,7 +284,7 @@ export async function onRequestPut(context) {
       state: incoming.state,
       baseVersion: incoming.baseVersion,
       email: identity.email,
-      atomicStatements:({version})=>[...evidence(version),...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
+      atomicStatements:({version})=>[...moduleWriteStatements(db,user),...evidence(version),...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
     });
     if (result.conflict) {
       return json({
@@ -305,7 +314,8 @@ export async function onRequestPut(context) {
       }, "app_state", STATE_KEY);
     } catch (_) {}
 
-    const responseProjection = isProjectScoped(user) ? JSON.stringify(projectStateView(result.state, user)) : null;
+    const responseProjection = isProjectScoped(user)||isModularPlan(user.planKey)
+      ? JSON.stringify(moduleStateView(projectStateView(result.state,user),user)) : null;
     const responseChecksum = responseProjection === null ? result.checksum : await sha256Hex(responseProjection);
     const responseBytes = responseProjection === null ? result.bytes : byteLength(responseProjection);
     return json({

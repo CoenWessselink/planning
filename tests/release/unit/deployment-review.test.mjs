@@ -10,12 +10,12 @@ import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
 import { readFile } from 'node:fs/promises';
 
 test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
-  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261218-r04-final"><script src="/assets/website/site.js?v=20261229-bouw-r03" defer></script>';
-  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261218-r04-final');
-  const previous=current.replace('site.css?v=20261218-r04-final','site.css?v=20261216-revision-login-templates');
+  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261229-modules22"><script src="/assets/website/site.js?v=20261229-modules22" defer></script>';
+  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261229-modules22');
+  const previous=current.replace('site.css?v=20261229-modules22','site.css?v=20261216-revision-login-templates');
   assert.notEqual(previous,current);
   assert.throws(()=>reviewPageAssets(previous),/Actuele CSS-verwijzing ontbreekt/);
-  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261218-r04-final','site.css')),/Actuele CSS-verwijzing ontbreekt/);
+  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261229-modules22','site.css')),/Actuele CSS-verwijzing ontbreekt/);
 });
 
 test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {
@@ -285,7 +285,8 @@ test('catalog review rejects incorrect test markers, application destinations an
 
 test('public price check detects drift between checkout, static cards and terms without mutating offers', async () => {
   const template = name => readFile(new URL('../../../website/templates/' + name + '/index.html', import.meta.url), 'utf8');
-  const [cards, terms] = await Promise.all(['tarieven', 'voorwaarden'].map(template));
+  const cards = await template('tarieven');
+  const terms = await readFile(new URL('../../../assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-03-v1.html',import.meta.url),'utf8');
   const common = { enabled: true, paymentType: 'recurring', currency: 'EUR', seatLimit: 5 };
   const month = Object.freeze({ ...common, interval: 'month', amountCents: 5900, taxCents: 1239, totalCents: 7139 });
   const year = Object.freeze({ ...common, interval: 'year', amountCents: 59900, taxCents: 12579, totalCents: 72479 });

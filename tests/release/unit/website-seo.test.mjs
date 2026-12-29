@@ -52,9 +52,9 @@ test('all public search pages have distinct titles, consistent metadata and fact
   }
 });
 
-test('ordering stays on the public localized checkout before scripts load and tariffs describe four released modules',async t=>{
+test('ordering stays on the public localized checkout before scripts load and tariffs describe both standalone add-ons',async t=>{
   const {directory,pages}=await generated(t);
-  for(const [prefix,expected]of [['','4 modules'],['en/','4 modules'],['de/','4 Module']]){
+  for(const [prefix,expected]of [['','Gantt + Planbord'],['en/','Gantt + Planning board'],['de/','Gantt + Plantafel']]){
     for (const page of pages.filter(page => !page.path.startsWith('/betalen/'))) {
       const source=await readFile(path.join(directory,prefix,page.file),'utf8');
       const links=[...source.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*\bdata-order-link\b/g)];
@@ -182,7 +182,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
   const version = '20261216-revision-login-templates';
-  const expectedVersion = asset => ['/site.js','/locale-catalog.js'].some(a=>asset.endsWith(a)) ? '20261229-bouw-r03' : asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
+  const expectedVersion = asset => /\/(site\.(?:js|css)|locale-catalog\.js)$/.test(asset) ? '20261229-modules22' : asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -387,7 +387,7 @@ test('translated customer steps and legal information are complete static docume
   for (const language of ['nl','en','de']) {
     const prefix=language==='nl'?'':language+'/';
     const features=await readFile(path.join(directory,prefix,'functies/index.html'),'utf8');
-    assert.equal([...features.matchAll(/class="module-card"/g)].length,4);
+    assert.equal([...features.matchAll(/class="module-card"/g)].length,5);
     const video=await readFile(path.join(directory,prefix,'demo/index.html'),'utf8');
     const players = [...video.matchAll(/<video\b[^>]*>.*?<\/video>/gs)].map(m=>m[0]);
     assert.equal(players.length,2);
@@ -463,10 +463,10 @@ test('localized Gantt captures, public provider information and links work befor
 });
 
 
-test('released Planbord is public within Capacity and mobile Gantt uses actual locale-specific captures',async t=>{
+test('released Planbord is independent of Capacity and mobile Gantt uses actual locale-specific captures',async t=>{
  const {pages,directory}=await generated(t);
  const page=pages.find(p=>p.path==='/functies/modules/planbord/');assert.equal(page.private,false);
- const expected={nl:['Planbord binnen Capaciteit','Tijd boven of tijd links','Werkvoorraad'],en:['Planning board within Capacity','Time across the top or down the left','Backlog'],de:['Plantafel unter Kapazität','Zeit oben oder links','Arbeitsvorrat']};
+ const expected={nl:['Optionele module Planbord','Tijd boven of tijd links','Werkvoorraad'],en:['Optional Planning board add-on','Time across the top or down the left','Backlog'],de:['Optionale Plantafel','Zeit oben oder links','Arbeitsvorrat']};
  for(const language of ['nl','en','de']){
   const prefix=language==='nl'?'':language+'/';
   const board=await readFile(path.join(directory,prefix,'functies/modules/planbord/index.html'),'utf8');

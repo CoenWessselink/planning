@@ -16,10 +16,16 @@ const base='http://127.0.0.1:'+port,filename='.local-d1/'+profile+'.sqlite';
 let browser,db,owner,recipient;
 const guest='bouw@example.test',first='2027-01-04',next='2027-01-11';
 const errors=[];
+const useGantt=process.argv.includes('--gantt-only');
+const basePlan=async id=>{
+ if(!useGantt)return;
+ await db.prepare("UPDATE cws_companies SET plan_key='gantt-month',module_ids_json=(SELECT module_ids_json FROM cws_modular_offers WHERE id='gantt-month'),seat_limit=5,billing_status='active',billing_access_until='2099-01-01' WHERE id=?").bind(id).run();
+};
 try{
  await new Promise((ok,fail)=>{server.once('exit',()=>fail(Error('server stopped')));server.stdout.once('data',ok);});
  const identity=await fetch(base+'/api/identity');assert.equal(identity.status,200);
  db=new D1Sqlite();db.close();db.sqlite=new DatabaseSync(filename,{timeout:5000});db.sqlite.exec("PRAGMA foreign_keys=ON;");
+ await basePlan('internal');
  const state=JSON.parse(DEFAULT_STATE_JSON);
  state.projects.order.push('p');state.projects.byId.p={id:'p',nr:'T-042',name:'Hal Noord',status:'Ingepland'};
  state.ganttV2.byProject.p={rows:[
@@ -65,6 +71,7 @@ try{
  console.log('Free guest response and isolated task selection OK');
  await provisionCompany(db,{id:'east',name:'Bouwbedrijf Oost',status:'active',ownerEmail:guest});
  await db.prepare("UPDATE cws_companies SET billing_status='active',billing_access_until='2099-01-01' WHERE id='east'").run();
+ await basePlan('east');
  await recipient.reload();await recipient.locator('.chain-import>summary').click();
  await recipient.locator('#chainImport button').click();
  await recipient.locator('#chainNotice:not([hidden])').waitFor();

@@ -2,7 +2,7 @@ import {assertSameOrigin,errorResponse,httpError,json,optionsResponse} from './_
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
 import {identityContext,requireCompanyContext} from './_tenancy.js';
 import {availableProject,projectManagementGate,requireProjectManager} from './_project_members.js';
-import {hasModule,requireModule} from './_module_scope.js';
+import {hasModule,requireModule,isModularPlan} from './_module_scope.js';
 import {language,requestLanguage} from './_navigation.js';
 import {ganttWorkdays} from './_gantt_sources.js';
 import {listChainTasks,applyChainDates,importChainTasks} from './_chain_sync.js';
@@ -117,7 +117,8 @@ function simulation(row,source,changes,sender,tasks,user){
   const impacts=result.impacts.filter(t=>sender||visible.has(t.id))
     .map(t=>({...t,deltaDays:delta(source.state,t.oldStart,t.start)}));
   const output={impacts,impactCount:impacts.length,changes:edits};
-  if(sender&&user?.accessScope==='company'&&['admin','planner'].includes(user.role)&&
+  // R20 partner negotiation is date-only, even for an optional capacity user.
+  if(sender&&!isModularPlan(user?.planKey)&&user?.accessScope==='company'&&['admin','planner'].includes(user.role)&&
     !user.departmentIds?.length&&hasModule(user,'capaciteit')){
     output.capacity=projectedCapacity(copy,row.project_id,[...edits,...impacts]);
   }

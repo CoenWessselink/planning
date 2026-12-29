@@ -1856,6 +1856,8 @@ var CWS = window.CWS;</script>
     }
     const COL_KEY = window.CWSLayoutKey?.("cws.gantt.visibleColumns.v20",localStorage)||"cws.gantt.visibleColumns.v20";
     const COL_ORDER_KEY = window.CWSLayoutKey?.("cws.gantt.columnOrder.v28",localStorage)||"cws.gantt.columnOrder.v28";
+    const resourcesEnabled=window.parent.CWSCompany?.resourcesAllowed?.()!==false;
+    const capacityEnabled=window.parent.CWSCompany?.moduleAllowed?.('capaciteit')!==false;
     const ALL_COLUMNS = [
       {id:"actions",label:CWSL.t("Acties"),min:158,control:"actions"},
       {id:"rowno",label:CWSL.t("Nr."),min:42,control:"text"},
@@ -1873,7 +1875,7 @@ var CWS = window.CWS;</script>
       {id:"resource",label:CWSL.t("Resource"),min:70,control:"select"},
       {id:"color",label:CWSL.t("Kleur"),min:126,control:"select"},
       {id:"locked",label:CWSL.t("Lock"),min:46,control:"checkbox"}
-    ];
+    ].filter(col=>resourcesEnabled||col.id!=="resource");
     const DEFAULT_COLS = ["actions","rowno","name","start","end","hours"];
     const BASIC_COLS = ["actions","rowno","id","name","start","end","duration","hours","predecessor"];
     const LABEL_KEY = window.CWSLayoutKey?.("cws.gantt.barLabels.v25",localStorage)||"cws.gantt.barLabels.v25";
@@ -1896,7 +1898,7 @@ var CWS = window.CWS;</script>
       {id:"status", label:CWSL.t("Status")},
       {id:"why", label:CWSL.t("WHY / notitie")},
       {id:"feedback", label:CWSL.t("Terugkoppeling")}
-    ];
+    ].filter(col=>resourcesEnabled||col.id!=="resource");
     const DEFAULT_LABELS = { before:[], inside:["name","hours"], after:[] };
     function cleanLabelConfig(raw){
       const allowed=new Set(LABEL_FIELDS.map(f=>f.id));
@@ -2117,7 +2119,7 @@ var CWS = window.CWS;</script>
             <option value="auto" ${mode==="auto"?"selected":""}>Auto</option>
             <option value="manual" ${mode==="manual"?"selected":""}>Handmatig</option>
           </select>
-          <input class="cellinput smallinput" data-k="hours" title="Geplande taakuren, inclusief dagcorrecties. Wijzigen verdeelt dit totaal opnieuw over werkdagen en vervangt dagcorrecties. Bewerk één dag in Capaciteit." value="${row.manualHours===null&&row.hours===null?"":Number(autoTotal).toLocaleString(CWSL.locale(),{maximumFractionDigits:2})}" ${disabledInput}>
+          <input class="cellinput smallinput" data-k="hours" title="${esc(capacityEnabled?CWSL.t("Geplande taakuren, inclusief dagcorrecties. Wijzigen verdeelt dit totaal opnieuw over werkdagen en vervangt dagcorrecties. Bewerk één dag in Capaciteit."):CWSL.t("Geplande taakuren"))}" value="${row.manualHours===null&&row.hours===null?"":Number(autoTotal).toLocaleString(CWSL.locale(),{maximumFractionDigits:2})}" ${disabledInput}>
         </div>`;
       }
       if(col.id==="predecessor") return CWSL.html`<div class="pred-cell" title="${esc(predecessorTitle(row.predecessor))}"><span class="pred-nos">${esc(predecessorDisplay(row.predecessor)||"—")}</span><button class="pred-pick" data-pred-pick="${esc(row.id)}" type="button" ${dis}>Kies</button></div>`;
@@ -2535,7 +2537,7 @@ var CWS = window.CWS;</script>
       for(const [id,sc] of plan.moved)next.sched[id]={...model.sched[id],...sc};
       const result=saveModel(pid,next,message,{...meta,rowIds:[...editedIds,...plan.moved.keys()]});
       if(result.ok===false)return result;
-      const feedback=count?linkedText(`Gekoppelde taken doorgeschoven: ${count}. Capaciteit bijgewerkt.`,`Linked tasks moved later: ${count}. Capacity updated.`,`Verknüpfte Aufgaben verschoben: ${count}. Kapazität aktualisiert.`):"";
+      const feedback=count&&!capacityEnabled?linkedText(`Gekoppelde taken doorgeschoven: ${count}.`,`Linked tasks moved later: ${count}.`,`Verknüpfte Aufgaben verschoben: ${count}.`):count?linkedText(`Gekoppelde taken doorgeschoven: ${count}. Capaciteit bijgewerkt.`,`Linked tasks moved later: ${count}. Capacity updated.`,`Verknüpfte Aufgaben verschoben: ${count}. Kapazität aktualisiert.`):"";
       if(plan.warnings.length)toast([predecessorWarning(plan.warnings),feedback].filter(Boolean).join(" "),"warn",6500);
       else if(count)toast(feedback);
       return {...result,linkedMoved:count,linkedWarnings:plan.warnings.length};
@@ -3147,6 +3149,8 @@ var CWS = window.CWS;</script>
       $("#deptSel").innerHTML=CWSL.html('<option value="">Alle afdelingen</option>')+departments(st).map(d=>CWSL.html`<option value="${esc(d.id||d.name)}">${esc(d.name||d.id)}</option>`).join("");
       $("#deptSel").value=UI.dept||"";
       $("#resourceSel").innerHTML=CWSL.html('<option value="">Alle resources</option>')+resources(st).map(r=>CWSL.html`<option value="${esc(r.id)}">${esc(r.name||r.id)} (${esc(r.dept||"")})</option>`).join("");
+      if(!resourcesEnabled)UI.resource="";
+      $("#resourceSel").hidden=!resourcesEnabled;
       $("#resourceSel").value=UI.resource||"";
       syncMobileGanttControls(st,list,pid);
       const dl=$("#resourceOptions");
@@ -4533,7 +4537,7 @@ var CWS = window.CWS;</script>
         if(result?.pending)return;
         saved=true;
         ganttDebug("save", { rowId:drag.rowId, ok:true, action });
-        if(!result.linkedMoved&&!result.linkedWarnings)toast(drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
+        if(!result.linkedMoved&&!result.linkedWarnings)toast(!capacityEnabled?linkedText("Planning aangepast.","Schedule updated.","Zeitplan aktualisiert."):drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
       }finally{
         if(suppressClick) UI._lastDragClickSuppressUntil=Date.now()+350;
         UI._suppressSubscriberRender=false;
@@ -4677,7 +4681,7 @@ var CWS = window.CWS;</script>
           <small class="type-mode-note">Een fase vat haar subtaken samen. Bestaand eigen werk blijft bij omzetting als subtaak behouden. Haal subtaken met uitspringen uit de fase om haar weer als gewone taak te gebruiken.</small>
         </label>
         <label class="field">Afdeling<select id="mDept">${deptOptions}</select></label>
-        <label class="field">Resource<input id="mResource" list="modalResourceOptions" value="${esc(resourceDisplay(st,row.resourceId))}" placeholder="Resource"><datalist id="modalResourceOptions">${resOptions}</datalist></label>
+        <label class="field" ${resourcesEnabled?"":"hidden"}>Resource<input id="mResource" list="modalResourceOptions" value="${esc(resourceDisplay(st,row.resourceId))}" placeholder="Resource"><datalist id="modalResourceOptions">${resOptions}</datalist></label>
         <label class="field">Start<input id="mStart" type="date" value="${esc(toIso(sc.start))}" ${row.type==="summary"?"disabled":""}><small class="weekno">${esc(sc.start?isoWeekLabel(sc.start):CWSL.t("W--"))}</small></label>
         <label class="field">Einde<input id="mEnd" type="date" value="${esc(toIso(sc.end))}" ${row.type==="summary"?"disabled":""}><small class="weekno">${esc(sc.end?isoWeekLabel(sc.end):CWSL.t("W--"))}</small></label>
         <label class="field">Duur<input id="mDur" type="number" min="1" step="1" value="${editDuration}" ${row.type==="summary"?"disabled":""}><small class="workday-rule-note">Duur telt alleen werkbare dagen. Weekend/niet-werkbaar wordt automatisch overgeslagen.</small></label>
@@ -4691,7 +4695,7 @@ var CWS = window.CWS;</script>
             <option value="auto" ${rowHoursMode(row)==="auto"?"selected":""}>Automatisch uit projecturen per afdeling</option>
             <option value="manual" ${rowHoursMode(row)==="manual"?"selected":""}>Handmatige override</option>
           </select>
-          <small class="hours-mode-note">Auto verdeelt het projectbudget van "${esc(visibleDepartmentLabel(row.department,st))}" (${projectDeptHoursTotalFor(row)} u). Dagcorrecties uit Capaciteit tellen mee in de geplande taakuren. De urenbron of het totaal wijzigen verdeelt de taak opnieuw over werkdagen en vervangt die dagcorrecties; het projectbudget blijft gelijk.</small>
+          <small class="hours-mode-note" ${capacityEnabled?"":"hidden"}>Auto verdeelt het projectbudget van "${esc(visibleDepartmentLabel(row.department,st))}" (${projectDeptHoursTotalFor(row)} u). Dagcorrecties uit Capaciteit tellen mee in de geplande taakuren. De urenbron of het totaal wijzigen verdeelt de taak opnieuw over werkdagen en vervangt die dagcorrecties; het projectbudget blijft gelijk.</small>
         </label>
         <label class="field">Geplande taakuren<input id="mHours" type="number" min="0" step="0.01" value="${row.manualHours===null&&row.hours===null?"":displayHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
         <label class="field">Lock<select id="mLock"><option value="0" ${!row.locked?"selected":""}>Nee</option><option value="1" ${row.locked?"selected":""}>Ja</option></select></label>
@@ -4755,7 +4759,7 @@ var CWS = window.CWS;</script>
         if(!convertingToSummary)row.type=nextType;
         if(!convertingToSummary)row.milestone=selectedType==="milestone";
         row.department=$("#mDept").value.trim()||row.department;
-        row.resourceId=resourceEdit($("#mResource"),row.resourceId);
+        if(resourcesEnabled)row.resourceId=resourceEdit($("#mResource"),row.resourceId);
         row.progress=Math.max(0,Math.min(100,Number($("#mProg").value)||0));
         if($("#mStatus").value)row.status=$("#mStatus").value;
         if(!wasSummary&&nextType!=="summary")row.predecessor=encodePred(readPredRelations("mPredSel",row.predecessor));

@@ -3,7 +3,11 @@
   const L=window.CWSLocale, _t=(source,vars)=>L.t(source,vars);
   L.register({"Hoe wil je starten?": {"en": "How would you like to start?", "de": "Wie möchten Sie beginnen?"}, "Mijn Excel importeren": {"en": "Import my Excel", "de": "Meine Excel-Datei importieren"}, "Een branchevoorbeeld gebruiken": {"en": "Use an industry example", "de": "Ein Branchenbeispiel verwenden"}, "Leeg beginnen": {"en": "Start empty", "de": "Leer beginnen"}, "Later kiezen": {"en": "Choose later", "de": "Später wählen"}, "Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.": {"en": "You start without example data. You can open the import assistant later at any time.", "de": "Sie beginnen ohne Beispieldaten. Sie können den Importassistenten jederzeit später öffnen."}, "Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.": {"en": "Excel import starts with an empty workspace. After activation you review the import; importing later remains possible.", "de": "Der Excel-Import beginnt mit einem leeren Bereich. Nach der Aktivierung prüfen Sie den Import; ein späterer Import bleibt möglich."}, "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo contains one example project with phases, tasks, departments, employees and equipment. Examples are clearly marked and can be changed or removed.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Arbeitsmitteln. Beispiele sind erkennbar und können angepasst oder entfernt werden."}});
   const word=(nl,en,de)=>({en,de})[L.get()]||nl;
-  const displayPlanName=name=>["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(name)?_t(name):name;
+  const displayPlanName=name=>({
+    'CWS Planning Gantt + Capaciteit':'CWS Planning Gantt + '+_t('Capaciteit'),
+    'CWS Planning Gantt + Planbord':'CWS Planning Gantt + '+_t('Planbord'),
+    'CWS Planning Compleet':word('CWS Planning Compleet','CWS Planning Complete','CWS Planning Komplett')
+  })[name]||(["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(name)?_t(name):name);
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) =>
     String(value ?? "").replace(
@@ -68,6 +72,13 @@
     resolved: _t("Afgerond"),
     scheduled: _t("Gepland"),
     manual: _t("Handmatig beheerd"),
+    "gantt-trial": word("Gantt · Proefperiode","Gantt · Trial","Gantt · Testphase"),
+    "gantt-month": "Gantt",
+    "gantt-year": "Gantt",
+    "gantt-capacity-month": displayPlanName("CWS Planning Gantt + Capaciteit"),
+    "gantt-planboard-month": displayPlanName("CWS Planning Gantt + Planbord"),
+    "complete-month": displayPlanName("CWS Planning Compleet"),
+    "complete-year": displayPlanName("CWS Planning Compleet"),
     legacy: _t("Bestaand pakket"),
     fulfilled: _t("Toegang bijgewerkt"),
     test_completed: _t("Test afgerond"),
@@ -772,6 +783,17 @@
       if (!company) return views.bedrijven();
       const detail = await api("/api/company");
       const c = detail.company;
+      const modular=modularPackage(c);
+      const intro=modular
+        ? word("Stem je Gantt-planning af met je projectpartners.","Coordinate your Gantt schedule with project partners.","Stimmen Sie Ihren Gantt-Plan mit Ihren Projektpartnern ab.")
+        : _t("Stem projecten, teams en beschikbare uren af vanuit één bedrijfsomgeving.");
+      const setupSteps=modular
+        ? L.html`<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p>
+            <p class="step-label">${word("2 · Maak een Gantt-planning","2 · Create a Gantt schedule","2 · Gantt-Plan erstellen")}</p>
+            <p class="muted">${word("Maak een project en plan de taken en afhankelijkheden.","Create a project and schedule tasks and dependencies.","Legen Sie ein Projekt an und planen Sie Aufgaben und Abhängigkeiten.")}</p>
+            <p class="step-label" data-partner-step>${word("3 · Nodig een partner uit","3 · Invite a partner","3 · Partner einladen")}</p>
+            <p class="muted">${word("Kies in Gantt welke taken je deelt. Je partner kan gratis reageren.","Choose which tasks to share in Gantt. Your partner can respond for free.","Wählen Sie in Gantt die Aufgaben aus, die Sie teilen möchten. Ihr Partner kann kostenlos antworten.")}</p></div>`
+        : L.html('<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>');
       return {
         html:
           heading(
@@ -782,7 +804,7 @@
           (!canOpenPlanning(c)
             ? L.html`<div class="banner warning"><strong>De planning is nog niet beschikbaar.</strong><p>${company.role === "admin" ? _t('Controleer je abonnement en toegangsperiode om verder te gaan.') : _t('Vraag je bedrijfsbeheerder om de toegang te controleren.')}</p>${company.role === "admin" ? L.html('<a class="button" href="?tab=abonnement" data-tab="abonnement">Abonnement bekijken</a>') : ''}</div>`
             : "") +
-          L.html`<section class="portal-welcome-photo"><img src="/assets/website/photos/planning-drawings.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Twee mensen werken samen aan een technische bouwtekening"><div><span class="eyebrow">Goed werk begint samen</span><h2>Van voorbereiding naar uitvoering.</h2><p>Stem projecten, teams en beschikbare uren af vanuit één bedrijfsomgeving.</p><a class="inline-link" href="/demo/#video">Bekijk de korte uitleg met geluid</a><small>Stockfotografie · geen klantproject</small></div></section><div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? L.text`Van ${esc(c.seatLimit)} beschikbare plaatsen` : _t("Beheerd door je organisatie")}</small></div><div class="stat"><span>Modules</span><strong>${visibleModuleCount(c)}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel(_t("Bedrijfsgegevens"), _t("De basis voor je omgeving"), L.html`<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(labels[c.planKey] || c.planKey || _t("Nog niet gekozen"))}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || _t("Nog niet ingevuld"))}</dd></dl>${company.role === "admin" ? L.html('<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>') : ""}</div>`)}${panel(_t("Aan de slag"), _t("Je inrichting in drie stappen"), L.html('<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>'))}</div>`,
+          L.html`<section class="portal-welcome-photo"><img src="/assets/website/photos/planning-drawings.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Twee mensen werken samen aan een technische bouwtekening"><div><span class="eyebrow">Goed werk begint samen</span><h2>Van voorbereiding naar uitvoering.</h2><p>${esc(intro)}</p><a class="inline-link" href="/demo/#video">Bekijk de korte uitleg met geluid</a><small>Stockfotografie · geen klantproject</small></div></section><div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? L.text`Van ${esc(c.seatLimit)} beschikbare plaatsen` : _t("Beheerd door je organisatie")}</small></div><div class="stat"><span>Modules</span><strong>${visibleModuleCount(c)}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel(_t("Bedrijfsgegevens"), _t("De basis voor je omgeving"), L.html`<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(labels[c.planKey] || c.planKey || _t("Nog niet gekozen"))}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || _t("Nog niet ingevuld"))}</dd></dl>${company.role === "admin" ? L.html('<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>') : ""}</div>`)}${panel(_t("Aan de slag"), _t("Je inrichting in drie stappen"), setupSteps)}</div>`,
         bind: () => {},
       };
     },
@@ -1063,6 +1085,8 @@
       const subscription = overview.paymentAgreement?.type === "oneoff" ? null : overview.subscription;
       const plans = (catalog.plans || []).filter(plan => Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
       const currentPlanKey = overview.planKey || company.planKey;
+      const manageModules=modularPackage(company)&&company.role==="admin"&&!session.supportSession&&hasPlanningAccess(company);
+      const modulesLink="/app/?"+new URLSearchParams({app:"instellingen",settings:"modules",expectedCompany:company.id,lang:L.get()});
       const currentPlanName = overview.paymentAgreement?.planName || subscription?.plan?.name || subscription?.planName || subscription?.plan_name
         || plans.find(plan => plan.id === currentPlanKey)?.name || labels[currentPlanKey] || currentPlanKey || _t("Nog niet gekozen");
       const invoices = overview.invoices || [];
@@ -1086,7 +1110,8 @@
             L.html`<div class="panel-body"><dl class="definition"><dt>Pakket</dt><dd>${esc(displayPlanName(currentPlanName))}</dd><dt>Status</dt><dd>${status(subscription?.status || overview.billingStatus || company.billingStatus || company.status)}</dd><dt>Toegang tot</dt><dd>${date(overview.accessUntil || subscription?.accessUntil || subscription?.currentPeriodEnd || subscription?.current_period_end || company.accessUntil)}</dd></dl>${subscription && !["canceled", "cancelled"].includes(subscription.status) ? button(_t("Abonnement opzeggen"), "cancel-subscription", true) : ""}</div>`,
           ) +
           paymentAgreementPanel(overview.paymentAgreement) +
-          (plans.length
+          (manageModules?L.html`<div class="banner"><a class="button secondary" href="${esc(modulesLink)}">${esc(word("Abonnement en modules","Subscription and modules","Abonnement und Module"))}</a></div>`:"") +
+          (plans.length && !(manageModules&&subscription&&!["canceled","cancelled","expired"].includes(subscription.status))
             ? L.html`<h2 class="company-list-heading">Beschikbare pakketten</h2><div class="grid two">${plans.map((p) => L.html`<article class="plan-card"><h3>${esc(displayPlanName(p.name))}</h3><div class="plan-price">${euro(p.amountCents)} <small>excl. btw / ${p.interval === "year" ? _t("jaar") : _t("maand")}</small></div><p>${esc(p.seatLimit || "—")} accounts per bedrijfsomgeving · ${p.paymentType === "oneoff" ? _t("Eenmalig vooruitbetalen") : p.interval === "year" ? _t("Automatische jaarlijkse verlenging") : _t("Automatische maandelijkse verlenging")}</p>${catalog.checkoutAvailable && p.enabled && Number.isSafeInteger(p.amountCents) && p.amountCents > 0 ? L.html`<a class="button" href="${esc(checkoutHref(company.id,p.id))}">Pakket kiezen</a>` : L.html`<p class="muted">Momenteel niet beschikbaar om af te sluiten.</p>`}</article>`).join("")}</div>`
             : "") +
           panel(_t("Factuurgegevens"), _t("Deze gegevens gelden voor toekomstige betalingen. Uitgegeven facturen en bestaande bestellingen blijven behouden."), L.html`<form id="billingProfileForm" class="panel-body"><div class="form-grid">${field("billingName",_t("Factuurnaam"),billing.name||company.name,"text","required maxlength=140")}${field("billingEmail",_t("Factuur-e-mail (optioneel)"),billing.email||company.contactEmail,"email")}${field("billingAddress",_t("Adres"),billing.addressLine||"","text","required")}${field("billingPostalCode",_t("Postcode"),billing.postalCode||"","text","required")}${field("billingCity",_t("Plaats"),billing.city||"","text","required")}${select("billingCountry",_t("Land"),billing.country||"NL",[["NL",_t("Nederland")],["BE",_t("België")],["DE",_t("Duitsland")],["FR",_t("Frankrijk")]])}${field("billingVatId",_t("Btw-nummer"),billing.vatId||"")}${field("billingRegistrationId",_t("KvK- of ondernemingsnummer"),billing.registrationId||"")}</div><div class="form-footer"><button class="button" type="submit">Factuurgegevens opslaan</button></div></form>`) +
@@ -1464,10 +1489,12 @@
     return ids.includes(id) || (ids.includes("*") && (id !== "mijnwerk" || company.id === "internal"));
   }
   // Keep the summary and package settings in sync with moduleAllowed in js/core/company_context.js.
+  const modularPackage=c=>['gantt-trial','gantt-month','gantt-year','gantt-capacity-month','gantt-planboard-month','complete-month','complete-year'].includes(c.planKey);
+  const publishedModule=(c,id)=>released.has(id)||(id==="planbord"&&modularPackage(c));
   const released = new Set(["projecten", "gantt", "capaciteit", "instellingen", "mijnwerk"]);
   function visibleModuleCount(c) {
     return modules.filter(([id]) => packageIncludesModule(c, id)
-      && (c.id === "internal" || released.has(id))
+      && (c.id === "internal" || publishedModule(c,id))
       && !(session?.supportSession && id === "mijnwerk")
       && (c.accessScope !== "projects" || id === "gantt")).length;
   }
@@ -1482,11 +1509,11 @@
     if (c.id === "internal") return (editable ? L.html("<h3>Beschikbare modules</h3>") : "") + group(items);
 
     return L.html`<h3>Modules in het klantmenu</h3>
-      <p class="muted">Gebruikers zien ingeschakelde modules volgens hun rechten. Dagplanning valt onder Capaciteit. Mijn werk vereist een apart vinkje en is verborgen tijdens support.</p>
-      ${group(items.filter(([id]) => released.has(id)))}
+      ${modularPackage(c)?L.html`<p class="muted">${esc(word("Capaciteit en Planbord zijn afzonderlijke uitbreidingen. Toegang volgt het abonnement, de proefperiode en de rol.","Capacity and Planning board are separate add-ons. Access depends on the subscription, trial and role.","Kapazität und Plantafel sind getrennte Erweiterungen. Der Zugriff richtet sich nach Abonnement, Testphase und Rolle."))}</p>`:L.html('<p class="muted">Gebruikers zien ingeschakelde modules volgens hun rechten. Dagplanning valt onder Capaciteit. Mijn werk vereist een apart vinkje en is verborgen tijdens support.</p>')}
+      ${group(items.filter(([id]) => publishedModule(c,id)))}
       <h3>Interne modules</h3>
       <p class="muted">Deze pakketkeuzes worden opgeslagen. Ook aangevinkte interne modules blijven verborgen in het klantmenu.</p>
-      ${group(items.filter(([id]) => !released.has(id)))}`;
+      ${group(items.filter(([id]) => !publishedModule(c,id)))}`;
   }
   function platformCompanyDialog(c) {
     const selected = c.moduleIds || ["*"];

@@ -37,7 +37,7 @@ const REQUIRED_SCHEMA = {
   cws_activity_notification_reads: ["company_id", "recipient_email", "source_key", "read_at"],
   cws_provider_observations: ["id","checked_at","recorded_at","actor_email","source_kind","report_name","report_sha256","services_json","reason","request_fingerprint"],
   cws_inbox_notifications: ["id", "source_kind", "source_id", "recipient", "status", "claim_id", "message_id", "created_at", "attempted_at", "completed_at"],
-  cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "trial_enabled", "trial_starts_at", "trial_ends_at"],
+  cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "capacity_trial_until", "planboard_trial_until", "trial_enabled", "trial_starts_at", "trial_ends_at"],
   cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at", "access_scope"],
   cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at", "personal_message", "initial_owner", "project_id", "project_role", "scope_kind", "access_expires_at", "external_company"],
   cws_project_members: ["company_id", "project_id", "email", "role", "scope_kind", "department_ids_json", "expires_at", "active", "created_by", "updated_by"],

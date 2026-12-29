@@ -2,7 +2,7 @@ import {listCompanyUsers} from './users.js';
 import {departmentIndex} from './_department_scope.js';
 import {readActiveState} from './_state_storage.js';
 import {requireCompanyContext} from './_tenancy.js';
-import {requireModule} from './_module_scope.js';
+import {requireAssignmentAccess} from './_module_scope.js';
 import {canWriteState,httpError} from './_shared.js';
 export const NOTIFICATION_FIELDS=Object.freeze(['status','date','hours','employeeIds','resourceBookings','notes']);
 const parse=(text,fallback)=>{try{return JSON.parse(text);}catch{return fallback;}};
@@ -22,7 +22,7 @@ export function notificationChanges(changes,assignmentId,field){
 export async function notificationScope(context,assignmentId='',write=false,requireExpected=write){
  const scope=await requireCompanyContext(context,{requireExpectedCompany:requireExpected});
  if(scope.user.supportReadOnly)throw httpError('Taakmeldingen zijn alleen beschikbaar in uw eigen gebruikerssessie.',403,'ACTIVITY_NOTIFICATION_SUPPORT_FORBIDDEN');
- requireModule(scope.user,'capaciteit','afdelingsplanning','werkvoorraad','planbord');
+ requireAssignmentAccess(scope.user);
  const {state}=await readActiveState(scope.db,{recover:true});
  const row=assignmentId?(state.planningAssignments||[]).find(row=>row.id===assignmentId):null;
  if(assignmentId&&!activityVisible(scope.user,row,state))throw httpError('Werkpakket niet beschikbaar.',404,'ACTIVITY_NOT_FOUND');

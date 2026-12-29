@@ -1,5 +1,5 @@
 import {assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse} from './_shared.js';
-import {configuredCompanyModules,PLANBOARD_PACKAGE_SQL} from './_module_scope.js';
+import {boardAvailable,PLANBOARD_PACKAGE_SQL} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
 import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
@@ -101,8 +101,7 @@ function validateDocument(doc) {
 
 export async function planboardScope(context,write=false,{allowProjectReads=false}={}) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
-  const modules=configuredCompanyModules(scope.company);
-  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || (!modules.includes('*')&&!modules.includes('planbord')&&!modules.includes('capaciteit')))
+  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || !boardAvailable(scope.company))
     throw httpError('Geen toegang tot dit bedrijfsplanbord.',403,'BOARD_ACCESS_REQUIRED');
   if(write&&(scope.user.accessScope==='projects'||!canWriteState(scope.user))) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
   return scope;

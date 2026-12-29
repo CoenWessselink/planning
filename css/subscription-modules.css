@@ -1,0 +1,69 @@
+/* The settings frame owns its scroll area and uses the common CWS colours. */
+.r02-settings .r02-settings-main-tabs{flex-wrap:wrap;row-gap:2px;flex-shrink:0}
+.r02-settings #subscriptionModules,.sm-confirm {
+  --sm-strong:#143656;--sm-sub:#46637a;--sm-line:#d8e3ee;--sm-card:#fff;--sm-light:#f2f7fc;
+  --sm-green:#096944;--sm-on:#e2f6ec;--sm-blue:#125fcc;--sm-error:#9e3523;
+  color:var(--sm-strong);font:14px/1.5 "Open Sans",Arial,sans-serif;overflow-wrap:anywhere;
+}
+html[data-theme=dark] :is(#subscriptionModules,.sm-confirm){
+  --sm-strong:#f4f9ff;--sm-sub:#b7cde0;--sm-line:#3c586f;--sm-card:#203446;--sm-light:#182c3f;
+  --sm-green:#97f3cb;--sm-on:#114a3b;--sm-blue:#9bccff;--sm-error:#ffb5a7;
+}
+#subscriptionModules:not([hidden]){display:grid;gap:14px;margin:6px auto 24px;width:100%;max-width:1280px;min-width:0;flex:none}
+:is(#subscriptionModules,.sm-confirm) :is(h2,h3,p) {margin:0;color:inherit;font:inherit}
+:is(#subscriptionModules,.sm-confirm) h2 {font-size:20px;font-weight:700;letter-spacing:-.3px}
+#subscriptionModules h3 {font-size:17px;font-weight:700}
+:is(#subscriptionModules,.sm-confirm) p {font-size:14px;line-height:1.55;color:var(--sm-sub)}
+:is(#subscriptionModules,.sm-confirm) .btn {display:inline-flex;align-items:center;justify-content:center;min-height:40px;height:auto;padding:8px 14px;text-decoration:none;white-space:normal;line-height:1.3;font-size:14px;text-align:center;cursor:pointer}
+:is(#subscriptionModules,.sm-confirm) .btn:not(.primary){background:var(--sm-card);border:1px solid var(--sm-line);color:var(--sm-strong)}
+:is(#subscriptionModules,.sm-confirm) .btn:hover:not(:disabled) {border-color:var(--sm-blue)}
+:is(#subscriptionModules,.sm-confirm) :is(button,a,summary):focus-visible{outline:3px solid var(--sm-blue);outline-offset:3px}
+.sm-heading,.sm-actions,#subscriptionModules .sm-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.sm-actions{gap:8px;justify-content:flex-start}
+#subscriptionModules .sm-notice {background:var(--sm-light);border-left:3px solid var(--sm-blue);padding:10px 14px;color:var(--sm-strong)}
+#subscriptionModules .sm-base {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 18px;background:var(--sm-light);border:1px solid var(--sm-line);border-radius:8px}
+#subscriptionModules .sm-base p{flex:1 1 400px}
+#subscriptionModules .sm-base h3{color:var(--sm-blue)}
+.sm-cards,.sm-choices{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.sm-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;background:var(--sm-card);border:1px solid var(--sm-line);border-radius:9px;padding:18px}
+.sm-card .sm-heading{width:100%}
+.sm-badge{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;background:var(--sm-light);color:var(--sm-sub);padding:4px 10px;border-radius:20px}
+.sm-badge.sm-on{background:var(--sm-on);color:var(--sm-green)}
+.sm-price{font-size:16px;margin-top:auto}
+.sm-actions:empty{display:none}
+.sm-bundle{background:var(--sm-light);border-color:#90b3de}
+.sm-bundle .sm-price{font-size:18px}
+.sm-renew{display:grid;gap:6px;padding-top:6px}
+.sm-choices{grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));margin-top:5px}
+#subscriptionModules .sm-choices .btn{flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;min-width:0;font-weight:700;overflow-wrap:anywhere;white-space:normal}
+#subscriptionModules .sm-choices .btn strong{font-weight:500;color:var(--sm-sub)}
+#subscriptionModules .sm-choices .btn span{font-size:13px;font-weight:600;color:var(--sm-blue)}
+#subscriptionModules .sm-choices .btn:disabled{opacity:1;cursor:default;border:2px solid var(--sm-green);padding:13px}
+#subscriptionModules .sm-choices .btn:disabled span{color:var(--sm-green)}
+.sm-example{width:100%;padding-bottom:2px}
+.sm-example summary{cursor:pointer;color:var(--sm-blue);font-weight:600}
+.sm-figure{display:grid;gap:6px;margin-top:8px;padding:10px;background:var(--sm-light);border-radius:6px;font-size:13px}
+.sm-row{display:grid;grid-template-columns:1fr auto;gap:2px}
+.sm-row meter{grid-column:1/-1;width:100%}
+.sm-shortage{color:var(--sm-error)}
+.sm-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center}
+.sm-board b{color:#0a4977;background:#d6eafe;border-radius:4px;padding:5px 2px}
+.sm-board b:nth-of-type(2){background:#e2f5ee;color:#165641}
+.sm-board b:last-child{background:#ffecd9;color:#7a400c}
+.sm-confirm{width:min(490px,94vw);max-height:92dvh;background:var(--sm-card);padding:24px;border:1px solid var(--sm-line);border-radius:10px;box-shadow:0 12px 48px #132f5333}
+.sm-confirm[open]{display:grid;gap:12px}
+.sm-confirm::backdrop{background:#102e4c66}
+.sm-confirm footer{justify-content:flex-end}
+:is(#subscriptionModules,.sm-confirm) .sm-error{color:var(--sm-error)}
+.sm-error:empty{display:none}
+@media (max-width:920px){
+  .sm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sm-bundle{grid-column:1/-1}
+}
+@media (max-width:600px){
+  .r02-settings .r02-settings-main-tabs{column-gap:8px}
+  .r02-settings .r02-settings-main-tabs button{font-size:13px}
+  .sm-cards{grid-template-columns:minmax(0,1fr)}
+  .sm-card,.sm-confirm{padding:14px}
+  :is(#subscriptionModules,.sm-confirm) .btn{min-height:44px}
+}

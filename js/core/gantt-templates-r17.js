@@ -36,7 +36,7 @@
   // Multiple resources can be attached directly to a Gantt task. Copy only
   // assignments by current roster key, never booking times, notes or costs.
   function copyResources(c,row,out,roster,options){
-    if(c.CWS.hasPermission?.('view_resources')===false||c.CWS.hasPermission?.('planning_assign')===false)return 0;
+    if(root.parent?.CWSCompany?.resourcesAllowed?.()===false||c.CWS.hasPermission?.('view_resources')===false||c.CWS.hasPermission?.('planning_assign')===false)return 0;
     const unknown=new Set();
     function pick(value){
       const id=text(value),kind=roster.get(id);
@@ -355,7 +355,7 @@
     settings:'Fasen uit Instellingen|Phases from Settings|Phasen aus den Einstellungen'
   };
   function extras(c,checked){
-    const assignments=c.CWS.hasPermission?.('view_resources')!==false&&c.CWS.hasPermission?.('planning_assign')!==false;
+    const assignments=company(c)?.resourcesAllowed?.()!==false&&c.CWS.hasPermission?.('view_resources')!==false&&c.CWS.hasPermission?.('planning_assign')!==false;
     const choice=(k,label)=>'<label style="display:flex;align-items:center;gap:6px"><input style="width:auto;min-height:auto" type="checkbox" name="'+k+'" '+(checked?'checked':'')+'>'+tr(c,label)+'</label>';
     return '<div class="r17-fields">'+(assignments?choice('people','Werknemers|Employees|Mitarbeiter')+choice('equipment','Machines en middelen|Machines and equipment|Maschinen und Betriebsmittel'):'')+
       choice('hours','Taakuren overnemen|Copy task hours|Aufgabenstunden übernehmen')+'</div>';

@@ -323,9 +323,9 @@
     "en": "Project planning software for construction and fabrication | CWS Planning",
     "de": "Projektplanungssoftware für Bau und Fertigung | CWS Planning"
   },
-  "Plan projecten, medewerkers en afdelingscapaciteit met Gantt en een gedeeld overzicht. Bekijk de gratis tools, praktijkgidsen en demo.": {
-    "en": "Schedule projects, people and department capacity with Gantt and one shared overview. Explore free tools, practical guides and the demo.",
-    "de": "Projekte, Personal und Abteilungskapazität mit Gantt und gemeinsamer Übersicht planen. Kostenlose Tools, Praxisleitfäden und Demo entdecken."
+  "Maak uw Gantt-planning, nodig bouwpartners uit en stem wijzigingen af. Gasten reageren gratis. Vanaf €39 per maand voor vijf gebruikers, excl. btw.": {
+    "en": "Build your Gantt schedule, invite partners and agree on changes. Guests reply for free. From €39 per month for five users, excluding VAT.",
+    "de": "Erstellen Sie Ihren Gantt-Plan und stimmen Sie Änderungen mit Baupartnern ab. Gäste antworten kostenlos. Ab 39 € monatlich für fünf Benutzer zzgl. MwSt."
   },
   "Projectplanning software met Gantt | CWS Planning": {
     "en": "Project planning software with Gantt | CWS Planning",
@@ -355,21 +355,21 @@
     "en": "Planning board for work, people and equipment | CWS Planning",
     "de": "Plantafel für Arbeit, Personal und Betriebsmittel | CWS Planning"
   },
-  "Plan werk per project, medewerker of middel in het planbord binnen Capaciteit. Wissel dag, week, maand en asrichting; bekijk open werk en deel een gerichte planning.": {
-    "en": "Schedule work by project, person or equipment in the planning board within Capacity. Switch day, week, month and axis direction; review open work and share a scoped schedule.",
-    "de": "Planen Sie Arbeit nach Projekt, Person oder Betriebsmittel in der Plantafel unter Kapazität. Wechseln Sie Tag, Woche, Monat und Achsenrichtung; prüfen und teilen Sie die passende Planung."
+  "Verdeel werk over mensen en middelen per dag, week of maand. Voeg Planbord toe aan Gantt voor €15 per maand excl. btw, ook zonder Capaciteit.": {
+    "en": "Assign work to people and equipment by day, week or month. Add Planning board to Gantt for €15 a month excluding VAT, with or without Capacity.",
+    "de": "Verteilen Sie Arbeit pro Tag, Woche oder Monat. Ergänzen Sie Gantt um die Plantafel für 15 € im Monat zzgl. MwSt., auch ohne Kapazität."
   },
-  "Planbord binnen Capaciteit": {
-    "en": "Planning board within Capacity",
-    "de": "Plantafel unter Kapazität"
+  "Optionele module Planbord": {
+    "en": "Optional Planning board add-on",
+    "de": "Optionale Plantafel"
   },
   "Het werk. De mensen. De juiste periode.": {
     "en": "The work. The people. The right period.",
     "de": "Die Arbeit. Das Team. Der richtige Zeitraum."
   },
-  "Open Planbord vanuit Capaciteit. Plan vanuit het werk of vanuit mensen en middelen, met dezelfde projecten en boekingen. Uw rol bepaalt wat u mag bekijken en wijzigen.": {
-    "en": "Open the planning board from Capacity. Plan from the work or from people and equipment, using the same projects and assignments. Your role determines what you may view and change.",
-    "de": "Öffnen Sie die Plantafel unter Kapazität. Planen Sie aus Sicht der Arbeit oder der Personen und Betriebsmittel mit denselben Projekten und Einsätzen. Ihre Rolle bestimmt, was Sie sehen und ändern dürfen."
+  "Open Planbord vanuit het hoofdmenu. Plan per project, medewerker of machine. U kiest zelf of u ook Capaciteit gebruikt.": {
+    "en": "Open Planning board from the main menu. Schedule by project, person or machine. You decide whether to add Capacity too.",
+    "de": "Öffnen Sie die Plantafel im Hauptmenü. Planen Sie nach Projekt, Person oder Maschine. Sie entscheiden selbst, ob Sie auch Kapazität benötigen."
   },
   "Planbord met fictieve projecten, medewerkers en middelen in CWS Planning": {
     "en": "CWS Planning board with fictional projects, people and equipment",
@@ -419,13 +419,13 @@
     "en": "With the appropriate management rights, add free or linked data fields. Share a selected board or revision with authorised participants. The print preview follows your period, selection and axis direction, including only permitted data.",
     "de": "Fügen Sie mit den passenden Verwaltungsrechten freie oder verknüpfte Datenfelder hinzu. Teilen Sie eine ausgewählte Plantafel oder Revision mit berechtigten Teilnehmern. Die Druckvorschau folgt Zeitraum, Auswahl und Achsenrichtung und enthält nur erlaubte Daten."
   },
-  "Vier klantmodules, één samenhangende planning": {
-    "en": "Four customer modules, one connected schedule",
-    "de": "Vier Kundenmodule, eine zusammenhängende Planung"
+  "Planbord toevoegen aan Gantt": {
+    "en": "Add Planning board to Gantt",
+    "de": "Gantt mit der Plantafel erweitern"
   },
-  "Planbord is bereikbaar binnen Capaciteit. Projecten, Gantt, Capaciteit en Instellingen blijven de vier klantmodules. Het planbord kent geen afzonderlijke verplichting om dezelfde projectgegevens opnieuw in te voeren.": {
-    "en": "The planning board is available within Capacity. Projects, Gantt, Capacity and Settings remain the four customer modules. The board does not require the same project data to be entered again.",
-    "de": "Die Plantafel ist unter Kapazität erreichbar. Projekte, Gantt, Kapazität und Einstellungen bleiben die vier Kundenmodule. Die Plantafel verlangt keine erneute Eingabe derselben Projektdaten."
+  "Planbord kost € 15 extra per maand, exclusief btw. De bedrijfsbeheerder kiest deze uitbreiding bij Abonnement en modules. In Compleet zijn Planbord en Capaciteit beide inbegrepen.": {
+    "en": "Planning board costs €15 extra per month, excluding VAT. Your company administrator can select the add-on under Subscription and modules. Complete includes both Planning board and Capacity.",
+    "de": "Die Plantafel kostet 15 € zusätzlich im Monat zzgl. MwSt. Ihre Unternehmensverwaltung wählt die Erweiterung unter Abonnement und Module. Komplett umfasst Plantafel und Kapazität."
   },
   "Bekijk capaciteit": {
     "en": "Explore capacity",
@@ -447,9 +447,9 @@
     "en": "View the actual timeline on mobile too. Zoom in for detail, fit the schedule to the screen or use the full-screen view. Select a task to open its details.",
     "de": "Sehen Sie auch auf dem Smartphone die echte Zeitleiste. Zoomen Sie für Details, passen Sie die Planung an den Bildschirm an oder nutzen Sie die Vollbildansicht. Wählen Sie eine Aufgabe, um ihre Details zu öffnen."
   },
-  "Werk verdelen vanuit Capaciteit": {
-    "en": "Allocate work from Capacity",
-    "de": "Arbeit unter Kapazität verteilen"
+  "Werk verdelen met de optionele module Planbord": {
+    "en": "Assign work with the optional Planning board",
+    "de": "Arbeit mit der optionalen Plantafel verteilen"
   },
   "Gebruik het planbord voor de inzet van werk, mensen en middelen. Wissel de periode en asrichting, houd open werk zichtbaar en deel de gekozen planning met bevoegde deelnemers.": {
     "en": "Use the planning board to allocate work, people and equipment. Switch the period and axis direction, keep open work visible and share the selected schedule with authorised participants.",

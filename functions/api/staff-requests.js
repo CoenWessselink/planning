@@ -1,5 +1,5 @@
 import { requireCompanyContext } from './_tenancy.js';
-import { requireModule } from './_module_scope.js';
+import { requireAssignmentAccess, ASSIGNMENT_PACKAGE_SQL } from './_module_scope.js';
 import { departmentIndex } from './_department_scope.js';
 import { STATE_KEY, assertSameOrigin, errorResponse, httpError, json, optionsResponse } from './_shared.js';
 import { readJsonBody } from './_validation.js';
@@ -94,7 +94,7 @@ async function record(ctx,input,item,previous) {
       AND EXISTS (SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
         WHERE m.company_id=? AND m.email=? COLLATE NOCASE AND m.active=1 AND m.role=?
         AND m.access_scope='company' AND m.department_ids_json IS ? AND c.module_ids_json IS ?
-        AND c.status='active'
+        AND ${ASSIGNMENT_PACKAGE_SQL} AND c.status='active'
         AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
         AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
           (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now'))))
@@ -112,7 +112,7 @@ export async function onRequestPost(context) {
     assertSameOrigin(context.request,context.env);
     const ctx = await requireCompanyContext(context,{requireExpectedCompany:true});
     if (ctx.user.accessScope!=='company' || !['admin','planner','afdelingsplanner'].includes(ctx.user.role)) throw forbidden();
-    requireModule(ctx.user,'afdelingsplanning','planbord','capaciteit','werkvoorraad');
+    requireAssignmentAccess(ctx.user);
     const input = await readJsonBody(context.request,8000);
     if (!Number.isSafeInteger(input?.baseVersion)) throw conflict();
     if (!['list','read'].includes(input.action) && !Object.hasOwn(outcomes,input.action)) {

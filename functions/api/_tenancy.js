@@ -2,7 +2,7 @@ import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdent
 import { cleanString, normalizeEmail } from './_validation.js';
 import { language } from './_navigation.js';
 import { readProject, readUserProjectGrants } from './_project_members.js';
-import { effectiveCompanyModules, requireModule } from './_module_scope.js';
+import { effectiveCompanyModules, isModularPlan, requireModule } from './_module_scope.js';
 import { createStarterDemo } from './_starter_demo.js';
 import { trialSector } from './_trial_sectors.js';
 
@@ -74,13 +74,19 @@ export function companyView(row) {
   if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
   const settings=parseJson(row.settings_json);
   const starterDemo=settings?._starterDemo||null,trialStart=settings?._trialStart||null;
+  const moduleIds=effectiveCompanyModules(row);
+  const modular=isModularPlan(row.plan_key);
+  const paid=modular?effectiveCompanyModules({...row,capacity_trial_until:null,planboard_trial_until:null}):[];
+  const expires=(id,date)=>moduleIds.includes(id)&&!paid.includes(id)?date||null:null;
   if(settings&&typeof settings==='object')delete settings._welcomeEmail;
   if(settings&&typeof settings==='object')delete settings._starterDemo;
   if(settings&&typeof settings==='object')delete settings._trialStart;
   if(settings&&typeof settings==='object')delete settings._starterSector;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
     settings, starterDemo, trialStart, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
-    accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
+    accessScope:row.access_scope||'company',moduleIds,
+    ...(modular?{moduleTrialUntil:{capaciteit:expires('capaciteit',row.capacity_trial_until),planbord:expires('planbord',row.planboard_trial_until)}}:{}),
+    fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
   return { email:row.email, displayName:row.display_name || row.email, display_name:row.display_name || row.email,
@@ -164,7 +170,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
     if(admin)throw httpError('De supportsessie heeft uitsluitend leesrechten.',403,'SUPPORT_READ_ONLY');
     const {member,accessScope,projectGrants}=base.supportSession.target;
     company.access_scope=accessScope;
-    const user={email:base.identity.email,display_name:base.identity.email,supportSubjectEmail:member.email,role:'viewer',active:1,departmentIds:parseJson(member.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:company.id,companyName:company.name,supportReadOnly:true};
+    const user={email:base.identity.email,display_name:base.identity.email,supportSubjectEmail:member.email,role:'viewer',active:1,departmentIds:parseJson(member.department_ids_json,[]),accessScope,projectGrants,planKey:company.plan_key,moduleIds:effectiveCompanyModules(company),tenantId:company.id,companyName:company.name,supportReadOnly:true};
     if(accessScope==='projects'){
       const path=new URL(context.request.url).pathname;
       if(!new Set(['/api/state','/api/identity','/api/project-members','/api/preferences','/api/revisions','/api/planboards']).has(path))throw httpError('Deze functie valt buiten de afgesproken planningtoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
@@ -193,7 +199,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   if(!allowInactive&&trial.enabled&&trial.status!=='active'&&!company.billing_access_until)throw httpError(trial.status==='scheduled'?'De proefperiode is nog niet begonnen.':'De proefperiode is afgelopen.',403,'TRIAL_NOT_ACTIVE',{trial});
   const accessScope=company.access_scope||'company';
   const projectGrants=await readUserProjectGrants(base.db,requested,base.identity.email);
-  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
+  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,planKey:company.plan_key,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
   if(accessScope==='projects') {
     const path=new URL(context.request.url).pathname;
     const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/chain-planning','/api/project-task-update','/api/dayplanning-command','/api/preferences','/api/revisions','/api/planboards','/api/support-sessions']);
@@ -245,10 +251,11 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
     // a skipped parent must never attach a membership to an existing company.
     const started=Date.now();
     const results=await db.batch([
-      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email,settings_json,trial_enabled,trial_starts_at,trial_ends_at)
-        SELECT ?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR
+      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email,settings_json,trial_enabled,trial_starts_at,trial_ends_at,plan_key,module_ids_json,seat_limit)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR
         (SELECT COUNT(*) FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin')<?`)
-        .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),startTrial?1:0,startTrial?new Date(started).toISOString():null,startTrial?new Date(started+14*86400000).toISOString():null,maxAdminCompanies,email,maxAdminCompanies),
+        .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),startTrial?1:0,startTrial?new Date(started).toISOString():null,startTrial?new Date(started+14*86400000).toISOString():null,
+          startTrial?'gantt-trial':'manual',startTrial?'["projecten","gantt","instellingen"]':'["*"]',startTrial?5:null,maxAdminCompanies,email,maxAdminCompanies),
       db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1").bind(companyId,email,displayName),
       db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',demo?JSON.stringify(demo.state):DEFAULT_STATE_JSON,1,email)
     ]);

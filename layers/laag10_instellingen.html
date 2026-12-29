@@ -117,6 +117,8 @@
 <link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
 <link rel="stylesheet" href="../css/mobile-overviews.css?v=20261221-01">
+<link rel="stylesheet" href="../css/subscription-modules.css?v=r20">
+<script src="../js/core/subscription-modules.js?v=r20" defer></script>
 </head>
 <body class="r02-settings" style="background:transparent">
 <main id="mobileSettingsOverview" hidden></main>
@@ -124,7 +126,9 @@
   <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen" data-cws-i18n-aria-label="Instellingen onderdelen">
     <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n="Bedrijf">Bedrijf</button>
     <button data-settings-view="tables" data-cws-i18n="Instellingen">Instellingen</button>
+    <button type="button" data-settings-view="modules" hidden aria-controls="subscriptionModules"></button>
   </nav>
+  <section id="subscriptionModules" hidden></section>
   <div class="r02-settings-home" id="settingsHome">
     <section class="r02-settings-card">
       <h2 data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijf en voorkeuren&quot;}">Bedrijf en voorkeuren</h2><p data-cws-i18n-node="{&quot;0&quot;:&quot;Eén plek voor instellingen die overal doorwerken&quot;}">Eén plek voor instellingen die overal doorwerken</p>
@@ -1741,6 +1745,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const state=CWS.getState(),data=state.settings?.datasets?.portalInvites;
     return !!(state.company?.portalEnabled||state.portalInvites?.length||data?.order?.length||Object.keys(data?.byId||{}).length);
   }
+  const resourcesAllowed=()=>parent.CWSCompany?.resourcesAllowed?.()!==false;
+  const capacityAllowed=()=>parent.CWSCompany?.moduleAllowed?.('capaciteit')!==false;
+  function settingAvailable(id){
+    if(['werknemers','middelen','machines','teams'].includes(id))return resourcesAllowed();
+    if(['capaciteit','werkweek'].includes(id))return capacityAllowed();
+    return true;
+  }
   function renderSettingsCatalog(){
     const root=document.getElementById("settingsCatalog");if(!root)return;
     const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
@@ -1763,7 +1774,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     root.replaceChildren();
     if(!admin){const notice=document.createElement("p");notice.textContent=settingsText("Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.");root.append(notice);return;}
     for(const [title,ids] of groups){
-      const matching=ids.map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([id,name])=>(name+' '+settingsText(title)+(id==="opdrachtgevers"?" "+TABLES.contactpersonen.title+" "+TABLES.adressen.title:"")).toLocaleLowerCase("nl-NL").includes(query));
+      const matching=ids.filter(settingAvailable).map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([id,name])=>(name+' '+settingsText(title)+(id==="opdrachtgevers"?" "+TABLES.contactpersonen.title+" "+TABLES.adressen.title:"")).toLocaleLowerCase("nl-NL").includes(query));
       if(!matching.length)continue;
       const collapsed=title==="Geavanceerd"||parent.CWSMobileView?.state().active;
       const section=document.createElement(collapsed?"details":"section");section.dataset.settingsGroup=title;
@@ -1914,7 +1925,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     };
   }
   function openModule(moduleId,initialClient=""){
-    if(settingsViewer())return;
+    if(settingsViewer()||!settingAvailable(moduleId))return;
     if(moduleId==="eigeninstellingen")return openLegacySettings();
     if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
@@ -1947,7 +1958,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
             {label:CWSL.t("Sluiten")}
           ]});
         }}:{}),
-        ...(moduleId==='afdelingen'?{onOpenRow:({row})=>window.parent.CWSPlanningCalendars?.openProperties({kind:'department',id:String(row.id)})}:{}),
+        ...(moduleId==='afdelingen'&&capacityAllowed()?{onOpenRow:({row})=>window.parent.CWSPlanningCalendars?.openProperties({kind:'department',id:String(row.id)})}:{}),
         tableKey: t.tableKey,
         statePath: t.statePath,
         columns: t.columns,
@@ -2033,8 +2044,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
       [CWSL.t("Dichtheid tabellen"),CWSL.t(preferences.tableDensity==="comfortable"?"Ruim":"Compact")]
     ]);
     if(!CWS.hasPermission("admin_settings"))return;
+    if(window.CWSSubscription?.available()){
+      const info=document.createElement("details"),heading=document.createElement("summary"),text=document.createElement("p");
+      heading.textContent=window.CWSSubscription.title;
+      text.textContent=({en:"Choose More → Enable editing to manage your modules.",de:"Wählen Sie Mehr → Bearbeitung aktivieren, um Ihre Module zu verwalten."})[CWSL.get()]||"Kies Meer → Bewerken inschakelen om je modules te beheren.";
+      info.append(heading,text);root.append(info);
+    }
     const departments=CWS.departments?.list?.(st)||[];
-    const resources=CWS_DayPlanningModel.resources(st).filter(row=>row.active);
+    const resources=resourcesAllowed()?CWS_DayPlanningModel.resources(st).filter(row=>row.active):[];
     const people=resources.filter(row=>row.type==="employee");
     const departmentName=row=>row.departmentId?CWS.departments?.label?.(row.departmentId,st):"";
     if(departments.length){
@@ -2097,11 +2114,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
   };
 
   function showSettingsView(view){
-    const tables=view==="tables";
-    document.getElementById("settingsHome").hidden=tables;
+    const tables=view==="tables",modules=view==="modules"&&window.CWSSubscription?.available();
+    document.getElementById("settingsHome").hidden=tables||!!modules;
+    document.getElementById("subscriptionModules").hidden=!modules;
+    document.querySelector(".r02-settings>.panel>.footerbar").hidden=!!modules;
+    if(modules)window.CWSSubscription.show();
     document.getElementById("settingsTables").hidden=!tables;
     document.querySelectorAll("[data-settings-view]").forEach(button=>{const active=button.dataset.settingsView===view;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
-    if(!["general","tables"].includes(view))openModule(view);
+    if(!["general","tables","modules"].includes(view))openModule(view);
   }
   function bindSettingsHome(){
     const st=CWS.getState(),ww=CWS.calendar.workweek(st);
@@ -2123,7 +2143,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
     document.getElementById("settingsCatalogSearch").oninput=renderSettingsCatalog;
     document.querySelectorAll("[data-settings-view]").forEach(button=>button.onclick=()=>showSettingsView(button.dataset.settingsView));
     document.querySelectorAll("[data-open-setting]").forEach(button=>button.onclick=()=>openModule(button.dataset.openSetting));
-    document.getElementById("r02WorkweekOpen").onclick=()=>openModule("werknemers");
+    const workweekButton=document.getElementById("r02WorkweekOpen");
+    workweekButton.hidden=!resourcesAllowed();
+    if(!resourcesAllowed()){
+      const card=workweekButton.closest("section");
+      card.querySelector("h2").textContent=settingsText("Bedrijfskalender");
+      card.querySelector("p").hidden=true;
+    }
+    workweekButton.onclick=()=>openModule("werknemers");
     document.getElementById("r02CalendarOpen").onclick=()=>openNonWorkCalendarModal();
     const save=document.getElementById("r02SettingsSave");
     save.disabled=!CWS.hasPermission?.("admin_settings");
@@ -2377,6 +2404,15 @@ let editCtx = { mode:"new", sec:"", id:"" };
   });
   render();
   bindSettingsHome();
+  const subscriptionButton=document.querySelector('[data-settings-view="modules"]');
+  if(window.CWSSubscription?.available()){
+    subscriptionButton.textContent=window.CWSSubscription.title;
+    subscriptionButton.hidden=false;
+    const url=new URL(parent.location.href);
+    if(url.searchParams.get("app")==="instellingen"&&url.searchParams.get("settings")==="modules"){
+      showSettingsView("modules");
+    }
+  }
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindSettingsControls,{once:true});else bindSettingsControls();
 

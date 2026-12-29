@@ -1,4 +1,5 @@
-import { requireModule } from "./_module_scope.js";
+import { restoreModuleState } from "./_module_state.js";
+import { requireModule,isModularPlan,moduleWriteStatements } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
   DEFAULT_STATE_JSON,
@@ -12,7 +13,7 @@ import {
   writeAudit
 } from "./_shared.js";
 import { readJsonBody } from "./_validation.js";
-import { writeStateCAS } from "./_state_storage.js";
+import { readActiveState,writeStateCAS } from "./_state_storage.js";
 
 const MARKER = "cws-state-reset-v1";
 
@@ -28,9 +29,15 @@ export async function onRequestPost(context) {
     const baseVersion = Number(body.baseVersion ?? context.request.headers.get("X-CWS-Base-Version"));
     if (!Number.isInteger(baseVersion) || baseVersion < 0) throw httpError("baseVersion ontbreekt of is ongeldig.", 428, "BASE_VERSION_REQUIRED");
 
-    const state = JSON.parse(DEFAULT_STATE_JSON);
+    let state = JSON.parse(DEFAULT_STATE_JSON);
+    if(isModularPlan(user.planKey)){
+      const current=await readActiveState(db,{recover:false});
+      state=restoreModuleState(current.state||{},state,user);
+      // A reset must not delete recovery records for disabled modules.
+      if(current.state?.projectTrash)state.projectTrash=current.state.projectTrash;
+    }
     state.meta = { ...(state.meta || {}), resetAt: new Date().toISOString(), resetBy: identity.email, resetMarker: MARKER };
-    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email });
+    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email, atomicStatements:()=>moduleWriteStatements(db,user) });
     if (result.conflict) {
       return json({
         ok: false,
@@ -44,6 +51,7 @@ export async function onRequestPost(context) {
     await writeAudit(db, identity.email, "state_reset", { version: result.version, baseVersion, marker: MARKER }, "app_state", STATE_KEY);
     return json({ ok: true, version: result.version, marker: MARKER }, 200, { "X-CWS-Version": String(result.version) });
   } catch (error) {
+    if (/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(error?.message))) return errorResponse(httpError('De actieve modules zijn gewijzigd. Herlaad de planning.',409,'MODULE_SCOPE_CHANGED'));
     return errorResponse(error, 500, { marker: MARKER });
   }
 }

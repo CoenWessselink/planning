@@ -36,7 +36,7 @@
       (!identity?.companyId||!status?.companyId||identity.companyId===status.companyId)&&
       (!identity?.email||!user.email||lower(identity.email)===lower(user.email))&&
       root.parent?.document?.body?.dataset.companyBlocked!=='true'&&!company?.planningOnly?.()&&module('gantt')&&can('view_planning');
-    const resources=allowed&&can('view_resources')&&user.role!=='afdelingsplanner';
+    const resources=allowed&&company?.resourcesAllowed?.()!==false&&can('view_resources')&&user.role!=='afdelingsplanner';
     return {allowed,resources,capacity:resources&&module('capaciteit'),board:resources&&module('capaciteit-dagplanning'),
       edit:resources&&ctx.editable&&can('planning_assign')&&can('edit_planning'),can,
       stamp:[identity?.companyId,user.email,user.role,ctx.pid].join('|')};

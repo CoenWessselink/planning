@@ -1,3 +1,5 @@
+import { isModularPlan } from './_module_scope.js';
+import { verifiedSubscription, providerId, verifiedTime, renewalPlan, reconcileModuleChange } from './_billing_modules.js';
 import { dispatchBillingMail, invoiceMailView } from './_billing_email.js';
 import { DEFAULT_STATE_JSON } from './_shared.js';
 import { deliverCompanyWelcome } from './_welcome.js';
@@ -10,29 +12,8 @@ const now=()=>new Date().toISOString();
 const paidStates=new Set(['paid']);
 const validStatuses=new Set(['open','pending','authorized','paid','canceled','expired','failed']);
 function modeMatches(env,mode){if(runtimeBilling(env).mode!==mode)throw httpError('De betaalmodus van deze bestelling is niet actief.',409,'BILLING_MODE_MISMATCH');}
-function providerId(value,prefix){if(!new RegExp(`^${prefix}_[A-Za-z0-9]{5,80}$`).test(String(value||'')))throw httpError('Ongeldige betaalproviderregistratie.',502,'PAYMENT_PROVIDER_ID_INVALID');return String(value);}
-function verifiedTime(value){const d=new Date(value);if(!value||!Number.isFinite(d.getTime()))throw httpError('Betaaldatum ontbreekt bij de provider.',502,'PAYMENT_DATE_INVALID');return d.toISOString();}
-function verifiedSubscription(sub,remote,{startDate,method,mandateId}={}){
-  const plan=parseJson(sub.plan_snapshot_json),interval=mollieSubscriptionInterval(plan.interval),expectedMandateId=mandateId||sub.mandate_id;
-  providerId(remote?.id,'sub');
-  if(plan.paymentType!=='recurring'||(sub.provider_subscription_id&&remote.id!==sub.provider_subscription_id)||
-    (remote.customerId&&remote.customerId!==sub.provider_customer_id)||(remote.mode&&remote.mode!==sub.mode)||
-    remote.metadata?.cwsSubscriptionId!==sub.id||remote.metadata?.cwsCompanyId!==sub.company_id||
-    remote.amount?.currency!==plan.currency||cents(remote.amount?.value)!==plan.totalCents||remote.interval!==interval||
-    (startDate&&remote.startDate!==startDate)||(method&&remote.method!=null&&remote.method!==method)||
-    (expectedMandateId&&remote.mandateId!=null&&remote.mandateId!==expectedMandateId)||
-    !['pending','active','canceled','completed','suspended'].includes(remote.status)){
-    throw httpError('Abonnementsgegevens komen niet overeen met de betaalafspraak.',502,'SUBSCRIPTION_MISMATCH');
-  }
-  // The documented response permits method:null and an absent/null mandateId.
-  // A concrete conflicting value fails verification; the request still fixes
-  // the mandate after its status, method and customer-not-present scope check.
-  if(remote.nextPaymentDate!=null&&(!/^\d{4}-\d{2}-\d{2}$/.test(remote.nextPaymentDate)||verifiedTime(remote.nextPaymentDate).slice(0,10)!==remote.nextPaymentDate)){
-    throw httpError('De volgende incassodatum van de provider is ongeldig.',502,'SUBSCRIPTION_DATE_INVALID');
-  }
-  return remote;
-}
 async function refreshSubscription(db,env,sub){
+  sub=await reconcileModuleChange(db,env,sub);
   const remote=verifiedSubscription(sub,await mollie(env,`customers/${providerId(sub.provider_customer_id,'cst')}/subscriptions/${providerId(sub.provider_subscription_id,'sub')}`));
   // Mollie can adjust the next collection after a retry and does not send
   // subscription-status webhooks. Never derive that date from our own clock.
@@ -163,7 +144,7 @@ async function createSubscriptionIfReady(db,env,order){
     if(!Number(claimed.meta?.changes||claimed.changes))throw httpError('Dit abonnement is inmiddels opgezegd.',409,'SUBSCRIPTION_CANCELED');
     // Mollie rejects method together with mandateId. The prevalidated mandate
     // fixes the payment source; retain the expected method in response checks.
-    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval,startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id}}});
+    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval,startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id,...(isModularPlan(plan.id)?{cwsPlanId:plan.id}:{})}}});
   }
   verifiedSubscription(sub,remote,{startDate:order.access_until.slice(0,10),method:desired,mandateId:mandate.id});
   await db.batch([
@@ -171,7 +152,7 @@ async function createSubscriptionIfReady(db,env,order){
     db.prepare('UPDATE cws_billing_orders SET provider_subscription_id=?,fulfillment_status=?,last_error_code=NULL WHERE id=?').bind(remote.id,order.mode==='test'?'test_completed':'fulfilled',order.id)
   ]);
 }
-async function findOrderForPayment(db,payment,mode){
+async function findOrderForPayment(db,env,payment,mode){
   let order=await db.prepare('SELECT * FROM cws_billing_orders WHERE payment_id=? AND mode=?').bind(payment.id,mode).first();
   if(order)return order;
   const archived=await db.prepare('SELECT order_id,attempt_no FROM cws_billing_attempts WHERE payment_id=? AND mode=?').bind(payment.id,mode).first();
@@ -180,13 +161,15 @@ async function findOrderForPayment(db,payment,mode){
     if(order)return {...order,_archivedPayment:payment.id,_archivedAttempt:archived.attempt_no};
   }
   if(payment.subscriptionId){
-    const sub=await db.prepare('SELECT * FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND mode=?').bind(payment.subscriptionId,mode).first();
+    let sub=await db.prepare('SELECT * FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND mode=?').bind(payment.subscriptionId,mode).first();
     if(!sub||payment.customerId!==sub.provider_customer_id||payment.metadata?.cwsSubscriptionId!==sub.id)throw httpError('Onbekende abonnementsbetaling.',404,'PAYMENT_NOT_LINKED');
-    const initial=await getCompanyOrder(db,sub.company_id,sub.first_order_id),plan=parseJson(sub.plan_snapshot_json);
+    sub=await reconcileModuleChange(db,env,sub);
+    const initial=await getCompanyOrder(db,sub.company_id,sub.first_order_id);
+    const renewal=await renewalPlan(db,sub,initial,payment),plan=parseJson(renewal);
     if(payment.amount?.currency!==plan.currency||cents(payment.amount?.value)!==plan.totalCents)throw httpError('Abonnementsbedrag komt niet overeen.',409,'PAYMENT_MISMATCH');
     const id='rec_'+payment.id;
     await db.prepare(`INSERT OR IGNORE INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at,provider_customer_id,payment_id,provider_subscription_id,status,legal_acceptance_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,sub.company_id,initial.created_by,sub.plan_id,sub.plan_snapshot_json,sub.seller_snapshot_json,sub.billing_json,plan.currency,plan.amountCents,plan.taxCents,plan.totalCents,plan.taxRateBps,mode,'rec_'+payment.id,'provider_'+payment.id,payment.method||'directdebit','recurring',initial.terms_version,initial.consent_at,sub.provider_customer_id,payment.id,sub.provider_subscription_id,payment.status||'pending',initial.legal_acceptance_id||null).run();
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,sub.company_id,initial.created_by,plan.id,renewal,sub.seller_snapshot_json,sub.billing_json,plan.currency,plan.amountCents,plan.taxCents,plan.totalCents,plan.taxRateBps,mode,'rec_'+payment.id,'provider_'+payment.id,payment.method||'directdebit','recurring',initial.terms_version,initial.consent_at,sub.provider_customer_id,payment.id,sub.provider_subscription_id,payment.status||'pending',initial.legal_acceptance_id||null).run();
     return getCompanyOrder(db,sub.company_id,id);
   }
   // A webhook may beat the response to the original payment creation call.
@@ -217,17 +200,21 @@ async function reconcileReversal(db,env,order){
   // it must not overwrite cancellation, a later unpaid renewal, or a newer
   // contract's status/access when an old refund notification is replayed.
   if(!order.chargeback_cents&&order.refunded_cents<order.total_cents)return;
-  const available=await db.prepare("SELECT MAX(access_until) AS until FROM cws_billing_orders WHERE company_id=? AND mode='live' AND paid_at IS NOT NULL AND chargeback_cents=0 AND refunded_cents<total_cents").bind(order.company_id).first();
+  const available=await db.prepare("SELECT access_until AS until,plan_id,plan_snapshot_json FROM cws_billing_orders WHERE company_id=? AND mode='live' AND paid_at IS NOT NULL AND chargeback_cents=0 AND refunded_cents<total_cents ORDER BY access_until DESC,paid_at DESC LIMIT 1").bind(order.company_id).first();
   const until=available?.until||now();
   const status=available?.until&&Date.parse(available.until)>Date.now()?'active':order.chargeback_cents>0?'chargeback':order.refunded_cents>=order.total_cents?'refunded':'active';
-  await db.prepare('UPDATE cws_companies SET billing_access_until=?,billing_status=?,updated_at=? WHERE id=?').bind(until,status,now(),order.company_id).run();
+  if(isModularPlan(available?.plan_id)&&isModularPlan(order.plan_id)){
+    const plan=parseJson(available.plan_snapshot_json);
+    await db.prepare('UPDATE cws_companies SET billing_access_until=?,billing_status=?,plan_key=?,module_ids_json=?,updated_at=? WHERE id=? AND billing_access_until<=?')
+      .bind(until,status,plan.id,JSON.stringify(plan.moduleIds),now(),order.company_id,order.access_until).run();
+  }else await db.prepare('UPDATE cws_companies SET billing_access_until=?,billing_status=?,updated_at=? WHERE id=?').bind(until,status,now(),order.company_id).run();
 }
 export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}={}){
   if(!PAYMENT_PATTERN.test(String(paymentId)))throw httpError('Ongeldig betalingskenmerk.',400,'PAYMENT_ID_INVALID');
   const payment=await mollie(env,`payments/${paymentId}?embed=refunds,chargebacks`);
   if(payment.id!==paymentId||!['test','live'].includes(payment.mode))throw httpError('Onverwacht antwoord van betaalprovider.',502,'PAYMENT_MISMATCH');
   modeMatches(env,payment.mode);
-  const order=await findOrderForPayment(db,payment,payment.mode);
+  const order=await findOrderForPayment(db,env,payment,payment.mode);
   if(expectedCompanyId&&order.company_id!==expectedCompanyId)throw httpError('Betaling niet gevonden.',404,'ORDER_NOT_FOUND');
   if(payment.customerId!==order.provider_customer_id||payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents||
     (order.provider_subscription_id&&payment.subscriptionId!==order.provider_subscription_id&&order.sequence_type==='recurring')||
@@ -335,13 +322,15 @@ export async function billingOverview(scope,env){
   const latest=await scope.db.prepare("SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND sequence_type IN('oneoff','first') AND status='paid' AND refunded_cents<total_cents AND chargeback_cents=0 ORDER BY paid_at DESC,created_at DESC,id DESC LIMIT 1").bind(scope.tenantId,mode).first();
   const currentSub=Boolean(sub&&first&&(!sub.canceled_at&&!['canceled','completed'].includes(sub.status)||latest?.id===first.id));
   const agreementOrder=currentSub?first:latest;
-  const agreementPlan=agreementOrder?parseJson(agreementOrder.plan_snapshot_json):null;
+  const changed=currentSub&&isModularPlan(sub.plan_id)&&sub.plan_id!==first.plan_id;
+  const agreementPlan=agreementOrder?parseJson(changed?sub.plan_snapshot_json:agreementOrder.plan_snapshot_json):null;
   const agreementEvidence=await acceptedLegalEvidence(scope.db,agreementOrder);
   const recurring=agreementOrder?.sequence_type==='first'&&agreementPlan?.paymentType==='recurring';
   const agreementSub=recurring&&sub?.first_order_id===agreementOrder.id?sub:null;
   const stopped=Boolean(agreementSub?.canceled_at||['canceled','completed'].includes(agreementSub?.status));
   const paymentAgreement=agreementOrder?{type:recurring?'recurring':'oneoff',mode:agreementOrder.mode,sourceOrderId:agreementOrder.id,planName:agreementPlan.name,
-    interval:agreementPlan.interval,amountCents:agreementOrder.amount_cents,taxCents:agreementOrder.tax_cents,totalCents:agreementOrder.total_cents,currency:agreementOrder.currency,
+    interval:agreementPlan.interval,amountCents:changed?agreementPlan.amountCents:agreementOrder.amount_cents,
+    taxCents:changed?agreementPlan.taxCents:agreementOrder.tax_cents,totalCents:changed?agreementPlan.totalCents:agreementOrder.total_cents,currency:agreementOrder.currency,
     method:recurring&&agreementOrder.method==='ideal'?'directdebit':agreementOrder.method,status:recurring?(stopped?'canceled':agreementSub?.status||'pending'):agreementOrder.status,
     nextPaymentDate:recurring&&!stopped?agreementSub?.next_payment_date||null:null,accessUntil:agreementSub?.access_until||agreementOrder.access_until,
     consent:recurring&&agreementOrder.consent_at&&agreementOrder.terms_version?{acceptedAt:agreementEvidence?.accepted_at||agreementOrder.consent_at,termsVersion:agreementEvidence?.package_version||agreementOrder.terms_version,acceptedBy:agreementEvidence?.accepted_by||agreementOrder.created_by}:null,

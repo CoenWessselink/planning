@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261229-bouw-r03';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261218-r04-final';
+const SITE_JS_URL = '/assets/website/site.js?v=20261229-modules22';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261229-modules22';
 // These localized tools and guides are built after website/pages.json. Keep the
 // expected public paths independent of whichever sitemap the live site returns.
 export function expectedSitemap(renderedPages, publicOrigin, production) {
@@ -138,10 +138,57 @@ export function reviewBillingCatalog(data, { mode, checkoutAvailable, appOrigin 
   return { mode: data.mode, checkoutAvailable: data.checkoutAvailable, testMode: data.testMode, planCount: data.plans.length };
 }
 
+// Published monthly offers can share the same price and billing period.
+// Verify the assigned product, amounts, taxes and documents independently.
+const moduleTariffs = {
+  'gantt-month':['Gantt per maand',3900],
+  'gantt-capacity-month':['Gantt met Capaciteit per maand',5400],
+  'gantt-planboard-month':['Gantt met Planbord per maand',5400],
+  'complete-month':['Compleet per maand',5900],
+  'gantt-year':['Gantt per jaar',39900],
+  'complete-year':['Compleet per jaar',59900],
+};
+function reviewModulePrices(active,pricing,terms) {
+  const result = {};
+  const cards = [...pricing.matchAll(/<article\b([^>]*\bdata-plan-id="[^"]+"[^>]*)>([\s\S]*?)<\/article>/g)];
+  const rows = [...terms.matchAll(/<tr\b[^>]*>\s*<td\b[^>]*>([^<]+)<\/td>((?:\s*<td\b[^>]*>€\s*\d+,\d{2}<\/td>){3})\s*<\/tr>/g)];
+  const count = Object.keys(moduleTariffs).length;
+  assert.equal(cards.length,count,'Verwacht één tarief per pakket en periode.');
+  assert.equal(rows.length,count,'Controleer de prijstabel in de voorwaarden.');
+  assert.equal(active.length,count,'Controleer de actieve pakketten.');
+  for(const [id,[name,net]] of Object.entries(moduleTariffs)){
+    const plan = active.find(p=>p.id===id);
+    const card = cards.find(c=>attributes('<article '+c[1]+'>')['data-plan-id']===id);
+    const row = rows.find(r=>r[1]===name);
+    assert.ok(plan && card && row,'Ontbrekend pakket op de website, in de catalogus of in de voorwaarden: '+id);
+    const interval = id.endsWith('-month') ? 'month' : 'year';
+    assert.equal(plan.interval,interval);
+    assert.equal(attributes('<article '+card[1]+'>')['data-plan-interval'],interval);
+    assert.equal(plan.currency,'EUR');
+    assert.equal(plan.seatLimit,5);
+    assert.equal(plan.paymentType,'recurring');
+    assert.equal(plan.taxRateBps,2100);
+    const rights=['projecten','gantt','instellingen'];
+    if(id.startsWith('complete-') || id==='gantt-capacity-month')rights.push('capaciteit');
+    if(id.startsWith('complete-') || id==='gantt-planboard-month')rights.push('planbord');
+    for(const key of ['moduleIds','availableModuleIds']) {
+      assert.deepEqual([...(plan[key]||[])].sort(),rights.slice().sort(),'Verkeerde modules voor '+id);
+    }
+    const tax = Math.round(net*plan.taxRateBps/10000),gross = net+tax;
+    const amounts = markup => [...markup.matchAll(/€\s*(\d+),(\d{2})/g)].map(([,a,b])=>Number(a)*100+Number(b));
+    assert.deepEqual(amounts(card[2]),[net],'Tariefkaart wijkt af voor '+id);
+    assert.deepEqual(amounts(row[2]),[net,tax,gross],'Voorwaarden wijken af voor '+id);
+    assert.deepEqual([plan.amountCents,plan.taxCents,plan.totalCents],[net,tax,gross],'Catalogus wijkt af voor '+id);
+    result[id]={net,tax,gross,currency:plan.currency,accounts:plan.seatLimit};
+  }
+  return result;
+}
+
 // Compare the pre-hydration price and terms to the real catalogue. The browser
 // replaces card prices after loading, which can otherwise mask stale terms.
 export function reviewPublishedPrices(plans, pricing, terms) {
   const active = plans.filter(plan => plan.enabled === true);
+  if(active.some(plan=>Object.hasOwn(moduleTariffs,plan.id)) || pricing.includes('class="module-pricing"')) return reviewModulePrices(active,pricing,terms);
   const offers = {};
   const cents = (euros, fraction) => Number(euros) * 100 + Number(fraction);
   const rows = [...terms.matchAll(/<tr>\s*<td\b[^>]*>Per (maand|jaar)<\/td>((?:\s*<td>€\s*\d+,\d{2}<\/td>){3})\s*<\/tr>/g)];
@@ -175,11 +222,12 @@ export function reviewPublishedPrices(plans, pricing, terms) {
 // billing configuration, historical plan snapshots or existing subscriptions.
 export function reviewAdvertisedPrices(plans, title) {
   const prices = {};
+  const modular = plans.some(p=>p.enabled && Object.hasOwn(moduleTariffs,p.id));
   for (const [interval, word] of [['month','maand'],['year','jaar']]) {
     const match = String(title).match(new RegExp('€\\s*(\\d+)(?:[,.](\\d{2}))?\\s+per\\s+' + word + '\\b', 'i'));
     assert.ok(match, 'Gepubliceerde prijs per ' + word + ' niet gevonden.');
     const cents = Number(match[1]) * 100 + Number(match[2] || 0);
-    const active = plans.filter(plan => plan.enabled === true && plan.interval === interval);
+    const active = plans.filter(plan => plan.enabled === true && plan.interval === interval && (!modular || plan.id === 'gantt-'+interval));
     assert.equal(active.length, 1, 'Verwacht één openbaar tarief per ' + word + '.');
     const [plan] = active;
     assert.equal(plan.currency, 'EUR');
@@ -491,10 +539,14 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));
     const result = reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
     if (production && result.mode === 'live' && result.checkoutAvailable) {
-      result.advertisedCents = reviewAdvertisedPrices(data.plans, pages.find(page => page.path === '/tarieven/')?.title);
-      result.offers = reviewPublishedPrices(data.plans,
-        await readFile(path.join(ROOT, 'website/templates/tarieven/index.html'), 'utf8'),
-        await readFile(path.join(ROOT, 'website/templates/voorwaarden/index.html'), 'utf8'));
+      const [pricing,terms] = await Promise.all(['/tarieven/','/voorwaarden/'].map(async route=>{
+        const response = await request(new URL(route,website),{headers:{Accept:'text/html'}});
+        requireStatus(response,200);
+        requireType(response,/^text\/html(?:;|$)/i);
+        return response.text;
+      }));
+      result.advertisedCents = reviewAdvertisedPrices(data.plans,decodeEntities(pricing.match(/<title\b[^>]*>([^<]+)<\/title>/i)?.[1]||''));
+      result.offers = reviewPublishedPrices(data.plans,pricing,terms);
     }
     return result;
   });

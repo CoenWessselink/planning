@@ -1844,9 +1844,9 @@ window.CWSLocale?.register({
     "en": "Complete your subscription.",
     "de": "Schließen Sie Ihr Abonnement ab."
   },
-  "Kies uw betaalperiode, controleer uw gegevens en betaal veilig via Mollie.": {
-    "en": "Choose your billing period, check your details and pay securely with Mollie.",
-    "de": "Wählen Sie den Zahlungszeitraum, prüfen Sie Ihre Angaben und bezahlen Sie sicher über Mollie."
+  "Kies uw pakket en betaalperiode. Controleer uw gegevens en betaal via Mollie.": {
+    "en": "Choose your plan and billing period. Review your details and pay via Mollie.",
+    "de": "Wählen Sie Paket und Zahlungszeitraum. Prüfen Sie Ihre Angaben und zahlen Sie über Mollie."
   },
   "Abonnement & gegevens": {
     "en": "Subscription & details",
@@ -1876,9 +1876,9 @@ window.CWSLocale?.register({
     "en": "Choose your subscription",
     "de": "Abonnement auswählen"
   },
-  "Uw eigen bedrijfsomgeving voor projecten, mensen en capaciteit.": {
-    "en": "Your own company workspace for projects, people and capacity.",
-    "de": "Ihre eigene Unternehmensumgebung für Projekte, Mitarbeiter und Kapazität."
+  "Kies een pakket en betaalperiode voor uw bedrijf.": {
+    "en": "Choose a plan and billing period for your company.",
+    "de": "Wählen Sie Paket und Zahlungszeitraum für Ihr Unternehmen."
   },
   "Kies uw betaalperiode": {
     "en": "Choose your billing period",
@@ -2168,9 +2168,9 @@ window.CWSLocale?.register({
     "en": "Team discussing a construction drawing",
     "de": "Teambesprechung einer Bauzeichnung"
   },
-  "Tarieven: €59 per maand of €599 per jaar | CWS Planning": {
-    "en": "Pricing: €59 per month or €599 per year | CWS Planning",
-    "de": "Preise: 59 € pro Monat oder 599 € pro Jahr | CWS Planning"
+  "Gantt vanaf €39 per maand of €399 per jaar | CWS Planning": {
+    "en": "Gantt from €39 per month or €399 per year | CWS Planning",
+    "de": "Gantt ab 39 € pro Monat oder 399 € pro Jahr | CWS Planning"
   },
   "Tarieven voor": {
     "en": "Pricing for",
@@ -6628,9 +6628,9 @@ window.CWSLocale?.register({
 
 /* Public package and complete static language routes, 4 December 2026. */
 window.CWSLocale?.register({
-  "Bekijk de vier klantmodules": {
-    "en": "Explore the four customer modules",
-    "de": "Die vier Kundenmodule entdecken"
+  "Bekijk de pakketten en modules": {
+    "en": "Explore plans and add-ons",
+    "de": "Pakete und Erweiterungen ansehen"
   },
   "Alle klantmodules": {
     "en": "All customer modules",
@@ -6652,21 +6652,21 @@ window.CWSLocale?.register({
     "en": "In development",
     "de": "In Entwicklung"
   },
-  "De klantomgeving bestaat uit Projecten, Gantt, Capaciteit en Instellingen. Er is nog geen releasedatum voor deze aanvullende module vastgesteld.": {
-    "en": "Your company workspace includes Projects, Gantt, Capacity and Settings. A release date for this additional module has not yet been set.",
-    "de": "Ihr Unternehmensbereich umfasst Projekte, Gantt, Kapazität und Einstellungen. Für dieses zusätzliche Modul steht noch kein Veröffentlichungstermin fest."
+  "Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn betaalde uitbreidingen. De verschijningsdatum van deze andere module is nog onbekend.": {
+    "en": "The base plan includes Projects, Gantt and Settings. Capacity and Planning board are paid add-ons. This additional module has no release date yet.",
+    "de": "Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind kostenpflichtige Erweiterungen. Für dieses weitere Modul steht noch kein Veröffentlichungstermin fest."
   },
-  "CWS verbindt de dagelijkse planning met projecten, capaciteit, mensen en beheer. Werk met Projecten, Gantt, Capaciteit en Instellingen in uw eigen bedrijfsomgeving.": {
-    "en": "CWS connects daily scheduling with projects, capacity, people and administration. Use Projects, Gantt, Capacity and Settings in your own company workspace.",
-    "de": "CWS verbindet die tägliche Planung mit Projekten, Kapazität, Mitarbeitern und Verwaltung. Nutzen Sie Projekte, Gantt, Kapazität und Einstellungen in Ihrem eigenen Unternehmensbereich."
+  "Plan projecten in Gantt en nodig partners uit. Voor de inzet van mensen en middelen kunt u Capaciteit en Planbord afzonderlijk toevoegen.": {
+    "en": "Schedule projects in Gantt and invite partners. For staffing and equipment, add Capacity and Planning board independently.",
+    "de": "Planen Sie Projekte in Gantt und laden Sie Partner ein. Für Personal und Betriebsmittel können Sie Kapazität und Plantafel einzeln hinzubuchen."
   },
-  "Bekijk de vier klantmodules Projecten, Gantt, Capaciteit en Instellingen. Plan taken, vergelijk afdelingsuren en richt uw bedrijfsomgeving in.": {
-    "en": "Explore Projects, Gantt, Capacity and Settings. Schedule tasks, compare department hours and configure your company workspace in CWS Planning.",
-    "de": "Entdecken Sie Projekte, Gantt, Kapazität und Einstellungen. Planen Sie Aufgaben, vergleichen Sie Abteilungsstunden und richten Sie Ihren Unternehmensbereich ein."
+  "Plan in Gantt en nodig partners uit om samen datums af te spreken. Breid uw planning naar keuze uit met Capaciteit en Planbord.": {
+    "en": "Schedule tasks in Gantt and invite partners to agree on dates. Extend your schedule with the optional Capacity and Planning board add-ons.",
+    "de": "Planen Sie in Gantt und stimmen Sie Termine mit Partnern ab. Erweitern Sie die Planung bei Bedarf um Kapazität und Plantafel."
   },
-  "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier klantmodules. Bekijk de pakketten en voorwaarden.": {
-    "en": "CWS Planning costs €59 per month or €599 per year excluding VAT: five accounts, one company workspace and four customer modules. View plans and terms.",
-    "de": "CWS Planning kostet 59 € pro Monat oder 599 € pro Jahr zzgl. MwSt.: fünf Konten, ein Unternehmensbereich und vier Kundenmodule. Pakete und Bedingungen ansehen."
+  "Gantt met gratis gasten vanaf €39 per maand voor vijf gebruikers. Kies Capaciteit of Planbord voor €15 extra per maand of Compleet voor €59. Excl. btw.": {
+    "en": "Gantt with free guests starts at €39 a month for five users. Add Capacity or Planning board for €15 a month each, or choose Complete for €59. Excl. VAT.",
+    "de": "Gantt mit kostenlosen Gästen ab 39 € monatlich für fünf Benutzer. Kapazität oder Plantafel für je 15 € zusätzlich oder Komplett für 59 €. Zzgl. MwSt."
   },
   "Tot 5 accounts per bedrijfsomgeving · 4 modules": {
     "en": "Up to 5 accounts per company workspace · 4 modules",
@@ -6728,128 +6728,128 @@ window.CWSLocale?.register({
     "en": "Dashboard module: in development | CWS Planning",
     "de": "Modul Dashboard: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Dashboard is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Dashboard module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Dashboard befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Dashboard is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Dashboard module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Dashboard befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Afdelingsplanning: in ontwikkeling | CWS Planning": {
     "en": "Department planning module: in development | CWS Planning",
     "de": "Modul Abteilungsplanung: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Afdelingsplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Department planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Abteilungsplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Afdelingsplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Department planning module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Abteilungsplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Werkvoorraad: in ontwikkeling | CWS Planning": {
     "en": "Backlog module: in development | CWS Planning",
     "de": "Modul Arbeitsvorrat: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Werkvoorraad is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Backlog module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Arbeitsvorrat befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Werkvoorraad is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Backlog module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Arbeitsvorrat befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Resources: in ontwikkeling | CWS Planning": {
     "en": "Resources module: in development | CWS Planning",
     "de": "Modul Ressourcen: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Resources is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Resources module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Ressourcen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Resources is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Resources module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Ressourcen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Conflicten: in ontwikkeling | CWS Planning": {
     "en": "Conflicts module: in development | CWS Planning",
     "de": "Modul Konflikte: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Conflicten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Conflicts module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Konflikte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Conflicten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Conflicts module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Konflikte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Mijn werk: in ontwikkeling | CWS Planning": {
     "en": "My work module: in development | CWS Planning",
     "de": "Modul Meine Arbeit: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Mijn werk is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional My work module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Meine Arbeit befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Mijn werk is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional My work module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Meine Arbeit befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Rollen en rechten: in ontwikkeling | CWS Planning": {
     "en": "Roles and permissions module: in development | CWS Planning",
     "de": "Modul Rollen und Berechtigungen: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Rollen en rechten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Roles and permissions module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Rollen und Berechtigungen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Rollen en rechten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Roles and permissions module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Rollen und Berechtigungen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Projectoverzicht: in ontwikkeling | CWS Planning": {
     "en": "Project overview module: in development | CWS Planning",
     "de": "Modul Projektübersicht: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Projectoverzicht is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Project overview module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Projektübersicht befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Projectoverzicht is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Project overview module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Projektübersicht befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Projectplanning: in ontwikkeling | CWS Planning": {
     "en": "Project planning module: in development | CWS Planning",
     "de": "Modul Projektplanung: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Projectplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Project planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Projektplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Projectplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Project planning module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Projektplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Planbord: in ontwikkeling | CWS Planning": {
     "en": "Planning board module: in development | CWS Planning",
     "de": "Modul Plantafel: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Planbord is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Planning board module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Plantafel befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Planbord is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Planning board module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Plantafel befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Transportplanning: in ontwikkeling | CWS Planning": {
     "en": "Transport planning module: in development | CWS Planning",
     "de": "Modul Transportplanung: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Transportplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Transport planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Transportplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Transportplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Transport planning module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Transportplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Rapporten: in ontwikkeling | CWS Planning": {
     "en": "Reports module: in development | CWS Planning",
     "de": "Modul Berichte: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Rapporten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Reports module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Berichte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Rapporten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Reports module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Berichte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Import en export: in ontwikkeling | CWS Planning": {
     "en": "Import and export module: in development | CWS Planning",
     "de": "Modul Import und Export: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Import en export is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Import and export module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Import und Export befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Import en export is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Import and export module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Import und Export befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Auditlog: in ontwikkeling | CWS Planning": {
     "en": "Audit log module: in development | CWS Planning",
     "de": "Modul Änderungsprotokoll: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Auditlog is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Audit log module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Änderungsprotokoll befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Auditlog is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Audit log module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Änderungsprotokoll befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   },
   "Module Self-test en preflight: in ontwikkeling | CWS Planning": {
     "en": "Self-test and preflight module: in development | CWS Planning",
     "de": "Modul Selbsttest und Vorabprüfung: in Entwicklung | CWS Planning"
   },
-  "De aanvullende module Self-test en preflight is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
-    "en": "The additional Self-test and preflight module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
-    "de": "Das zusätzliche Modul Selbsttest und Vorabprüfung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  "De aanvullende module Self-test en preflight is nog in ontwikkeling en is niet beschikbaar als klantmodule. Het basispakket bevat Projecten, Gantt en Instellingen. Capaciteit en Planbord zijn optioneel.": {
+    "en": "The additional Self-test and preflight module is still in development and is not available to customers. The base plan includes Projects, Gantt and Settings. Capacity and Planning board are optional.",
+    "de": "Das zusätzliche Modul Selbsttest und Vorabprüfung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Das Grundpaket umfasst Projekte, Gantt und Einstellungen. Kapazität und Plantafel sind optional."
   }
 });
 
 window.CWSLocale?.register({
-  "Vijf accounts · € 59 per maand of € 599 per jaar, excl. btw": {
-    "en": "Five accounts · €59 a month or €599 a year, excluding VAT",
-    "de": "Fünf Konten · 59 € pro Monat oder 599 € pro Jahr, zzgl. MwSt."
+  "Gantt voor vijf gebruikers · vanaf € 39 per maand of € 399 per jaar, excl. btw": {
+    "en": "Gantt for five users · from €39 a month or €399 a year, excluding VAT",
+    "de": "Gantt für fünf Benutzer · ab 39 € im Monat oder 399 € im Jahr, zzgl. MwSt."
   },
   "Staalbouwproject met taken, uren en afhankelijkheden in het Gantt-diagram van CWS Planning": {
     "en": "Steelwork project with tasks, hours and dependencies in the CWS Planning Gantt chart",
@@ -6959,4 +6959,12 @@ window.CWSLocale?.register({
     "en": "Iris suggests installing underfloor heating on Monday. Bram checks the effect on the floor screed and decides. The team sees the daily schedule on their phones. Parkzicht is due for handover on 18 June.",
     "de": "Iris schlägt Montag für die Fußbodenheizung vor. Bram prüft die Auswirkungen auf den Estrich und entscheidet. Das Team sieht den Tagesplan auf dem Smartphone. Die Übergabe von Parkzicht ist für den 18. Juni geplant."
   }
+});
+
+window.CWSLocale?.register({
+  "5 modules":{"en":"5 modules","de":"5 Module"},
+  "Betaalde uitbreiding":{"en":"Paid add-on","de":"Kostenpflichtige Erweiterung"},
+  "Planbord":{"en":"Planning board","de":"Plantafel"},
+  "Verdeel werk over medewerkers en machines per dag, week of maand.":{"en":"Assign people and machines by day, week or month.","de":"Verteilen Sie Arbeit pro Tag, Woche oder Monat auf Personal und Maschinen."},
+  "Planbord bekijken":{"en":"Explore the planning board","de":"Plantafel ansehen"}
 });

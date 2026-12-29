@@ -30,6 +30,9 @@ test('mail upgrade and replay retain old rows with no backfill before or after i
     apply(migration);
     if(order==='fresh') for (const file of files) if(file>migration) apply(file);
     apply(migration);
+    // R20 appends nullable trial dates. They must be NULL on upgrade and
+    // every existing field, including the original trial and rights, identical.
+    for(const row of before)Object.assign(row,{capacity_trial_until:null,planboard_trial_until:null});
     assert.deepEqual(db.sqlite.prepare('SELECT * FROM cws_companies').all(),before);
     assert.deepEqual(mailRows(db),[]);
     db.sqlite.exec('INSERT INTO cws_service_mail_switch(id) VALUES(1)');

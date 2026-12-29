@@ -30,7 +30,7 @@
         dept ? t('Controleer welke afdelingen je kunt inplannen.','Check which departments you can schedule.','Prüfen Sie die verfügbaren Abteilungen.') :
           t('Voeg een afdeling toe, bijvoorbeeld Montage. Hierop verdeel je straks de uren.','Add a department, such as Assembly, to allocate hours to it.','Legen Sie eine Abteilung an, z. B. Montage, um Stunden zu verteilen.'),
         t('Afdelingen openen','Open departments','Abteilungen öffnen'),'instellingen');
-      entry('werknemers',employees,t('Medewerker','Employee','Mitarbeiter'),
+      if (window.CWSCompany.resourcesAllowed?.()!==false) entry('werknemers',employees,t('Medewerker','Employee','Mitarbeiter'),
         t('Vul de werkweek in. Gebruik hetzelfde e-mailadres als bij het inloggen voor Mijn werk.','Set the workweek. Use the sign-in email for My work.','Tragen Sie die Arbeitswoche ein. Verwenden Sie für Meine Arbeit die E-Mail-Adresse der Anmeldung.'),
         t('Medewerkers openen','Open employees','Mitarbeiter öffnen'),'instellingen');
     }

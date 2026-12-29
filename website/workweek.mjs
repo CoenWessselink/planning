@@ -15,7 +15,7 @@ const copy = {
     guide: [
       ['Projectcockpit', 'Open de planning, documenten en revisies vanuit hetzelfde project. Zo blijft de juiste projectversie in beeld.'],
       ['Revisies delen', 'Deel een selectie met uw ploeg. Wijzigt u daarna de planning, dan blijft de gedeelde versie intact. Probeer het door een andere dag te kiezen en een revisie te maken.'],
-      ['Planbord en dagplanning', 'Open Dagplanning via Capaciteit. Bekijk de inzet per project op de tijdlijn, in een lijst, per week of op de kalender. Voor vrij in te richten bedrijfsplanborden gelden aparte toegangsrechten.']
+      ['Planbord en dagplanning', 'Open de optionele module Planbord. Bekijk de inzet per project op de tijdlijn, in een lijst, per week of op de kalender. Voor vrij in te richten bedrijfsplanborden gelden aparte toegangsrechten.']
     ]
   },
   en: {
@@ -30,7 +30,7 @@ const copy = {
     guide: [
       ['Project cockpit', 'Open the schedule, documents and revisions from the same project to keep the right version in view.'],
       ['Share revisions', 'Share a selection with your team. Their copy stays the same when you change the schedule. Try selecting a different day and creating a revision.'],
-      ['Planning board and daily schedule', 'Open the daily schedule from Capacity. View assignments by project on a timeline, in a list, by week or on a calendar. Custom company boards require separate access rights.']
+      ['Planning board and daily schedule', 'Open the optional Planning board add-on. View assignments by project on a timeline, in a list, by week or on a calendar. Custom company boards require separate access rights.']
     ]
   },
   de: {
@@ -45,7 +45,7 @@ const copy = {
     guide: [
       ['Projektcockpit', 'Öffnen Sie Planung, Dokumente und Revisionen direkt im Projekt. So behalten Sie die richtige Version im Blick.'],
       ['Revisionen teilen', 'Teilen Sie eine Auswahl mit Ihrem Team. Spätere Änderungen lassen die geteilte Version unverändert. Wählen Sie einen anderen Tag und erstellen Sie eine Revision.'],
-      ['Plantafel und Tagesplanung', 'Öffnen Sie die Tagesplanung unter Kapazität. Betrachten Sie die Einsätze je Projekt als Zeitachse, Liste, Wochenplan oder Kalender. Für frei gestaltbare betriebliche Plantafeln gelten eigene Zugriffsrechte.']
+      ['Plantafel und Tagesplanung', 'Öffnen Sie die optionale Plantafel. Betrachten Sie die Einsätze je Projekt als Zeitachse, Liste, Wochenplan oder Kalender. Für frei gestaltbare betriebliche Plantafeln gelten eigene Zugriffsrechte.']
     ]
   }
 };

@@ -251,6 +251,84 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     arm(deadline - Date.now());
   }
 
+  // Check only at the next add-on deadline. A background tab may wake much
+  // later. Re-read the membership before acting, as the add-on can be paid by
+  // then. Never push a stale roster/board snapshot through a changed scope.
+  function watchModuleTrials() {
+    if (!modularPlan() || planningOnly() || context.supportSession) return;
+    const keys=['capaciteit','planbord'];
+    const next=company=>Math.min(...keys.map(k=>Date.parse(company.moduleTrialUntil?.[k]))
+      .filter(Number.isFinite));
+    let deadline=next(context.company), timer, checking=false;
+    if (!Number.isFinite(deadline)) return;
+    const events=['pageshow','focus','online'];
+    function stop(){
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',wake);
+      for(const event of events)window.removeEventListener(event,wake);
+    }
+    function arm(){
+      clearTimeout(timer);
+      if(blocked || !Number.isFinite(deadline))return stop();
+      timer=setTimeout(check,Math.min(2147483647,Math.max(100,deadline-Date.now()+100)));
+    }
+    function wake(){
+      if(!document.hidden && Date.now()>=deadline)void check();
+    }
+    function pause(message){
+      stop();
+      block(message,'MODULE_TRIAL_ENDED',true);
+    }
+    async function check(){
+      if(blocked)return stop();
+      if(checking)return;
+      if(Date.now()<deadline)return arm();
+      checking=true;
+      try{
+        const response=await scopedFetch('/api/identity',{
+          cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(10000)
+        });
+        if(blocked)return stop();
+        if(!response.ok)throw Error();
+        const result=await response.json(),current=result.company;
+        if(!result.ok||!Array.isArray(current?.moduleIds))throw Error();
+        if(result.companyId!==context.companyId||current.id!==context.companyId||
+            result.email?.toLowerCase()!==context.email.toLowerCase()||result.supportSession){
+          stop();
+          return block(CWSL.t('Open de bedrijfsomgeving opnieuw.'),'COMPANY_CONTEXT_CHANGED');
+        }
+        const before=context.company;
+        context=Object.freeze({...context,company:{...before,...current}});
+        if(!keys.some(k=>before.moduleIds.includes(k)!==current.moduleIds.includes(k))){
+          deadline=next(current);
+          // A fast local clock must not cause a tight retry loop.
+          if(deadline<=Date.now())deadline=Date.now()+Math.max(1000,deadline-(Date.parse(response.headers.get('Date'))||Date.now()));
+          return arm();
+        }
+        stop();
+        refreshNavigation();
+        const frame=document.getElementById('appFrame');
+        const editing=doc=>doc?.activeElement?.matches?.('input,textarea,select,[contenteditable=true]')||
+          doc?.querySelector?.('dialog[open],.modal-backdrop.show,.cws-modal-overlay:not([hidden]),[data-cap-inline-hours]');
+        if(window.CWS?.hasPendingChanges?.()||window.CWSFormDrafts?.pending()||
+            editing(document)||editing(frame?.contentDocument)){
+          return pause(({en:'Your module access changed. Check and download pending changes before reopening your schedule.',
+            de:'Ihr Modulzugriff hat sich geändert. Prüfen und sichern Sie offene Änderungen vor dem erneuten Öffnen.'})[CWSL.get()]||
+            'Je moduletoegang is gewijzigd. Controleer en download openstaande wijzigingen voordat je de planning opnieuw opent.');
+        }
+        // Reload the authoritative projection and clear the expired app URL.
+        location.replace(CWSL.url('/app/?app=gantt&expectedCompany='+encodeURIComponent(context.companyId)));
+      }catch{
+        if(!blocked)pause(({en:'Module access could not be verified. Reopen the schedule once connected.',
+          de:'Der Modulzugriff konnte nicht geprüft werden. Öffnen Sie die Planung erneut, sobald die Verbindung besteht.'})[CWSL.get()]||
+          'De moduletoegang kon niet worden gecontroleerd. Open de planning opnieuw zodra je verbinding hebt.');
+      }finally{checking=false;}
+    }
+    document.addEventListener('visibilitychange',wake);
+    for(const event of events)window.addEventListener(event,wake);
+    arm();
+  }
+
   function fetchCompanies() {
     return nativeFetch("/api/companies", {
       headers: { Accept: "application/json" },
@@ -328,6 +406,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       });
       window.fetch = scopedFetch;
       watchTrialDeadline();
+      watchModuleTrials();
       window.CWS?.configureCompanyContext?.(context);
       try { localStorage.setItem(noticeKey, JSON.stringify({companyId:context.companyId,email:context.email,supportSessionId:context.supportSession?.id||'',at:Date.now()})); } catch {}
       return context;
@@ -340,8 +419,21 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function planningOnly() {
     return context?.company?.accessScope === "projects" || window.CWS?.getCurrentUser?.()?.accessScope === "projects";
   }
+  // Only the modular catalogue separates the two licences. Grandfathered
+  // subscriptions and the demo keep their original board via Capacity.
+  function modularPlan() {
+    return ['gantt-trial','gantt-month','gantt-year','gantt-capacity-month','gantt-planboard-month','complete-month','complete-year'].includes(context?.company?.planKey);
+  }
   function moduleAllowed(id) {
     if (planningOnly() && id !== "gantt") return false;
+    if (modularPlan()) {
+      // The released board uses laag14. The old internal week board is a
+      // separate app and must never become reachable through the SKU name.
+      const ids = context.company.moduleIds;
+      if (!Array.isArray(ids) || id === 'planbord') return false;
+      if (id === 'werknemerswerkweek' && !resourcesAllowed()) return false;
+      if (id === 'capaciteit-dagplanning') return ids.includes('planbord');
+    }
     const aliases = {
       "capaciteit-dagplanning": "capaciteit",
       nietwerkbaredagen: "instellingen",
@@ -358,6 +450,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if (!["projecten","gantt","capaciteit","instellingen"].includes(key)) return false;
     }
     return !allowed || allowed.includes("*") || allowed.includes(key);
+  }
+  function resourcesAllowed() {
+    return !planningOnly() && (!modularPlan() || moduleAllowed('capaciteit') || moduleAllowed('capaciteit-dagplanning'));
   }
   function companyName() {
     if(context?.company?.settings?.displayName)return context.company.settings.displayName;
@@ -431,7 +526,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   async function selectLogoFile(fileId, expectedCompanyId) {
     const payload = await logoRequest("/api/company", {method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({settings:{logoFileId:fileId}})}, expectedCompanyId);
     if (payload.company?.id !== expectedCompanyId) throw new Error(CWSL.t("Logo hoort bij een andere bedrijfsomgeving."));
-    context = Object.freeze({...context, company:payload.company});
+    context = Object.freeze({...context, company:{...context.company, ...payload.company}});
     logoCache = {key:"", dataUrl:""};
     return payload.company;
   }
@@ -594,6 +689,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     noticeKey,
     planningOnly,
     moduleAllowed,
+    modularPlan,
+    resourcesAllowed,
     refreshNavigation,
     companyName,
     logoUrl,

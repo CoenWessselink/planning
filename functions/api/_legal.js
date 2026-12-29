@@ -1,7 +1,8 @@
-import { LEGAL_PACKAGE } from './_legal_documents.js';
+import { LEGAL_PACKAGE as legacyPackage } from './_legal_documents_v2.js';
+import { LEGAL_PACKAGE as currentPackage } from './_legal_documents.js';
 import { httpError } from './_validation.js';
 
-export const LEGAL_PACKAGE_VERSION = 'cws-b2b-2026-12-03-v2';
+export const LEGAL_PACKAGE_VERSION = 'cws-b2b-2026-12-29-v3';
 const requiredDocuments = ['terms','processing','exit'];
 export async function legalHash(value) {
   const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(value)));
@@ -12,7 +13,8 @@ const publicDocument = ({id,title,version,url,pdfUrl,sha256,pdfSha256}) => ({id,
 // Old orders keep their historical version. Only a new, expressly accepted
 // package receives full-content evidence; never manufacture proof afterwards.
 export async function legalPackage(version) {
-  if(version !== LEGAL_PACKAGE_VERSION) return null;
+  const LEGAL_PACKAGE = version === LEGAL_PACKAGE_VERSION ? currentPackage : version === legacyPackage.version ? legacyPackage : null;
+  if (!LEGAL_PACKAGE) return null;
   if(LEGAL_PACKAGE?.version !== version || !Array.isArray(LEGAL_PACKAGE.documents) ||
     requiredDocuments.some(id=>!LEGAL_PACKAGE.documents.some(d=>d.id===id))) {
     throw httpError('De contractdocumenten zijn tijdelijk niet beschikbaar. Probeer het later opnieuw.',503,'LEGAL_DOCUMENTS_UNAVAILABLE');

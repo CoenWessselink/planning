@@ -1,4 +1,4 @@
-import { requireModule } from "./_module_scope.js";
+import { requireModule,reconcileHiddenBookings,isModularPlan,hasModule,moduleWriteStatements } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
   assertSameOrigin,
@@ -9,7 +9,7 @@ import {
   optionsResponse,
   writeAudit
 } from "./_shared.js";
-import { assertJsonComplexity, cleanString, readJsonBody } from "./_validation.js";
+import { assertDayPlanningChanges,assertJsonComplexity, cleanString, readJsonBody } from "./_validation.js";
 import { readActiveState, writeStateCAS } from "./_state_storage.js";
 
 const MARKER = "cws-gantt-save-v2-atomic-cas";
@@ -84,7 +84,12 @@ export async function onRequestPost(context) {
     state.meta.lastDirectProjectGanttSaveProjectId = projectId;
     state.meta.lastDirectProjectGanttSaveMarker = MARKER;
 
-    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email });
+    if (isModularPlan(user.planKey)&&!hasModule(user,'planbord')) {
+      reconcileHiddenBookings(current.state,state,user);
+      assertDayPlanningChanges(current.state,state);
+    }
+    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email,
+      atomicStatements:()=>moduleWriteStatements(db,user) });
     if (result.conflict) {
       return json({
         ok: false,
@@ -119,6 +124,7 @@ export async function onRequestPost(context) {
       marker: MARKER
     }, 200, { "X-CWS-Version": String(result.version) });
   } catch (error) {
+    if (/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(error?.message))) return errorResponse(httpError('De actieve modules zijn gewijzigd. Herlaad de planning.',409,'MODULE_SCOPE_CHANGED'));
     return errorResponse(error, 500, { marker: MARKER });
   }
 }

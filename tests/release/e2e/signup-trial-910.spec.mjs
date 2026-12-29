@@ -39,6 +39,9 @@ for (const [lang, width, label] of cases) {
     expect(response.status()).toBe(201);
     const {company} = await response.json();
     expect(company.trial.status).toBe('active');
+    expect(company.planKey).toBe('gantt-trial');
+    expect(company.seatLimit).toBe(5);
+    expect([...company.moduleIds].sort()).toEqual(['gantt','instellingen','projecten']);
     expect(Date.parse(company.trial.endsAt) - Date.parse(company.trial.startsAt)).toBe(14 * 86400000);
     await expect(page.locator('[data-trial-ready] time')).toHaveAttribute('datetime',company.trial.endsAt);
     expect(await page.evaluate(() => CWSLocale.missing())).toEqual([]);
@@ -52,7 +55,11 @@ for (const [lang, width, label] of cases) {
     // Reopen the trial welcome destination as a sole administrator.
     await page.goto('/beheer/?'+new URLSearchParams({tab:'overzicht',expectedCompany:company.id,lang}));
     await expect(page.locator('#companyLabel')).toHaveText(company.name);
-    await expect(page.locator('.stats .stat').last().locator('strong')).toHaveText('4');
+    await expect(page.locator('.stats .stat').last().locator('strong')).toHaveText(String(company.moduleIds.length));
+    await expect(page.locator('[data-partner-step]')).toHaveText({
+      nl:'3 · Nodig een partner uit',en:'3 · Invite a partner',de:'3 · Partner einladen'
+    }[lang]);
+    await expect(page.locator('body')).not.toContainText('gantt-trial');
     expect(payments).toEqual([]);
     expect(errors).toEqual([]);
   });

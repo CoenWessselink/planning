@@ -1,4 +1,5 @@
 import {renderFilms} from './films.mjs';
+import {pricingPage} from './module-offers.mjs';
 import {consistentExampleViews} from './example-views.mjs';
 import {customerReview} from './customer-review.mjs';
 import {EXAMPLE_ASSET_VERSION} from './example-project.mjs';
@@ -39,7 +40,7 @@ const translate = await loadWebsiteTranslations();
 const videoPosterPath = language => language === 'nl'
   ? '/assets/website/product-demo-poster.webp?v=' + video.cacheVersion
   : '/assets/website/product-demo-poster.' + language + '.png?v=' + video.cacheVersion;
-const config = { localizedRoutes:[...publicPaths], releasedModuleIds:['projecten','gantt','capaciteit','instellingen'], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
+const config = { localizedRoutes:[...publicPaths], releasedModuleIds:['projecten','gantt','capaciteit','planbord','instellingen'], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const cartIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 12h11.2l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
@@ -190,8 +191,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261218-r04-final");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (/\/(site|locale-catalog)\.js$/.test(file) ? "?v="+video.cacheVersion : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261229-modules22");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (/\/(site|locale-catalog)\.js$/.test(file) ? "?v=20261229-modules22" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
@@ -212,6 +213,7 @@ for (const page of pages) {
       if (content.split('</main>').length !== 2) throw new Error('Missing search-intent anchor: ' + page.file);
       content = content.replace('</main>', section + '</main>');
     }
+    if(page.path==='/tarieven/')content=pricingPage(content, language);
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
     if (publicOrigin === 'https://www.cws-planning.com' && appOrigin === 'https://planning-cop.pages.dev') {
       // Safe even before deferred JavaScript runs, on long press and in the footer.

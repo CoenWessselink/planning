@@ -1,14 +1,14 @@
 {
-  "packageVersion": "cws-b2b-2026-12-03-v2",
-  "issuedAt": "2026-12-03",
+  "packageVersion": "cws-b2b-2026-12-29-v3",
+  "issuedAt": "2026-12-29",
   "documents": [
     {
       "id": "terms",
       "slug": "voorwaarden",
-      "version": "cws-av-2026-12-03-v1",
+      "version": "cws-av-2026-12-29-v2",
       "title": "Algemene voorwaarden CWS Planning",
       "description": "Zakelijke voorwaarden voor CWS Planning: abonnement, betaling, gebruik, verantwoordelijkheid, aansprakelijkheid en beëindiging.",
-      "intro": "Deze voorwaarden gelden voor zakelijke abonnementen op CWS Planning. Samen met de gekozen bestelling, de verwerkersovereenkomst en de afspraken over gegevens en overstappen vormen zij het contractpakket cws-b2b-2026-12-03-v2, gedateerd 3 december 2026.",
+      "intro": "Deze voorwaarden gelden voor zakelijke abonnementen op CWS Planning. Samen met de gekozen bestelling, de verwerkersovereenkomst en de afspraken over gegevens en overstappen vormen zij het contractpakket cws-b2b-2026-12-29-v3, gedateerd 29 december 2026.",
       "sections": [
         {
           "id": "aanbieder",
@@ -34,10 +34,11 @@
           "id": "pakket",
           "title": "3. Pakket, duur en prijzen",
           "paragraphs": [
-            "Het standaardabonnement omvat één bedrijfsomgeving met maximaal vijf persoonlijke gebruikersaccounts en alle modules die op de bestelpagina voor het standaardpakket worden aangeboden. De klant beheert de accounts en rollen binnen de bedrijfsomgeving. Accounts zijn persoonlijk en worden niet gedeeld.",
-            "De prijzen hieronder gelden per gekozen periode. CWS toont vóór het bestellen het totaal inclusief toepasselijke btw. De normale prijzen voor een maand- of jaarabonnement zijn:",
+            "Elk pakket omvat één bedrijfsomgeving met maximaal vijf persoonlijke gebruikersaccounts. Gantt en ketenplanning zijn inbegrepen. Uitgenodigde gasten kunnen kosteloos reageren binnen de gegeven rechten. Overname en synchronisatie in een eigen bedrijfsplanning vereisen een eigen betaald abonnement.",
+            "Bij een maandabonnement kost Capaciteit of Planbord afzonderlijk € 15 per maand extra, exclusief btw. Compleet bevat beide modules. Bij jaarbetaling zijn alleen Gantt en Compleet beschikbaar. Vóór de bestelling ziet de klant het totaal inclusief btw.",
             "Het maandabonnement duurt telkens één maand en het jaarabonnement telkens één jaar. Na een geslaagde eerste betaling begint de betaalde toegangsperiode. Het abonnement wordt automatisch met dezelfde periode verlengd, tenzij de automatische verlenging tijdig is gestopt.",
-            "Losse extra diensten en uitbreiding buiten het bestelde pakket zijn alleen verschuldigd na een afzonderlijke schriftelijke afspraak over omvang en prijs. Er is geen stilzwijgende toestemming voor extra kosten."
+            "Een bedrijfsbeheerder kan een ontbrekende module één keer per bedrijf 14 dagen gratis proberen. De proef stopt vanzelf of eerder op verzoek. Een proef leidt nooit automatisch tot een betaalde uitbreiding.",
+            "Een beheerder bevestigt de nieuwe pakketprijs en de verlengdatum voordat het pakket wijzigt. De wijziging gaat in bij de volgende geslaagde verlengingsbetaling. Tot die tijd blijft het betaalde pakket beschikbaar. Bij het uitschakelen van een module blijven de gegevens binnen de bedrijfsomgeving bewaard volgens de geldende bewaartermijnen."
           ],
           "table": {
             "headers": [
@@ -48,13 +49,37 @@
             ],
             "rows": [
               [
-                "Per maand",
+                "Gantt per maand",
+                "€ 39,00",
+                "€ 8,19",
+                "€ 47,19"
+              ],
+              [
+                "Gantt met Capaciteit per maand",
+                "€ 54,00",
+                "€ 11,34",
+                "€ 65,34"
+              ],
+              [
+                "Gantt met Planbord per maand",
+                "€ 54,00",
+                "€ 11,34",
+                "€ 65,34"
+              ],
+              [
+                "Compleet per maand",
                 "€ 59,00",
                 "€ 12,39",
                 "€ 71,39"
               ],
               [
-                "Per jaar",
+                "Gantt per jaar",
+                "€ 399,00",
+                "€ 83,79",
+                "€ 482,79"
+              ],
+              [
+                "Compleet per jaar",
                 "€ 599,00",
                 "€ 125,79",
                 "€ 724,79"
@@ -171,15 +196,16 @@
             "De verwerkersovereenkomst en de afspraken op https://www.cws-planning.nl/gegevens-en-overstappen/ kunnen tegelijk met deze voorwaarden worden opgeslagen. Eerdere contractversies blijven in het voorwaardenarchief beschikbaar."
           ]
         }
-      ]
+      ],
+      "dateLabel": "29 december 2026"
     },
     {
       "id": "processing",
       "slug": "verwerkersovereenkomst",
-      "version": "cws-dpa-2026-12-03-v1",
+      "version": "cws-dpa-2026-12-29-v2",
       "title": "Verwerkersovereenkomst CWS Planning",
       "description": "Afspraken over persoonsgegevens in CWS Planning: instructies, beveiliging, subverwerkers, datalekken, rechten en verwijdering.",
-      "intro": "Deze verwerkersovereenkomst hoort bij contractpakket cws-b2b-2026-12-03-v2. Zij geldt voor persoonsgegevens die CWS Planning in opdracht van de zakelijke klant verwerkt. De klant wordt geïdentificeerd door de bij het contract behorende bestelling en bedrijfsomgeving.",
+      "intro": "Deze verwerkersovereenkomst hoort bij contractpakket cws-b2b-2026-12-29-v3. Zij geldt voor persoonsgegevens die CWS Planning in opdracht van de zakelijke klant verwerkt. De klant wordt geïdentificeerd door de bij het contract behorende bestelling en bedrijfsomgeving.",
       "sections": [
         {
           "id": "rollen",
@@ -316,7 +342,8 @@
             "De aansprakelijkheidsregeling in de algemene voorwaarden geldt voor zover wettelijk toegestaan. Zij neemt geen verplichting uit deze verwerkersovereenkomst of de AVG weg en beperkt geen rechten van betrokkenen, bevoegdheden van toezichthouders of niet-beperkbare wettelijke aansprakelijkheid."
           ]
         }
-      ]
+      ],
+      "dateLabel": "29 december 2026"
     },
     {
       "id": "privacy",
@@ -493,10 +520,10 @@
     {
       "id": "exit",
       "slug": "gegevens-en-overstappen",
-      "version": "cws-exit-2026-12-03-v1",
+      "version": "cws-exit-2026-12-29-v2",
       "title": "Gegevens, export en overstappen",
       "description": "Gegevensexport, beëindiging, overstappen, bewaartermijnen en infrastructuurinformatie voor zakelijke klanten van CWS Planning.",
-      "intro": "Deze afspraken maken deel uit van contractpakket cws-b2b-2026-12-03-v2. Ze regelen uw eigen gegevensexport en de afwikkeling bij een overstap of beëindiging, mede op grond van hoofdstuk VI van de Europese Dataverordening.",
+      "intro": "Deze afspraken maken deel uit van contractpakket cws-b2b-2026-12-29-v3. Ze regelen uw eigen gegevensexport en de afwikkeling bij een overstap of beëindiging, mede op grond van hoofdstuk VI van de Europese Dataverordening.",
       "sections": [
         {
           "id": "keuze",
@@ -637,7 +664,8 @@
             ]
           }
         }
-      ]
+      ],
+      "dateLabel": "29 december 2026"
     }
   ]
 }

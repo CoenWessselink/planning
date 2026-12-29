@@ -1,28 +1,28 @@
 {
-  "version": "cws-b2b-2026-12-03-v2",
-  "issuedAt": "2026-12-03",
+  "version": "cws-b2b-2026-12-29-v3",
+  "issuedAt": "2026-12-29",
   "documents": [
     {
       "id": "terms",
       "title": "Algemene voorwaarden CWS Planning",
-      "version": "cws-av-2026-12-03-v1",
-      "url": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-03-v1.html",
+      "version": "cws-av-2026-12-29-v2",
+      "url": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-29-v2.html",
       "pageUrl": "/voorwaarden/",
-      "pdfUrl": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-03-v1.pdf",
-      "textUrl": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-03-v1.txt",
-      "sha256": "37e14894551d67dfa261e5cf74b6aee0127f7ab901cc4836d9c026de2300f7b8",
-      "pdfSha256": "18c4e7f5477336b34192bf0812dd582ac792c0fd4305627cf53cba4c81c5831d"
+      "pdfUrl": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-29-v2.pdf",
+      "textUrl": "/assets/legal/CWS_Planning_voorwaarden_cws-av-2026-12-29-v2.txt",
+      "sha256": "1321ebb4f6b5ea044166089d39673417675e03caee03ed1ebc43602d0384fed7",
+      "pdfSha256": "4b834ce49237969c3a93a78be64913f494d0dd78675465fdf152562cb41192c2"
     },
     {
       "id": "processing",
       "title": "Verwerkersovereenkomst CWS Planning",
-      "version": "cws-dpa-2026-12-03-v1",
-      "url": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-03-v1.html",
+      "version": "cws-dpa-2026-12-29-v2",
+      "url": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-29-v2.html",
       "pageUrl": "/verwerkersovereenkomst/",
-      "pdfUrl": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-03-v1.pdf",
-      "textUrl": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-03-v1.txt",
-      "sha256": "b98926960ab41cc0f18e4b2b89b7bc02f1f42ffd10f35fb49395e364409079f7",
-      "pdfSha256": "50dcec34ffc339854ebb0f10960b032a510d5a98b13559c55a1cd97b1de718e8"
+      "pdfUrl": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-29-v2.pdf",
+      "textUrl": "/assets/legal/CWS_Planning_verwerkersovereenkomst_cws-dpa-2026-12-29-v2.txt",
+      "sha256": "6a8745190897a91c30267a172907e67e9d6f00dee36442799490ce9e7de18337",
+      "pdfSha256": "1ba866bf2b1f157cc26c82a989d26a1a90adb6649406c5424efe923a25142fb6"
     },
     {
       "id": "privacy",
@@ -38,13 +38,13 @@
     {
       "id": "exit",
       "title": "Gegevens, export en overstappen",
-      "version": "cws-exit-2026-12-03-v1",
-      "url": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-03-v1.html",
+      "version": "cws-exit-2026-12-29-v2",
+      "url": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-29-v2.html",
       "pageUrl": "/gegevens-en-overstappen/",
-      "pdfUrl": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-03-v1.pdf",
-      "textUrl": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-03-v1.txt",
-      "sha256": "77831b66b5b48bd586e8821ae8aece8177614e783752b104c2a618ba6504c802",
-      "pdfSha256": "9dafb9e56d00590b57fc65fc75816e21d111e6a9e714b6cc19b70e7d32cbd7d6"
+      "pdfUrl": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-29-v2.pdf",
+      "textUrl": "/assets/legal/CWS_Planning_gegevens_en_overstappen_cws-exit-2026-12-29-v2.txt",
+      "sha256": "e38d0e1b49fc969a3f42889ca5e18616084993f48b3db966c45be0d47ccb5f3a",
+      "pdfSha256": "a6200ab5de8d32939df8a2e1ff02e810431160804bf3baff18aa293364e1e6a5"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit} from './_shared.js';
-import {hasModule} from './_module_scope.js';
+import {hasModule,isModularPlan} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState,sha256Hex} from './_state_storage.js';
 import {readJsonBody,cleanString} from './_validation.js';
@@ -49,7 +49,7 @@ async function localContext(context,options={}){
 async function planningCatalogue(ctx){
   const current=await readActiveState(ctx.db,{recover:false}),state=current.state||{};
   const projects=Object.entries(state.projects?.byId||{}).filter(([,v])=>!v.deleted&&!v.deletedAt&&!v.isDeleted).map(([id,v])=>({id,name:String(v.name||v.nr||id).slice(0,240),code:String(v.nr||'').slice(0,100)}));
-  const resources=globalThis.CWS_DayPlanningModel.resources(state).filter(v=>!v.deleted&&!v.deletedAt&&!v.isDeleted&&v.active!==false&&v.type!=='employee').map(v=>({id:v.id,name:String(v.name||v.displayName||v.id).slice(0,240),type:String(v.type||'resource').slice(0,50)}));
+  const resources=isModularPlan(ctx.user.planKey)&&!hasModule(ctx.user,'planbord')&&!hasModule(ctx.user,'capaciteit')?[]:globalThis.CWS_DayPlanningModel.resources(state).filter(v=>!v.deleted&&!v.deletedAt&&!v.isDeleted&&v.active!==false&&v.type!=='employee').map(v=>({id:v.id,name:String(v.name||v.displayName||v.id).slice(0,240),type:String(v.type||'resource').slice(0,50)}));
   // Only expose task references and labels to planners with Gantt access.
   const tasks=[];
   if(ctx.user.role!=='viewer' && hasModule(ctx.user,'gantt')){

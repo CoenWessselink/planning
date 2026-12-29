@@ -91,6 +91,7 @@ window.CWSGanttMobile = function ({t, project, permissions, filters, setFilters,
     query.value = filters().query;
     const department = input(t('Afdeling','Department','Abteilung'),byId('deptSel'));
     const resource = input(t('Resource','Resource','Ressource'),byId('resourceSel'));
+    if(parent.CWSCompany?.resourcesAllowed?.()===false)resource.parentElement.hidden=true;
     const footer = add(form,'footer');
     button(footer,t('Wissen','Clear','Zurücksetzen'),()=>{
       dialog.close();

@@ -189,7 +189,7 @@ for (const language of ['en','de']) test(`static ${language} entry routes retain
   const origin=await publicFixtures(page,baseURL);
   await page.goto('/'+language+'/functies/');
   await expect(page.locator('html')).toHaveAttribute('lang',language);
-  await expect(page.locator('.module-card')).toHaveCount(4);
+  await expect(page.locator('.module-card')).toHaveCount(5);
   await page.locator('[data-module-filter]').fill(language==='en'?'settings':'einstellungen');
   await expect(page.locator('.module-card:visible')).toHaveCount(1);
   await expect(page.locator('.module-card:visible')).toHaveAttribute('id','instellingen');

@@ -4,7 +4,7 @@ import {readJsonBody,assertDayPlanningShape,assertDayPlanningChanges} from './_v
 import {verifyReleaseChanges} from './_release_evidence.js';
 import {readActiveState,sha256Hex,writeStateCAS} from './_state_storage.js';
 import {assertPlanningCommandAccess,projectWriteAuthorizationStatements} from './_project_scope.js';
-import {authorizeModuleState,requireModule} from './_module_scope.js';
+import {authorizeModuleState,requireAssignmentAccess,ASSIGNMENT_PACKAGE_SQL} from './_module_scope.js';
 import {materialStateAuthority} from './_material_authority.js';
 const M=globalThis.CWS_DayPlanningModel;
 const invalid=()=>httpError('Ongeldige expliciete planningsactie.',400,'DAY_COMMAND_INVALID');
@@ -12,7 +12,7 @@ const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const conflict=(version,baseVersion)=>json({ok:false,code:'STATE_VERSION_CONFLICT',error:'De planning is gewijzigd. Vernieuw eerst en controleer de actie opnieuw.',currentVersion:version,baseVersion},409);
 function membershipGuard(db,user){
  const id=crypto.randomUUID();return [db.prepare(`INSERT INTO cws_project_authority_checks(id,allowed) SELECT ?,CASE WHEN EXISTS(
- SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1 AND m.role=? AND m.access_scope=? AND json(m.department_ids_json)=json(?) AND c.status='active'
+ SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1 AND m.role=? AND m.access_scope=? AND json(m.department_ids_json)=json(?) AND ${ASSIGNMENT_PACKAGE_SQL} AND c.status='active'
  AND(c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
  AND(c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR(julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
  AND(c.id<>'internal' OR EXISTS(SELECT 1 FROM app_users u WHERE lower(u.email)=lower(m.email) AND u.active=1 AND u.role=m.role))) THEN 1 ELSE 0 END`).bind(id,user.tenantId,user.email,user.role,user.accessScope||'company',JSON.stringify(user.departmentIds||[])),db.prepare('DELETE FROM cws_project_authority_checks WHERE id=?').bind(id)];
@@ -37,7 +37,7 @@ async function acknowledgeOverbooking(scope,body,env){
 }
 export async function onRequestPost(context){try{
  assertSameOrigin(context.request,context.env||{});const scope=await requireCompanyContext(context,{write:true}),{db,user,identity}=scope;
- if(user.supportReadOnly)throw httpError('Supporttoegang is alleen lezen.',403,'SUPPORT_READ_ONLY');requireModule(user,'afdelingsplanning','planbord','capaciteit','werkvoorraad');
+ if(user.supportReadOnly)throw httpError('Supporttoegang is alleen lezen.',403,'SUPPORT_READ_ONLY');requireAssignmentAccess(user);
  const body=await readJsonBody(context.request,300000);
  if(body?.type==='acknowledge-overbooking')return await acknowledgeOverbooking(scope,body,context.env||{});
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['type','operationId','baseVersion','assignmentIds','targetProjectId','detachTask','shift','occurrence'].includes(k))||body.type!=='transfer'||!uuid.test(body.operationId)||!Number.isInteger(body.baseVersion)||body.baseVersion<0||body.detachTask!==true||!Array.isArray(body.assignmentIds)||!body.assignmentIds.length||body.assignmentIds.length>100||body.assignmentIds.some(id=>typeof id!=='string'||!id||id.length>500)||new Set(body.assignmentIds).size!==body.assignmentIds.length||typeof body.targetProjectId!=='string'||!body.targetProjectId||body.targetProjectId.length>200)throw invalid();

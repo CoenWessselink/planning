@@ -67,7 +67,7 @@ export async function readGuestBoards(scope,query,id) {
     FROM cws_planboard_guest_views s JOIN cws_eligible_planboard_guests g
       ON g.company_id=s.company_id AND g.email=s.email
     JOIN cws_planboard_versions v ON v.company_id=s.company_id AND v.board_id=s.board_id
-    WHERE s.company_id=? AND s.email=? ${id?'AND s.board_id=?':''}
+    WHERE s.company_id=? AND s.email=? AND EXISTS(SELECT 1 FROM cws_companies c WHERE c.id=s.company_id AND ${PLANBOARD_PACKAGE_SQL}) ${id?'AND s.board_id=?':''}
       AND v.version=(SELECT max(last.version) FROM cws_planboard_versions last
         WHERE last.company_id=s.company_id AND last.board_id=s.board_id)
     ORDER BY v.name,v.board_id`;

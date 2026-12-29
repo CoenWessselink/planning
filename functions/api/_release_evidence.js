@@ -1,4 +1,4 @@
-import { requireModule } from './_module_scope.js';
+import { requireAssignmentAccess, ASSIGNMENT_PACKAGE_SQL } from './_module_scope.js';
 import { canWriteState, httpError, prepareAudit } from './_shared.js';
 import { assertDayPlanningShape } from './_validation.js';
 import { materialRemote } from './material-planning.js';
@@ -19,7 +19,7 @@ const fresh = stamp => {
 export function requireReleaseAccess(ctx) {
   if (!canWriteState(ctx.user) || ctx.user.supportReadOnly || ctx.user.accessScope !== 'company')
     throw httpError('Alleen een bedrijfsplanner of beheerder mag de bron controleren.', 403, 'EVIDENCE_FORBIDDEN');
-  requireModule(ctx.user, 'afdelingsplanning', 'planbord', 'capaciteit', 'werkvoorraad');
+  requireAssignmentAccess(ctx.user);
 }
 
 function inspectionLink(env, ctx, projectId) {
@@ -207,7 +207,7 @@ export function authorityStatements(ctx) {
     ctx.db.prepare(`INSERT INTO cws_project_authority_checks(id,allowed)
       SELECT ?, EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
         WHERE m.company_id=? AND m.email=? COLLATE NOCASE AND m.active=1 AND m.access_scope='company'
-        AND m.role IN ('admin','planner') AND c.status='active' AND c.module_ids_json=?
+        AND m.role IN ('admin','planner') AND ${ASSIGNMENT_PACKAGE_SQL} AND c.status='active' AND c.module_ids_json=?
         AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
         AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
           (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now'))))`)

@@ -116,6 +116,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   assert.deepEqual(testEntries.map(entry => entry.name).sort(), ["release"]);
   const scripts = fs.readdirSync(path.join(root, "scripts")).sort();
   assert.deepEqual(scripts, [
+    "activate-modules-r20.sql",
     "build-demo.mjs",
     "build-legal-documents.py",
     "build-release.mjs",

@@ -1,6 +1,6 @@
 import {notificationScope,validateRecipients} from '../_activity_notifications.js';
 import {requireCompanyContext} from '../_tenancy.js';
-import {requireModule} from '../_module_scope.js';
+import {requireAssignmentAccess} from '../_module_scope.js';
 import {readActiveState} from '../_state_storage.js';
 import {isProjectScoped,projectStateView,authorizeProjectState,canWriteProjectState} from '../_project_scope.js';
 import {authorizeDepartmentState} from '../_department_scope.js';
@@ -9,7 +9,7 @@ import {readJsonBody} from '../_validation.js';
 
 async function guard(context,id,write=false){
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
-  requireModule(scope.user,'capaciteit','afdelingsplanning','werkvoorraad','planbord');
+  requireAssignmentAccess(scope.user);
   const resolved=await readActiveState(scope.db,{recover:true}),state=resolved.state||{};
   const visible=isProjectScoped(scope.user)?projectStateView(state,scope.user):state;
   const row=(visible.planningAssignments||[]).find(row=>row.id===id);

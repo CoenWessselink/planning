@@ -39,8 +39,9 @@ test("bronpakket bevat geen databaseback-up of historische opleverballast", () =
   assert.deepEqual(backups, []);
   const demoMigrations = new Set(["demo/migrations/0001_demo_gateway.sql", "demo/migrations/0002_expand_demo_sectors.sql"]);
   const sqlOutsideMigrations = files.filter(file => file.endsWith(".sql") && !file.startsWith("migrations/") && !demoMigrations.has(file));
-  // Pin the two existing R11 query sources. Reject other SQL, even under growth.
+  // Pin the separate, reviewed module activation and two R11 queries. Reject other SQL.
   const reporting = {
+    "scripts/activate-modules-r20.sql":"8688d910e35a5fcf6909640e9a5f40333d9a9f0cd0e990968fc14ea1666352cb",
     "scripts/growth/r11/organic.sql":"b32a8fa2be1ad5c91776474904c96033908f2ccb748e6d35f89b5d1c2823f3cd",
     "scripts/growth/r11/report.sql":"07e76686db6fd566b81d5f08ad519808c1c81f0fea6673460bc4039b5cb51d07"
   };

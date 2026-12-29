@@ -51,7 +51,10 @@
     el('button',t('Rondleiding','Quick tour','Einführung'),dlg,()=>step(0));
     function step(i){
       dlg.replaceChildren();el('strong',(i+1)+' / 5',dlg);
-      el('p',t(...guide[i]),dlg);
+      const tip=i===3&&!window.CWSCompany?.moduleAllowed?.('capaciteit')
+        ? t('Nodig een partner uit voor de geselecteerde taken.','Invite a partner to review selected tasks.','Laden Sie einen Partner zu ausgewählten Aufgaben ein.')
+        : t(...guide[i]);
+      el('p',tip,dlg);
       el('button',i===4?'OK':'→',dlg,()=>i===4?open():step(i+1));
       el('button','×',dlg,()=>dlg.close());
     }
