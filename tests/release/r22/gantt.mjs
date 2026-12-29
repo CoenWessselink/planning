@@ -60,7 +60,7 @@ try {
    return !line.hidden && x>=left-1 && x<wrap.right;
  });
  if(width===390)await expect.poll(cursorVisible).toBe(true);
- const cal=el('.fd-nav input[type=date]');
+ const cal=el('.fd-nav > input').first();
  await cal.fill('2026-12-15');
  await expect.poll(cursorVisible).toBe(true);
  await cal.fill('2026-12-03');
