@@ -1,0 +1,25 @@
+#video .film-intro{margin:0 0 24px}
+#video .film-intro h2{margin:0 0 6px;font-size:clamp(1.7rem,3vw,2.4rem)}
+#video .film-intro p,#video .film-body p{margin:0;color:#455f76;font-size:1rem;line-height:1.55}
+.cws-films{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.cws-film{min-width:0;background:#fff;border:1px solid #d5e0ec;border-radius:16px;box-shadow:0 6px 24px #132f5310;overflow:hidden;display:flex;flex-direction:column;scroll-margin-top:12px}
+.cws-film:target{border-color:#398ae1;box-shadow:0 0 0 3px #287de422}
+#video .cws-film video{display:block;width:100%;height:auto;max-height:none;aspect-ratio:16/9;object-fit:contain;background:#071a34}
+.film-body{display:flex;flex-direction:column;gap:12px;padding:clamp(16px,2vw,24px);flex:1}
+.film-heading,.film-actions{display:flex;gap:14px;align-items:center}
+.film-heading{justify-content:space-between}
+#video .film-heading h3{margin:0;font-size:clamp(1.125rem,1.55vw,1.45rem);line-height:1.25;color:#0f2c51;letter-spacing:-.02em}
+.film-heading time{font-weight:700;font-size:.92rem;color:#1961b6;font-variant-numeric:tabular-nums}
+.film-actions{margin-top:auto;padding-top:6px;flex-wrap:wrap;gap:8px 18px}
+#video .film-actions .button{width:auto;min-height:44px;padding:11px 17px;font-size:.9rem;line-height:1.4}
+.film-actions a{font-size:.875rem;line-height:44px;font-weight:600;color:#145ea9;text-decoration:underline;text-underline-offset:4px}
+.film-index{margin-top:30px}
+#video .film-index h3{font-size:1.1rem;margin:0 0 10px}
+#video .film-index .chapters{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#video .film-index .chapter{display:flex;align-items:center;gap:12px;padding:12px;min-height:52px;font-size:.85rem;text-align:left;line-height:1.35;flex-direction:row}
+.film-index time{font-weight:700}
+@media(max-width:900px){#video .film-index .chapters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.cws-films,#video .film-index .chapters{grid-template-columns:minmax(0,1fr)}.cws-films{gap:20px}#video .film-body p{font-size:.925rem}.film-actions{justify-content:space-between}#video .film-actions .button{padding-inline:12px}#video .film-intro{margin-bottom:16px}}
+
+#video .cws-film{scroll-margin-top:110px}
+@media(max-width:760px){#video .cws-film{scroll-margin-top:50px}#video #bouwprojecten{scroll-margin-top:12px}}

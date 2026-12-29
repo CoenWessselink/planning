@@ -37,7 +37,7 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
     filter: source => path.relative(root, source) !== path.join('assets', 'legal'),
   });
   await rm(path.join(output, 'js/portal'), {recursive: true, force: true});
-  await rm(path.join(output, 'assets/website/product-demo.mp4'), {force: true});
+  for (const film of ['product-demo.mp4','planning-delen.mp4']) await rm(path.join(output, 'assets/website',film), {force:true});
   await mkdir(path.join(output, 'app'), {recursive: true});
   await copyFile(path.join(root, 'index.html'), path.join(output, 'index.html'));
   await copyFile(path.join(root, 'index.html'), path.join(output, 'app/index.html'));

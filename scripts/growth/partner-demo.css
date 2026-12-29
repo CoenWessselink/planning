@@ -16,3 +16,9 @@
 .cp-impact{display:grid;grid-template-columns:1fr 2fr;color:#552698;gap:6px;padding:0 0 15px;font-size:15px}
 .cp-end{border-top:1px solid #d6e1ef;font-size:15px}.cp-stage p{margin:12px 0}
 @media(max-width:600px){.cp-impact{grid-template-columns:1fr}.cp-task span:first-child{flex-basis:100%}.cp-actions button{width:100%}.cp-task,.cp-head,.cp-stage,.cp-end{padding:12px}}
+
+.cp-teaser .cp-watch{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+.cp-teaser a.cp-films{background:white;border-color:#acc9e9;color:#125496}
+.cp-teaser a.cp-films:hover{background:#e2eeff}
+.cp-teaser .cp-films span{font-size:.77em;margin-right:4px}
+@media(max-width:540px){.cp-teaser .cp-watch{width:100%}.cp-teaser .cp-watch a{flex:1 1 190px}}

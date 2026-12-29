@@ -1,4 +1,4 @@
-const VIDEO_PATH = '/assets/website/product-demo.mp4';
+const VIDEO_PATHS = new Set(['/assets/website/product-demo.mp4', '/assets/website/planning-delen.mp4']);
 
 function requestedRange(value) {
   // Only a single byte range is supported. Ignore malformed/multipart ranges
@@ -28,7 +28,7 @@ function ifRangeMatches(value, headers) {
 
 export async function onRequest(context) {
   const { request } = context;
-  if (new URL(request.url).pathname !== VIDEO_PATH) {
+  if (!VIDEO_PATHS.has(new URL(request.url).pathname)) {
     return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -61,7 +61,7 @@ export async function onRequest(context) {
     return new Response(source.body, { status: source.status, statusText: source.statusText, headers });
   }
 
-  // This route handles only the bundled product video.
+  // This route handles only the two bundled product videos.
   // Use its real bytes, not a client-supplied size or an arbitrary fetch URL.
   const bytes = await source.arrayBuffer();
   const total = BigInt(bytes.byteLength);

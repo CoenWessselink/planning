@@ -1,5 +1,5 @@
 CWS Planning - productintroductie
-Duur: 64 seconden. Fictieve demogegevens, geen klantomgeving.
+Duur: 96 seconden. Fictieve demogegevens, geen klantomgeving.
 
 00 - 08 s
 Vijf bouwprojecten
@@ -17,10 +17,10 @@ De levering van de kozijnen schuift twee dagen op, naar woensdag. De montage wor
 Eén ploeg op twee projecten
 De ploeg heeft donderdag 24 uur werk en maar 16 uur beschikbaar. Verplaats 8 uur timmerwerk naar vrijdag.
 
-40 - 45 s
+40 - 48 s
 De hoogwerker inplannen
 Vandaag staat de hoogwerker bij de brug. Morgen is hij nodig bij de bedrijfshal.
 
-45 - 64 s
-Van planbord naar bouwplaats
-Deel het planbord met onderaannemers. De ploeg bekijkt de dagplanning op de telefoon. Parkzicht wordt op 18 juni opgeleverd.
+48 - 96 s
+De planning delen met partners
+Iris wil de vloerverwarming op maandag leggen. Bram ziet het effect op de dekvloer en beslist. Het team bekijkt de dagplanning op de telefoon. De oplevering van Parkzicht staat op 18 juni.

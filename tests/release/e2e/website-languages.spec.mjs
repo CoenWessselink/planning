@@ -45,7 +45,7 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
     await expect(page.locator('[data-cws-language]')).toBeVisible();
     if(entry.path==='/demo/aanvragen/')await expect(page.locator('textarea#message')).toHaveAttribute('placeholder',language==='de'?'Zum Beispiel: die Auslastung unserer Montageteams.':'For example: the utilisation of our installation teams.');
     if(entry.path==='/contact/')await expect(page.locator('textarea#message')).toHaveAttribute('placeholder',language==='de'?'Beschreiben Sie kurz, was Sie besprechen möchten.':'Briefly describe what you would like to discuss.');
-    const poster='/assets/website/product-demo-poster.'+language+'.png?v=20261229-bouw-r02';
+    const poster='/assets/website/product-demo-poster.'+language+'.png?v=20261229-bouw-r03';
     if(entry.path==='/'){
       await expect(page.locator('.video-teaser img')).toHaveAttribute('src',poster);
       await page.locator('.video-teaser img').scrollIntoViewIfNeeded();

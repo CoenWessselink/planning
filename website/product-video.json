@@ -1,6 +1,6 @@
 {
-  "duration": 64,
-  "cacheVersion": "20261229-bouw-r02",
+  "duration": 96,
+  "cacheVersion": "20261229-bouw-r03",
   "language": "nl-NL",
   "scenes": [
     {
@@ -29,15 +29,16 @@
     },
     {
       "start": 40,
-      "end": 45,
+      "end": 48,
       "title": "De hoogwerker inplannen",
       "subtitle": "Vandaag staat de hoogwerker bij de brug. Morgen is hij nodig bij de bedrijfshal."
     },
     {
-      "start": 45,
-      "end": 64,
-      "title": "Van planbord naar bouwplaats",
-      "subtitle": "Deel het planbord met onderaannemers. De ploeg bekijkt de dagplanning op de telefoon. Parkzicht wordt op 18 juni opgeleverd."
+      "start": 48,
+      "end": 96,
+      "title": "De planning delen met partners",
+      "subtitle": "Iris wil de vloerverwarming op maandag leggen. Bram ziet het effect op de dekvloer en beslist. Het team bekijkt de dagplanning op de telefoon. De oplevering van Parkzicht staat op 18 juni."
     }
-  ]
+  ],
+  "sharingDuration": 41
 }

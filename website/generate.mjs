@@ -1,3 +1,4 @@
+import {renderFilms} from './films.mjs';
 import {consistentExampleViews} from './example-views.mjs';
 import {customerReview} from './customer-review.mjs';
 import {EXAMPLE_ASSET_VERSION} from './example-project.mjs';
@@ -190,7 +191,7 @@ for (const page of pages) {
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
   content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261218-r04-final");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (file.endsWith("/site.js") ? "?v=20261229-chain21" : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, (_, file) => file + (/\/(site|locale-catalog)\.js$/.test(file) ? "?v="+video.cacheVersion : file.endsWith("/locale-dynamic.js") ? "?v=20261218-r04-final" : "?v=20261216-revision-login-templates"));
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
@@ -268,6 +269,11 @@ for (const page of pages) {
     const reviewAnchor = page.path === '/' && content.includes(homeAnchor) ? homeAnchor : '</main>';
     if (content.split(reviewAnchor).length !== 2) throw new Error('Missing or duplicated customer review anchor: ' + page.file);
     content = content.replace(reviewAnchor, review + reviewAnchor);
+  }
+  if (page.path === '/demo/') {
+    if (!content.includes('<!--CWS_FILMS-->')) throw new Error('Missing film placement');
+    content = content.replace('<!--CWS_FILMS-->', () => renderFilms({language,video,poster:videoPosterPath(language),translate}))
+      .replace('</head>', '<link rel="stylesheet" href="/assets/website/films.css?v='+video.cacheVersion+'"></head>');
   }
   const target = path.join(out, language === 'nl' ? page.file : language + '/' + page.file);
   await mkdir(path.dirname(target), { recursive:true });

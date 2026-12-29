@@ -14,11 +14,12 @@ export async function addPartnerDemo(root){
   const revisions='functies/'+t('planning-revisies-delen|share-schedule-revisions|planrevisionen-teilen')+'/';
   const teaser='<aside class="cp-teaser"><div><strong>'+t('Nodig partners uit voor uw planning|Invite partners to your schedule|Partner zur Planung einladen')+'</strong><p>'+
    t('Deel alleen het werk dat uw partner aangaat. Bekijk wie akkoord is en wat een andere montagedatum betekent voor de oplevering.|Share only relevant tasks. See who agreed and how a change to installation dates affects handover.|Teilen Sie gezielt Aufgaben. Sehen Sie, wer zugesagt hat und wie sich neue Montagetermine auf die Übergabe auswirken.')+
-   '</p></div><a href="'+prefix+landing+'#partner-demo">'+t('Probeer de uitnodiging|Try an invitation|Einladung ausprobieren')+' →</a></aside>';
+   '</p></div><nav class="cp-watch"><a href="'+prefix+landing+'#partner-demo">'+t('Probeer de uitnodiging|Try an invitation|Einladung ausprobieren')+' →</a>'+
+   '<a class="cp-films" href="'+prefix+'demo/#video"><span aria-hidden="true">▶</span> '+t('Bekijk beide films|Watch both films|Beide Filme ansehen')+'</a></nav></aside>';
   const buttons=(a,b,c)=>[a,b,c].map((v,n)=>'<button type="button" data-choice="'+n+'">'+t(v)+'</button>').join('');
   const demo='<section id="partner-demo" class="cp-demo"><h2>'+t('Van uitnodiging tot afspraak|From invitation to agreement|Von der Einladung zur Zusage')+
    '</h2><p>'+t('Speel beide rollen in dit voorbeeld. Er worden geen gegevens opgeslagen of e-mails verstuurd.|Try both roles in this example. Nothing is stored or emailed.|Probieren Sie beide Rollen aus. Es werden keine Daten gespeichert oder E-Mails versendet.')+
-   '</p><div class="cp-box"><div class="cp-head"><b>'+t('Uitnodiging van Noord Bouwgroep|Invitation from Noord Bouwgroep|Einladung von Noord Bouwgroep')+'</b><span>2027</span></div>'+
+   ' <a href="'+prefix+'demo/#planning-delen">'+t('Bekijk de video over delen (0:41)|Watch the sharing video (0:41)|Video zum Teilen ansehen (0:41)')+'</a></p><div class="cp-box"><div class="cp-head"><b>'+t('Uitnodiging van Noord Bouwgroep|Invitation from Noord Bouwgroep|Einladung von Noord Bouwgroep')+'</b><span>2027</span></div>'+
    '<div class="cp-task"><span>'+t('Levering staal|Steel delivery|Stahllieferung')+'</span><b>2 – 3 '+t('sep|Sep|Sep')+'</b><span class="cp-ok">'+t('Geaccepteerd|Accepted|Angenommen')+'</span></div>'+
    '<div class="cp-task"><span>'+t('Staalmontage|Steel erection|Stahlmontage')+'</span><b>6 – 17 '+t('sep|Sep|Sep')+'</b><span data-status></span></div>'+
    '<div class="cp-stage" data-guest><h3>'+t('1. Reageer als montagepartner|1. Reply as the installation partner|1. Als Montagepartner antworten')+'</h3>'+
@@ -38,7 +39,7 @@ export async function addPartnerDemo(root){
     if(pos<0)throw Error('Missing partner demo position in '+file);
     const link=page===revisions?teaser.replace(/<p>.*?<\/p>/,'<p>'+t('Een ontvangstbevestiging geldt voor de revisie. Vraag apart akkoord op de datums van een taak.|Receipt confirms delivery of the revision. Ask for agreement on task dates separately.|Der Empfang bestätigt die Zustellung der Revision. Lassen Sie sich die Vorgangstermine gesondert bestätigen.')+'</p>'):teaser;
     html=html.slice(0,pos)+(full?demo.replaceAll(' okt',t(' okt| Oct|. Okt')).replaceAll(' sep',t(' sep| Sep|. Sep')):link)+html.slice(pos);
-    html=html.replace('</head>','<link rel="stylesheet" href="/assets/partner-demo.css?v=r19">'+(full?'<script defer src="/assets/partner-demo.js?v=r19"></script>':'')+'</head>');
+    html=html.replace('</head>','<link rel="stylesheet" href="/assets/partner-demo.css?v=r19-film03">'+(full?'<script defer src="/assets/partner-demo.js?v=r19"></script>':'')+'</head>');
     await writeFile(file,html);
   }
  }

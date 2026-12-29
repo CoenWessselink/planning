@@ -165,3 +165,16 @@ test('the handler cannot read a different path and rejects methods other than GE
     assert.equal(calls.length, 0);
   }
 });
+
+test('the public sharing film supports a byte-range start and seeking without a session', async () => {
+  const {onRequest: sharing} = await import('../../../functions/assets/website/planning-delen.mp4.js');
+  const pathname = '/assets/website/planning-delen.mp4';
+  const asset = await readFile(new URL('../../../assets/website/planning-delen.mp4', import.meta.url));
+  for (const start of [0, Math.floor(asset.length/2), asset.length-128]) {
+    const {context} = fixture({pathname,asset,headers:{Range:'bytes='+start+'-'+(start+127)}});
+    const result = await middleware({...context, next:()=>sharing(context)});
+    assert.equal(result.status,206);
+    assert.equal(result.headers.get('Content-Range'),'bytes '+start+'-'+(start+127)+'/'+asset.length);
+    assert.deepEqual(await bytes(result),asset.subarray(start,start+128));
+  }
+});

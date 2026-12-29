@@ -80,26 +80,26 @@ test('ordering stays on the public localized checkout before scripts load and ta
   }
 });
 
-test('published video metadata matches the 64-second edit and its versioned media', async t => {
+test('published video metadata matches the 96-second edit and its versioned media', async t => {
   const videoUploadDate = '2026-12-03T20:00:00Z';
   const {directory} = await generated(t, {videoUploadDate});
   for (const prefix of ['', 'de/', 'en/']) {
     const source = await readFile(path.join(directory,prefix,'demo/index.html'),'utf8');
     const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
     const video = graph.find(entity=>entity['@type']==='VideoObject');
-    assert.equal(video.duration,'PT64S');
-    assert.equal(video.name, {'':'CWS Planning in 64 seconden','de/':'CWS Planning in 64 Sekunden','en/':'CWS Planning in 64 seconds'}[prefix]);
+    assert.equal(video.duration,'PT96S');
+    assert.equal(video.name, {'':'CWS Planning in 96 seconden','de/':'CWS Planning in 96 Sekunden','en/':'CWS Planning in 96 seconds'}[prefix]);
     assert.equal(video.uploadDate,videoUploadDate);
     assert.equal(video.inLanguage,'nl-NL','The film itself has Dutch on-screen text and captions');
-    assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261229-bouw-r02');
-    const poster=prefix?'/assets/website/product-demo-poster.'+prefix.slice(0,-1)+'.png?v=20261229-bouw-r02':'/assets/website/product-demo-poster.webp?v=20261229-bouw-r02';
+    assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261229-bouw-r03');
+    const poster=prefix?'/assets/website/product-demo-poster.'+prefix.slice(0,-1)+'.png?v=20261229-bouw-r03':'/assets/website/product-demo-poster.webp?v=20261229-bouw-r03';
     assert.equal(video.thumbnailUrl,ORIGIN+poster);
     assert.ok(source.includes('poster="'+poster+'"'),'The video preview uses the page language');
     const home=await readFile(path.join(directory,prefix,'index.html'),'utf8');
     assert.ok(home.includes('src="'+poster+'"'),'The homepage teaser uses the same localized preview');
     const config = JSON.parse(source.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
-    assert.equal(config.videoDuration,64);
-    assert.deepEqual([...source.matchAll(/data-seek="([^"]+)"/g)].map(match=>Number(match[1])),[0,8,16,24,40,45]);
+    assert.equal(config.videoDuration,96);
+    assert.deepEqual([...source.matchAll(/data-seek="([^"]+)"/g)].map(match=>Number(match[1])),[0,8,16,24,40,48]);
   }
 });
 
@@ -182,7 +182,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
   const version = '20261216-revision-login-templates';
-  const expectedVersion = asset => asset.endsWith('/site.js') ? '20261229-chain21' : asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
+  const expectedVersion = asset => ['/site.js','/locale-catalog.js'].some(a=>asset.endsWith(a)) ? '20261229-bouw-r03' : asset.endsWith('/site.css') || asset.endsWith('/locale-dynamic.js') ? '20261218-r04-final' : version;
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -200,7 +200,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
       for (const language of ['nl','en','de']) {
         const home = language === 'nl' ? source : await readFile(path.join(directory,language,page.file),'utf8');
         assert.ok(home.includes('imagesrcset="/assets/website/planning-gantt-'+language+'-840.webp'+PRODUCT_IMAGE_VERSION+' 840w'));
-        assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp?v=20261229-bouw-r02 800w'));
+        assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp?v=20261229-bouw-r03 800w'));
         assert.ok(!home.includes('__CWS_'));
       }
     }
@@ -389,8 +389,14 @@ test('translated customer steps and legal information are complete static docume
     const features=await readFile(path.join(directory,prefix,'functies/index.html'),'utf8');
     assert.equal([...features.matchAll(/class="module-card"/g)].length,4);
     const video=await readFile(path.join(directory,prefix,'demo/index.html'),'utf8');
-    assert.equal([...video.matchAll(/<track\b/g)].length,3);
-    assert.ok(video.match(new RegExp('<track[^>]+srclang="'+language+'"[^>]+default>')));
+    const players = [...video.matchAll(/<video\b[^>]*>.*?<\/video>/gs)].map(m=>m[0]);
+    assert.equal(players.length,2);
+    for(const player of players) {
+      const tracks=[...player.matchAll(/<track\b[^>]*>/g)].map(m=>m[0]);
+      assert.equal(tracks.length,3);
+      assert.deepEqual(tracks.map(track=>track.match(/srclang="([a-z]+)"/)[1]).sort(),['de','en','nl']);
+      assert.deepEqual(tracks.filter(track=>track.includes(' default>')),tracks.filter(track=>track.includes('srclang="'+language+'"')));
+    }
     for (const route of ['dashboard','transportplanning','rapporten']) {
       const source=await readFile(path.join(directory,prefix,'functies/modules',route,'index.html'),'utf8');
       assert.ok(source.includes('<meta name="robots" content="noindex,follow">'));

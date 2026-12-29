@@ -15,7 +15,7 @@ export const PUBLIC_API_ROUTES = Object.freeze([
   '/api/billing/webhook', '/api/billing/draft', '/api/enquiries', '/api/demo/request',
 ]);
 export const PUBLIC_WEBSITE_ROUTES = Object.freeze([
-  ...PUBLIC_API_ROUTES, '/assets/website/product-demo.mp4', ...WEBSITE_DOCUMENT_ROUTES,
+  ...PUBLIC_API_ROUTES, '/assets/website/product-demo.mp4', '/assets/website/planning-delen.mp4', ...WEBSITE_DOCUMENT_ROUTES,
 ]);
 const canonicalOrigin = 'https://www.cws-planning.com';
 const legacyHosts = new Set([

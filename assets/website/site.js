@@ -544,12 +544,17 @@
     hero.addEventListener("pointermove",event=>{if(reducedMotion.matches || event.pointerType !== "mouse")return;position={x:event.clientX,y:event.clientY};if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const box=hero.getBoundingClientRect();hero.style.setProperty("--parallax-x",((position.x-box.left)/box.width-.5)*12+"px");hero.style.setProperty("--parallax-y",((position.y-box.top)/box.height-.5)*9+"px");});},{passive:true});
     hero.addEventListener("pointerleave",()=>{if(frame){cancelAnimationFrame(frame);frame=0;}hero.style.setProperty("--parallax-x","0px");hero.style.setProperty("--parallax-y","0px");});
   }
-  const productVideo=$("#product-video");
-  const videoSound=$("[data-video-sound]");
-  if(productVideo&&videoSound){
-    const syncVideoButton=()=>{CWSUI.setText(videoSound, () => productVideo.paused?_t("Afspelen met geluid"):_t("Pauzeren"));videoSound.setAttribute("aria-label",productVideo.paused?_t("CWS Planning-video afspelen met geluid"):_t("CWS Planning-video pauzeren"));};
+  const films=$$(".cws-film video");
+  for(const productVideo of films){
+    const card=productVideo.closest(".cws-film");
+    const videoSound=$("[data-video-sound]",card);
+    productVideo.addEventListener("play",()=>{
+      for(const other of films)if(other!==productVideo&&!other.paused)other.pause();
+    });
+    if(!videoSound)continue;
+    const syncVideoButton=()=>{CWSUI.setText(videoSound, () => productVideo.paused?_t("Afspelen met geluid"):_t("Pauzeren"));videoSound.setAttribute("aria-label",productVideo.id==="product-video"?(productVideo.paused?_t("CWS Planning-video afspelen met geluid"):_t("CWS Planning-video pauzeren")):videoSound.textContent+" · "+productVideo.getAttribute("aria-label"));};
     videoSound.addEventListener("click",async()=>{
-      const feedback=$("[data-video-feedback]");if(feedback)feedback.hidden=true;
+      const feedback=$("[data-video-feedback]",card);if(feedback)feedback.hidden=true;
       if(!productVideo.paused){productVideo.pause();return;}
       productVideo.muted=false;productVideo.volume=0.9;
       try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;CWSUI.setText(feedback, () => _t("Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort."));}productVideo.focus();}
@@ -557,6 +562,7 @@
     ["play","pause","ended"].forEach(event=>productVideo.addEventListener(event,syncVideoButton));
     syncVideoButton();
   }
+  const productVideo=$("#product-video");
   productVideo?.addEventListener("timeupdate",()=>{
     const chapters=$$("[data-seek]");
     chapters.forEach((chapter,index)=>chapter.setAttribute("aria-current",String(productVideo.currentTime>=Number(chapter.dataset.seek)&&(!chapters[index+1]||productVideo.currentTime<Number(chapters[index+1].dataset.seek)))));
@@ -957,6 +963,7 @@
     const video = $("#product-video");
     if (!video) return;
     const sequence = ++videoSeekRequest;
+    if(video.getBoundingClientRect().top<80)video.scrollIntoView({block:"center"});
     const mediaEvent = type => new Promise(resolve => {
       const finish = () => { clearTimeout(timer); video.removeEventListener(type, finish); video.removeEventListener("error", finish); resolve(); };
       const timer = setTimeout(finish, 5000);

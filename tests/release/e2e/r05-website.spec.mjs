@@ -49,7 +49,7 @@ test('R05 desktop visitor can move 40 hours, see both capacity consequences and 
   await expect(page.getByRole('heading',{level:1})).toHaveText('Planningssoftware voor bouw, productie en montage.',{useInnerText:true});
   await expect(page.locator('main > .home-video-section')).toBeVisible();
   await expect(page.locator('.hero-copy .purchase-actions a[data-trial-link]')).toHaveText('14 dagen gratis proberen');
-  await expect(page.locator('.hero-copy .purchase-actions a:not([data-trial-link])')).toHaveText(['Direct bestellen','Bekijk video · 64 sec','Demo aanvragen']);
+  await expect(page.locator('.hero-copy .purchase-actions a:not([data-trial-link])')).toHaveText(['Direct bestellen','Bekijk de bouwfilms','Demo aanvragen']);
   const hero = page.getByRole('img',{name:'Bouwkraan boven een gebouw in aanbouw',exact:true});
   await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
   await noHorizontalOverflow(page);
@@ -113,7 +113,7 @@ for (const width of [360,390]) {
     await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('onvindbaar-voorbeeld');
     await expect(page.getByText('Geen module gevonden.',{exact:false})).toBeVisible();
     await page.goto('/website/');
-    await page.getByRole('link',{name:'Bekijk video · 64 sec',exact:true}).first().click();
+    await page.getByRole('link',{name:'Bekijk de bouwfilms',exact:true}).first().click();
     await expect(page).toHaveURL(/\/demo\/#video$/);
     await expect(page.getByRole('heading',{level:1})).toHaveText('Van eerste klik naar overzicht.',{useInnerText:true});
     await noHorizontalOverflow(page);
@@ -152,17 +152,19 @@ for (const width of [360,390]) {
   });
 }
 
-test('R05 video is a real 64-second local asset with controls, Dutch captions and working chapter navigation', async ({page,request}) => {
+test('R05 video is a real 96-second local asset with controls, Dutch captions and working chapter navigation', async ({page,request}) => {
   await page.goto('/demo/');
   await expect(page.locator('main > section').nth(1)).toHaveAttribute('id','video');
-  const video = page.locator('video');
+  const video = page.locator('#product-video');
+  await expect(page.locator('#sharing-video')).toBeVisible();
+  await expect.poll(() => page.locator('#sharing-video').evaluate(v=>v.duration)).toBeCloseTo(41,0);
   await expect(video).toHaveAttribute('controls','');
   await expect(video).toHaveAttribute('aria-label','CWS Planning productintroductie met geluid');
   await expect(video).not.toHaveAttribute('autoplay','');
-  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261229-bouw-r02$/);
-  await expect(page.getByText('Bekijk de planning in actie met fictieve voorbeeldgegevens. Probeer daarna zelf de demo voor uw branche.',{exact:true})).toBeVisible();
+  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261229-bouw-r03$/);
+  await expect(page.getByText('Twee praktijkvoorbeelden met fictieve gegevens. Kijk zonder in te loggen.',{exact:true})).toBeVisible();
   await expect.poll(() => video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration))).toBe(true);
-  expect(await video.evaluate(element=>element.duration)).toBeCloseTo(64,0);
+  expect(await video.evaluate(element=>element.duration)).toBeCloseTo(96,0);
   expect(await video.evaluate(element=>element.playbackRate)).toBe(1);
   const bounds = await video.boundingBox();
   expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 1);
@@ -172,9 +174,9 @@ test('R05 video is a real 64-second local asset with controls, Dutch captions an
   expect(vtt.ok()).toBe(true);
   const captions = await vtt.text();
   expect(captions).toMatch(/^WEBVTT[\s\S]+-->/);
-  expect(captions).toContain('00:01:00.020 --> 00:01:03.700');
+  expect(captions).toContain('01:32.020 --> 01:35.700');
   await expect(page.locator('[data-seek]')).toHaveCount(6);
-  expect(await page.locator('[data-seek]').evaluateAll(chapters=>chapters.map(chapter=>Number(chapter.dataset.seek)))).toEqual([0,8,16,24,40,45]);
+  expect(await page.locator('[data-seek]').evaluateAll(chapters=>chapters.map(chapter=>Number(chapter.dataset.seek)))).toEqual([0,8,16,24,40,48]);
   const videoSource = await video.locator('source').getAttribute('src');
   const range = await request.get(videoSource,{headers:{Range:'bytes=0-63'}});
   expect(range.status()).toBe(206);
@@ -188,7 +190,7 @@ test('R05 video is a real 64-second local asset with controls, Dutch captions an
   await page.getByRole('button',{name:'CWS Planning-video pauzeren',exact:true}).click();
   expect(await video.evaluate(element=>element.paused)).toBe(true);
   await page.getByRole('button',{name:'0:40 De hoogwerker inplannen',exact:true}).click();
-  await expect.poll(() => video.evaluate(element=>element.currentTime>=40&&element.currentTime<45)).toBe(true);
+  await expect.poll(() => video.evaluate(element=>element.currentTime>=40&&element.currentTime<48)).toBe(true);
   expect(await video.evaluate(element=>element.error?.code||null)).toBeNull();
   await page.getByText('Lees de uitleg uit de video',{exact:true}).click();
   await expect(page.getByText('De programmaschermen tonen fictieve demogegevens, geen klantomgeving.',{exact:true})).toBeVisible();

@@ -173,7 +173,7 @@ test('release source retains current acceptance documents, inbound gzip and ever
 test('public routing requires seven exact APIs, the exact video path and bounded marketing document groups', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
-  assert.deepEqual(PUBLIC_ROUTES.filter(route => route.startsWith('/assets/')), ['/assets/website/product-demo.mp4']);
+  assert.deepEqual(PUBLIC_ROUTES.filter(route => route.startsWith('/assets/')), ['/assets/website/product-demo.mp4','/assets/website/planning-delen.mp4']);
   assert.ok(PUBLIC_ROUTES.includes('/de/*') && PUBLIC_ROUTES.includes('/en/*'));
   assert.ok(PUBLIC_ROUTES.includes('/functies/*') && PUBLIC_ROUTES.includes('/voor-wie/*'));
   assert.ok(!PUBLIC_ROUTES.includes('/*') && !PUBLIC_ROUTES.includes('/api/*'));
