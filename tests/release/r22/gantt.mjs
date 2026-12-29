@@ -52,12 +52,22 @@ try {
  console.log('screen',await el('body').evaluate(b=>['#boardWrap','#cws4DHost','#ganttToolbar','#ganttDisplay','.gantt-shell'].map(s=>{const e=b.querySelector(s);return [s,e.parentElement.className,e.offsetHeight,e.offsetWidth,getComputedStyle(e).display];})));
  await expect(el('#boardWrap')).toBeVisible();
  await expect(el('#mobileAgenda')).toBeHidden();
+ const cursorVisible=async()=>el('#cws4DDate').evaluate(line=>{
+   const wrap=document.getElementById('boardWrap').getBoundingClientRect();
+   const left=document.querySelector('.table-pane').getBoundingClientRect().right;
+   const x=line.getBoundingClientRect().left;
+   return !line.hidden && x>=left-1 && x<wrap.right;
+ });
+ if(width===390)await expect.poll(cursorVisible).toBe(true);
  const cal=el('.fd-nav input[type=date]');
+ await cal.fill('2026-12-15');
+ await expect.poll(cursorVisible).toBe(true);
  await cal.fill('2026-12-03');
  assert.ok(parseInt(await el('.fd-built').innerText())>=15);
  await expect(el('.fd-active')).not.toContainText(/^0 /);
  await el('#tableRows tr[data-id="P1"] td[data-col="name"]').click();
  await expect(cal).toHaveValue('2026-12-01');
+ await expect.poll(cursorVisible).toBe(true);
  const b=el('#boardWrap');
  const pos=await b.boundingBox();
  const start=await cal.inputValue();
@@ -121,6 +131,16 @@ try {
    await expect(el('.fd-item')).toContainText('Bedrijfshal');
    await cal.fill('2027-01-30');
    await expect(el('.fd-built')).toContainText('74');
+   // A saved real project must survive opening the example by accident.
+   await el('.fd-actions button').nth(1).click();
+   await el('dialog.fd-dialog input[type=file]').first().setInputFiles('assets/4d/Bedrijfshal.ifc');
+   await el('#fd-load').click();
+   await expect(el('dialog.fd-dialog')).toHaveCount(0);
+   await p.waitForTimeout(100);
+   await el('.fd-actions button').nth(1).click();
+   await el('#fd-sample').click();
+   await expect(el('.fd-error')).toContainText('lokale kopie');
+   await el('.fd-dialog header button.btn').click();
    await el('.fd-actions button').last().click();
    await el('.fd-dialog footer button.btn').click();
    await expect(el('#cws4DHost')).toBeHidden();
