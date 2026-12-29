@@ -203,6 +203,29 @@ test('Projecten: rechtsklik en de actieknop op een smalle projectkaart gebruiken
   await expect(f.locator('#npName')).toHaveValue('Beta project');
 });
 
+test('Projecten: laatste kleine scroll van de mobiele lijst sluit het menu niet, doorbladeren wel', async ({page}) => {
+  const f=await openProjects(page);
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('html')).toHaveAttribute('data-mobile-mode','view');
+  await page.locator('[data-mobile-action="currentMode"]').click();
+  await page.locator('#mobileSheet [data-mobile-action="mode"]').click();
+  await expect(f.locator('html')).toHaveAttribute('data-mobile-mode','edit');
+  const card=f.locator('.mobile-project-card[data-project-id="table-project-2"]');
+  const menu=f.getByRole('menu',{name:/Beta project/});
+  await card.locator('[data-project-menu]').scrollIntoViewIfNeeded();
+  await card.evaluate(node => {
+    const panel=node.closest('.projects-infinite-panel');
+    panel.scrollTo({top:Math.max(0, panel.scrollTop-10),behavior:'instant'});
+    node.querySelector('.mobile-project-name').dispatchEvent(new MouseEvent('contextmenu',
+      {bubbles:true,cancelable:true,clientX:70,clientY:360,button:2}));
+    panel.scrollBy({top:3,behavior:'instant'});
+    panel.dispatchEvent(new Event('scroll'));
+  });
+  await expect(menu).toBeVisible();
+  await card.evaluate(node=>node.closest('.projects-infinite-panel').scrollBy({top:50,behavior:'instant'}));
+  await expect(menu).toHaveCount(0);
+});
+
 test('Projecten: rechtsklik van een lezer geeft inzage zonder verwijderacties', async ({page,context,request,baseURL}) => {
   const {headers}=await setupWork({page,context,request,baseURL});
   const email='viewer-'+crypto.randomUUID()+'@example.test';

@@ -520,6 +520,7 @@ const UI = (() => {
     let anchor = null;
     let menu = null;
     let menuOrigin = null;
+    let cardAnchor = null;
     const bar = document.createElement('div');
     bar.className = 'cws-table-selectionbar';
     bar.setAttribute('aria-label', CWSL.t('Rijselectie'));
@@ -591,9 +592,22 @@ const UI = (() => {
       window.removeEventListener('resize', onScroll);
       if (restoreFocus && menuOrigin?.isConnected) menuOrigin.focus({ preventScroll: true });
       menuOrigin = null;
+      cardAnchor = null;
     };
     const outsideMenu = event => { if (!menu?.contains(event.target)) closeMenu(); };
-    const onScroll = event => { if (!menu?.contains(event.target)) closeMenu(); };
+    const onScroll = event => {
+      if (!menu) return;
+      if (event.type === 'resize') { closeMenu(); return; }
+      if (menu.contains(event.target)) return;
+      // The final scroll notification from bringing a phone card into view
+      // can arrive after contextmenu. Compare with the opening position, so
+      // small successive user scrolls still accumulate and dismiss the menu.
+      if (cardAnchor && menuOrigin?.isConnected && event.target === cardAnchor.panel) {
+        const now = menuOrigin.getBoundingClientRect();
+        if (Math.abs(now.top - cardAnchor.top) <= 6 && Math.abs(now.left - cardAnchor.left) <= 6) return;
+      }
+      closeMenu();
+    };
     const exportSelection = () => { if (selected.size && getExportRows) downloadCSV(filename, getExportRows(keys())); };
     const copySelection = async () => {
       if (!selected.size || !getExportRows) return;
@@ -644,6 +658,8 @@ const UI = (() => {
       if (onDelete) add(deleteLabel, () => onDelete(key), true);
       (table.closest('.cws-modal') || document.body).appendChild(menu);
       const bounds = (menuOrigin || row).getBoundingClientRect();
+      const panel = menuOrigin?.closest('.mobile-project-card')?.closest('.projects-infinite-panel');
+      cardAnchor = panel ? { panel, top: bounds.top, left: bounds.left } : null;
       const x = Number.isFinite(event?.clientX) ? event.clientX : bounds.left;
       const y = Number.isFinite(event?.clientY) ? event.clientY : bounds.bottom;
       const rect = menu.getBoundingClientRect();
