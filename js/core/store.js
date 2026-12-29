@@ -1871,6 +1871,16 @@ window.CWS = window.CWS || {};
     doc.defaultView?.addEventListener("blur",()=>livePointers.clear());
   }
   function idleForLiveCheck(){
+    // The identity watcher owns renewal at a trial boundary. A background
+    // state check can otherwise block the tab before the renewed identity
+    // arrives. Leave room for a full version request either side of expiry.
+    // User actions and server-side access checks are unchanged.
+    const company=window.CWSCompany?.get?.()?.company;
+    if(company?.trial?.enabled){
+      const deadline=Date.parse(company.trial.endsAt),now=Date.now();
+      if(Number.isFinite(deadline)&&now>=deadline-6000&&
+          (!company.accessUntil||now<deadline+6000))return false;
+    }
     if(!canCollaborate()||document.hidden||livePointers.size||window.CWS?.hasPendingChanges?.()||
        storageStatus.pendingFromPreviousSession||storageStatus.remoteSaveRetryScheduled)return false;
     const frame=document.getElementById("appFrame");

@@ -116,7 +116,7 @@ function sameGeometry(a,b) {
   }
   return count(left,1)&&count(right,-1)&&faces.size===0;
 }
-const metadata=['mark','phase','grid','name','kind','type','activity','material','kg','hours','length','position','partMark','assembly','zone','level'];
+const metadata=['mark','phase','grid','name','kind','type','activity','material','kg','hours','length','position','partMark','assembly','zone','level','building','storey','area','volume'];
 function memberData(o){
   const members=new Map();
   for(const {member} of o.meshes||[])if(member&&!members.has(member.id)){

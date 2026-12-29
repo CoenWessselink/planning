@@ -60,23 +60,86 @@ async function runPlanners({browser,request,baseURL},run){
   }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
 
-test('F05: independent cell edits are saved automatically and preserve styles and formulas',async({browser,request,baseURL})=>{
+// save() reports the first POST. A 409 for independent changes leads to
+// an automatic retry, so also check the final version and persisted state.
+test('F05: two planners automatically combine independent cells and preserve formulas',async({browser,request,baseURL})=>{
   await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
     await Promise.all([a.edit(0,'4'),b.edit(1,'5')]);
-    // save() returns the first response. The planner who received 409
-    // must rebase the edit and submit it without a second click.
     const codes=await Promise.all([a.save(),b.save()]);
     expect([...codes].sort()).toEqual([200,409]);
-    const draft=codes[0]===409?a:b;
-    await expect(draft.cell(2)).toHaveText('20');
-    await expect(draft.action('resolve-local')).toHaveCount(0);
-    await expect(draft.action('save')).toBeDisabled();
+    const merged=codes[0]===409?a:b;
+    await expect(merged.status).toContainText('v3');
+    await expect(merged.action('save')).toBeDisabled();
+    await expect(merged.action('resolve-local')).toHaveCount(0);
+    await expect(merged.cell(2)).toHaveText('20');
     const result=await stored();
     expect(result.version).toBe(3);
     expect(result.document.rows[0]).toMatchObject({assignmentId:'N01',cells:{hours:{text:'4',style:{bold:true}},crew:'5'}});
     expect(result.document.columns[2].formula).toEqual(formula);
-    await (draft===a?b:a).action('reload').click();
-    await expect((draft===a?b:a).cell(2)).toHaveText('20');
+    for(const editor of [a,b]){
+      await editor.action('reload').click();
+      await expect(editor.cell(2)).toHaveText('20');
+    }
+  });
+});
+
+test('F05: a later change to the same cell still conflicts after combining',async({browser,request,baseURL})=>{
+  await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
+    await Promise.all([a.edit(0,'4'),b.edit(1,'5')]);
+    expect(await a.save()).toBe(200);
+    expect(await b.save()).toBe(409);
+    await expect(b.status).toContainText('v3');
+    await expect(b.cell(2)).toHaveText('20');
+    await a.edit(1,'8');
+    expect(await a.save()).toBe(409);
+    await expect(a.status).toContainText('Kies per cel');
+    await expect(a.action('resolve-remote')).toBeEnabled();
+    await expect(a.action('save')).toBeDisabled();
+    await expect(a.cell(1)).toHaveText('8');
+    expect((await stored()).document.rows[0].cells.crew).toBe('5');
+    await a.action('resolve-local').click();
+    await expect(a.cell(2)).toHaveText('32');
+    await a.action('undo').click();
+    await expect(a.cell(2)).toHaveText('20');
+    await a.action('redo').click();
+    await expect(a.cell(2)).toHaveText('32');
+    expect((await stored()).version).toBe(3);
+    expect(await a.save()).toBe(200);
+    const result=await stored();
+    expect(result.version).toBe(4);
+    expect(result.document.rows[0].cells.crew).toBe('8');
+  });
+});
+
+test('F05: an independent row and a cell edit survive the automatic retry',async({browser,request,baseURL})=>{
+  await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
+    await a.action('row').click();
+    await b.edit(1,'5');
+    expect(await a.save()).toBe(200);
+    expect(await b.save()).toBe(409);
+    await expect(b.status).toContainText('v3');
+    await expect(b.action('resolve-local')).toHaveCount(0);await expect(b.action('resolve-remote')).toHaveCount(0);
+    await expect(b.action('save')).toBeDisabled();
+    await expect(b.cell(1)).toHaveText('5');
+    const result=await stored();
+    expect(result.version).toBe(3);
+    expect(result.document.rows).toHaveLength(2);
+    expect(result.document.rows[0]).toMatchObject({id:'line',assignmentId:'N01',cells:{crew:'5'}});
+  });
+});
+
+test('F05: accepting a conflicting remote value performs no extra write',async({browser,request,baseURL})=>{
+  await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
+    await Promise.all([a.edit(1,'7'),b.edit(1,'9')]);
+    expect(await a.save()).toBe(200);
+    expect(await b.save()).toBe(409);
+    await expect(b.action('save')).toBeDisabled();
+    await expect(b.cell(1)).toHaveText('9');
+    await b.action('resolve-remote').click();
+    await expect(b.cell(1)).toHaveText('7');
+    await expect(b.cell(2)).toHaveText('14');
+    await expect(b.action('save')).toBeDisabled();
+    expect((await stored()).version).toBe(2);
   });
 });
 
@@ -108,19 +171,5 @@ test('F05: a later change to the same cell requires a new decision before saving
     await expect(b.cell(2)).toHaveText('16');
     await expect(b.action('save')).toBeDisabled();
     expect((await stored()).version).toBe(3);
-  });
-});
-
-test('F05: adding a row leaves the other planner in the standard conflict flow',async({browser,request,baseURL})=>{
-  await runPlanners({browser,request,baseURL},async(a,b,stored)=>{
-    await a.action('row').click();
-    await b.edit(1,'5');
-    expect(await a.save()).toBe(200);
-    expect(await b.save()).toBe(409);
-    await expect(b.action('resolve-local')).toHaveCount(0);
-    await expect(b.action('resolve-remote')).toHaveCount(0);
-    await expect(b.action('save')).toBeDisabled();
-    await expect(b.cell(1)).toHaveText('5');
-    expect((await stored()).document.rows).toHaveLength(2);
   });
 });

@@ -613,10 +613,20 @@ test('a stale project form asks for review and a new work package merges with un
   const next = await serverState(request,baseURL,company);
   next.state.projects.byId['P-26042'].client = 'Andere opdrachtgever';
   await saveState(request,baseURL,company,next.state,next.version);
+  // No project was added or removed this time. The competing client edit
+  // is independent of the assignment and must be preserved on automatic retry.
+  const writes=[];
+  const track=response=>{
+    if(response.request().method()==='PUT'&&new URL(response.url()).pathname==='/api/state')
+      writes.push(response.status());
+  };
+  page.on('response',track);
   await dialog.getByTestId('dp-save').click();
-  // The new assignment and the concurrent client change touch different records.
   await expect(dialog).toHaveCount(0);
+  page.off('response',track);
+  expect(writes).toEqual([409,200]);
   const saved = await serverState(request,baseURL,company);
+  expect(saved.version).toBe(next.version+2);
   expect(saved.state.projects.byId['P-26042'].client).toBe('Andere opdrachtgever');
   expect(saved.state.planningAssignments.filter(row => row.projectId === number)).toMatchObject([{title:'Los werk na projectaanmaak',hours:0.8}]);
   await page.reload({waitUntil:'domcontentloaded'});

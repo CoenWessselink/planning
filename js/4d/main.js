@@ -1,3 +1,4 @@
+import {assistant} from './assistant.js';
 import {studio} from './studio.js';
 import {progressState,setupData} from './process.js';
 import {library,pickedFile} from './store-panel.js';
@@ -6,7 +7,7 @@ import {match,totals,days,plus,effort,gridLevels} from './planning.js';
 import {review} from './review.js';
 import {readModel} from './reader.js';
 
-function localData(scope,value){
+function modelTransaction(scope,value){
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open('cws-4d-local-v1',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('projects');
@@ -23,6 +24,41 @@ function localData(scope,value){
       finally{db.close();}
     };
   });
+}
+// Some WebKit storage modes reject File objects although byte arrays work.
+// Keep the original file name, MIME type and timestamp for later model sharing.
+let useBytes=false;
+async function encodedFile(file){
+  if(!(file instanceof Blob))return file;
+  return {bytes4d:await file.arrayBuffer(),name:file.name,type:file.type,lastModified:file.lastModified};
+}
+function restoredFile(value){
+  if(!(value?.bytes4d instanceof ArrayBuffer))return value;
+  return new File([value.bytes4d],value.name,{type:value.type,lastModified:value.lastModified});
+}
+async function localData(scope,value){
+  if(value===undefined){
+    const model=await modelTransaction(scope);
+    if(model){
+      model.file=restoredFile(model.file);
+      model.csv=restoredFile(model.csv);
+      for(const doc of model.documents||[])doc.file=restoredFile(doc.file);
+    }
+    return model;
+  }
+  if(value===null)return modelTransaction(scope,null);
+  if(!useBytes){
+    try{return await modelTransaction(scope,value);}
+    catch(e){
+      if(!['UnknownError','DataCloneError','DataError'].includes(e?.name))throw e;
+      useBytes=true;
+    }
+  }
+  const packed={...value,documents:[]};
+  packed.file=await encodedFile(value.file);
+  packed.csv=await encodedFile(value.csv);
+  for(const doc of value.documents||[])packed.documents.push({...doc,file:await encodedFile(doc.file)});
+  return modelTransaction(scope,packed);
 }
 export function mount(host,initial,api){
   let tools,ctx=initial, data=null,links=new Map(),index=new Map(),rows=new Map();
@@ -53,10 +89,15 @@ export function mount(host,initial,api){
     return {d,body,foot,error};
   }
   const problem=()=>api.notice(t('Lokale opslag mislukt. Controleer de vrije ruimte.','Local storage failed. Check free space.','Lokales Speichern fehlgeschlagen. Speicherplatz prüfen.'));
+  let storageQueue=Promise.resolve();
   async function remember(value){
     if(!ctx.storage||disposed)return;
-    try{const source=data;await localData(ctx.scope,value?data:null);hasLocal=value;if(data===source)saved=value;}
-    catch{problem();}
+    const scope=ctx.scope,source=data;
+    storageQueue=storageQueue.then(async()=>{
+      await localData(scope,value?source:null);
+      if(!disposed&&ctx.scope===scope){hasLocal=value;if(data===source)saved=value;}
+    }).catch(()=>{if(!disposed&&ctx.scope===scope)problem();});
+    await storageQueue;
   }
   function importModel(){
     const {d,body,foot,error}=modal(t('4D Gantt · Model openen','4D Gantt · Open model','4D Gantt · Modell öffnen'));
@@ -69,10 +110,18 @@ export function mount(host,initial,api){
     const file=fileInput('IFC · Tekla · Revit (.rvt) · STEP','.ifc,.stp,.step,.json,.rvt');
     const csv=fileInput(t('Stuklijst met materiaal en arbeid · optioneel','Parts list with materials and labour · optional','Stückliste mit Material und Arbeit · optional')+' (CSV)','.csv');
     const modelFile=pickedFile(file),partsFile=pickedFile(csv,true);
-    if(env.canStore())btn(body,t('Projectmodellen','Project models','Projektmodelle'),()=>{d.close();library(env);}).id='fs-open-project';
     const rvtHelp=node('p',body,t('RVT opent hier zonder Revit. De 3D-weergave kan onderdelen vereenvoudigen of overslaan. Controleer het resultaat voor je taken toevoegt.','Open RVT without Revit. The 3D view can simplify or omit parts. Review the result before adding tasks.','RVT direkt ohne Revit öffnen. Die 3D-Ansicht kann Bauteile vereinfachen oder auslassen. Vor dem Anlegen von Aufgaben prüfen.'));
     rvtHelp.hidden=true;
     file.onchange=()=>{rvtHelp.hidden=!/\.rvt$/i.test(file.files[0]?.name||'');};
+    const action=ctx.editable?node('select',node('label',body,t('Na het openen','After opening','Nach dem Öffnen'),'fd-file')):null;
+    if(ctx.viewOnlyMobile)node('p',body,t('Schakel in het hoofdmenu van Weergave naar Bewerken om een planning te maken.','Switch from View to Edit in the main menu to generate a schedule.','Zum Erstellen eines Plans im Hauptmenü von Ansicht zu Bearbeiten wechseln.'));
+    if(action){
+      action.id='fa-action';
+      for(const [key,name] of [['view',t('3D-model bekijken','View 3D model','3D-Modell ansehen')],['new',t('Planning genereren','Generate schedule','Terminplan erstellen')],['links',t('Koppelen aan bestaande taken','Link to existing tasks','Bestehenden Aufgaben zuordnen')],['update',t('Planning bijwerken met revisie','Update schedule from revision','Plan mit Revision aktualisieren')]]){
+        node('option',action,name).value=key;
+      }
+    }
+    if(env.canStore())btn(body,t('Projectmodellen','Project models','Projektmodelle'),()=>{d.close();library(env);}).id='fs-open-project';
     const details=node('details',body);
     node('summary',details,t('Revit openen of een stuklijst koppelen','Open Revit or link a parts list','Revit öffnen oder Stückliste verknüpfen'));
     node('p',details,t('Kies direct een RVT uit Revit 2023–2025. Andere versies zijn experimenteel. Gebruik voor extra detail desgewenst IFC met stramienen of de extensie in pyRevit. Open de 3D-weergave en kies CWS → Planning → Exporteer 4D. Open hier het .cws4d.json-bestand.','Select an RVT from Revit 2023–2025 directly. Other versions are experimental. For extra detail use IFC with grids or the pyRevit extension. In a 3D view select CWS → Planning → Exporteer 4D. Open the .cws4d.json here.','RVT aus Revit 2023–2025 direkt auswählen. Andere Versionen sind experimentell. Für mehr Details IFC mit Achsen oder die pyRevit-Erweiterung verwenden. In der 3D-Ansicht CWS → Planning → Exporteer 4D wählen. Hier die .cws4d.json öffnen.'));
@@ -110,17 +159,27 @@ export function mount(host,initial,api){
         }else model=await readModel(f,partsList||null,value=>progress.value=value,abort.signal);
         if(disposed||abort.signal.aborted||d!==dialog)return;
         if(!model.objects.length)throw Error(t('Geen 3D-objecten gevonden.','No geometry found.','Keine 3D-Objekte gefunden.'));
-        const manual=new Map();
+        const previous=data;
+        const manual=new Map(),stages={};
         if(!sample&&data&&!data.sample&&/\.(?:ifc|json|rvt)$/i.test(f.name)){
           const before=new Map(data.objects.map(o=>[o.id,o]));
           for(const o of model.objects){
             const old=before.get(o.id);
-            if(old&&old.phase===o.phase&&old.mark===o.mark&&old.grid===o.grid&&old.activity===o.activity&&f.name.split(".").pop().toLowerCase()===data.filename.split(".").pop().toLowerCase()&&data.manual.has(o.id))manual.set(o.id,data.manual.get(o.id));
+            if(old&&old.phase===o.phase&&old.mark===o.mark&&old.grid===o.grid&&old.activity===o.activity&&f.name.split(".").pop().toLowerCase()===data.filename.split(".").pop().toLowerCase()){
+              if(data.manual.has(o.id))manual.set(o.id,data.manual.get(o.id));
+              for(const [stage,map] of Object.entries(data.stages||{}))if(map.has(o.id))(stages[stage]??=new Map()).set(o.id,map.get(o.id));
+            }
           }
         }
-        present({...model,filename:f.name,manual,sample,rate:0,unit:'piece',file:f,csv:partsList||null});
-        if(keep?.checked||saved)void remember(!!keep?.checked);
+        present({...model,filename:f.name,manual,stages,sample,rate:0,unit:'piece',file:f,csv:partsList||null});
+        if(keep?.checked||saved)await remember(!!keep?.checked);
+        if(disposed||abort.signal.aborted||d!==dialog)return;
         d.close();
+        if(action?.value==='links')mapping();
+        if(action?.value==='new'||action?.value==='update'){
+          const delta=action.value==='update'&&previous?tools.compare(previous):null;
+          env.assist(action.value,null,delta);
+        }
       }catch(e){if(!abort.signal.aborted)error.textContent=e.message;}
       finally{file.disabled=csv.disabled=false;progress.hidden=true;for(const b of foot.querySelectorAll('button'))b.disabled=false;}
     }
@@ -214,6 +273,8 @@ export function mount(host,initial,api){
   }
   btn(actions,t('Koppelingen','Links','Zuordnung'),mapping,'fd-primary').id='fd-links';
   btn(actions,t('Model','Model','Modell'),importModel);
+  const generate=btn(info,t('Planning genereren','Generate schedule','Plan erstellen'),()=>env.assist(),'fd-primary');
+  generate.id='fa-start';generate.hidden=!ctx.editable;info.insertBefore(generate,actions);
   btn(actions,'⋯',()=>{
     const {body,foot,d}=modal(data.filename);
     node('p',body,t('Versleep om te draaien. Zoom met twee vingers of het muiswiel. Klik op een onderdeel voor de taak.','Drag to orbit. Pinch or scroll to zoom. Pick a part to find its task.','Ziehen zum Drehen. Mit zwei Fingern oder Mausrad zoomen. Bauteil für Aufgabe auswählen.'));
@@ -265,6 +326,10 @@ export function mount(host,initial,api){
       if(disposed||!data||!snapshot)return;
       date=snapshot.date;actual.checked=snapshot.actual;future.checked=snapshot.future;inspect.checked=snapshot.inspect;
       paint(true);
+    },
+    assist(mode='auto',selection=null,delta=null){
+      if(!ctx.editable||!data)return;
+      assistant(env,{mode,selection,delta,links,mapping,finish(){tools.scheduleView();rebuild();env.reveal();env.persist();}});
     },
     canStore:()=>!!ctx.storage&&!ctx.preview&&!window.parent.CWS_DEMO,
     openStored(model){saved=false;present(model);}
@@ -358,7 +423,7 @@ export function mount(host,initial,api){
       if(!disposed)importModel();
     },
     refresh(next){
-      ctx=next;if(!data)return;
+      ctx=next;generate.hidden=!ctx.editable;if(!data)return;
       rebuild();paint();
     },
     seek,

@@ -179,7 +179,7 @@ async function upload(s,request) {
   const sha=await digest(bytes);
   if (sha!==request.headers.get('X-CWS-SHA256')) throw httpError('Onvolledig modeldeel.',400,'MODEL_CHECKSUM');
   await s.write([db.prepare(`INSERT INTO cws_4d_chunks(company_id,project_id,model_id,part,n,byte_count,sha256,data)
-    VALUES(?,?,?,?,?,?,?,?)`).bind(...key,part,n,length,sha,bytes.buffer)],PENDING,[...key,email]);
+    VALUES(?,?,?,?,?,?,?,?)`).bind(...key,part,n,length,sha,bytes)],PENDING,[...key,email]);
   return s.result();
 }
 async function commit(s) {

@@ -242,6 +242,59 @@ html body dialog.fd-dialog .fs-results .btn{justify-content:flex-start;width:100
  #cws4DHost .fs-strip .btn:last-child{display:none!important}
  #cws4DHost .fd-counts{width:42vw}
 }
+/* IFC planning assistant. The model stays behind a native accessible dialog. */
+html body #cws4DHost #fa-start[hidden],html body dialog.fa-dialog [hidden]{display:none!important}
+#cws4DHost #fa-start{margin-top:auto;width:100%}
+#cws4DHost #fa-start+.fd-actions{margin-top:0;justify-content:space-between}
+.fa-progress,.fa-stats,.fa-week{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fa-progress b{border-bottom:3px solid var(--fd-border);padding:4px 5px 8px;flex:1;min-width:0;color:var(--fd-muted);font-size:12px}
+.fa-progress b.on{border-color:var(--fd-blue);color:var(--fd-blue)}
+.fa-stats{display:grid;grid-template-columns:repeat(4,1fr);margin:10px 0}
+.fa-stats>div{border:1px solid var(--fd-border);border-radius:8px;padding:8px 12px;color:var(--fd-muted);font-size:12px}
+.fa-stats b{display:block;color:var(--fd-ink);font-size:17px}
+.fa-dialog h3{margin:12px 0;font-size:16px}
+.fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));align-items:start;gap:8px 12px;margin:12px 0}
+.fa-field{display:flex;flex-direction:column;gap:4px;color:var(--fd-ink);font-size:12px;font-weight:600;min-width:0}
+.fa-field small,.fa-task small{display:block;font-weight:400;color:var(--fd-muted);font-size:12px}
+.fa-field :is(select,input){width:100%}
+.fa-dialog .fa-note{border-left:3px solid #d99027;background:var(--fd-soft);padding:8px 10px;margin-bottom:8px}
+.fa-dialog .fa-list{margin:12px 0}
+.fa-dialog .fa-task{border:1px solid var(--fd-border);background:var(--fd-bg);margin:4px 0;padding:9px 12px}
+.fa-dialog .fa-task summary{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:center;list-style:none}
+.fa-dialog .fa-task summary b:before{content:'＋ ';font-weight:400}
+.fa-dialog .fa-task[open] summary b:before{content:'− '}
+.fa-task .fa-track{border-radius:4px;background:var(--fd-soft);overflow:hidden}
+.fa-track i{display:block;min-width:3px;height:13px;border-radius:4px;background:#1a68c9}
+.fa-track i[data-stage=production]{background:#7854bc}
+.fa-track i[data-stage=assembly]{background:#008974}
+.fa-track i[data-stage=transport]{background:#c37714}
+.fa-dialog .fa-warning{color:var(--fd-ink);font-size:11px}
+html body dialog.fa-dialog label.fd-check{white-space:normal}
+html body dialog.fa-dialog label.fd-check input{flex:none}
+html body dialog.fa-dialog label.fa-share{display:flex}
+html body dialog.fa-dialog footer{flex-wrap:wrap}
+html body dialog.fa-dialog .fd-error:not(:empty){flex-basis:100%}
+@media(max-width:850px),(max-height:510px){
+ html body #cws4DHost #fa-start{position:absolute;top:36px;right:0;width:auto}
+ #cws4DHost .fd-counts{top:72px;right:52px;width:min(42vw,185px);pointer-events:none}
+}
+@media(max-height:490px){html body #cws4DHost #fa-start{right:60px}}
+@media(max-width:620px){
+ .fa-stats,.fa-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .fa-dialog .fa-task summary{grid-template-columns:1fr;gap:5px}
+ .fa-dialog .fa-track i{height:6px}
+ .fa-progress b{padding:3px 1px 5px;font-size:11px}
+ .fa-stats>div{padding:5px 8px}
+ html body dialog.fa-dialog .btn{min-height:39px;padding-inline:8px!important;white-space:normal}
+ html body dialog.fa-dialog .fa-field :is(select,input){font-size:16px;height:40px;padding:3px}
+ .fa-dialog .fa-task .fa-field:first-child{grid-column:1/-1}
+ .fa-dialog .fa-week{gap:4px 9px}
+}
+@media(max-width:359px){.fa-grid{grid-template-columns:1fr}}
 #cws4DHost .fs-inner summary{padding:7px 0;cursor:pointer;font-weight:600}
 #cws4DHost .fs-register{display:grid;max-height:160px;overflow:auto;gap:3px}
 .fd-dialog .fs-field textarea{max-width:100%;width:100%;padding:8px;font:inherit;color:inherit;background:var(--fd-bg);border-radius:8px;border:1px solid var(--fd-border)}
+@media(max-width:620px){
+ .fa-dialog .fa-field:has(:is(#fa-mode,#fa-sector,#fa-detail,#fa-run,#fa-order)){grid-column:1/-1}
+ html body .fa-dialog .fa-field:has(input[type=date]){max-width:100%}
+}
