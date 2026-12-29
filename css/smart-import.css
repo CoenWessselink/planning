@@ -65,6 +65,8 @@
 .sv-dialog .sv-toggle input,.sv-suggest .sv-toggle input{width:19px;height:19px;min-height:0;flex:none;accent-color:#086bc1;margin:0}
 .sv-note{justify-content:space-between;color:#375a78;flex:none;font-size:13px}
 .sv-note button{flex:none}
+.sv-note .sv-edge[hidden]{display:none}
+.sv-dialog .sv-note .sv-edge:not([hidden]){background:#fff5e0;color:#754008;border-color:#ce892c;white-space:normal;max-width:100%}
 .sv-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:240px}
 .sv-source,.sv-result,.sv-edit{display:flex;flex-direction:column;overflow:hidden;background:white;border:1px solid var(--line);border-radius:8px}
 .sv-cap{padding:7px 10px;min-height:46px;flex:none;border-bottom:1px solid var(--line)}
