@@ -294,7 +294,7 @@ window.CWSGanttMobile = function ({t, project, permissions, filters, setFilters,
       manualTimeline=true;
     }
     const phone=!!info&&portraitPhone();
-    const showList=phone&&!manualTimeline;
+    const showList=phone&&!manualTimeline&&!document.body.classList.contains('fd-mode');
     fit.hidden=!info;
     switchView.hidden=!phone;
     switchView.textContent=showList?'Gantt':t('Daglijst','Agenda','Tagesliste');

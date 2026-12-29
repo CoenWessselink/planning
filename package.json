@@ -19,6 +19,7 @@
     "dev:cloudflare": "npm run build && npx --yes wrangler@4.120.0 pages dev dist --port=8788 --local",
     "db:migrate:local": "npx --yes wrangler@4.120.0 d1 migrations apply cws-planning-intern --local --persist-to=.wrangler/state",
     "db:migrate:remote": "npx --yes wrangler@4.120.0 d1 migrations apply cws-planning-intern --remote",
+    "test:4d": "node --test tests/release/r22/planning.mjs && node tests/release/r22/revit.mjs && node tests/release/r22/reader.mjs",
     "test:unit": "node --test --test-concurrency=1 tests/release/unit/*.test.mjs",
     "test:integration": "node --test --test-concurrency=1 tests/release/integration/*.test.mjs",
     "test:static": "node --test --test-concurrency=1 tests/release/static/*.test.mjs",
@@ -42,9 +43,11 @@
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/nld": "1.0.0",
     "jspdf": "4.2.1",
+    "occt-import-js": "0.0.23",
     "svg2pdf.js": "2.9.0",
     "terser": "5.51.4",
     "tesseract.js": "7.0.0",
+    "web-ifc": "0.0.81",
     "workerd": "1.20261201.1"
   }
 }

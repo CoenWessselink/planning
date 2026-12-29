@@ -33,14 +33,18 @@ for(const example of cases)test(`new company, invitation and starter project wor
     await app.locator('.company-card').filter({hasText:companyName}).locator('[data-action=select-company][data-planning=true]').click();
     await expect(app.locator('body')).toHaveAttribute('data-cws-ready','true');
     await expect(app.locator('#appFrame')).toHaveAttribute('data-active-app','projecten');
-    await expect(app.frameLocator('#appFrame').locator('#rows')).toContainText(example.project);
+    // R21 renders only the active project list. Mobile uses cards, desktop uses rows.
+    const projectList=app.frameLocator('#appFrame').locator(example.width<768?'#mobileProjectCards':'#rows');
+    await expect(projectList).toBeVisible();
+    await expect(projectList).toContainText(example.project);
     expect(await app.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(1);
     const stored=await owner.request.get('/api/state');expect(stored.ok(),await stored.text()).toBe(true);
     const state=JSON.parse((await stored.json()).stateJson);expect(state.meta.starterDemo.version).toBe(1);
     expect(state.ganttV2.byProject['CWS-DEMO-P1'].rows.filter(r=>r.type==='task'&&!r.milestone)).toHaveLength(3);
     await app.screenshot({path:info.outputPath(`starter-project-${example.lang}.png`),fullPage:true});
     await app.reload();await expect(app.locator('body')).toHaveAttribute('data-cws-ready','true');
-    await expect(app.frameLocator('#appFrame').locator('#rows')).toContainText(example.project);
+    await expect(projectList).toBeVisible();
+    await expect(projectList).toContainText(example.project);
     expect(await app.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(1);
   }finally{await owner.close();}
 });
