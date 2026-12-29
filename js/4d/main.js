@@ -154,7 +154,17 @@ export function mount(host,initial,api){
   const prev=btn(controls,'‹',()=>seek(plus(date,-1))),play=btn(controls,'▶︎',playback),next=btn(controls,'›',()=>seek(plus(date,1)));
   prev.title=t('Vorige dag','Previous day','Vortag');next.title=t('Volgende dag','Next day','Nächster Tag');
   play.title=t('Afspelen / pauze','Play / pause','Start / Pause');
-  const calendar=node('input',nav);calendar.type='date';calendar.onchange=()=>seek(calendar.value||date);
+  const calendar=node('input',nav);calendar.type='date';
+  // WebKit can expose a plain text editor. Follow complete dates immediately
+  // and restore the last valid selection on blur if an edit is incomplete.
+  const readDate=()=>{
+    const v=calendar.value;
+    if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||plus(v,0)!==v)return false;
+    if(date!==v)seek(v);
+    return true;
+  };
+  calendar.oninput=readDate;
+  calendar.onchange=calendar.onblur=()=>{if(!readDate())calendar.value=date;};
   const range=node('input',nav);range.type='range';range.min='0';range.step='1';range.oninput=()=>seek(plus(first,+range.value));
   for(const el of [calendar,range])el.setAttribute('aria-label',t('Peildatum','Selected date','Stichtag'));
   const actual=check(nav,t('Geregistreerd','Reported','Gemeldet'),false,()=>{pause();if(actual.checked)date=ctx.today;paint(true);});
