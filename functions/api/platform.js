@@ -1,3 +1,4 @@
+import { companyStorage, storageSource } from './_file_usage.js';
 import {invitationTimestamp} from './_project_members.js';
 import {customerMailUrl} from './_mail_layout.js';
 import { language,requestLanguage } from './_navigation.js';
@@ -16,8 +17,9 @@ import {sendInvitationEmail} from './_mail.js';
 import { createStarterDemo } from './_starter_demo.js';
 
 export async function companyUsage(db,id){
-  const summary=await db.prepare('SELECT COUNT(*) AS file_count,COALESCE(SUM(size_bytes),0) AS bytes,MAX(created_at) AS latest_upload FROM cws_files WHERE company_id=?').bind(id).first();
-  const categories=await db.prepare("SELECT CASE WHEN content_type LIKE 'image/%' THEN 'Afbeeldingen' WHEN content_type='application/pdf' THEN 'PDF' WHEN lower(name) LIKE '%.ifc' OR lower(name) LIKE '%.stp' OR lower(name) LIKE '%.step' THEN 'Modellen' ELSE 'Overige documenten' END AS category,COUNT(*) AS file_count,SUM(size_bytes) AS bytes FROM cws_files WHERE company_id=? GROUP BY category ORDER BY bytes DESC").bind(id).all();
+  const source=await storageSource(db);
+  const summary=await db.prepare(`SELECT COUNT(*) AS file_count,COALESCE(SUM(size_bytes),0) AS bytes,MAX(created_at) AS latest_upload FROM ${source} WHERE company_id=?`).bind(id).first();
+  const categories=await db.prepare(`SELECT CASE WHEN content_type='cws/reservation' THEN 'Gereserveerd voor 4D' WHEN content_type='cws/model4d' THEN '4D-modellen' WHEN content_type LIKE 'image/%' THEN 'Afbeeldingen' WHEN content_type='application/pdf' THEN 'PDF' WHEN lower(name) LIKE '%.ifc' OR lower(name) LIKE '%.stp' OR lower(name) LIKE '%.step' THEN 'Modellen' ELSE 'Overige documenten' END AS category,COUNT(*) AS file_count,SUM(size_bytes) AS bytes FROM ${source} WHERE company_id=? GROUP BY category ORDER BY bytes DESC`).bind(id).all();
   return {fileCount:Number(summary?.file_count||0),usedBytes:Number(summary?.bytes||0),lastUploadAt:summary?.latest_upload||null,categories:(categories.results||[]).map(r=>({name:r.category,fileCount:Number(r.file_count),usedBytes:Number(r.bytes)}))};
 }
 function companyListView(r){return {...companyView(r),activeUsers:Number(r.active_users||0),pendingInvites:Number(r.pending_invites||0),usedBytes:Number(r.used_bytes||0),openTickets:Number(r.open_tickets||0),lastActivityAt:r.last_activity||null};}
@@ -29,16 +31,17 @@ export async function onRequestGet(context) {
     const where=[],args=[];
     if(q){where.push('(instr(lower(c.name),?)>0 OR instr(lower(c.contact_email),?)>0 OR instr(lower(c.id),?)>0)');args.push(q,q,q);}
     if(status){where.push('c.status=?');args.push(status);}if(plan){where.push('c.plan_key=?');args.push(plan);}
+    const source=await storageSource(db);
     const rows=await db.prepare(`SELECT c.*,(SELECT COUNT(*) FROM cws_memberships m WHERE m.company_id=c.id AND m.active=1) AS active_users,
       (SELECT COUNT(*) FROM cws_invitations i WHERE i.company_id=c.id AND i.status='pending' AND i.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AS pending_invites,
-      (SELECT COALESCE(SUM(size_bytes),0) FROM cws_files f WHERE f.company_id=c.id) AS used_bytes,
+      (SELECT COALESCE(SUM(size_bytes),0) FROM ${source} f WHERE f.company_id=c.id) AS used_bytes,
       (SELECT COUNT(*) FROM cws_support_tickets t WHERE t.company_id=c.id AND t.status<>'resolved') AS open_tickets,
       (SELECT MAX(last_seen_at) FROM cws_memberships m WHERE m.company_id=c.id) AS last_activity
       FROM cws_companies c ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY c.created_at DESC,c.id LIMIT 1001`).bind(...args).all();
     const companies=(rows.results||[]).slice(0,1000).map(companyListView);
     const counts=await db.prepare("SELECT COUNT(*) AS total,SUM(status='active') AS active,SUM(status='pending') AS pending,SUM(status='paused') AS paused FROM cws_companies").first();
     const tickets=await db.prepare("SELECT COUNT(*) AS n FROM cws_support_tickets WHERE status<>'resolved'").first();
-    const usage=await db.prepare('SELECT COALESCE(SUM(size_bytes),0) AS bytes FROM cws_files').first();
+    const usage=await db.prepare(`SELECT COALESCE(SUM(size_bytes),0) AS bytes FROM ${source}`).first();
     const plans=await db.prepare('SELECT DISTINCT plan_key FROM cws_companies ORDER BY plan_key').all();
     const companyId=url.searchParams.get('companyId');
     let detail={};
@@ -140,7 +143,7 @@ export async function onRequestPatch(context) {
     const plan=body.planKey===undefined?company.plan_key:cleanString(body.planKey,{max:80,field:'Pakket',allowEmpty:false});
     const quota=body.fileQuotaBytes===undefined?Number(company.file_quota_bytes):Number(body.fileQuotaBytes);
     if(!Number.isSafeInteger(quota)||quota<0||quota>10737418240)throw httpError('Ongeldig opslagquotum.',400,'FILE_QUOTA_INVALID');
-    const used=await db.prepare('SELECT COALESCE(SUM(size_bytes),0) AS bytes FROM cws_files WHERE company_id=?').bind(id).first();
+    const used=await companyStorage(db,id);
     if(quota<Number(used.bytes))throw httpError('Het quotum is lager dan de gebruikte opslag.',409,'FILE_QUOTA_BELOW_USAGE');
     if(body.trial!==undefined&&(!body.trial||typeof body.trial!=='object'||Array.isArray(body.trial)))throw httpError('Ongeldige proefperiode.',400,'TRIAL_INVALID');
     const trial=body.trial||{};
@@ -173,7 +176,9 @@ export async function onRequestPatch(context) {
     statements.push(prepareAudit(scopedDatabase(db,id),identity.email,'platform_company_updated',{fields:Object.keys(body),oldStatus:company.status,newStatus:status,...(trialReason?{trialReason}:{}),changes:{name:{old:company.name,new:name},planKey:{old:company.plan_key,new:plan},seatLimit:{old:company.seat_limit,new:seats},trial:{old:companyView(company).trial,new:{enabled:Boolean(trialEnabled),startsAt:start,endsAt:end}}}},'company',id));
     await db.batch(statements);
     return json({ok:true,company:companyView(await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(id).first())});
-  }catch(e){if(/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(e?.message||e)))return errorResponse(httpError('De proefperiode is elders gewijzigd. Open de actuele bedrijfsgegevens opnieuw.',409,'TRIAL_VERSION_CONFLICT'));return errorResponse(e);}
+  }catch(e){
+    if(/CWS_FILE_QUOTA_BELOW_USAGE/.test(String(e?.message||e)))return errorResponse(httpError('Het quotum is lager dan de gebruikte opslag.',409,'FILE_QUOTA_BELOW_USAGE'));
+    if(/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(e?.message||e)))return errorResponse(httpError('De proefperiode is elders gewijzigd. Open de actuele bedrijfsgegevens opnieuw.',409,'TRIAL_VERSION_CONFLICT'));return errorResponse(e);}
 }
 export const onRequestPut=onRequestPatch;
 export function onRequestOptions(){return optionsResponse('GET,POST,PATCH,PUT,OPTIONS');}

@@ -1,3 +1,4 @@
+import { companyStorage } from './_file_usage.js';
 import { assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse,responseHeaders,writeAudit } from './_shared.js';
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { requireCompanyContext,parseJson } from './_tenancy.js';
@@ -120,7 +121,7 @@ export async function onRequestGet(context){
       const [rows,count,usage]=await Promise.all([
         db.prepare('SELECT * FROM cws_files WHERE '+where+' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?').bind(...args,filter.limit,filter.offset).all(),
         db.prepare('SELECT COUNT(*) AS total FROM cws_files WHERE '+where).bind(...args).first(),
-        db.prepare('SELECT COALESCE(SUM(size_bytes),0) AS bytes FROM cws_files WHERE company_id=?').bind(tenantId).first()
+        companyStorage(db,tenantId)
       ]);
       return json({ok:true,companyId:tenantId,companyName:company.name,files:(rows.results||[]).map(row=>fileView(row,user)),total:Number(count.total),limit:filter.limit,offset:filter.offset,hasMore:filter.offset+(rows.results||[]).length<Number(count.total),canUpload:canWriteState(user),maxFileBytes:bucket(context.env)?R2_MAX:D1_MAX,quotaBytes:Number(company.file_quota_bytes),usedBytes:Number(usage.bytes)},200,{'X-CWS-Company':tenantId});
     }
@@ -140,7 +141,7 @@ export async function onRequestPost(context){
     const meta=await metadata(scope,{projectId:url.searchParams.get('projectId'),revision:url.searchParams.get('revision'),category:url.searchParams.get('category')||undefined,audience:url.searchParams.get('audience')||undefined,readerEmails:url.searchParams.get('readers')||undefined});
     const storage=bucket(context.env),bytes=await boundedBytes(context.request,storage?R2_MAX:D1_MAX),type=validatedType(name,bytes,context.request.headers.get('Content-Type'));
     const hash=await digest(bytes),id=crypto.randomUUID(),key=`companies/${tenantId}/${id}`,provider=storage?'r2':'d1';
-    const used=await db.prepare('SELECT COALESCE(SUM(size_bytes),0) AS bytes FROM cws_files WHERE company_id=?').bind(tenantId).first();
+    const used=await companyStorage(db,tenantId);
     if(Number(used.bytes)+bytes.length>Number(company.file_quota_bytes))throw httpError('De bestandsruimte van dit bedrijf is vol.',409,'FILE_QUOTA_REACHED');
     const statements=[db.prepare('INSERT INTO cws_files(id,company_id,object_key,storage_provider,name,content_type,size_bytes,sha256,project_id,created_by,project_label,revision,category,audience,reader_emails_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,tenantId,key,provider,name,type,bytes.length,hash,meta.projectId,identity.email,meta.projectLabel,meta.revision,meta.category,meta.audience,JSON.stringify(meta.readerEmails))];
     if(storage){await storage.put(key,bytes,{httpMetadata:{contentType:type},customMetadata:{companyId:tenantId,sha256:hash}});}
