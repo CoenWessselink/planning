@@ -7,7 +7,7 @@ test.beforeEach(async({page})=>{
   await page.route('**/pdf-fixture',route=>route.fulfill({contentType:'text/html',body:'<!DOCTYPE html><body></body>',
     headers:{'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:"}}));
   await page.goto('/pdf-fixture');
-  for(const name of ['smart-import-derived','smart-import-model','smart-import-image-model','smart-import-images','smart-import-pdf']){
+  for(const name of ['smart-import-derived','smart-import-model','smart-import-image-model','smart-import-images','smart-import-pdf-gantt','smart-import-pdf']){
     await page.addScriptTag({path:fileURLToPath(new URL('../../../js/core/'+name+'.js',import.meta.url))});
   }
 });

@@ -118,8 +118,9 @@
         anchorLabel=label;
         if(full&&word.confidence>=65){first=full;year=Number(first.slice(0,4));}
       }
-      points.push({at,sample});
+      points.push({at,sample,full:word.confidence>=65&&full});
     }
+    points.sort((a,b)=>a.at-b.at);
     const units=[];
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],span=b.at-a.at;
@@ -130,6 +131,22 @@
       if(n>=28&&n<=31&&a.sample.endsWith('-01')&&b.sample.endsWith('-01'))units.push('month');
     }
     if(units.length>=2&&new Set(units).size===1)unit=units[0];
+    if(unit){
+      // A damaged first label is recoverable from later calendar columns.
+      // Agreeing independent anchors are required for an inferred start.
+      const anchors=points.filter(p=>p.full).map(p=>{
+        const date=new Date(p.full);
+        if(unit==='month'){
+          if(date.getUTCDate()!==1)return '';
+          date.setUTCMonth(date.getUTCMonth()-p.at);
+        }else date.setUTCDate(date.getUTCDate()-p.at*(unit==='week'?7:1));
+        return date.toISOString().slice(0,10);
+      });
+      if(new Set(anchors).size>1){first='';year='';}
+      else if(!first&&anchors[0]&&new Set(points.filter(p=>p.full).map(p=>p.at)).size>=2){
+        first=anchors[0];year=Number(first.slice(0,4));
+      }
+    }
     if(!unit&&!first){
       const compact=compactScale(tokens,axis);
       if(compact)return {...compact,first:'',year:'',inferredAnchor:true};
@@ -238,6 +255,35 @@
     }
     return out;
   }
+  // CWS prints the exact inclusive range above the timeline, including the
+  // free margin. Validate the pair against the independently measured daily
+  // lattice, even if the visible labels are grouped by week or month.
+  function printedPeriod(tokens,days){
+    const labels=tokens.filter(t=>t.confidence>=65).map(t=>dateLabel(t.text)).filter(Boolean);
+    if(labels.length!==2||(Date.parse(labels[1])-Date.parse(labels[0]))/86400000+1!==days)return null;
+    return {unit:'day',first:labels[0],year:Number(labels[0].slice(0,4))};
+  }
+  async function printedScale(canvas,printed,axis,ocr,token){
+    if(printed.caption){
+      const {x,y,w,h,days}=printed.caption;
+      return printedPeriod(await header(canvas,x,y,w,h,ocr,token),days)||{unit:'day',first:''};
+    }
+    // Read a sample of the header cells stacked vertically. Keep the original
+    // column indices and clear the ruling so OCR doesn't merge adjacent dates.
+    const count=Math.min(printed.columns,12),width=Math.round(axis.step)-6;
+    const h=Math.min(Math.round(printed.height)-6,Math.round(width*.6),90);
+    if(h<8)return {};
+    const scale=Math.min(5,Math.max(1,Math.round(95/h)),1500/width);
+    const pitch=Math.round(h*scale)+18,strip=sheet(Math.round(width*scale)+40,pitch*count+12);
+    const y=printed.top+(printed.height-h)/2;
+    for(let i=0;i<count;i++)strip.drawImage(canvas,axis.x+i*axis.step+3,y,width,h,20,15+pitch*i,width*scale,h*scale);
+    const raw=await words(ocr,strip,token,'date');
+    const tokens=raw.map(t=>{
+      const i=Math.floor((t.y+t.h/2-6)/pitch);
+      return {...t,x:axis.x+(i+.5)*axis.step-t.w/2};
+    });
+    return scaleFromHeaders(tokens,axis);
+  }
   async function read(canvas,chart,ocr,token={},progress){
     check(token);
     if(!canvas?.width||!chart?.rows?.length||chart.rows.length>512||!chart.axis?.step)throw Error('IMAGE_GEOMETRY');
@@ -245,20 +291,24 @@
     const label=chart.label||{x:0,w:axis.x};
     const labels=await scan(canvas,label,rows,ocr,token,n=>progress?.(.5*n,'recognizing text'));
     const left=Math.max(label.x+label.w,axis.x-dy*11.4);
-    const hdr=await header(canvas,left,top-2*dy,axis.x-left,dy*2,ocr,token);
+    const hdr=chart.printed?[]:await header(canvas,left,top-2*dy,axis.x-left,dy*2,ocr,token);
     const cols=fields(hdr);
     progress?.(.58,'recognizing text');
     const start=cols.length?Math.max(left,Math.round(cols[0].x-dy)):left;
     const entries=cols.length?await scan(canvas,{x:start,w:axis.x-start},rows,ocr,token,n=>progress?.(.58+.3*n,'recognizing text'),
       cols.some(c=>c.field.endsWith('End'))?'date':true):[];
     const span=Math.min(axis.step*12,450);
-    const dates=await header(canvas,axis.x,top-2*dy+1,span,dy*.87,ocr,token);
-    let scale=scaleFromHeaders(dates,axis);
-    if(!scale.unit&&!scale.first){
-      const second=await header(canvas,axis.x,top-dy,span,dy,ocr,token);
-      const alternate=scaleFromHeaders(second,axis);
-      if(alternate.first||alternate.unit)scale=alternate;
-      else if(weeklyBands(canvas,axis,top,dy))scale.unit='day';
+    let scale;
+    if(chart.printed)scale=await printedScale(canvas,chart.printed,axis,ocr,token);
+    else{
+      const dates=await header(canvas,axis.x,top-2*dy+1,span,dy*.87,ocr,token);
+      scale=scaleFromHeaders(dates,axis);
+      if(!scale.first){
+        const second=await header(canvas,axis.x,top-dy,span,dy,ocr,token);
+        const alternate=scaleFromHeaders(second,axis);
+        if(alternate.first||!scale.unit&&alternate.unit)scale=alternate;
+        else if(!scale.unit&&weeklyBands(canvas,axis,top,dy))scale.unit='day';
+      }
     }
     check(token);
     const output=rows.map((r,i)=>{
@@ -285,5 +335,5 @@
     progress?.(1,'recognizing text');
     return {...scale,rows:output,reviewRequired:true,fields:cols.map(c=>c.field)};
   }
-  root.CWSVisionOCR=Object.freeze({read,scaleFromHeaders,fields,values,weeklyBands});
+  root.CWSVisionOCR=Object.freeze({read,scaleFromHeaders,fields,values,weeklyBands,printedPeriod});
 })(typeof window==='undefined'?globalThis:window);

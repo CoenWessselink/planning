@@ -282,5 +282,102 @@
     const axis={x:origin,step,unit:weekends>=3?'day':'',confidence:min(1,dx.confidence)};
     return {crop,axis,rows,label,columns,rowStep:dy,confidence:min(.98,(pitch.confidence+dx.confidence)/1.6)};
   }
-  root.CWSVisionGeometry=Object.freeze({detect});
+  // Scanned PDF sheets can have just a few bars and very large areas of blank
+  // paper. Read their rules first, so repeated harmonics inside a single bar
+  // cannot create extra activities. This pass is separate from photo detection.
+  function detectPrint(data,w,h){
+    if(!Number.isInteger(w)||!Number.isInteger(h)||w<300||h<120||max(w,h)>4096||w*h>5000000||data?.length!==4*w*h)return null;
+    const value=(x,y)=>data[4*(y*w+x)+1];
+    function rules(n,start,end,vertical){
+      const groups=runs(n,i=>{
+        let hits=0;
+        for(let j=start;j<end;j++)if((vertical?value(i,j):value(j,i))<224)hits++;
+        return hits>(end-start)*.77;
+      },1);
+      return groups.filter(([a,b])=>b-a<=max(5,n*.01)).map(([a,b])=>(a+b)/2);
+    }
+    const lines=rules(h,floor(w*.08),floor(w*.24),false);
+    if(lines.length<4||lines.length>522)return null;
+    const same=(a,b)=>abs(a-b)<=max(2,b*.06);
+    const header=lines[1]-lines[0],margin=lines[2]-lines[1];
+    const framed=same(header,margin)&&header>(lines[3]-lines[2])*1.9;
+    const body=framed?2:1,dy=lines[body+1]-lines[body];
+    if(dy<7)return null;
+    let last=body;
+    while(last+1<lines.length&&same(lines[last+1]-lines[last],dy))last++;
+    if(last-body<2||last-body>512)return null;
+    const cols=rules(w,ceil(lines[body-1]+2),floor(lines[last]-2),true);
+    if(cols.length<6)return null;
+    const right=cols.at(-1),sheetWidth=right-cols[0];
+    if(sheetWidth<w*.5)return null;
+    let left,step,caption;
+    if(framed){
+      // A printed CWS sheet has matching calendar bands above and below
+      // five table columns. The variable-width task column is not an anchor.
+      const unit=sheetWidth/412;
+      if(!same(lines[last+1]-lines[last],margin)||!same(margin,24*unit)||
+         ![10,0,28,41,13].every((v,i)=>!v||same(cols[i+1]-cols[i],v*unit)))return null;
+      left=cols[5];
+      if(right-left<w*.33)return null;
+      // Measure the actual day pitch, also for week/month headings. Do not
+      // infer it from the date range until the two independent readings agree.
+      const points=[];
+      for(let x=ceil(left)+1;x<right-1;x++){
+        let edge=0;
+        for(let i=body;i<last;i++){
+          const y=round(lines[i]+dy*.12);
+          edge+=max(0,min(18,value(x-1,y)+value(x+1,y)-2*value(x,y)));
+        }
+        if(edge>(last-body)*3)points.push([x,min((last-body)*10,edge)]);
+      }
+      const grid=lattice(points,right-left,3,(right-left)/8);
+      if(grid.confidence<.45)return null;
+      const days=round((right-left)/grid.step);
+      if(days<8||days>5000||points.length<days*.4)return null;
+      step=(right-left)/days;
+      caption={x:cols[0]+sheetWidth*.27,y:lines[0]+header*.58,w:sheetWidth*.46,h:header*.34,days};
+    }else{
+      // One heading row over a regular ruled calendar. Require distinct task
+      // and time areas and never guess a scale from the bar colours.
+      const pitch=right-cols.at(-2);
+      let i=cols.length-2;
+      while(i>0&&same(cols[i]-cols[i-1],pitch))i--;
+      if(i<1||i>2||cols.length-i<5||pitch<10||cols[i]-cols[i-1]<pitch*1.1)return null;
+      left=cols[i];step=(right-left)/(cols.length-1-i);
+    }
+    const labelIndex=framed?1:cols.indexOf(left)-1;
+    const label={x:ceil(cols[labelIndex])+2,w:floor(cols[labelIndex+1]-cols[labelIndex])-5};
+    const rows=[];
+    for(let i=body;i<last;i++){
+      const y=round(lines[i]),height=round(lines[i+1])-y;
+      const spans=runs(floor(right),x=>{
+        if(x<floor(left))return false;
+        let hits=0;
+        for(let j=y+1;j<y+height-1;j++){
+          const k=(j*w+x)*4,r=data[k],g=data[k+1],b=data[k+2];
+          if(max(r,g,b)-min(r,g,b)>52&&r+g+b<610)hits++;
+        }
+        // Exclude the continuous vertical "today" marker.
+        return hits>height*.26&&hits<height*.88;
+      },max(1,floor(min(height*.08,step*.49)))).filter(([a,b])=>b-a>=max(2,step*.42));
+      // Never fill a break between distinct bars. Keep the row available
+      // for manual review with its dates blank and the interruption flagged.
+      const segments=spans.map(([a,b])=>({from:max(0,round((a-left)/step)),to:round((b-left)/step)-1}));
+      const first=spans[0],end=spans.at(-1);
+      let from=segments[0]?.from??null,to=segments.at(-1)?.to??null;
+      if(first&&(spans.length>1||to<from||abs(first[0]-left-from*step)>max(1.7,step*.22)||
+        abs(end[1]-left-(to+1)*step)>max(1.7,step*.22)))from=to=null;
+      if(from==null){
+        let dark=0;
+        for(let j=y+2;j<y+height-2;j++)for(let x=label.x;x<label.x+label.w;x++)if(value(x,j)<152)dark++;
+        if(dark<height*.5)continue;
+      }
+      rows.push({y,h:height,from,to,segments,group:false,level:0,uncertain:true});
+    }
+    const dated=rows.filter(r=>r.from!=null);
+    if(dated.length<2||new Set(dated.map(r=>r.from)).size<2||dated.length<rows.length*.5)return null;
+    return {crop:{x:0,y:0,w,h},axis:{x:left,step,unit:framed?'day':''},rows,label,rowStep:dy,
+      printed:{caption,top:lines[body-1],height:lines[body]-lines[body-1],columns:round((right-left)/step)}};
+  }
+  root.CWSVisionGeometry=Object.freeze({detect,detectPrint});
 })(typeof window==='undefined'?globalThis:window);

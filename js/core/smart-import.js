@@ -256,7 +256,7 @@
   function sourceView(sheet){
     const a=analyze(sheet),source=sheet.rows.filter(row=>row.rowNo>a.dataHeader),page=Math.min(session.sourcePages[sheet.name]||0,Math.max(0,Math.ceil(source.length/100)-1)),rows=source.slice(page*100,(page+1)*100),image=!!sheet.imageId;
     return '<details class="si-source-details" data-source-sheet="'+esc(sheet.name)+'"><summary>'+esc(t('Brongegevens aanpassen'))+' · '+esc(sheet.name)+' ('+source.length+' '+esc(t('regels'))+')</summary>'+
-      (image?'<label><input type="checkbox" data-si-image-layout="'+esc(sheet.imageId)+'" '+(session.imageLayoutConfirmed[sheet.imageId]?'checked':'')+'> '+esc(t('Kolomindeling van deze afbeelding gecontroleerd'))+'</label>':'')+
+      (image?'<label><input type="checkbox" data-si-image-layout="'+esc(sheet.imageId)+'" '+(session.imageLayoutConfirmed[sheet.imageId]?'checked':'')+'> '+esc(sheet.pdfTimeline?cw('Taaknamen, balken en datums gecontroleerd','Task names, bars and dates checked','Aufgaben, Balken und Termine geprüft'):t('Kolomindeling van deze afbeelding gecontroleerd'))+'</label>':'')+
       '<div class="'+(image?'si-image-review':'')+'"><div><div class="si-pages"><button type="button" data-si-source-page="-1" data-sheet="'+esc(sheet.name)+'" '+(page===0?'disabled':'')+'>'+esc(t('Vorige'))+'</button><span>'+(page+1)+' / '+Math.max(1,Math.ceil(source.length/100))+'</span><button type="button" data-si-source-page="1" data-sheet="'+esc(sheet.name)+'" '+((page+1)*100>=source.length?'disabled':'')+'>'+esc(t('Volgende'))+'</button></div><div class="si-scroll si-source"><table><thead><tr><th>'+esc(t('Rij'))+'</th>'+a.proposals.map(p=>'<th>'+esc(p.label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr><td>'+row.rowNo+'</td>'+a.proposals.map((p,i)=>{const uncertain=(row.ocrConfidence?.[i]<75||row.ocrReviewRequired?.includes(i))&&String(row.values[i]??'').trim(),reviewed=row.ocrReviewed?.includes(i);return '<td class="'+(uncertain&&!reviewed?'si-ocr-uncertain':'')+'"><input data-si-cell data-sheet="'+esc(sheet.name)+'" data-row="'+row.rowNo+'" data-column="'+i+'" aria-label="'+esc(sheet.name+' '+row.rowNo+' '+p.label)+'" value="'+esc(row.values[i])+'">'+(uncertain?'<label><input type="checkbox" data-si-reviewed data-sheet="'+esc(sheet.name)+'" data-row="'+row.rowNo+'" data-column="'+i+'" '+(reviewed?'checked':'')+'> '+esc(t('Bron gecontroleerd'))+'</label>':'')+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div></div>'+(image?'<aside data-si-image-source="'+esc(sheet.name)+'"></aside>':'')+'</div><button type="button" data-si-recheck>'+esc(t('Opnieuw controleren'))+'</button></details>';
   }
   async function filesChosen(files){
@@ -442,7 +442,7 @@
     session.notices=[...new Set([...(previous?session.notices||[]:[]),...(book.notices||[]).map(n=>book.fileName+' · '+n)])];
     if(!previous){session.sheets=[];session.mappings={};session.headers={};session.selection={};session.sourcePages={};session.resultPage=0;}
     const chosen=added.filter(sheet=>sheet.sourceType==='image');if(!chosen.length&&added.length)chosen.push(added.slice().sort((a,b)=>M.recognize(b).score-M.recognize(a).score)[0]);
-    if(!previous&&added.length&&added.every(sheet=>sheet.timelineTable)&&canEdit('tasks'))session.target='tasks';
+    if(!previous&&added.length&&added.every(sheet=>sheet.timelineTable||sheet.pdfTimeline)&&canEdit('tasks'))session.target='tasks';
     if(!previous){
       session.construction=null;
       const proposal=added.length===1&&!added[0].visionHierarchy&&canUseConstruction()&&constructionProposal(added[0]);

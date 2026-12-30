@@ -27,15 +27,20 @@
     input.type='checkbox';input.dataset.vision=key;input.checked=checked;
     el(host,'span','',title);return input;
   }
-  function inspect(source){
+  function inspect(source,pdfPage=false){
     if(!W.CWSVisionGeometry)return null;
     const scale=Math.min(1,2200/Math.max(source.width,source.height));
     const canvas=document.createElement('canvas');
     canvas.width=Math.round(source.width*scale);canvas.height=Math.round(source.height*scale);
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(source,0,0,canvas.width,canvas.height);
-    const chart=W.CWSVisionGeometry.detect(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const chart=pdfPage&&W.CWSVisionGeometry.detectPrint?.(pixels,canvas.width,canvas.height)||
+      W.CWSVisionGeometry.detect(pixels,canvas.width,canvas.height);
     if(!chart?.crop||!chart.axis?.step||chart.rows.length>1000||chart.rows.filter(r=>!r.group&&Number.isInteger(r.from)).length<2)return null;
+    if(pdfPage)for(const row of chart.rows){
+      if(row.segments?.length>1){row.from=null;row.to=null;row.uncertain=true;}
+    }
     return {canvas,chart};
   }
   function suggest(host,item,source){
@@ -50,7 +55,7 @@
       cut.getContext('2d').drawImage(source,source.width*c.left/100,source.height*c.top/100,w,h,0,0,cut.width,cut.height);
       source=cut;
     }
-    const result=inspect(source);if(!result)return;
+    const result=inspect(source,/\.pdf · (?:pagina|page|Seite) \d+\.png$/i.test(item.fileName));if(!result)return;
     const {crop,rows}=result.chart;
     host.hidden=false;
     const sample=el(host,'canvas');sample.width=Math.min(760,Math.round(crop.w));

@@ -69,3 +69,24 @@ test('The calendar detector requires both weekly groups and daily labels',()=>{
 test('Cancellation prevents any recognition work',async()=>{
   await assert.rejects(read(null,null,null,{cancelled:true}),/OCR_CANCELLED/);
 });
+
+test('A damaged first calendar cell can be recovered only from consistent dated positions',()=>{
+  const leap=scale(['?','29-02-2028','01-03-2028','02-03-2028']);
+  assert.equal(leap.unit,'day');
+  assert.equal(leap.first,'2028-02-28');
+  assert.equal(scale(['?','04-01-2027','11-01-2027','18-01-2027']).first,'2026-12-28');
+  assert.equal(scale(['?','01-01-2027','01-02-2027','01-03-2027']).first,'2026-12-01');
+  assert.equal(scale(['?','01-01-2027']).first,'');
+  const inconsistent=scaleFromHeaders([token('26-12-2026',0),token('28-12-2026',1)],{...axis,unit:'day'});
+  assert.equal(inconsistent.first,'');
+});
+
+test('A printed range has to agree with the inclusive day grid, including the blank margins',()=>{
+  const dates=[token('24-11-2026',0),token('t/m',1),token('27-07-2027',2)];
+  const {printedPeriod}=globalThis.CWSVisionOCR;
+  assert.deepEqual(printedPeriod(dates,246),{first:'2026-11-24',unit:'day',year:2026});
+  assert.equal(printedPeriod(dates,245),null);
+  assert.equal(printedPeriod(dates.slice().reverse(),246),null);
+  assert.equal(printedPeriod([dates[0],{...dates[2],confidence:14}],246),null);
+  assert.equal(printedPeriod([token('29-02-2027',0),dates[2]],149),null);
+});

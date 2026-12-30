@@ -102,3 +102,24 @@ test('Phase separators and numbered trailing tasks stay distinct from visible ba
     assert.deepEqual(row.segments,[]);
   }
 });
+
+test('Ruled PDF scan uses one row per task and keeps interrupted bars out of the automatic dates',()=>{
+  const w=1040,h=500,data=new Uint8ClampedArray(w*h*4).fill(255);
+  const fill=(x,y,width,height,color=[90,90,90])=>{
+    for(let i=y;i<y+height;i++)for(let j=x;j<x+width;j++)data.set(color,4*(i*w+j));
+  };
+  for(let y=20;y<=440;y+=84)fill(20,y,1000,1);
+  for(const x of [20,80,220,320,420,520,620,720,820,920,1020])fill(x,20,1,421);
+  const spans=[[[0,1]],[[1,4]],[[2,3],[5,7]],[[7,8]]];
+  for(const [i,pieces] of spans.entries()){
+    fill(100,136+84*i,68,16);
+    for(const [a,b] of pieces)fill(220+a*100,129+84*i,(b-a)*100,34,[30,60,195]);
+  }
+  const chart=globalThis.CWSVisionGeometry.detectPrint(data,w,h);
+  assert.equal(chart.printed.columns,8);
+  assert.deepEqual(chart.rows.map(r=>[r.from,r.to]),[[0,0],[1,3],[null,null],[7,7]]);
+  assert.equal(chart.rows[2].uncertain,true);
+  assert.deepEqual(chart.rows[2].segments,[{from:2,to:2},{from:5,to:6}]);
+  fill(220,20,800,420,[255,255,255]);
+  assert.equal(globalThis.CWSVisionGeometry.detectPrint(data,w,h),null);
+});

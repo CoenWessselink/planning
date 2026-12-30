@@ -30,7 +30,7 @@
   }
   // Text positions and the preview use exactly the same rotated viewport.
   // Extraction has no OCR score. 100 means native text, not proven semantics.
-  function positionedText(pdf,content,viewport,width,height){
+  function positionedText(pdf,content,viewport,width,height,timeline=false){
     const words=[];
     const scale=Math.hypot(viewport.transform[0],viewport.transform[1]);
     let length=0;
@@ -40,7 +40,20 @@
       check(length<=400000);
       if(item.str.includes('\uFFFD')||item.str.length>1000||item.dir==='ttb')return null;
       const [a,b,c,d,x,y]=pdf.Util.transform(viewport.transform,item.transform);
-      if(!(a>0)||Math.abs(b)>Math.abs(a)*.1)return null;
+      if(!(a>0)||Math.abs(b)>Math.abs(a)*.1){
+        if(timeline){
+          // Rotated calendar dates are common on crowded third-party sheets.
+          if(Math.abs(b)>.001&&Math.abs(a)<Math.abs(b)*.05&&/\d/.test(item.str)){
+            const end=y+Math.sign(b)*item.width*scale;
+            const bbox={x0:Math.max(0,x+Math.min(-c*.2,c*.8)),x1:Math.min(width,x+Math.max(-c*.2,c*.8)),
+              y0:Math.max(0,Math.min(y,end)),y1:Math.min(height,Math.max(y,end))};
+            if(bbox.x0<bbox.x1&&bbox.y0<bbox.y1)words.push({text:item.str,confidence:100,bbox});
+            check(words.length<=limits.pageWords);
+          }
+          continue;
+        }
+        return null;
+      }
       const size=Math.hypot(c,d),ascent=content.styles[item.fontName]?.ascent;
       const top=y-size*(Number.isFinite(ascent)?ascent:.8);
       const bbox={x0:Math.max(0,x),x1:Math.min(width,x+item.width*scale),y0:Math.max(0,top),y1:Math.min(height,top+size)};
@@ -100,6 +113,19 @@
       if(readText){
         try{
           const content=await bounded(page.getTextContent(),12000);
+          const gantt=root.CWSImportPDFGantt;
+          if(gantt){
+            // Narrow day labels in CWS may be rotated. The range, day rules
+            // and horizontal task labels still establish an exact calendar.
+            words=positionedText(pdf,content,viewport,width,height,true);
+            if(words?.length&&gantt.hasHeading(words)){
+              const ops=await bounded(page.getOperatorList({annotationMode:pdf.AnnotationMode.DISABLE}),12000);
+              // An unsupported drawing must not disable the ordinary text import.
+              try{sheet=gantt.detect(pdf,viewport,ops,words,{...meta,width,height});}
+              catch(cause){if(cause.message==='IMAGE_LIMIT')throw cause;}
+            }
+          }
+          if(sheet)return {blob,sheet,wordCount:words.length,width,height};
           words=positionedText(pdf,content,viewport,width,height);
           if(words?.length)sheet=candidate(words,context.getImageData(0,0,width,height).data,{...meta,width,height});
         }catch(error){
@@ -162,10 +188,19 @@
         if(!images.has(id))images.set(id,{id,fileName:sheet.name,url:URL.createObjectURL(photos[index]),
           width:sheet.width,height:sheet.height,recognized:true});
       }
-      return {fileName:file.name,sheets:reviewed,notices:[t(
+      const graphic=reviewed.filter(s=>s.pdfTimeline);
+      const notices=graphic.map(s=>{
+        const {start,end,inferred,unresolved,conflicts}=s.pdfTimeline;
+        return t(
+          `Pagina ${s.pdfPage} · Tijdlijn ${start} – ${end}. CWS heeft voor ${inferred} taken de datums uit de balken gelezen. ${unresolved?'Bij '+unresolved+' taken ontbreken datums. ':''}${conflicts?'Bij '+conflicts+' taken wijkt de balk af van de gedrukte datums. De gedrukte datums zijn behouden. ':''}Controleer de datums bij Brongegevens aanpassen.`,
+          `Page ${s.pdfPage} · Timeline ${start} – ${end}. Dates read from bars for ${inferred} tasks. ${unresolved?'Incomplete dates for '+unresolved+' tasks. ':''}${conflicts?'Conflicting printed dates retained for '+conflicts+' tasks. ':''}Review dates in the source data.`,
+          `Seite ${s.pdfPage} · Zeitachse ${start} – ${end}. Termine aus Balken für ${inferred} Aufgaben. ${unresolved?'Unvollständige Termine bei '+unresolved+' Aufgaben. ':''}${conflicts?'Abweichende gedruckte Termine bei '+conflicts+' Aufgaben beibehalten. ':''}Termine in den Quelldaten prüfen.`);
+      });
+      if(graphic.length<reviewed.length)notices.push(t(
         'De PDF is per pagina gelezen. Controleer de kolommen, afgebroken regels en terugkerende kop- en voetteksten in de bron. Balken en kleuren zijn geen bevestigde datums of uren.',
         'The PDF was read page by page. Check columns, wrapped lines and repeated headers and footers against the source. Bars and colours do not confirm dates or hours.',
-        'Die PDF wurde seitenweise gelesen. Spalten, Zeilenumbrüche sowie wiederholte Kopf- und Fußzeilen am Original prüfen. Balken und Farben bestätigen keine Termine oder Stunden.')]};
+        'Die PDF wurde seitenweise gelesen. Spalten, Zeilenumbrüche sowie wiederholte Kopf- und Fußzeilen am Original prüfen. Balken und Farben bestätigen keine Termine oder Stunden.'));
+      return {fileName:file.name,sheets:reviewed,notices};
     }catch(error){
       if(error instanceof ReadError)throw error;
       if(error?.name==='PasswordException')throw new ReadError(t('Gebruik een PDF zonder wachtwoord.','Use a PDF without a password.','Eine PDF ohne Passwort verwenden.'));
