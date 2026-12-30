@@ -1,4 +1,5 @@
 import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+import {expectPrintBounds} from '../helpers/gantt-print-bounds.mjs';
 import {test,expect} from '@playwright/test';
 import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -41,7 +42,8 @@ test('a blank weekend can be filled through an explicitly chosen existing task w
   await cell(f,5).dblclick();await expect(f.locator('#modalBack')).toBeHidden();await f.locator('[data-cap-inline-source]').selectOption({label:'Laswerk · Productie'});await cell(f,5).locator('[data-cap-inline-hours]').fill('10');await cell(f,5).locator('[data-cap-inline-hours]').press('Enter');await expect(f.locator('[data-cap-inline-error]')).toContainText('Bevestig');expect(await sources(page)).toEqual(before);
   await f.locator('[data-cap-inline-extend]').check();await cell(f,5).locator('[data-cap-inline-hours]').press('Enter');await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);await expect(f.locator('#modalBack')).toBeHidden();await expect(cell(f,5)).toHaveText('10');await expect(cell(f,5)).toHaveClass(/nonworking/);await expect(cell(f,5)).toHaveClass(/over-budget/);await expect(f.locator('#plannedPill')).toHaveText('20,68 u');
   expect(await sources(page)).toEqual([...before,{date:'2026-12-03',hours:0},{date:'2026-12-04',hours:0},{date:'2026-12-05',hours:10}]);expect(await budget(page)).toBe(beforeBudget);await persist(page);
-  await selectApp(page, 'gantt');const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);await expect(g.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('20,68');await g.locator('#printBtn').click();await expect(g.locator('#cwsPrintConfirm')).toBeEnabled();await expect(g.frameLocator('#cwsPrintPreview').locator('svg')).toHaveAttribute('data-range-end','2026-12-19');
+  await selectApp(page, 'gantt');const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);await expect(g.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('20,68');await g.locator('#printBtn').click();await expect(g.locator('#cwsPrintConfirm')).toBeEnabled();
+  await expectPrintBounds(g.frameLocator('#cwsPrintPreview'),ANCHOR,'2026-12-05');
 });
 
 test('an existing zero-hour day is editable and an explicit zero clears the cell and restores the green budget result',async({page})=>{

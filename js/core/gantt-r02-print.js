@@ -6,7 +6,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261230-print1";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261230-print2";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#176be8","#00b050","#b57a28"];
@@ -271,12 +271,19 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const taskIndent=row=>clamp(Number(row.level||0)*2,0,8);
   const taskWeight=row=>isSummary(row)?900:700;
   function fullLabel(value,size,weight,limit){
-    const width=printTextWidth(value,size,weight);
-    // Extremely long identifiers must remain complete even on a single A4.
-    return width<=limit?{value,width,attrs:""}:{value,width:limit,attrs:` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`};
+    // Pin the SVG advance to the same measurement used for layout. Chromium
+    // on Windows can otherwise round glyph advances differently at preview
+    // and print resolution, accumulating several pixels on a long identifier.
+    const width=Math.min(printTextWidth(value,size,weight),limit);
+    const attrs=width>0?` textLength="${width}" lengthAdjust="spacingAndGlyphs"`:"";
+    return {value,width,attrs};
   }
+  // Windows SVG bounds add up to one viewBox unit on each side,
+  // even when a large sheet uses a font smaller than one unit.
+  const nameInkAllowance=size=>Math.max(2.1,size*1.1);
+  const phaseLabelInset=1.2;
   function taskNameCell(x,cy,name,width,size,weight){
-    const label=fullLabel(name,size,weight,width-size*.65);
+    const label=fullLabel(name,size,weight,width-nameInkAllowance(size));
     return text(x,cy,name,size,weight,"start",`data-print-cell="name" data-full-text="${esc(name)}" data-cell-width="${width}"${label.attrs}`);
   }
 
@@ -357,10 +364,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       let nextLeft=left,nextRight=right;
       for(const {row,from,to,span} of rows){
         const {before="",inside="",after=""}=row.labels||{},fs=isSummary(row)?phaseFs:row.milestone?milestoneFs:barFs;
-        const extent=(value,neighbor="")=>value?labelGap+outsideLabel(value,fs,chartW,neighbor).width+fs*.2:0;
+        // textLength fixes the advance, while the final glyph's ink can still
+        // overhang it. Reserve that edge once, including for a pair of labels.
+        const ink=clamp(fs*.6,1.15,1.45);
+        const extent=(value,neighbor="")=>value?labelGap+outsideLabel(value,fs,chartW,neighbor).width+(neighbor?ink/2:ink):0;
         let l=extent(before),r=extent(after);
         if(isSummary(row)){
-          if(inside)r=Math.max(r,.6+extent(inside)-labelGap-span*dayW);
+          if(inside)r=Math.max(r,phaseLabelInset+extent(inside)-labelGap-span*dayW);
         }else if(row.milestone){
           const extra=milestoneAfter(row);
           l+=milestoneSize-dayW/2;
@@ -410,7 +420,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
         out+=line(x,cy,x+width,cy,stroke,"#455f78",`data-phase-bar="${esc(row.id)}"`)+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
         appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');
-        appendLabel('summary',row,row.labels?.inside,x+.6,y+rowH-fs*.8-Math.min(.15*fontScale,rowH*.03),chartX+chartW-x-.6,fs);
+        appendLabel('summary',row,row.labels?.inside,x+phaseLabelInset,y+rowH-fs*.8-Math.min(.15*fontScale,rowH*.03),chartX+chartW-x-phaseLabelInset,fs);
         appendLabel('after',row,row.labels?.after,x+width+labelGap,cy,chartX+chartW-x-width-labelGap,fs);
         return;
       }
@@ -498,7 +508,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const measured=data.rows.reduce((max,row)=>Math.max(max,taskIndent(row)+printTextWidth(row.name,taskFs,taskWeight(row))),0);
     // Keep at least 175 mm of the A3 viewBox for the diagram. Only excessive
     // lengths need horizontal compression after measuring all selected names.
-    const cols=[10,clamp(measured+4+taskFs*.65,20,145),28,41,13];
+    const cols=[10,clamp(measured+4+nameInkAllowance(taskFs),20,145),28,41,13];
     const colX=cols.map((_,i)=>m+cols.slice(0,i).reduce((a,b)=>a+b,0));
     const leftW=cols.reduce((a,b)=>a+b),chartX=m+leftW,chartW=W-2*m-leftW;
     return {W,H,m,headerH,calendarH,calendarY,leftW,chartX,chartW,legendRows,legendH,legendTitleH,legendRowH,legendFs,visibleRows,rowH,taskFs,bodyY,bodyH,bottomCalendarY,legendY,cols,colX};

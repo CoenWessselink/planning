@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {expectPrintBounds} from '../helpers/gantt-print-bounds.mjs';
 
 test('recipient prints the frozen work without a PDF download and confirms only by explicit action', async ({page})=>{
   const posts=[];
@@ -170,14 +171,17 @@ test('read-only PDF sheet filters and prints from the published selection only',
   const current=await read();
   expect(current.ids).toEqual(['ph','b']);
   expect(current.html).toContain('data-cws-print-kind="gantt"');
-  expect(current.html).toContain('data-range-start="2026-11-23" data-range-end="2026-12-25"');
+  const output=page.frameLocator('#cwsPrintPreview');
+  await expectPrintBounds(output,'2026-12-07','2026-12-11');
   expect(current.html).toContain('Revisie R09');
   expect(current.html).toContain('Voorbeeld Staal');
   expect(current.html).toContain('Voorbeeld Bouw');
   await preview.locator('#cwsPrint-scope').selectOption('all');
   await expect.poll(async()=>(await read()).ids).toEqual(['ph','a','b']);
+  await expectPrintBounds(output,'2026-11-30','2026-12-11');
   expect((await read()).html).not.toContain('Niet gedeeld');
   await preview.locator('#cwsPrint-department').selectOption('Engineering');
   await expect.poll(async()=>(await read()).ids).toEqual(['ph','a']);
+  await expectPrintBounds(output,'2026-11-30','2026-12-04');
   expect(requests).toEqual(['GET /api/revision-deliveries']);
 });

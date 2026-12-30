@@ -501,3 +501,12 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
 @media screen {
   html body #ganttToolbar.gantt-focus-condensed #revisionsBtn:has(+.r05-revision-menu) { margin-right:0; }
 }
+
+/* Houd de taak op dezelfde plek tussen de twee klikken, ook met de selectiebalk open. */
+@media screen and (min-width:1001px), screen and (min-width:761px) and (min-height:501px), screen and (min-width:761px) and (pointer:fine) {
+  html body.r02-gantt:is(.is-desktop,.is-tablet):not(.printing):not(.fd-mode) #boardWrap {min-height:212px!important}
+  html body.r02-gantt:is(.is-desktop,.is-tablet):not(.printing):not(.fd-mode) .gantt-shell {overflow-y:auto!important}
+  html body.r02-gantt:is(.is-desktop,.is-tablet):not(.printing):not(.fd-mode) #r02Bulk {flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:5px 6px;gap:4px;}
+  html body.r02-gantt:is(.is-desktop,.is-tablet):not(.printing):not(.fd-mode) #r02Bulk .btn {padding-inline:5px!important;gap:4px!important;white-space:nowrap;flex-shrink:0;}
+  html body.r02-gantt:is(.is-desktop,.is-tablet):not(.printing):not(.fd-mode) #r02Bulk .select {flex-shrink:0;}
+}
