@@ -88,6 +88,7 @@ test('phone can show a whole week, retains names and date through zoom/rotation/
   await more.tap();
   await expect(more).toHaveAttribute('aria-expanded','true');
   await expect(summary.locator('[data-progress-scope=project]')).toHaveAttribute('data-total','18');
+  await frame.locator('#ganttProgressPanel summary').tap();
   await summary.scrollIntoViewIfNeeded();
   await expect(summary).toBeInViewport({ratio:.95});
   await more.tap();

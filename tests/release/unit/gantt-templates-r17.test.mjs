@@ -185,3 +185,22 @@ test('Stale contexts, support users and demo sessions cannot write account prefe
   await assert.rejects(persist(c,'personal',entry),/beschikbaar/);
   assert.equal(calls,0);
 });
+
+test('Combine standard and saved phases without mixing IDs, links or changing either template',()=>{
+  const c=fixture(),{combine}=globalThis.CWSTemplates17;
+  const block=build(c,c.model,[],options);
+  const additional={rows:[...block.rows,{id:'t6',parent:'',type:'summary',name:'Montage'},
+    {id:'t7',type:'task',name:'Plaatsen',duration:2,parent:'t6',offset:4,predecessor:'t4FS'}]};
+  const before=structuredClone(additional);
+  const mixed=combine(c,[{block,roots:new Set(['t1'])},{block:additional,roots:new Set(['t6'])}]);
+  assert.deepEqual(mixed.duplicates,['Ruwbouw','Fundering']);
+  assert.equal(mixed.dropped,1);
+  assert.deepEqual(additional,before);
+  assert.equal(mixed.rows.at(-1).predecessor,'');
+  const added=insert(c,mixed,options).model.rows.slice(5);
+  assert.equal(added.length,7);
+  assert.equal(added.at(-1).parent,added.at(-2).id);
+  assert.ok(added[3].predecessor.includes(added[2].id));
+  assert.equal(added.at(-1).duration,2);
+  assert.throws(()=>combine(c,[{block,roots:new Set()}]));
+});

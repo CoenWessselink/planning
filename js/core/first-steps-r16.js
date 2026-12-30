@@ -40,7 +40,7 @@
     if (allowed('projecten') && cws.projects?.canEdit?.()){
       entry('project',!!projects.length,t('Project','Project','Projekt'),
         projects.length ? t('Je kunt nu een project kiezen of een nieuw project starten.','Choose an existing project or start a new one.','Wählen Sie ein Projekt oder legen Sie ein neues an.') :
-          t('Geef je project een nummer, een naam en een startdatum. Kies eventueel een sjabloon.','Enter a number, name and start date. You can also choose a template.','Geben Sie Nummer, Name und Startdatum ein. Optional können Sie eine Vorlage auswählen.'),
+          t('Geef je project een nummer, een naam en een startdatum. Kies eventueel een template.','Enter a number, name and start date. You can also choose a template.','Geben Sie Nummer, Name und Startdatum ein. Optional können Sie eine Vorlage auswählen.'),
         projects.length ? t('Projecten openen','Open projects','Projekte öffnen') : t('Nieuw project','New project','Neues Projekt'),'projecten');
     }
     if (allowed('gantt') && cws.hasPermission('edit_planning') && (projects.length || items.some(item=>item.id==='project'))){
@@ -53,7 +53,7 @@
       const target = planned || projects.find(([id])=>id===state.ui?.activeProjectId) || projects[0];
       entry('task',!!planned,t('Eerste taak','First task','Erste Aufgabe'),
         planned ? t('Bekijk je opgeslagen taken op de tijdlijn.','View your saved tasks on the timeline.','Öffnen Sie Ihre gespeicherten Aufgaben im Zeitplan.') :
-        target ? t('Maak in Gantt een taak aan of genereer de fasen uit je sjabloon.','Add a task in Gantt or generate phases from your template.','Legen Sie im Gantt eine Aufgabe an oder erzeugen Sie Phasen aus Ihrer Vorlage.') :
+        target ? t('Maak in Gantt een taak aan of genereer de fasen uit je template.','Add a task in Gantt or generate phases from your template.','Legen Sie im Gantt eine Aufgabe an oder erzeugen Sie Phasen aus Ihrer Vorlage.') :
           t('Maak eerst een project aan om taken te plannen.','Create a project before scheduling tasks.','Legen Sie zuerst ein Projekt an, um Aufgaben zu planen.'),
         t('Gantt openen','Open Gantt','Gantt öffnen'),'gantt');
       items.at(-1).projectId = target?.[0];

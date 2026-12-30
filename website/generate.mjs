@@ -1,3 +1,4 @@
+import {planningFormats} from './planning-formats.mjs';
 import {renderFilms} from './films.mjs';
 import {pricingPage} from './module-offers.mjs';
 import {consistentExampleViews} from './example-views.mjs';
@@ -219,6 +220,8 @@ for (const page of pages) {
       content = content.replace('</main>', section + '</main>');
     }
     if(page.path==='/tarieven/')content=pricingPage(content, language);
+    const formats = planningFormats(page.path, language);
+    if (formats) content = content.replace('</main>', () => formats + '</main>');
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
     if (publicOrigin === 'https://www.cws-planning.com' && appOrigin === 'https://planning-cop.pages.dev') {
       // Safe even before deferred JavaScript runs, on long press and in the footer.

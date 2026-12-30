@@ -329,6 +329,10 @@ SOFTWARE.
   "filter löschen": "FilterX"
 };
   const paths={
+    milestone:'M12 2 22 12 12 22 2 12Z M8 12H16 M12 8V16',
+    expand:'M5 8 12 2 19 8 M5 16 12 22 19 16',
+    collapse:'M5 2 12 8 19 2 M5 22 12 16 19 22',
+    qr:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M21 14v4 M14 21h7',
     plus:'M5 12h14M12 5v14',
     task:'M3 5h16M3 12h8M3 19h12M18 9v8m-4-4h8',
     print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1',
@@ -365,6 +369,17 @@ SOFTWARE.
     ['filter',/^(filters?|filters wissen|clear filters|filter löschen)$/]
   ];
   const byId={addTaskBtn:'task',mobileAddTask:'task',addPhaseBtn:'plus',newProject:'plus',mobileNewProject:'plus',printBtn:'print',revisionsBtn:'history',exportBtn:'export',calendarBtn:'calendar',saveRevisionBtn:'save',globalSave:'save',npSave:'save',quickR03:'star'};
+  Object.assign(byId,{
+    addPhaseBtn:'Layers',r02Milestone:'milestone',chooseTemplateBtn:'FolderOpen',standardTasksBtn:'ListChecks',
+    departmentsBtn:'Network',nonWorkingDaysBtn:'CalendarOff',recalcBtn:'RefreshCw',setBaselineBtn:'ChartNoAxesGantt',
+    r02ExpandAll:'expand',r02CollapseAll:'collapse',ganttMoreActions:'Ellipsis',liveBtn:'CalendarCheck',
+    r02ExportVisible:'Download',r02ExportSelection:'Download',r02ExportRevision:'Download',
+    outdentBtn:'outdent',indentBtn:'indent',moveUpBtn:'up',moveDownBtn:'down',copySelectionBtn:'Copy',
+    bulkMoreBtn:'Ellipsis',bulkClearBtn:'Eraser',bulkDeleteBtn:'Trash2',bulkCopyBtn:'Copy',
+    bulkDeptBtn:'Network',bulkColorBtn:'Pencil',bulkShiftBtn:'CalendarClock',workspaceImport:'Upload',workspaceExport:'Download',
+    workspaceFullscreen:'expand',projectHistoryButton:'History'
+  });
+  const tools17={saveTemplate:'Save',insertTemplate:'FilePlus',check:'ListCheck',tools:'Wrench'};
   // Keep the stable icon identifiers used by existing controls.
   const aliases={save:shapes.Save,print:shapes.Printer,task:shapes.ListPlus,history:shapes.History,export:shapes.Download,calendar:shapes.Calendar};
   Object.assign(shapes,aliases);
@@ -514,8 +529,16 @@ SOFTWARE.
       const explicit=Object.hasOwn(actions,key)?actions[key]:Object.hasOwn(actions,translated)?actions[translated]:null;
       const isContent=b.matches('.name,.bar')||b.closest('tbody,.dp-timeline,.gantt-row,.dp-underlists,[data-assignment-id]')||b.matches('[data-department],[data-project-id],.dp-block,.project-result');
       if(!b.title && b.getAttribute('aria-label') && compact)b.title=b.getAttribute('aria-label');
-      const fixed=Object.hasOwn(byId,b.id)?byId[b.id]:null;
-      const icon=(fixed!=='plus' && fixed) || (!isContent && !compact && explicit) || fixed||(compact&&Object.hasOwn(paths,action)?action:labels.find(([,re])=>re.test((text||name).replace(/^[+＋]\s*/,'').trim().toLowerCase()))?.[0]);
+      const keyId=b.dataset.trigger||b.id;
+      const fixed=Object.hasOwn(byId,keyId)?byId[keyId]:
+        Object.hasOwn(tools17,b.dataset.r17)?tools17[b.dataset.r17]:
+        b.hasAttribute('data-chain-open')?'Network':b.hasAttribute('data-chain-invite')?'UserPlus':
+        b.hasAttribute('data-project-qr')?'qr':b.hasAttribute('data-pa-open')?
+          ({invite:'UserPlus',tasks:'ListCheck'}[b.dataset.paOpen]||'ShieldCheck'):null;
+      let icon=(fixed!=='plus' && fixed) || (!isContent && !compact && explicit) || fixed||(compact&&Object.hasOwn(paths,action)?action:labels.find(([,re])=>re.test((text||name).replace(/^[+＋]\s*/,'').trim().toLowerCase()))?.[0]);
+      if(!icon&&!isContent&&!compact&&b.closest('#ganttToolbar,#pa-project-toolbar,#r02Bulk,.dp-header,.dp-groupbar,.r17-dialog,.cws-modal-ftr,.r02-project-actions')){
+        icon=b.matches('summary')?'List':b.hasAttribute('aria-haspopup')?'PanelsTopLeft':'SquarePen';
+      }
       if(!icon)return;
       if(/^[↶◷]|↷$/.test(text)){
         if(b.childNodes.length!==1||b.firstChild.nodeType!==3)return;
@@ -545,7 +568,13 @@ SOFTWARE.
       }).observe(tree,{childList:true,subtree:true});
     }
     scan(doc.body);
-    new MutationObserver(changes=>{for(const m of changes)for(const n of m.addedNodes)scan(n);}).observe(doc.documentElement,{childList:true,subtree:true});
+    new MutationObserver(changes=>{
+      for(const m of changes){
+        for(const n of m.addedNodes)scan(n);
+        // Some translated controls receive their label after their initial insertion.
+        if(m.target.matches?.('button,summary.btn')&&m.addedNodes.length)apply(m.target);
+      }
+    }).observe(doc.documentElement,{childList:true,subtree:true});
   }
   install(document);
 })();

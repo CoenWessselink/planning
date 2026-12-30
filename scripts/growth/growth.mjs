@@ -64,7 +64,7 @@ for(let [i,l] of langs.entries()){
  if(p!==0)write(file,original.replace('</main>','</main>'+block))
  else {
  const headline=t('Kennisbank en gratis planningstools|Guides and free planning tools|Wissen und kostenlose Planungstools')
- const copy=t('Maak zelf een planning, bereken capaciteit of download een Excel-sjabloon. Leer met twintig praktijkgidsen hoe je projecten, medewerkers en afdelingen op elkaar afstemt.|Build a schedule, calculate capacity or download an Excel template. Explore twenty practical guides on coordinating projects, staff and departments.|Einen Plan erstellen, Kapazität berechnen oder eine Excel-Vorlage herunterladen. Zwanzig Praxisleitfäden zeigen, wie Projekte, Personal und Abteilungen abgestimmt werden.')
+ const copy=t('Maak zelf een planning, bereken capaciteit of download een Excel-template. Leer met twintig praktijkgidsen hoe je projecten, medewerkers en afdelingen op elkaar afstemt.|Build a schedule, calculate capacity or download an Excel template. Explore twenty practical guides on coordinating projects, staff and departments.|Einen Plan erstellen, Kapazität berechnen oder eine Excel-Vorlage herunterladen. Zwanzig Praxisleitfäden zeigen, wie Projekte, Personal und Abteilungen abgestimmt werden.')
  const links=[{url:reading.url,title:reading.hub},...newTools.pages,{url:urls(l,1),title:compare}]
  const focusGuides = [
   [['projectplanning-software-kiezen','Projectplanningsoftware kiezen'],['capaciteitsplanning-berekenen','Capaciteitsplanning berekenen'],['weekplanning-maken','Een weekplanning maken']],

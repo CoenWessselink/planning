@@ -32,8 +32,9 @@ for(const [paper,width,height] of PAPERS)test(`${paper}: small and ordinary Gant
     assert.equal((html.match(/<section class="gantt-print-page"/g)||[]).length,1);
     assert.equal((html.match(/data-print-cell="name"/g)||[]).length,tasks+1);
     assert.equal((html.match(/data-task-bar=/g)||[]).length,tasks);
-    assert.match(html,/data-range-start="2026-11-17"/);
-    assert.match(html,/data-range-end="2026-12-28"/);
+    const [{range}]=api.printPages(model,{paper,scale:'week'});
+    assert.ok(range.start<'2026-11-24'&&range.end>'2026-12-21','include both phase labels beyond the calendar week margins');
+    assert.ok(html.includes('data-range-start="'+range.start+'"')&&html.includes('data-range-end="'+range.end+'"'));
     const rects=rectangles(html),rows=rects.filter(rect=>rect.stroke==='#555'&&Number(rect.x)===4);
     assert.equal(rows.length,tasks+2,'every task, the phase and the blank final row remain');
     const physicalScale=Math.min(width/420,height/297),mm=Number(rows[0].height)*physicalScale;

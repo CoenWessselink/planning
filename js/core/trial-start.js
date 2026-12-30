@@ -44,7 +44,7 @@
     if(visibleBuild){
       const build=document.createElement('button');
       build.type='button';build.className='btn';build.dataset.trialConstruction='';
-      build.textContent=word('Kies een bouwsjabloon','Choose a construction template','Bauvorlage wählen');
+      build.textContent=word('Kies een bouwtemplate','Choose a construction template','Bauvorlage wählen');
       build.onclick=()=>{
         const active=W.CWSCompany?.get?.();
         if(active?.companyId!==context.companyId||active?.email!==context.email||active?.supportSession||active?.company?.role!=='admin'||

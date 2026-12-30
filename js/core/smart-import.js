@@ -40,7 +40,7 @@
   }
   async function getConstructionCatalog(){
     if(!window.CWSBuild15||!Array.isArray(window.CWSBuildProjects))await script('/js/core/construction-catalog15.js');
-    if(!window.CWSBuild15||!Array.isArray(window.CWSBuildProjects))throw Error(cw('Bouwsjablonen niet beschikbaar.','Construction templates unavailable.','Bauvorlagen nicht verfügbar.'));
+    if(!window.CWSBuild15||!Array.isArray(window.CWSBuildProjects))throw Error(cw('Bouwtemplates niet beschikbaar.','Construction templates unavailable.','Bauvorlagen nicht verfügbar.'));
   }
   function constructionProposal(sheet){
     const C=window.CWSBuild15;
@@ -84,12 +84,12 @@
       const catalog=window.CWSBuildProjects,C=window.CWSBuild15;
       const sector=window.CWSCompany?.get?.()?.company?.trialStart?.sector;
       const choice=catalog.find(p=>p.sector===sector)||catalog[0];
-      host.innerHTML='<legend>'+cw('Start met een bouwsjabloon','Start with a construction template','Mit einer Bauvorlage beginnen')+'</legend>'+
+      host.innerHTML='<legend>'+cw('Start met een bouwtemplate','Start with a construction template','Mit einer Bauvorlage beginnen')+'</legend>'+
         '<div class="si-grid"><div><label>'+cw('Branche zoeken','Filter by trade','Branche suchen')+'<input type="search" data-si-branch-filter autocomplete="off"></label>'+
         '<label>'+cw('Bouwproject','Construction project','Bauprojekt')+'<select data-si-building></select></label></div>'+
         '<div><label>'+cw('Start op maandag','Starting Monday','Start am Montag')+'<input required type="date" min="1900-01-01" max="9998-12-31" step="7" data-si-monday></label>'+
         '<p data-si-building-info aria-live="polite"></p></div></div>'+
-        '<button type="button" class="primary" data-si-use-building>'+cw('Gebruik bouwsjabloon','Use construction template','Bauvorlage verwenden')+'</button>';
+        '<button type="button" class="primary" data-si-use-building>'+cw('Gebruik bouwtemplate','Use construction template','Bauvorlage verwenden')+'</button>';
       const find=q=>host.querySelector(q);
       const filter=find('[data-si-branch-filter]'),select=find('[data-si-building]'),date=find('[data-si-monday]'),info=find('[data-si-building-info]'),use=find('[data-si-use-building]');
       date.value=C.monday();
@@ -118,7 +118,7 @@
           $('[data-si-option="hierarchyConfirmed"]')?.focus();
         }catch(e){error(message(e));}
       };
-    }catch{if(valid())host.textContent=cw('Bouwsjablonen konden niet laden. Bestandsimport blijft beschikbaar.','Templates could not load. File import is still available.','Bauvorlagen konnten nicht geladen werden. Der Dateiimport bleibt verfügbar.');}
+    }catch{if(valid())host.textContent=cw('Bouwtemplates konden niet laden. Bestandsimport blijft beschikbaar.','Templates could not load. File import is still available.','Bauvorlagen konnten nicht geladen werden. Der Dateiimport bleibt verfügbar.');}
   }
   function partTarget(sheet){if(session.target!=='mixed')return session.target;return session.sheetTargets[sheet.name]||'projects';}
   function canEditSession(){if(session.plan?.items?.some(item=>item.source?.type==='first-project')&&!canEdit('hierarchy'))return false;if(session.construction&&!canUseConstruction())return false;if(session.companyId!==window.CWSCompany?.get?.()?.companyId)return false;return selectedSheets().every(sheet=>canEdit(partTarget(sheet)));}

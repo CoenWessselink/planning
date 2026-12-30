@@ -67,7 +67,7 @@ export function improveSearch(out){
   const build=g('bouwplanning-aannemer|construction-scheduling-contractor|bauzeitenplan-bauunternehmen');
   const times=g('dag-en-weekcapaciteit|daily-weekly-capacity|tages-und-wochenkapazitaet');
   const workshop=g('werkplaatsplanning-staalbouw|steel-fabrication-workshop-planning|werkstattplanung-stahlbau');
-  const xls=[routes.excel+'#downloads','7 Excel-sjablonen en een pdf|7 Excel templates and a PDF|7 Excel-Vorlagen und ein PDF'];
+  const xls=[routes.excel+'#downloads','7 Excel-templates en een pdf|7 Excel templates and a PDF|7 Excel-Vorlagen und ein PDF'];
   const project=[routes.multi,'Twee projecten plannen|Schedule two projects|Multiprojektplanung'];
   const fitting=[routes.install,'Montageplanning maken|Schedule installation|Montageplanung erstellen'];
   const templates=[routes.comparison,'Vergelijk 10 pakketten|Compare 10 tools|10 Planungstools vergleichen'];

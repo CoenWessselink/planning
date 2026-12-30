@@ -1,8 +1,8 @@
-import {assistant} from './assistant.js';
-import {studio} from './studio.js';
+import {assistant} from './assistant.js?v=24';
+import {studio} from './studio.js?v=24';
 import {progressState,setupData} from './process.js';
 import {library,pickedFile} from './store-panel.js';
-import {createViewer} from './viewer.js';
+import {createViewer} from './viewer.js?v=24';
 import {match,totals,days,plus,effort,gridLevels} from './planning.js';
 import {review} from './review.js';
 import {readModel} from './reader.js';
@@ -79,7 +79,7 @@ export function mount(host,initial,api){
   }
   function modal(title,wide=false){
     pause();tools?.stop();tools?.dismiss();dialog?.remove();
-    const d=dialog=node('dialog',document.body,null,'fd-dialog'+(wide?' fd-wide':''));
+    const d=dialog=node('dialog',host.ownerDocument.body,null,'fd-dialog'+(wide?' fd-wide':''));
     const head=node('header',d);node('strong',head,title);btn(head,'×',()=>d.close()).title=t('Sluiten','Close','Schließen');
     const body=node('div',d,null,'fd-body'),foot=node('footer',d),error=node('div',foot,null,'fd-error');
     error.setAttribute('role','alert');
@@ -192,7 +192,13 @@ export function mount(host,initial,api){
   const info=node('aside',body),head=node('div',info,null,'fd-head'),project=node('b',head,null,'fd-project'),title=node('strong',head);
   const badge=node('div',body,null,'fd-badge');
   const closeTitle=t('4D sluiten','Close 4D','4D schließen');
-  const close=()=>{pause();tools?.stop();tools?.dismiss();if(host.hidden)return;host.hidden=true;api.date(null);api.expanded(false);host.classList.remove('fd-large');};
+  const close=()=>{
+    pause();tools?.stop();tools?.dismiss();
+    if(host.hidden)return;
+    host.hidden=true;
+    if(remote)redock(false);
+    api.date(null);api.expanded(false);host.classList.remove('fd-large');
+  };
   const item=node('div',info,null,'fd-item');
   const counts=node('div',info,null,'fd-counts');
   const resources=node('div',info,null,'fd-resources');
@@ -210,7 +216,7 @@ export function mount(host,initial,api){
   }
   split.setAttribute('aria-valuemin','26');split.setAttribute('aria-valuemax','79');
   const splitSize=new ResizeObserver(()=>{
-    if(!host.hidden&&!host.classList.contains('fd-large'))split.setAttribute('aria-valuenow',Math.round(host.offsetHeight/innerHeight*100));
+    if(!host.hidden&&!remote&&!host.classList.contains('fd-large'))split.setAttribute('aria-valuenow',Math.round(host.offsetHeight/innerHeight*100));
   });
   splitSize.observe(host);
   split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);e.preventDefault();};
@@ -242,10 +248,88 @@ export function mount(host,initial,api){
     viewer.setGrids(value);level.hidden=!value||level.options.length<3;
   });
   const inspect=check(nav,t('Ongekoppeld','Unlinked','Offen'),true,()=>paint());
+  // Move the existing viewer, never a copy of the project. Its model, history,
+  // permissions, callbacks and save path stay in the original Gantt frame.
+  let remote=null;
+  const pop=btn(nav,'',()=>remote?redock(true):detach(),'fd-popout');
+  pop.id='fd-popout';
+  function buttonIcon(button,d){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const glyph=document.createElementNS(svg.namespaceURI,'path');glyph.setAttribute('d',d);
+    svg.append(glyph);button.prepend(svg);button.classList.add('fd-icon-label');
+    return glyph;
+  }
+  const path=buttonIcon(pop,'');
+  zooms.forEach((b,i)=>buttonIcon(b,'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18'+['M9 13h3v5','M8 13v5m4-5v5m4-5v5','M8 14h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1m3.9 0h.1'][i]));
+  const caption=node('span',pop);
+  function labelWindow(){
+    const label=remote?t('Terug naar Gantt','Dock in Gantt','Zurück zu Gantt'):t('Apart venster','Separate window','Eigenes Fenster');
+    caption.textContent=label;pop.setAttribute('aria-label',label);
+    pop.title=remote?label:t('Open 4D-planning in een apart venster voor een tweede scherm','Open 4D planning in a separate window for a second screen','4D-Planung in einem eigenen Fenster für einen zweiten Bildschirm öffnen');
+    path.setAttribute('d',remote?'M20 9v10H4V5h10M21 3l-9 9m0-6v6h6':'M20 13v7H4V4h7M12 12l9-9m-7 0h7v7');
+  }
+  labelWindow();
+  function resized(){viewer?.resize();}
+  function leaving(){redock(true,false);}
+  function unload(){close();}
+  function redock(show,closeWindow=true){
+    if(!remote)return;
+    const {win,marker,check}=remote;remote=null;
+    clearInterval(check);
+    window.removeEventListener('pagehide',unload);
+    reader?.abort();dialog?.remove();dialog=null;
+    marker.replaceWith(host);
+    try{
+      win.removeEventListener('pagehide',leaving);
+      win.removeEventListener('resize',resized);
+      if(closeWindow&&!win.closed)win.close();
+    }catch{/* A navigated window may no longer be accessible. */}
+    labelWindow();
+    if(!disposed){
+      tools.changeDocument();
+      if(show){api.expanded(true);resized();paint(true);}
+    }
+  }
+  function detach(){
+    if(remote||disposed||host.hidden)return;
+    const blocked=()=>api.notice(t('Sta pop-ups toe om 4D-planning op een tweede scherm te openen.','Allow pop-ups to open 4D planning on a second screen.','Pop-ups zulassen, um die 4D-Planung auf einem zweiten Bildschirm zu öffnen.'));
+    let win;
+    try{win=window.open('','_blank','popup=yes,width=1300,height=820,resizable=yes');}catch{return blocked();}
+    if(!win||win.closed)return blocked();
+    const marker=document.createComment('4D');
+    try{
+      win.opener=null;
+      const doc=win.document;
+      doc.title='CWS Planning · '+t('4D-planning','4D planning','4D-Planung');
+      doc.documentElement.lang=ctx.lang;
+      doc.documentElement.dataset.theme=document.documentElement.dataset.theme||'light';
+      const sheet=doc.createElement('link');
+      sheet.rel='stylesheet';sheet.href=document.querySelector('link[href*="gantt-4d.css"]').href;
+      sheet.onload=resized;
+      sheet.onerror=()=>{if(remote?.win===win){redock(true);blocked();}};
+      doc.head.append(sheet);
+      doc.body.className='r02-gantt fd-window';
+      const shell=doc.createElement('main');shell.className='gantt-shell';doc.body.append(shell);
+      const check=setInterval(()=>{
+        try{if(win.closed||win.document!==doc)leaving();}catch{leaving();}
+      },1000);
+      remote={win,marker,check};
+      host.classList.remove('fd-large');host.before(marker);shell.append(host);
+      win.addEventListener('pagehide',leaving);
+      win.addEventListener('resize',resized);
+      window.addEventListener('pagehide',unload);
+      tools.changeDocument();labelWindow();api.expanded(false);
+      resized();paint(true);win.focus();
+    }catch{
+      if(remote)redock(true);else win.close();
+      blocked();
+    }
+  }
   btn(corner,'⌂',()=>viewer.home()).title=t('Passend in beeld','Fit model','Einpassen');
   btn(corner,'⊞',()=>viewer.plan()).title=t('Bovenaanzicht','Plan view','Draufsicht');
   btn(corner,'↻',()=>viewer.rotate(45)).title=t('Draaien','Rotate','Drehen');
-  btn(corner,'⛶',()=>host.classList.toggle('fd-large')).title=t('Vergroten / verkleinen','Expand / restore','Vergrößern / verkleinern');
+  btn(corner,'⛶',()=>host.classList.toggle('fd-large'),'fd-expand').title=t('Vergroten / verkleinen','Expand / restore','Vergrößern / verkleinern');
   btn(corner,'×',close).title=closeTitle;
   const level=node('select',corner,null,'fd-level');
   level.title=t('Stramienen per hoogte','Grids by elevation','Achsen nach Höhe');
@@ -271,9 +355,12 @@ export function mount(host,initial,api){
       rebuild();paint();if(saved)void remember(true);
     },show(id){env.reveal();tools.selectPick(id);}});
   }
-  btn(actions,t('Koppelingen','Links','Zuordnung'),mapping,'fd-primary').id='fd-links';
-  btn(actions,t('Model','Model','Modell'),importModel);
+  const linkButton=btn(actions,t('Koppelingen','Links','Zuordnung'),mapping,'fd-primary');
+  linkButton.id='fd-links';
+  buttonIcon(linkButton,'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19');
+  buttonIcon(btn(actions,t('Model','Model','Modell'),importModel),'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10');
   const generate=btn(info,t('Planning genereren','Generate schedule','Plan erstellen'),()=>env.assist(),'fd-primary');
+  buttonIcon(generate,'M3 4h18v16H3zM7 2v4m10-4v4M3 9h18M7 13h5m0 3h5');
   generate.id='fa-start';generate.hidden=!ctx.editable;info.insertBefore(generate,actions);
   btn(actions,'⋯',()=>{
     const {body,foot,d}=modal(data.filename);
@@ -318,7 +405,7 @@ export function mount(host,initial,api){
     get date(){return date;},get first(){return first;},get last(){return last;},
     get caption(){return title.textContent+'   ·   '+[...counts.children].map(c=>c.textContent).join('   ·   ');},
     get selected(){return selected;},get grids(){return grid.checked;},
-    alive:()=>!disposed,select(id){selected=id;},persist(){if(saved)void remember(true);},
+    detached:()=>!!remote,alive:()=>!disposed,select(id){selected=id;},persist(){if(saved)void remember(true);},
     reveal(){future.checked=true;inspect.checked=true;},
     time:()=>({date,actual:actual.checked,future:future.checked,inspect:inspect.checked}),
     goto(v){date=v;actual.checked=false;paint(true);},
@@ -405,12 +492,13 @@ export function mount(host,initial,api){
     pause();actual.checked=false;
     const r=rows.get(id);
     date=target||r?.start||date;
-    tools.seek(id);
+    if(id||!remote)tools.seek(id);
     paint(true);
   }
   let restoring=false;
-  return {scope:ctx.scope,visible:()=>!host.hidden,
+  return {scope:ctx.scope,visible:()=>!host.hidden,detached:()=>!!remote,
     async toggle(){
+      if(remote){remote.win.focus();return;}
       if(!host.hidden){close();return;}
       if(data){if(host.hidden){host.hidden=false;api.expanded(true);}paint(true);return;}
       if(restoring)return;
@@ -427,6 +515,7 @@ export function mount(host,initial,api){
       rebuild();paint();
     },
     seek,
+    selectRows(ids){if(remote&&data){tools.seek(ids);paint();}},
     destroy(){disposed=true;tools.destroy();splitSize.disconnect();reader?.abort();dialog?.remove();close();viewer?.destroy();host.replaceChildren();data=null;}
   };
 }

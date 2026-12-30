@@ -204,3 +204,31 @@ test('R17 • compact mobile controls in editing mode',async({page})=>{
   expect(await dialog(f).evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth)).toBe(true);
 });
 
+
+test('R24 • combine saved and standard phases without replacing existing rows',async({page,request,baseURL})=>{
+  const data=fixture();
+  (data.templates??={}).taskSets=[{id:'base',name:'Standaard bouw',phases:[
+    {id:'phase1',name:'Montage',dept:'Engineering',tasks:[{id:'t1',name:'Kolommen plaatsen',days:2}]},
+    {id:'phase2',name:'Nazorg',dept:'Engineering',tasks:[{id:'t2',name:'Nacontrole',days:1}]}]}];
+  await seed(request,baseURL,data);
+  const f=await open(page);
+  await expect(btn(f,'saveTemplate')).toHaveText('Template opslaan');
+  await btn(f,'saveTemplate').click();
+  await f.locator('#r17TplName').fill('Volledige bouw');
+  await f.locator('#r17TplScope').selectOption('local');
+  await f.locator('#r17TplSubmit').click();
+  await f.locator('#chooseTemplateBtn').click();
+  await page.getByRole('button',{name:'Template invoegen',exact:true}).click();
+  await f.locator('#r17TplPick').selectOption({label:'Volledige bouw'});
+  await f.locator('#r17TplPhases').getByLabel('Realisatie').uncheck();
+  await f.locator('#r17TplStandard').selectOption({label:'Standaard bouw'});
+  await f.locator('#r17TplAdditional').getByLabel('Nazorg').uncheck();
+  await expect(f.locator('#r17TplPreview')).toContainText('Dubbele fasen bij invoegen');
+  await expect(f.locator('#r17TplPreview')).toContainText('Kolommen plaatsen');
+  await expect(f.locator('#r17TplPreview')).not.toContainText('Nacontrole');
+  await f.locator('#r17TplSubmit').click();
+  const rows=(await model(f)).rows;
+  expect(rows.slice(0,7).map(r=>r.id)).toEqual(['PH','A','B','C','M','PH2','E']);
+  expect(rows.slice(7).map(r=>r.name)).toEqual(['Engineering','Voorbereiding','Uitwerking','Parallel werk','Ontwerp gereed','Montage','Kolommen plaatsen']);
+  expect(rows[9].predecessor).toContain(rows[8].id);
+});

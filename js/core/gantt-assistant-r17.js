@@ -257,14 +257,14 @@
       if(dates.length)index.set(id,{start:dates.map(x=>x.start).sort()[0],end:dates.map(x=>x.end).sort().at(-1)});
     }
     if(!filter){
-      if(!rows.some(task))emit('missing','warning',[],t('Geen werkzaamheden','No activities','Keine Arbeiten'),label(project),t('Voeg taken toe of kies een sjabloon.','Add tasks or choose a template.','Aufgaben hinzufügen oder Vorlage auswählen.'));
+      if(!rows.some(task))emit('missing','warning',[],t('Geen werkzaamheden','No activities','Keine Arbeiten'),label(project),t('Voeg taken toe of kies een template.','Add tasks or choose a template.','Aufgaben hinzufügen oder Vorlage auswählen.'));
       const templateId=project.templateId||project.taskSetId;
       const template=templateId&&list(st.templates?.taskSets).find(x=>x.id===templateId);
       if(template){
         const names=new Set(rows.filter(task).map(r=>lower(r.name)));
         for(const section of list(template.phases)){
           const missing=list(section.tasks).filter(r=>r?.name&&!names.has(lower(r.name))&&!byId.has(str(r.id)));
-          if(missing.length)emit('missing','info',[],t('Controleer het sjabloon','Review template','Vorlage prüfen')+' · '+label(section),missing.map(label).join(', '),t('Deze taaknamen ontbreken. Controleer of ze zijn hernoemd of voeg het werk toe.','These names are missing. Check for renamed tasks or add the work.','Diese Namen fehlen. Umbenennungen prüfen oder Aufgaben ergänzen.'));
+          if(missing.length)emit('missing','info',[],t('Controleer de template','Review template','Vorlage prüfen')+' · '+label(section),missing.map(label).join(', '),t('Deze taaknamen ontbreken. Controleer of ze zijn hernoemd of voeg het werk toe.','These names are missing. Check for renamed tasks or add the work.','Diese Namen fehlen. Umbenennungen prüfen oder Aufgaben ergänzen.'));
         }
       }
     }

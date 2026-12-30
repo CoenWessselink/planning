@@ -137,6 +137,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "mpp-audit",
     "occt-static.mjs",
     "offline-reader.mjs",
+    "planning-access-session.mjs",
     "r07.mjs",
     "r08.mjs",
     "r09.mjs",

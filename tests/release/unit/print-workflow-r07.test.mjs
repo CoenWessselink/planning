@@ -59,7 +59,7 @@ test('Gantt print expands collapsed rows, applies current filters and uses the s
 test('one-page Gantt retains every row, exact date and revision for all paper sizes and stale layout settings',()=>{
   const source={project:{name:'Lange planning'},rows:Array.from({length:65},(_,i)=>task('ROW-'+String(i).padStart(3,'0'),{start:'2026-11-23',end:'2027-04-13'})),meta:{revision:{revNo:'R09'}}};
   const h=rendererHarness(source),model=h.api.buildPrintModel(),before=JSON.stringify(model);
-  assert.equal(model.range.start,'2026-11-09');assert.equal(model.range.end,'2027-04-27');assert.equal(model.range.days.length,170);
+  assert.equal(model.range.start,'2026-11-16');assert.equal(model.range.end,'2027-04-20');assert.equal(model.range.days.length,156);
   for(const paper of ['A4','A3','A2','A1','A0'])for(const scale of ['day','week','month']){
     const options={paper,layout:'pages',scale,maxRows:1,maxDays:1},pages=h.api.printPages(model,options);
     assert.equal(pages.length,1);assert.equal(pages[0].printSettings.layout,'single');
@@ -119,7 +119,7 @@ test('Gantt preview overrides and migrates an old multipage preference while ret
   const field=config.fields.find(field=>field.key==='layout');assert.equal(field.persist,false);assert.deepEqual(plain(field.options),[{value:'single',label:'Altijd één pagina'}]);
   assert.deepEqual(JSON.parse(storage.get('cws.print.r07.co_a.gantt')),{layout:'single',paper:'A4',scale:'month'});
   const rendered=await config.render({paper:'A4',scale:'month',layout:'pages'});
-  assert.match(rendered.summary,/1 planningsblad/);assert.match(rendered.summary,/17-11-2026 t\/m 14-04-2027/);assert.match(rendered.html,/data-pages="1"/);
+  assert.match(rendered.summary,/1 planningsblad/);assert.match(rendered.summary,/24-11-2026 t\/m 07-04-2027/);assert.match(rendered.html,/data-pages="1"/);
 });
 
 test('readable Gantt labels remain routing obstacles for every dependency type at A3 and A4 sizes',()=>{
@@ -153,7 +153,7 @@ test('partial dates produce a nonempty printable interval that includes every kn
 test('exact calendar margins include partial task dates but ignore summary, baseline, viewport and invalid dates',()=>{
   const rows=[{id:'PH',type:'summary',name:'Handmatige fase',start:'2020-01-01',end:'2035-12-31'},task('FULL',{start:'2024-03-10',end:'2024-03-30',baselineStart:'2023-01-01',baselineEnd:'2025-01-01'}),task('START',{start:'2024-02-29',end:''}),task('END',{start:'',end:'2024-04-01'}),task('INVALID',{start:'2024-02-30',end:'2024-13-01'})];
   const h=rendererHarness({project:{name:'Kalendergrenzen',startDate:'2020-01-01'},range:{start:'2020-01-01',end:'2030-01-01'},rows}),model=h.api.buildPrintModel();
-  assert.equal(model.range.start,'2024-02-15');assert.equal(model.range.end,'2024-04-15');assert.equal(model.range.days.length,61);
+  assert.equal(model.range.start,'2024-02-22');assert.equal(model.range.end,'2024-04-08');assert.equal(model.range.days.length,47);
   assert.equal(model.rows.at(-1).start,'');assert.equal(model.rows.at(-1).end,'');
   assert.equal(model.rows.find(row=>row.id==='START').end,'');assert.equal(model.rows.find(row=>row.id==='END').start,'');
   const html=h.api.buildPrintHtml(model,{paper:'A3',layout:'pages',scale:'day'});

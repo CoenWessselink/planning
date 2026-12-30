@@ -47,7 +47,7 @@
     tools:'Planhulp|Planning tools|Planungshilfe',check:'Controleer planning|Check schedule|Planung prüfen',
     people:'Beschikbare medewerkers|Available employees|Verfügbare Mitarbeiter',personal:'Planning per medewerker|Schedule by employee|Mitarbeiterplanung',
     schedule:'Vooruit- of terugplannen|Schedule forwards or backwards|Vorwärts oder rückwärts planen',
-    saveTemplate:'Opslaan als sjabloon|Save as template|Als Vorlage speichern',insertTemplate:'Sjabloon invoegen|Insert template|Vorlage einfügen',
+    saveTemplate:'Template opslaan|Save as template|Als Vorlage speichern',insertTemplate:'Template invoegen|Insert template|Vorlage einfügen',
     compare:'Vergelijk met revisie|Compare with revision|Mit Revision vergleichen',scenario:'Alternatieve planning|Alternative schedule|Alternative Planung',
     views:'Favoriete weergaven|Favourite views|Favoritenansichten',
     batch:'Selectie bewerken en vergrendelen|Edit and lock selection|Auswahl bearbeiten und sperren',

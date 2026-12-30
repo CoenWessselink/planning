@@ -66,7 +66,11 @@ test('compact row actions stay on the left and higher task bars remain centered 
   for(let i=0;i<2;i++){expect(g.bars[i].height).toBe(24);expect(g.rows[i].top).toBeCloseTo(g.lanes[i].top,0);expect(g.rows[i].height).toBeCloseTo(g.lanes[i].height,0);expect(g.bars[i].top+12).toBeCloseTo(g.lanes[i].top+g.lanes[i].height/2,0);}
   await frame.locator('.table-pane').evaluate(el=>{el.scrollLeft=el.scrollWidth-el.clientWidth;});
   g=await geometry();expect(g.actions.left).toBeCloseTo(g.pane.left,0);
-  const primary=await frame.locator('#addTaskBtn').boundingBox(),shortcut=await frame.locator('.r12-shortcut-row').boundingBox();expect(shortcut.y).toBeGreaterThanOrEqual(primary.y+primary.height);
+  const primary=await frame.locator('#addTaskBtn').boundingBox(),shortcut=await frame.locator('.r12-shortcut-row').boundingBox();
+  const board=await frame.locator('#boardWrap').boundingBox();
+  expect(primary.y).toBeGreaterThanOrEqual(shortcut.y+shortcut.height);
+  expect(board.y-(primary.y+primary.height)).toBeGreaterThanOrEqual(0);
+  expect(board.y-(primary.y+primary.height)).toBeLessThan(20);
   await testInfo.attach('gantt-compact-left-controls',{body:await page.screenshot(),contentType:'image/png'});
 });
 

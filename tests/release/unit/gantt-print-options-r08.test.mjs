@@ -44,15 +44,15 @@ test('Gantt department options use task aliases within the readable snapshot, in
 test('department selection preserves parents and chosen revision, with exact task margins and independent resource/search scope',async()=>{
   const original=fixture(),h=harness(original),before=JSON.stringify(original);await h.api.showPrintPreview();const config=h.config();
   let result=await config.render({...config.defaults});let model=h.window.__CWS_BWS_PRINT_LAST_MODEL__;
-  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','SUB','E1']);assert.equal(model.range.start,'2026-11-17');assert.equal(model.range.end,'2026-12-19');
+  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','SUB','E1']);assert.equal(model.range.start,'2026-11-24');assert.equal(model.range.end,'2026-12-12');
   assert.equal(model.rows[0].start,'2026-12-01');assert.equal(model.rows[0].end,'2026-12-05');assert.equal(model.dependencies.length,0);
   assert.match(result.description,/Gekozen revisie.*Revisie R08.*Engineering.*Huidige resource- en zoekfilters/);
   h.setSource({project:{name:'Andere live planning'},rows:[],meta:{}});
   result=await config.render({...config.defaults,scope:'all'});model=h.window.__CWS_BWS_PRINT_LAST_MODEL__;
-  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','SUB','E1','E2']);assert.equal(model.range.end,'2027-02-19');assert.equal(model.revision.revNo,'R08');
+  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','SUB','E1','E2']);assert.equal(model.range.end,'2027-02-12');assert.equal(model.revision.revNo,'R08');
   assert.deepEqual(copy(model.dependencies),[{from:'E1',to:'E2',type:'FS',lag:1}]);assert.match(result.description,/Engineering.*Alle projectregels/);assert.doesNotMatch(result.html,/Andere live planning/);
   result=await config.render({...config.defaults,department:'D2',paper:'A4'});model=h.window.__CWS_BWS_PRINT_LAST_MODEL__;
-  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','P1']);assert.equal(model.range.start,'2027-04-19');assert.equal(model.range.end,'2027-05-21');assert.match(result.html,/data-print-department="D2"/);
+  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','P1']);assert.equal(model.range.start,'2027-04-26');assert.equal(model.range.end,'2027-05-14');assert.match(result.html,/data-print-department="D2"/);
   assert.equal((result.html.match(/<section class="gantt-print-page"/g)||[]).length,1);assert.equal((result.html.match(/<rect\b[^>]*stroke="#555"/g)||[]).length,15,'two source rows plus the retained empty row');
   assert.equal(JSON.stringify(original),before);assert.equal(h.nativePrints(),0);
 });
@@ -60,7 +60,7 @@ test('department selection preserves parents and chosen revision, with exact tas
 test('unassigned tasks can be selected; invalid or empty selections do not silently widen the print',async()=>{
   const h=harness();await h.api.showPrintPreview();const config=h.config();
   await config.render({...config.defaults,department:'__unassigned__',scope:'all'});const model=h.window.__CWS_BWS_PRINT_LAST_MODEL__;
-  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','N1']);assert.equal(model.range.start,'2027-06-17');assert.equal(model.range.end,'2027-07-16');
+  assert.deepEqual(copy(model.rows.map(r=>r.id)),['PH','N1']);assert.equal(model.range.start,'2027-06-24');assert.equal(model.range.end,'2027-07-09');
   await assert.rejects(config.render({...config.defaults,department:'D3'}),/Kies een afdeling/);
   await assert.rejects(config.render({...config.defaults,department:'__unassigned__',scope:'current'}),/Geen taken/);
   assert.equal(h.nativePrints(),0);
@@ -99,6 +99,35 @@ test('every A-series paper A4 through A0 retains one physical landscape sheet, e
     assert.match(result.html,new RegExp(`width:${width}mm`));assert.match(result.html,new RegExp(`height:${height}mm`));
     assert.equal((result.html.match(/<section class="gantt-print-page"/g)||[]).length,1);
     assert.equal((result.html.match(/data-print-cell="name"/g)||[]).length,6);
-    assert.match(result.html,/data-range-start="2026-11-17"/);assert.match(result.html,/data-range-end="2027-07-16"/);
+    assert.match(result.html,/data-range-start="2026-11-24"/);assert.match(result.html,/data-range-end="2027-07-09"/);
   }
+});
+
+test('print margins adapt to real bar labels, paper and a single-line task column while revision periods stay fixed',()=>{
+  const source=fixture(),first=source.rows[2],last=source.rows.at(-1);
+  first.labels={before:'Opdrachtgever en tekenbureau'};
+  last.name='Werkplaatscontrole en oplevering van de laatste constructietekeningen';
+  last.labels={after:last.name,inside:'2 d'};
+  const {api}=harness(source),model=api.buildPrintModel();
+  const interval=paper=>api.printPages(model,{paper})[0].range;
+  const a3=interval('A3'),a0=interval('A0');
+  assert.ok(a3.start<a0.start&&a0.start<model.range.start);
+  assert.ok(a3.end>a0.end&&a0.end>model.range.end);
+  for(const scale of ['day','week']){
+    const html=api.buildPrintHtml(model,{paper:'A3',scale});
+    assert.ok(html.includes('>'+first.labels.before+'</text>'));
+    assert.equal(html.split('>'+last.name+'</text>').length,3,'complete in both the table and the timeline');
+    assert.doesNotMatch(html,/<tspan/);
+    const count=kind=>html.split('data-print-calendar="'+kind+'"').length-1;
+    const weeks=1+a3.days.slice(1).filter(d=>new Date(d).getUTCDay()===1).length;
+    assert.equal(count('week'),weeks*2);
+    if(scale==='day'){
+      assert.equal(count('day'),a3.days.length*2);
+      assert.equal(count('weekday'),a3.days.length*2);
+    }else assert.equal(count('week-start'),weeks*2);
+  }
+  const period={start:'2026-12-01',end:'2026-12-05'},archive=api.captureRevisionPrint(period);
+  const [page]=api.printPages(archive,{paper:'A3'});
+  assert.equal(page.range.start,period.start);
+  assert.equal(page.range.end,period.end);
 });

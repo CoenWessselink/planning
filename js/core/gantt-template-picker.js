@@ -1,7 +1,7 @@
 /* Select and preview the same company/catalog templates used by Settings. */
 (() => {
   'use strict';
-  function open({selectedId,onChoose}={}) {
+  function open({selectedId,onChoose,onInsert}={}) {
     const host=window.parent?.CWS ? window.parent : window;
     const cws=host.CWS,ui=host.CWS_UI,locale=window.CWSLocale;
     const t=text=>locale?.t(text)||text;
@@ -51,6 +51,7 @@
     }
     dialog=ui.openModal({title:t('Template kiezen'),contentEl:content,actions:[
       {label:t('Annuleren')},
+      ...(onInsert?[{label:t('Template invoegen'),onClick:({close})=>{close();onInsert();}}]:[]),
       {label:t('Template toepassen'),primary:true,onClick:({close})=>{
         const record=byId.get(select.value);
         if(record && onChoose?.(select.value,record.entry)===true)close();

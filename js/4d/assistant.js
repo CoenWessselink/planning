@@ -146,7 +146,7 @@ export function assistant(env,{mode,selection,delta,links,mapping,finish}){
     detail.onchange();renderRates();
     if(update)for(const item of runs.get(run.value)){
       const m=item.bimMeta;
-      const e=document.getElementById('fa-rate-'+m.normKey);
+      const e=values.ownerDocument.getElementById('fa-rate-'+m.normKey);
       if(e&&values.contains(e)&&m.rate>0&&m.rate<=1e6&&+e.value!==m.rate){
         e.value=m.rate;e.nextElementSibling.textContent=t('Eerdere planning','Previous schedule','Vorheriger Plan');
       }

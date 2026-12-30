@@ -1,3 +1,4 @@
+import {expectPrintBounds} from '../helpers/gantt-print-bounds.mjs';
 import {test,expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -47,6 +48,7 @@ test('Gantt prints complete task titles and one swatch per department across pha
     await expect(output.locator('[data-print-legend]')).toHaveText(['Werkplaats']);
     const cells=output.locator('[data-print-cell="name"]');
     await expect(cells).toHaveText(names);
+    await expect(cells.locator('tspan')).toHaveCount(0);
     await expect(output.locator('[data-print-header]')).toHaveText(['Regel','Naam','Bouwkundig','Resource','Dagen']);
     const numbers=output.locator('[data-print-cell="number"]');
     expect(await numbers.evaluateAll(nodes=>nodes.every(n=>n.textContent===n.dataset.fullText))).toBe(true);
@@ -67,9 +69,9 @@ test('department and other filters independently update the pinned Gantt preview
   await f.locator('#deptSel').selectOption('D1');await f.locator('#resourceSel').selectOption('R1');await f.locator('#printBtn').click();await ready(f);
   await expect(f.locator('#cwsPrint-department')).toHaveValue('D1');await expect(f.locator('#cwsPrint-department option')).toHaveText(['Alle afdelingen','Engineering','Productie','Zonder afdeling']);
   const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(3);await expect(preview.locator('body')).toContainText('Hoofdfase');await expect(preview.locator('body')).toContainText('Tekenfase');await expect(preview.locator('body')).not.toContainText('Tweede tekenwerk');
-  await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2026-11-17');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2026-12-19');
-  await f.locator('#cwsPrint-scope').selectOption('all');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(4);await expect(f.locator('#cwsPrint-department')).toHaveValue('D1');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2027-02-19');
-  await f.locator('#cwsPrint-department').selectOption('D2');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(2);await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2027-04-19');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2027-05-21');
+  await expectPrintBounds(preview,'2026-12-01','2026-12-05');
+  await f.locator('#cwsPrint-scope').selectOption('all');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(4);await expect(f.locator('#cwsPrint-department')).toHaveValue('D1');await expectPrintBounds(preview,'2026-12-01','2027-02-05');
+  await f.locator('#cwsPrint-department').selectOption('D2');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(2);await expectPrintBounds(preview,'2027-05-03','2027-05-07');
   await expect(f.locator('#cwsPrintDescription')).toContainText('Productie');await expect(f.locator('#cwsPrintDescription')).toContainText('Alle projectregels');await expect(f.locator('#cwsPrint-layout')).toHaveValue('single');
   await f.locator('#cwsPrint-paper').selectOption('A4');await expect(f.locator('#cwsPrintStatus')).toContainText('A4 liggend');expect(await page.evaluate(()=>window.__r08NativePrints||0)).toBe(0);await expect(f.locator('#cwsGanttPrintFrame')).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath('gantt-department-preview-r08.png')});
@@ -88,7 +90,7 @@ test('toolbar, menu, context, legacy API and revision print all open the same di
   await frame.evaluate(()=>CWS_BWS_A3_PRINT.printCurrentProject());await ready(f);await close(f);
   await f.locator('.r02-menu>summary').filter({hasText:'Revisies'}).click();await f.locator('#revisionsBtn').click();await f.locator('[data-rev="rev08"]').getByRole('button',{name:'Print',exact:true}).click();await ready(f);
   await f.locator('#cwsPrint-department').selectOption('D2');await expect(f.locator('#cwsPrintDescription')).toContainText('Vastgelegde afdelingplanning');await expect(f.locator('#cwsPrintDescription')).toContainText('Revisie R08');
-  const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2025-05-19');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2025-06-20');await expect(preview.locator('.gantt-print-page')).toHaveCount(1);
+  const preview=f.frameLocator('#cwsPrintPreview');await expectPrintBounds(preview,'2025-06-02','2025-06-06');await expect(preview.locator('.gantt-print-page')).toHaveCount(1);
   expect(await page.evaluate(()=>window.__r08NativePrints||0)).toBe(0);await expect(f.locator('#cwsGanttPrintFrame')).toHaveCount(0);
 });
 
@@ -99,7 +101,45 @@ test('deleted department names stay out of current Gantt controls and print whil
   await expect(f.locator('body')).not.toContainText('Verwijderde afdeling R08');
   await f.locator('#printBtn').click();await ready(f);await f.locator('#cwsPrint-department').selectOption('__unassigned__');
   const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(2);await expect(preview.locator('body')).toContainText('Historische taak');await expect(preview.locator('body')).toContainText('Zonder afdeling');await expect(preview.locator('body')).not.toContainText('Verwijderde afdeling R08');
-  await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2027-06-17');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2027-07-16');
+  await expectPrintBounds(preview,'2027-07-01','2027-07-02');
   expect(await page.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['r08-gantt-print']))).toBe(before);
   expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject['r08-gantt-print'].rows.find(row=>row.id==='N1').manualHours)).toBe(7);
+});
+
+test('long Gantt on A3 shows every date and week on both axes with a week free beyond the printed labels',async({page},info)=>{
+  const {frame}=await open(page);
+  const output=await page.context().newPage();
+  await output.emulateMedia({media:'print'});
+  const before='Opdrachtgever en tekenbureau',after='Eindcontrole en certificatenboek opleveren';
+  for(const scale of ['day','week']){
+    const html=await frame.evaluate(({scale,before,after})=>{
+      const api=CWS_BWS_A3_PRINT,model=api.buildPrintModel({scope:'all'});
+      const first=model.rows.find(r=>r.id==='E1'),last=model.rows.find(r=>r.id==='N1');
+      first.labels.before=before;
+      last.labels={inside:'2 d',after,before:''};
+      last.name=after;
+      return api.buildPrintHtml(model,{paper:'A3',scale});
+    },{scale,before,after});
+    await output.setContent(html);
+    await output.evaluate(()=>document.fonts.ready);
+    await expectPrintBounds(output,'2026-12-01','2027-07-02');
+    await expect(output.locator('[data-label-before][data-row-id=E1]')).toHaveText(before);
+    await expect(output.locator('[data-label-after][data-row-id=N1]')).toHaveText(after);
+    const axis=await output.locator('svg').evaluate(svg=>{
+      const start=Date.parse(svg.dataset.rangeStart),end=Date.parse(svg.dataset.rangeEnd);
+      const days=(end-start)/86400000+1,first=new Date(start).getUTCDay()||7;
+      const weeks=Math.ceil((first-1+days)/7);
+      const count=kind=>svg.querySelectorAll('[data-print-calendar="'+kind+'"]').length;
+      return {days,weeks,day:count('day'),weekday:count('weekday'),week:count('week'),weekStart:count('week-start')};
+    });
+    expect(axis.week).toBe(2*axis.weeks);
+    if(scale==='day'){
+      expect(axis.day).toBe(2*axis.days);
+      expect(axis.weekday).toBe(2*axis.days);
+    }else expect(axis.weekStart).toBe(2*axis.weeks);
+    const pdf=await output.pdf({preferCSSPageSize:true,printBackground:true});
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+    await info.attach('gantt-A3-'+scale+'.pdf',{body:pdf,contentType:'application/pdf'});
+  }
+  await output.close();
 });

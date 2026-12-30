@@ -278,8 +278,8 @@
   },
   "/functies/modules/gantt/": {
     "nl": {
-      "title": "Gantt gebruiken: taken, balken en afhankelijkheden | CWS Planning",
-      "description": "Leer de Gantt-weergave gebruiken: taken op de tijdlijn, werkvolgorde, afhankelijkheden en een wijziging controleren. Vervolg daarna met de capaciteitscontrole.",
+      "title": "Gantt en 4D-planning met BIM | CWS Planning",
+      "description": "Koppel taken in de Gantt aan een BIM-model op een tweede scherm. Bekijk de import en export van Excel, Microsoft Project, Primavera P6 en andere formaten.",
       "h1": "Maak een Gantt-planning met samenhang tussen taken",
       "scenario": "Van balkenplanning naar uitvoerbare werkvolgorde",
       "steps": [
@@ -295,8 +295,8 @@
       ]
     },
     "de": {
-      "title": "Gantt-Diagramm bedienen: Vorgänge und Abhängigkeiten | CWS Planning",
-      "description": "Gantt-Ansicht kennenlernen: Vorgänge auf der Zeitachse, Reihenfolge, Abhängigkeiten und Änderungen prüfen. Anschließend die verfügbare Kapazität kontrollieren.",
+      "title": "Gantt und 4D-Planung mit BIM | CWS Planning",
+      "description": "Verknüpfen Sie Gantt-Vorgänge mit dem BIM-Modell auf dem zweiten Bildschirm. Entdecken Sie Import und Export für Excel, Microsoft Project und Primavera P6.",
       "h1": "Einen Gantt-Plan mit verknüpften Vorgängen erstellen",
       "scenario": "Vom Balkenplan zur ausführbaren Reihenfolge",
       "steps": [
@@ -312,8 +312,8 @@
       ]
     },
     "en": {
-      "title": "Using Gantt: tasks, timelines and dependencies | CWS Planning",
-      "description": "Learn to use the Gantt view: timeline tasks, work sequence, dependencies and checking a change. Then review available capacity before allocating work.",
+      "title": "Gantt and 4D planning with BIM | CWS Planning",
+      "description": "Link Gantt tasks to a BIM model on a second screen. Explore import and export formats for Excel, Microsoft Project, Primavera P6 and other software.",
       "h1": "Create a Gantt schedule with connected tasks",
       "scenario": "From a bar chart to a workable sequence",
       "steps": [

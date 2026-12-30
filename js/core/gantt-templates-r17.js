@@ -280,8 +280,8 @@
       !company(c)?.get?.()?.supportSession&&c.CWS.hasPermission?.('edit_planning',{projectId:c.pid})!==false);
   };
   const denied='Je kunt deze planning niet bewerken.|You cannot edit this schedule.|Sie können diese Planung nicht bearbeiten.';
-  const conflict='De sjablonen zijn intussen gewijzigd. Open dit venster opnieuw.|Templates changed. Please reopen this dialog.|Vorlagen wurden geändert. Bitte erneut öffnen.';
-  const offline='Mijn online sjablonen zijn niet beschikbaar. Kies indien nodig opslag in deze browser.|Online templates unavailable. You can choose storage in this browser.|Online-Vorlagen nicht verfügbar. Bei Bedarf in diesem Browser speichern.';
+  const conflict='De templates zijn intussen gewijzigd. Open dit venster opnieuw.|Templates changed. Please reopen this dialog.|Vorlagen wurden geändert. Bitte erneut öffnen.';
+  const offline='Mijn online templates zijn niet beschikbaar. Kies indien nodig opslag in deze browser.|Online templates unavailable. You can choose storage in this browser.|Online-Vorlagen nicht verfügbar. Bei Bedarf in diesem Browser speichern.';
   const localError='Controleer de opslagruimte en browserinstellingen.|Check storage space and browser settings.|Speicherplatz und Browsereinstellungen prüfen.';
   const oversized='Deze verzameling is te groot voor je online profiel. Kies opslag in deze browser.|These templates exceed your online profile size. Choose browser storage.|Die Sammlung ist zu groß für Ihr Online-Profil. Im Browser speichern.';
   async function prefs(c,body){
@@ -349,9 +349,9 @@
   }
 
   const legend={
-    personal:'Mijn sjablonen|My templates|Meine Vorlagen',
-    local:'Mijn sjablonen in deze browser|My templates in this browser|Meine Vorlagen in diesem Browser',
-    company:'Bedrijfssjablonen|Company templates|Firmenvorlagen',
+    personal:'Mijn templates|My templates|Meine Vorlagen',
+    local:'Mijn templates in deze browser|My templates in this browser|Meine Vorlagen in diesem Browser',
+    company:'Bedrijfstemplates|Company templates|Firmenvorlagen',
     settings:'Fasen uit Instellingen|Phases from Settings|Phasen aus den Einstellungen'
   };
   function extras(c,checked){
@@ -366,8 +366,8 @@
   const cancel=c=>'<button type="button" data-close>'+tr(c,'Annuleren|Cancel|Abbrechen')+'</button>';
   const main=(c,label)=>'<button type="button" class="r17-primary" id="r17TplSubmit">'+tr(c,label)+'</button>';
   const alert='<p role="alert" class="r17-error" id="r17TplError"></p>';
-  const saveLabel='Opslaan als sjabloon|Save as template|Als Vorlage speichern';
-  const insertLabel='Sjabloon invoegen|Insert template|Vorlage einfügen';
+  const saveLabel='Template opslaan|Save as template|Als Vorlage speichern';
+  const insertLabel='Template invoegen|Insert template|Vorlage einfügen';
   function saveDialog(c){
     const scopes=[...(remote(c)?['personal']:[]),'local',...(admin(c)?['company']:[])];
     const dialog=c.dialog(tr(c,saveLabel),
@@ -394,13 +394,13 @@
     submit.onclick=async()=>{
       if(busy||!get('Name').reportValidity())return;
       const name=text(get('Name').value),scope=get('Scope').value;
-      if(!name){error.textContent=tr(c,'Geef het sjabloon een naam.|Name your template.|Benennen Sie die Vorlage.');return;}
+      if(!name){error.textContent=tr(c,'Geef de template een naam.|Name your template.|Benennen Sie die Vorlage.');return;}
       try{
         busy=submit.disabled=true;
         const {rows}=capture();
         await persist(c,scope,{id:crypto.randomUUID(),name,rows});
         if(dialog.open===false)return;
-        c.close();c.toast(tr(c,'Sjabloon bewaard|Template saved|Vorlage gespeichert')+' · '+name);
+        c.close();c.toast(tr(c,'Template bewaard|Template saved|Vorlage gespeichert')+' · '+name);
       }catch(e){error.textContent=e.message;busy=submit.disabled=false;}
     };
     update();get('Name').focus();return dialog;
@@ -426,10 +426,92 @@
         warnings.map(x=>'<p>'+c.esc(x.title)+' · '+c.esc(x.detail)+' '+c.esc(x.suggestion)+'</p>').join('')+'</details>':'')+
       '<div class="r17-list" style="max-height:30vh;overflow:auto">'+details+'</div>';
   }
+  // Each template has a private ID space. Remap references before joining blocks,
+  // so an omitted predecessor can never bind to a different phase by accident.
+  function combine(c,parts){
+    const rows=[],duplicates=new Set();
+    const seen=new Set((c.model._previewOnly?[]:c.model.rows).filter(summary).map(r=>text(r.name).toLowerCase()));
+    let dropped=0;
+    for(const {block,roots} of parts){
+      const ids=new Map(),index=tree(c,{rows:block.rows});
+      for(const node of index.byId.values()){
+        if(node.parentId?!ids.has(node.parentId):!roots.has(node.id))continue;
+        ids.set(node.id,'t'+(rows.length+ids.size+1));
+      }
+      const kept=index.rows.filter(row=>ids.has(row.id));
+      const start=kept.reduce((v,r)=>summary(r)?v:Math.min(v,r.offset||0),Infinity);
+      for(const row of kept){
+        const copy={...row,id:ids.get(row.id),parent:ids.get(row.parent)||''};
+        if(summary(row)){
+          const key=text(row.name).toLowerCase();
+          if(seen.has(key))duplicates.add(text(row.name));
+          seen.add(key);
+        }else{
+          copy.offset=(row.offset||0)-start;
+          const edges=[];
+          for(const edge of engine().parse(row.predecessor)){
+            if(!index.byId.has(edge.id))fail(c,dependency);
+            if(!ids.has(edge.id)){dropped++;continue;}
+            edges.push({...edge,id:ids.get(edge.id)});
+          }
+          copy.predecessor=engine().encode(edges);
+        }
+        rows.push(copy);
+      }
+    }
+    if(!rows.some(r=>!summary(r)))fail(c,noTasks);
+    return {rows,duplicates:[...duplicates],dropped};
+  }
+  function phaseChoices(c,dialog){
+    const doc=dialog.ownerDocument,extra=dialog.querySelector('#r17TplStandard');
+    const standards=c.generateTemplate?list(c.state.templates?.taskSets).filter(s=>!s.inactive&&s.phases?.length):[];
+    for(const item of standards){
+      const option=doc.createElement('option');option.value=item.id;option.textContent=item.name;extra.append(option);
+    }
+    let previous;
+    function generated(id){
+      const model=c.generateTemplate(id);
+      if(model._generationErrors?.length)throw Error(model._generationErrors.join(' '));
+      return build(c,model,[],opts(dialog));
+    }
+    function choose(block,container,key){
+      const host=dialog.querySelector('#r17Tpl'+container);
+      if(host.dataset.choice!==key){
+        host.replaceChildren();
+        const roots=block.rows.filter(r=>!r.parent);
+        for(const row of roots){
+          const label=doc.createElement('label'),input=doc.createElement('input');
+          label.style.cssText='display:flex;align-items:center;gap:6px;overflow-wrap:anywhere';
+          input.type='checkbox';input.checked=true;input.value=row.id;input.style.cssText='width:auto;min-height:auto';
+          label.append(input,doc.createTextNode(row.name));host.append(label);
+        }
+        host.dataset.choice=key;
+      }
+      return {block,roots:new Set([...host.querySelectorAll('input:checked')].map(i=>i.value))};
+    }
+    return entry=>{
+      const settings=entry.scope==='settings',allowExtra=!settings&&standards.length>0;
+      if(previous!==entry){
+        previous=entry;extra.value='';
+        for(const host of dialog.querySelectorAll('[data-choice]'))delete host.dataset.choice;
+      }
+      extra.parentElement.hidden=!allowExtra;
+      const more=dialog.querySelector('#r17TplAdditional');
+      more.hidden=!allowExtra||!extra.value;
+      const parts=[choose(settings?generated(entry.item.id):entry.item,'Phases','main')];
+      if(!more.hidden)parts.push(choose(generated(extra.value),'Additional',extra.value));
+      return combine(c,parts);
+    };
+  }
   function scheduleDialog(c,inserting){
     const label=inserting?insertLabel:'Automatisch plannen|Automatic scheduling|Automatisch planen';
     const dialog=c.dialog(tr(c,label),
-      (inserting?'<div class="r17-fields"><label>'+tr(c,'Sjabloon|Template|Vorlage')+'<select id="r17TplPick"></select></label></div>'+
+      (inserting?'<div class="r17-fields"><label>'+tr(c,'Template|Template|Vorlage')+'<select id="r17TplPick"></select></label></div>'+
+        '<details open><summary>'+tr(c,'Fasen en losse taken|Phases and standalone tasks|Phasen und einzelne Aufgaben')+'</summary>'+
+        '<div id="r17TplPhases" style="max-height:14vh;overflow:auto"></div></details>'+
+        '<label>'+tr(c,'Standaardfasen toevoegen|Add standard phases|Standardphasen hinzufügen')+
+        '<select id="r17TplStandard"><option value="">'+tr(c,'Geen extra fasen|No extra phases|Keine zusätzlichen Phasen')+'</option></select></label>'+
+        '<div id="r17TplAdditional" style="max-height:14vh;overflow:auto" hidden></div>'+
         '<div class="r17-muted" id="r17TplInfo" role="status"></div><p>'+tr(c,'De nieuwe regels komen onder de bestaande planning. Alleen opgeslagen keuzes kunnen worden overgenomen.|New rows follow the existing schedule. Only options saved with the template can be copied.|Neue Zeilen werden unten eingefügt. Nur gespeicherte Optionen können übernommen werden.')+'</p>'+extras(c,true):'')+
       '<div class="r17-fields"><label>'+tr(c,'Planrichting|Direction|Planungsrichtung')+'<select id="r17TplDirection"><option value="forward">'+tr(c,'Vanaf startdatum|From start date|Ab Startdatum')+
       '</option><option value="backward">'+tr(c,'Terug vanaf opleverdatum|Back from delivery date|Rückwärts ab Fertigstellung')+'</option></select></label>'+
@@ -437,8 +519,9 @@
       '<label style="display:flex;gap:6px;align-items:center"><input style="width:auto;min-height:auto" id="r17TplSpacing" type="checkbox" checked>'+tr(c,'Onderlinge afstanden behouden|Keep relative spacing|Abstände beibehalten')+'</label>'+
       '<p class="r17-muted">'+tr(c,'Werkdagen, koppelingen en projectsluitingen tellen mee. Zonder afstanden worden taken zo vroeg of zo laat mogelijk gepland.|Working days, dependencies and shutdowns apply. Without spacing, tasks are scheduled as early or late as possible.|Arbeitstage, Abhängigkeiten und Sperrzeiten werden berücksichtigt. Ohne Abstände werden Aufgaben frühest- oder spätestmöglich geplant.')+'</p>'+
       '<div id="r17TplPreview" aria-live="polite"></div>'+alert,
-      (inserting?'<button id="r17TplRemove" type="button" hidden>'+tr(c,'Sjabloon verwijderen|Delete template|Vorlage löschen')+'</button>':'')+cancel(c)+main(c,inserting?'Invoegen|Insert|Einfügen':'Planning toepassen|Apply schedule|Plan übernehmen'));
+      (inserting?'<button id="r17TplRemove" type="button" hidden>'+tr(c,'Template verwijderen|Delete template|Vorlage löschen')+'</button>':'')+cancel(c)+main(c,inserting?'Invoegen|Insert|Einfügen':'Planning toepassen|Apply schedule|Plan übernehmen'));
     const get=id=>dialog.querySelector('#r17Tpl'+id),submit=get('Submit'),remove=get('Remove'),pick=get('Pick'),error=get('Error'),preview=get('Preview');
+    const choices=inserting?phaseChoices(c,dialog):null;
     const records=[];
     let plan=null,busy=false,confirm=false;
     function add(scope,items){
@@ -457,23 +540,20 @@
       plan=null;submit.disabled=true;error.textContent='';preview.replaceChildren();
       const entry=selected();
       if(remove){
-        confirm=false;remove.textContent=tr(c,'Sjabloon verwijderen|Delete template|Vorlage löschen');
+        confirm=false;remove.textContent=tr(c,'Template verwijderen|Delete template|Vorlage löschen');
         remove.hidden=!entry||entry.scope==='settings'||(entry.scope==='company'&&!admin(c));
       }
       try{
         const options={anchor:get('Anchor').value,backward:get('Direction').value==='backward',spacing:get('Spacing').checked};
         if(inserting){
-          if(!entry)fail(c,'Sla eerst een sjabloon op.|Save a template first.|Speichern Sie zuerst eine Vorlage.');
-          let block=entry.item;
-          if(entry.scope==='settings'){
-            const generated=c.generateTemplate(block.id);
-            if(generated._generationErrors?.length)throw Error(generated._generationErrors.join(' '));
-            block=build(c,generated,[],opts(dialog));
-          }
+          if(!entry)fail(c,'Sla eerst een template op.|Save a template first.|Speichern Sie zuerst eine Vorlage.');
+          const block=choices(entry);
           plan=insert(c,block,{...options,...opts(dialog)});
+          plan.duplicates=block.duplicates;plan.dropped=block.dropped;
         }else plan=schedule(c,c.model,options);
         if(!plan.changed.length)fail(c,'De datums blijven gelijk.|Dates are unchanged.|Termine bleiben unverändert.');
-        preview.innerHTML=previewHtml(c,plan);
+        const conflicts=plan.duplicates?.length?'<p role="status">'+tr(c,'Dubbele fasen bij invoegen|Duplicate phases on insertion|Doppelte Phasen beim Einfügen')+' · '+c.esc(plan.duplicates.join(', '))+'</p>':'';
+        preview.innerHTML=conflicts+note(c,plan.dropped,'Koppelingen naar niet-geselecteerde fasen of taken vervallen.|Links to unselected phases or tasks will be omitted.|Verknüpfungen zu nicht ausgewählten Phasen oder Aufgaben entfallen.')+previewHtml(c,plan);
         submit.disabled=false;
       }catch(e){plan=null;error.textContent=e.message;}
     }
@@ -488,7 +568,7 @@
     submit.onclick=()=>{
       if(!plan||busy||!get('Anchor').reportValidity())return;
       if(!allowed(c)){error.textContent=tr(c,denied);return;}
-      const result=c.save(plan.model,tr(c,inserting?'Sjabloon ingevoegd|Template inserted|Vorlage eingefügt':'Planning bijgewerkt|Schedule updated|Plan aktualisiert'));
+      const result=c.save(plan.model,tr(c,inserting?'Template ingevoegd|Template inserted|Vorlage eingefügt':'Planning bijgewerkt|Schedule updated|Plan aktualisiert'));
       if(result?.ok===false)error.textContent=result.errors?.[0]||tr(c,denied);
     };
     if(inserting){
@@ -510,7 +590,7 @@
       if(c.generateTemplate)add('settings',list(c.state.templates?.taskSets).filter(s=>!s.inactive&&s.phases?.length));
       if(remote(c)){
         const owner=key(c);
-        get('Info').textContent=tr(c,'Mijn sjablonen laden…|Loading my templates…|Meine Vorlagen werden geladen…');
+        get('Info').textContent=tr(c,'Mijn templates laden…|Loading my templates…|Meine Vorlagen werden geladen…');
         loadPersonal(c).then(({records:items})=>{
           if(dialog.open===false||owner!==key(c)||!allowed(c))return;
           const empty=!selected();add('personal',items);get('Info').textContent='';
@@ -524,5 +604,5 @@
     if(!allowed(c)){c.toast(tr(c,denied),'warn');return;}
     return mode==='saveTemplate'?saveDialog(c):scheduleDialog(c,mode==='insertTemplate');
   }
-  root.CWSTemplates17=Object.freeze({open,build,insert,schedule,persist,loadPersonal});
+  root.CWSTemplates17=Object.freeze({open,build,combine,insert,schedule,persist,loadPersonal});
 })(typeof window==='undefined'?globalThis:window);

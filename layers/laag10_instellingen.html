@@ -2193,7 +2193,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         heading.textContent=entry.name+" · "+entry.sector;detail.append(heading);
         for(const [name,...tasks] of entry.phases){const line=document.createElement("p");line.textContent=name+" · "+tasks.join(" → ");detail.append(line);}
         if(CWS.hasPermission("admin_settings")){
-          const words=({en:["Department","Hours per task","Days per task","Optional defaults per phase. Existing templates keep their values. Blank hours do not reserve capacity."],de:["Abteilung","Stunden je Aufgabe","Tage je Aufgabe","Optionale Vorgaben je Phase. Bestehende Vorlagen bleiben unverändert. Ohne Stunden wird keine Kapazität belegt."]})[CWSL.get?.()]||["Afdeling","Uren per taak","Dagen per taak","Optionele beginwaarden per fase. Bestaande sjablonen behouden hun waarden. Zonder uren wordt geen capaciteit gereserveerd."];
+          const words=({en:["Department","Hours per task","Days per task","Optional defaults per phase. Existing templates keep their values. Blank hours do not reserve capacity."],de:["Abteilung","Stunden je Aufgabe","Tage je Aufgabe","Optionale Vorgaben je Phase. Bestehende Vorlagen bleiben unverändert. Ohne Stunden wird keine Kapazität belegt."]})[CWSL.get?.()]||["Afdeling","Uren per taak","Dagen per taak","Optionele beginwaarden per fase. Bestaande templates behouden hun waarden. Zonder uren wordt geen capaciteit gereserveerd."];
           const hint=document.createElement("small");hint.textContent=words[3];detail.append(hint);
           const editor=document.createElement("div");detail.append(editor);
           detail.addEventListener("toggle",()=>{

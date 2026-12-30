@@ -102,7 +102,7 @@ function view(canvas, model, orbit, fast, capture) {
   const w = capture?.w ?? canvas.clientWidth, h = capture?.h ?? canvas.clientHeight;
   const cpu = canvas.dataset.renderer === 'cpu';
   const budget = cpu ? (fast ? 3e5 : 1.1e6) : (fast ? 7e5 : 2e6);
-  const ratio = Math.min(capture ? Math.max(1,capture.ratio) : fast ? 1 : Math.max(cpu ? 1.8 : 1, window.devicePixelRatio || 1),
+  const ratio = Math.min(capture ? Math.max(1,capture.ratio) : fast ? 1 : Math.max(cpu ? 1.8 : 1, canvas.ownerDocument.defaultView?.devicePixelRatio || 1),
     Math.sqrt((capture ? 8.4e6 : budget) / Math.max(1, w*h)), 4096 / Math.max(1,w,h));
   const style = getComputedStyle(canvas), mobile = w <= 500;
   const pad = (name, fallback) => clamp(parseFloat(style.getPropertyValue(name)) || fallback, 0, h*.24);
@@ -798,9 +798,14 @@ export function createViewer(container, onPick, handlers = {}) {
     }
     return true;
   }
+  let drawWindow=host.ownerDocument.defaultView;
   function schedule() {
     labelView=null;
-    if (alive && !pending) pending=requestAnimationFrame(()=>{pending=0;draw();});
+    if(drawWindow!==host.ownerDocument.defaultView){
+      drawWindow?.cancelAnimationFrame(pending);pending=0;
+      drawWindow=host.ownerDocument.defaultView;
+    }
+    if (alive && !pending) pending=drawWindow.requestAnimationFrame(()=>{pending=0;draw();});
   }
   function home() {
     Object.assign(orbit,{ yaw:27, tilt:22, x:0, y:0, zoom:1, pivot:[0,0,0] });
@@ -1000,6 +1005,7 @@ export function createViewer(container, onPick, handlers = {}) {
   observer.observe(host);
   let lastUpdate = 0;
   return {
+    resize:schedule,
     load(objects, axes = []) {
       lastUpdate = 0;
       lastCamera=''; marks=[];rect=null;
@@ -1050,7 +1056,7 @@ export function createViewer(container, onPick, handlers = {}) {
       if (!alive) return;
       alive = false;
       observer.disconnect();
-      cancelAnimationFrame(pending);
+      drawWindow?.cancelAnimationFrame(pending);
       clearTimeout(scrollTimer);
       renderer.destroy();
       renderer = null;

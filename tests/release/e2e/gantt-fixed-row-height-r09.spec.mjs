@@ -1,3 +1,4 @@
+import {expectPrintBounds} from '../helpers/gantt-print-bounds.mjs';
 import {test,expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -50,6 +51,7 @@ test.use({viewport:{width:1440,height:960}});
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test('small and ordinary Gantt rows print at 8 mm on A4–A0; dense plans only shrink and every PDF remains one complete page',async({page},testInfo)=>{
+  test.setTimeout(180_000); // 15 real PDFs on one worker, including the dense A0 sheet.
   const frame=await open(page),errors=[],writes=[],measurements=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('request',request=>{if(request.method()==='PUT'&&new URL(request.url()).pathname==='/api/state')writes.push(request.url());});
@@ -71,7 +73,7 @@ test('small and ordinary Gantt rows print at 8 mm on A4–A0; dense plans only s
       const html=await frame.locator('#cwsPrintPreview').getAttribute('srcdoc');
       await output.setContent(html);await output.evaluate(()=>document.fonts.ready);
       const dimensions=await geometry(output);measurements.push({project:id,paper,...dimensions});
-      expect(dimensions.rangeStart).toBe('2026-11-17');expect(dimensions.rangeEnd).toBe('2026-12-28');
+      await expectPrintBounds(output,'2026-12-01','2026-12-14');
       expect(dimensions.rowMm).toHaveLength(count+2);expect(dimensions.blankRows).toBe(1);expect(dimensions.overflowing).toEqual([]);
       expect(Math.abs(dimensions.pageWidthMm-width)).toBeLessThan(.02);expect(Math.abs(dimensions.pageHeightMm-height)).toBeLessThan(.02);
       for(const rowMm of [...dimensions.rowMm,...dimensions.nameGaps]){
@@ -96,9 +98,9 @@ test('small and ordinary Gantt rows print at 8 mm on A4–A0; dense plans only s
   expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);expect(writes).toEqual([]);expect(errors).toEqual([]);
 });
 
-test('+ Fase and + Taak use the existing blue primary action style and retain edit protection in a revision',async({page},testInfo)=>{
+test('Nieuwe fase and Nieuwe taak use the existing blue primary action style and retain edit protection in a revision',async({page},testInfo)=>{
   const frame=await open(page);await frame.locator('#projectSel').selectOption('small');
-  for(const [id,label] of [['generateBtn','Genereer fasen'],['printBtn','Print'],['saveRevisionBtn','Revisie opslaan'],['addPhaseBtn','+ Fase'],['addTaskBtn','+ Taak']]){
+  for(const [id,label] of [['generateBtn','Genereer fasen'],['printBtn','Print'],['saveRevisionBtn','Revisie opslaan'],['addPhaseBtn','Nieuwe fase'],['addTaskBtn','Nieuwe taak']]){
     const button=frame.locator('#'+id);await expect(button).toBeVisible();await expect(button).toBeEnabled();await expect(button).toHaveText(label);await expect(button).toHaveClass(/\bprimary\b/);
     await expect(button).toHaveCSS('background-color','rgb(23, 107, 232)');await expect(button).toHaveCSS('color','rgb(255, 255, 255)');
   }

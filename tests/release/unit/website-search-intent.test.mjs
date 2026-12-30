@@ -16,10 +16,26 @@ test('search landings publish the chosen language, one canonical identity and cr
   assert.equal(result.status,0,result.stderr);
   const intents=JSON.parse(await readFile(new URL('website/search-intent.json',root),'utf8'));
   const sitemap=await readFile(path.join(tmp,'website/public/sitemap.xml'),'utf8');
+  const accepted=(await readFile(new URL('js/core/smart-import-formats.js',root),'utf8')).match(/const accepted='([^']+)'/)[1];
+  const extensions=accepted.split(',').map(ext=>ext.slice(1).toUpperCase());
   const titles=new Set();
   for(const [route,locales] of Object.entries(intents))for(const lang of ['nl','de','en']){
     const authored=locales[lang],prefix=lang==='nl'?'':'/'+lang;
     const source=await readFile(path.join(tmp,'website/public',prefix+route,'index.html'),'utf8');
+    if(route==='/functies/modules/gantt/') {
+      const visible=source.split('<main')[1].split('</main>')[0].replace(/<[^>]+>/g,' ');
+      assert.match(authored.title,/4D/);
+      assert.match(visible, {nl:/apart venster op een tweede beeldscherm/,en:/separate window on a second screen/,de:/separaten Fenster auf einem zweiten Bildschirm/}[lang]);
+      assert.match(visible, {nl:/gesynchroniseerd/,en:/stays in sync/,de:/synchronisiert/}[lang]);
+      for(const token of [...extensions,'IFC','RVT','STEP','STP','Project XML','MPP14','Microsoft Project','Primavera P6','Asta Powerproject','GanttProject','WebM','MP4','HTML']){
+        assert.match(visible,new RegExp('\\b'+token+'\\b','i'));
+      }
+      const features=await readFile(path.join(tmp,'website/public',prefix+'/functies/index.html'),'utf8');
+      for(const anchor of ['4d-planning','import-export']){
+        assert.ok(source.includes('id="'+anchor+'"'));
+        assert.ok(features.includes('href="'+prefix+route+'#'+anchor+'"'));
+      }
+    }
     const canonical='https://www.cws-planning.com'+prefix+route;
     assert.equal(unescape(source.match(/<title[^>]*>([^<]+)<\/title>/)[1]),authored.title);
     assert.equal(titles.has(authored.title),false,'distinct localized titles');titles.add(authored.title);

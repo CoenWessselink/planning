@@ -3,6 +3,8 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Voortgang per status":{"en":"Progress by status","de":"Fortschritt nach Status"},
+  "Template invoegen":{"en":"Insert template","de":"Vorlage einfügen"},
   "Wijzigingshistorie":{"en":"Change history","de":"Änderungsverlauf"},
   "{0} {1} u":{"en":"{0} {1} h","de":"{0} {1} Std."},
   "Inzoomen":{"en":"Zoom in","de":"Vergrößern"},
@@ -2924,9 +2926,9 @@
     "en": "The company logo is shared with the schedule and appears at the top right of printouts.",
     "de": "Das Unternehmenslogo wird mit der Planung geteilt und erscheint oben rechts auf Ausdrucken."
   },
-  "Het bereik volgt automatisch de inbegrepen taken, met 14 kalenderdagen vóór en ná.": {
-    "en": "The range automatically follows included tasks, with 14 calendar days before and after.",
-    "de": "Der Bereich folgt automatisch den enthaltenen Aufgaben, mit jeweils 14 Kalendertagen davor und danach."
+  "De tijdlijn laat vóór de eerste en na de laatste balk of tekst een week vrij.": {
+    "en": "The timeline leaves a week before the first bar or label and after the last one.",
+    "de": "Die Zeitleiste lässt vor und nach allen Balken und Beschriftungen jeweils eine Woche frei."
   },
   "Het bestand bevat geen gegevensregels.": {
     "en": "The file contains no data rows.",
@@ -9125,9 +9127,9 @@
     "en": "Preview · not yet saved",
     "de": "Vorschau · noch nicht gespeichert"
   },
-  "{0} · {1} · {2} · {3}. Eén pagina met precies 14 kalenderdagen vóór en ná de inbegrepen taken.": {
-    "en": "{0} · {1} · {2} · {3}. One page with exactly 14 calendar days before and after the included tasks.",
-    "de": "{0} · {1} · {2} · {3}. Eine Seite mit genau 14 Kalendertagen vor und nach den enthaltenen Aufgaben."
+  "{0} · {1} · {2} · {3}. Eén pagina met een week ruimte aan beide kanten van de balken en teksten.": {
+    "en": "{0} · {1} · {2} · {3}. One page with a week on each side of the bars and labels.",
+    "de": "{0} · {1} · {2} · {3}. Eine Seite mit je einer Woche Abstand vor und nach den Balken und Beschriftungen."
   },
   "Regel": {
     "en": "Row",

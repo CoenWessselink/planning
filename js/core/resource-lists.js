@@ -44,6 +44,12 @@
           [role=option] [data-actions]{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0}
           dialog button{min-height:44px}
         }
+        :host{position:relative;--bar:34px;--blue:var(--dp-blue,#176be8)}
+        .resize-source{display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;height:10px}
+        .resize-source::after{content:"";width:64px;height:4px;background:var(--dp-border,#b2c4d6);border-radius:3px}
+        .resize-source:hover::after,.resize-source:focus-visible::after{background:var(--blue)}
+        .resize-source:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+        :host(:not([data-drawer])) .resize-source{display:none}
         .sources{position:relative;--bar:34px;--blue:var(--dp-blue,#176be8)}
         .sources>summary{box-sizing:border-box;width:max-content;height:var(--bar);line-height:var(--bar);padding:0 6px}
         .tabs{position:absolute;inset:0 auto auto 6rem;right:12rem;height:var(--bar);display:flex;align-items:stretch;gap:3px;overflow-x:auto;scrollbar-width:thin}
@@ -71,7 +77,7 @@
         .deck[data-focused] [role=option][aria-selected=true]{background:#dfedff}
         :host([data-dp-dark]) .tabs button[aria-selected=true],:host([data-dp-dark]) .deck[data-focused] [role=option][aria-selected=true]{background:var(--dp-active);color:var(--dp-ink)}
         :host([data-dp-dark]) .deck[data-focused] [role=option]{background:var(--dp-panel);color:var(--dp-ink)}
-        @media(max-height:740px){.sources .deck{height:6rem}.sources{--bar:30px}}
+        @media(max-height:740px){.sources .deck{height:6rem}:host,.sources{--bar:30px}}
         @media(max-height:540px){.sources .deck{height:5.9rem}.sources .deck[data-focused]{min-height:4.25rem}}
         @media(max-width:1050px){.tabs{right:3.2rem}.sources>.settings summary{width:3rem;display:grid;place-items:center;box-sizing:border-box}.sources>.settings summary svg+span{display:none}.sources>.settings summary svg{display:inline-block}.tabs button{padding:0 6px}}
         @media(max-width:899px){
@@ -85,11 +91,11 @@
           .tabs button{padding:0 8px}
         }
         @media(pointer:coarse){
-          .sources{--bar:44px}
+          :host,.sources{--bar:44px}.resize-source{height:20px}
           .deck[data-focused] [data-actions]{min-width:44px}
           .deck[data-focused] [role=option]{padding-right:46px;min-height:46px}
         }
-      </style><details open><summary></summary><div class="tabs" role="tablist" hidden></div><details class="settings"><summary></summary><div class="choices"></div></details><div class="deck" id="source-panel"></div></details><dialog></dialog>`;
+      </style><details open><summary></summary><div class="tabs" role="tablist" hidden></div><details class="settings"><summary></summary><div class="choices"></div></details><div class="resize-source" data-action="source-size" role="separator" aria-controls="source-panel" aria-orientation="horizontal" tabindex="0"></div><div class="deck" id="source-panel"></div></details><dialog></dialog>`;
       this.menu=this.shadowRoot.querySelector("dialog");
       this.menu.onclick=e=>{if(e.target===this.menu)this.menu.close();};
       this.menu.onkeydown=e=>{
@@ -103,9 +109,36 @@
       this.deck=this.shadowRoot.querySelector(".deck");
       this.tabs=this.shadowRoot.querySelector(".tabs");
       this.source="all";
+      // Keep all source tabs available while the deck is closed.
+      this.container.after(this.tabs);
+      this.resizeBar=this.shadowRoot.querySelector(".resize-source");
+      const resize=height=>{
+        const styles=getComputedStyle(this.deck);
+        const min=parseFloat(styles.minHeight),max=Math.max(min,parseFloat(styles.maxHeight));
+        const value=Math.round(Math.max(min,Math.min(max,height)));
+        this.deck.style.height=value+"px";
+        this.resizeBar.setAttribute("aria-valuenow",String(value));
+        this.resizeBar.setAttribute("aria-valuemin",String(Math.floor(min)));
+        this.resizeBar.setAttribute("aria-valuemax",String(Math.ceil(max)));
+      };
+      this.resizeBar.onkeydown=e=>{
+        if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+        e.preventDefault();
+        resize(e.key==="Home"?0:e.key==="End"?innerHeight:this.deck.offsetHeight+(e.key==="ArrowUp"?16:-16));
+      };
+      this.resizeBar.onpointerdown=e=>{
+        if(e.button!==0)return;
+        e.preventDefault();
+        const top=e.clientY,height=parseFloat(getComputedStyle(this.deck).height);
+        this.resizeBar.setPointerCapture(e.pointerId);
+        this.resizeBar.onpointermove=move=>{
+          if(move.pointerId===e.pointerId)resize(height+top-move.clientY);
+        };
+        this.resizeBar.onlostpointercapture=()=>{this.resizeBar.onpointermove=null;};
+      };
       this.tabs.onclick=e=>{
         const tab=e.target.closest("[data-source]");
-        if(tab)this.choose(tab.dataset.source);
+        if(tab){if(!this.layout.open)this.updateLayout({open:true});this.choose(tab.dataset.source);}
       };
       this.tabs.onkeydown=e=>{
         if(e.key==="Escape"){
@@ -113,7 +146,7 @@
         }
         const tab=e.target.closest("[data-source]");if(!tab)return;
         if(e.key==="ArrowDown"){
-          e.preventDefault();this.panels.get(this.source==="all"?this.layout.visible[0]:this.source)?.input.focus();
+          e.preventDefault();if(!this.layout.open)this.updateLayout({open:true});this.panels.get(this.source==="all"?this.layout.visible[0]:this.source)?.input.focus();
           return;
         }
         const buttons=[...this.tabs.children],at=buttons.indexOf(tab);
@@ -229,6 +262,8 @@
     buildTabs(config){
       const drawer=config.drawer;
       this.tabs.hidden=!drawer;this.container.classList.toggle("sources",!!drawer);
+      this.toggleAttribute("data-drawer",!!drawer);
+      this.resizeBar.setAttribute("aria-label",config.resizeLabel||drawer?.title||config.heading);
       if(!drawer){this.source="all";return;}
       this.tabs.setAttribute("aria-label",drawer.title);
       this.deck.setAttribute("role","tabpanel");

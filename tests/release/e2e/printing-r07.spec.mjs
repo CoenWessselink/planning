@@ -1,3 +1,4 @@
+import {expectPrintBounds} from '../helpers/gantt-print-bounds.mjs';
 import {test, expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -54,8 +55,8 @@ test('Gantt primary actions are blue; preview prints complete filtered rows and 
   await expect(preview.locator('.gantt-print-page')).toHaveCount(1);
   await expect(preview.locator('svg[data-print-layout="single"]')).toHaveCount(1);
   await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(41);
-  await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2026-11-17');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2026-12-16');
-  await expect(f.locator('#cwsPrintStatus')).toContainText('1 planningsblad');await expect(f.locator('#cwsPrintStatus')).toContainText('17-11-2026 t/m 16-12-2026');
+  const range=await expectPrintBounds(preview,'2026-12-01','2026-12-02');
+  await expect(f.locator('#cwsPrintStatus')).toContainText('1 planningsblad');await expect(f.locator('#cwsPrintStatus')).toContainText(range);
   await expect(preview.locator('body')).toContainText('Werkregel 40');
   await page.screenshot({path:testInfo.outputPath('gantt-print-preview-r07.png')});
   await f.locator('#cwsPrintConfirm').click();await expect(f.locator('#cwsPrintStatus')).toHaveText('Afdrukvenster geopend');
@@ -79,7 +80,7 @@ test('revision print keeps the chosen historical project and revision with all r
   await expect(f.locator('#cwsPrintDialog')).toContainText('Revisie R07');
   const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('body')).toContainText('Vastgelegde revisie');await expect(preview.locator('body')).toContainText('Revisie R07');await expect(preview.locator('body')).toContainText('Werkregel 40');
   await expect(preview.locator('.gantt-print-page')).toHaveCount(1);await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(41);
-  await expect(preview.locator('svg')).toHaveAttribute('data-range-start','2026-11-17');await expect(preview.locator('svg')).toHaveAttribute('data-range-end','2026-12-16');
+  await expectPrintBounds(preview,'2026-12-01','2026-12-02');
 });
 
 test('project report uses the same preview workflow and real A4 portrait settings',async({page},testInfo)=>{

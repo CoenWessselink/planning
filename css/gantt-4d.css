@@ -97,7 +97,8 @@ html body :is(#cws4DHost,.fd-dialog) :is(select,input:not([type=checkbox],[type=
 @media screen{
  html body.r02-gantt:not(.printing) #ganttToolbar:has(#ganttDisplay:not([hidden])):not(.gantt-focus-condensed) #cws4DQuick{display:none!important}
  html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar{display:flex!important;flex:none!important;margin:0!important;padding:4px 6px!important}
- html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar>:not(#ganttDisplay),
+ html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar>:not(#ganttDisplay,.r24-final-row),
+ html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar .r24-final-row>:not(#ganttDisplay),
  html body.r02-gantt.fd-mode:not(.printing) .gantt-shell>:not(#ganttToolbar,#cws4DHost,#boardWrap,#notice,#ganttSplitter,#r02Bulk){display:none!important}
  html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar #ganttDisplay{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;min-width:0}
  html body.r02-gantt.fd-mode:not(.printing) .gantt-shell #ganttToolbar #ganttDisplay .r13-toolbar-group{flex:none}
@@ -298,3 +299,24 @@ html body dialog.fa-dialog .fd-error:not(:empty){flex-basis:100%}
  .fa-dialog .fa-field:has(:is(#fa-mode,#fa-sector,#fa-detail,#fa-run,#fa-order)){grid-column:1/-1}
  html body .fa-dialog .fa-field:has(input[type=date]){max-width:100%}
 }
+
+/* A separate 4D window uses the same viewer and controls as the docked view. */
+#cws4DHost .fd-icon-label{gap:5px;white-space:nowrap}
+#cws4DHost .fd-icon-label svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1250px){
+ html body #cws4DHost :is(.fd-scale,.fd-actions) .btn.fd-icon-label{padding-inline:6px!important;gap:3px}
+}
+@media(max-width:390px){
+ #cws4DHost .fd-actions .fd-icon-label svg{width:12px;height:12px}
+}
+@media(max-width:1100px){
+ #cws4DHost .fd-popout span{display:none}
+ #cws4DHost .fd-nav{flex-wrap:wrap}
+}
+@media(max-width:850px){
+ html body:not(.fd-window) #cws4DHost .btn.fd-popout{display:none!important}
+}
+body.fd-window{margin:0;overflow:hidden}
+body.fd-window #cws4DHost{box-sizing:border-box}
+html body.fd-window.r02-gantt:not(.printing) .gantt-shell #cws4DHost:not([hidden]){height:100vh;height:100dvh;border:0;border-radius:0;margin:0}
+html body.fd-window #cws4DHost .fd-split,html body.fd-window #cws4DHost .btn.fd-expand{display:none!important}

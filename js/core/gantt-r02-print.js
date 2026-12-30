@@ -6,12 +6,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261229-az1";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261230-print1";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#176be8","#00b050","#b57a28"];
   const PAPER_SIZE={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]};
   const ROW_HEIGHT_MM=8;
+  const PRINT_MARGIN_DAYS=7;
   const PRINT_SCALES=["day","week","month"];
   let cachedLogoDataUrl="",cachedLogoKey="";
 
@@ -38,7 +39,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   function iso(value){const d=date(value);return d?`${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`:"";}
   function nl(value){const d=date(value);return d?new Intl.DateTimeFormat(CWSL.locale(),{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(d):"-";}
-  function addDays(value,amount){const d=date(value)||new Date();d.setUTCDate(d.getUTCDate()+Number(amount||0));return iso(d);}
+  function addDays(value,amount){const d=date(value)||new Date();d.setUTCDate(d.getUTCDate()+Number(amount||0));return d.toISOString().slice(0,10);}
   function daysBetween(start,end){const a=date(start),b=date(end);return a&&b?Math.round((b-a)/86400000):0;}
   function isoWeek(value){const d=date(value),weekday=d.getUTCDay()||7,x=new Date(d);x.setUTCDate(d.getUTCDate()+4-weekday);return Math.ceil((((x-new Date(Date.UTC(x.getUTCFullYear(),0,1)))/86400000)+1)/7);}
   function isoWeekYear(value){const d=date(value);d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));return d.getUTCFullYear();}
@@ -165,7 +166,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const src=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.(options)||{project:{name:"Project"},rows:[]};
     return prepareSourceModel(src,companyBranding().id);
   }
-  function prepareSourceModel(src,printCompanyId){
+  function prepareSourceModel(src,printCompanyId,margin=PRINT_MARGIN_DAYS){
     const rows=(src.rows||[]).map((row,index)=>{
         const schedule=src.schedules?.[row.id]||{};
         let start=iso(row.start||schedule.start),end=iso(row.end||schedule.end);
@@ -185,7 +186,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     let first=knownDates[0]||iso(new Date());
     let last=knownDates.at(-1)||first;
     if(last<first)last=first;
-    first=addDays(first,-14);last=addDays(last,14);
+    first=addDays(first,-margin);last=addDays(last,margin);
     const days=[];for(let cursor=first;cursor<=last;cursor=addDays(cursor,1))days.push(cursor);
     const api=getCws(),current=api?.getState?.(),calendar=src.calendar||current?.settings?.calendar||{};
     const preferences=src.preferences||{ganttHighlightWeekends:current?.settings?.preferences?.ganttHighlightWeekends!==false};
@@ -206,7 +207,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return {options:[{value:"",label:CWSL.t("Alle afdelingen")},...Array.from(known.values()).sort((a,b)=>a.label.localeCompare(b.label,"nl"))],rowKeys,current:known.has(current)?current:""};
   }
 
-  function selectPrintModel(snapshot,choices,options={}){
+  function selectPrintModel(snapshot,choices,options={},margin=PRINT_MARGIN_DAYS){
     const department=String(options.department||""),filters=snapshot.meta?.filters||{},scope=options.scope==="all"?"all":"current";
     if(!choices.options.some(option=>option.value===department))throw new Error(CWSL.t("Kies een afdeling uit deze projectplanning."));
     const resource=scope==="current"?String(filters.resource||""):"",search=scope==="current"?clean(filters.search).toLowerCase():"";
@@ -227,7 +228,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       rows=rows.filter(row=>keep.has(String(row.id))).map(row=>selected.has(String(row.id))||isSummary(row)?row:{...row,printContextOnly:true});
     }
     const ids=new Set(rows.map(row=>String(row.id))),dependencies=(snapshot.dependencies||[]).filter(dep=>ids.has(String(dep.from))&&ids.has(String(dep.to)));
-    return prepareSourceModel({...snapshot,rows,dependencies,meta:{...snapshot.meta,printSelection:{department,departmentLabel,scope,resource,search}}},snapshot.printCompanyId);
+    return prepareSourceModel({...snapshot,rows,dependencies,meta:{...snapshot.meta,printSelection:{department,departmentLabel,scope,resource,search}}},snapshot.printCompanyId,margin);
   }
 
   const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>CWSL.html`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" text-rendering="geometricPrecision" font-family="Arial,Helvetica,'Liberation Sans',sans-serif" ${extra}>${esc(value)}</text>`;
@@ -267,32 +268,16 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(printTextWidth(value,size,weight)>limit)attrs+=` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`;
     return text(x,cy,value,size,weight,"middle",attrs);
   }
-  function taskNameCell(x,cy,name,width,height,size,weight){
-    const value=clean(name),attrs=`data-print-cell="name" data-full-text="${esc(value)}" data-cell-width="${width}"`;
-    const available=width-size*.65;
-    if(printTextWidth(value,size,weight)<=available)
-      return text(x,cy,value,size,weight,"start",attrs);
-    // Keep every character on the original row. Balance the two lines at a
-    // word boundary, with a centre split for a long, unbroken identifier.
-    const words=value.split(" ");
-    let first="",second="",best=Infinity;
-    for(let i=1;i<words.length;i++){
-      const left=words.slice(0,i).join(" "),right=words.slice(i).join(" ");
-      const widest=Math.max(printTextWidth(left,size,weight),printTextWidth(right,size,weight));
-      if(widest>=best)break;
-      best=widest;first=left+" ";second=right;
-    }
-    if(!first){
-      const chars=Array.from(value),mid=Math.ceil(chars.length/2);
-      first=chars.slice(0,mid).join("");second=chars.slice(mid).join("");
-    }
-    const fs=Math.min(size,height*.34);
-    const line=(label,y)=>{
-      const limit=Math.max(.1,width-fs*.7);
-      const fit=printTextWidth(label,fs,weight)>limit?` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`:"";
-      return `<tspan x="${x}" y="${y}"${fit}>${esc(label)}</tspan>`;
-    };
-    return text(x,cy,"",fs,weight,"start",attrs).replace("</text>",()=>line(first,cy-fs*.61)+line(second,cy+fs*.61)+"</text>");
+  const taskIndent=row=>clamp(Number(row.level||0)*2,0,8);
+  const taskWeight=row=>isSummary(row)?900:700;
+  function fullLabel(value,size,weight,limit){
+    const width=printTextWidth(value,size,weight);
+    // Extremely long identifiers must remain complete even on a single A4.
+    return width<=limit?{value,width,attrs:""}:{value,width:limit,attrs:` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`};
+  }
+  function taskNameCell(x,cy,name,width,size,weight){
+    const label=fullLabel(name,size,weight,width-size*.65);
+    return text(x,cy,name,size,weight,"start",`data-print-cell="name" data-full-text="${esc(name)}" data-cell-width="${width}"${label.attrs}`);
   }
 
   function printTypography(data){
@@ -307,59 +292,107 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const days=data.range.days,dayWidth=width/days.length,segments=kind=>{
       const out=[];days.forEach(day=>{const d=date(day),wk=isoWeek(day),key=kind==="month"?`${d.getUTCFullYear()}-${d.getUTCMonth()}`:`${isoWeekYear(day)}-${wk}`,label=kind==="month"?`${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`:`W${String(wk).padStart(2,"0")}`;const last=out.at(-1);if(last?.key===key)last.count++;else out.push({key,label,start:day,count:1});});return out;
     };
-    const typography=printTypography(data);
-    if(typography.readable){
-      const font=typography.font(2.5),scale=data.printSettings?.scale||"week",dayNames=[CWSL.t("Zo"),CWSL.t("Ma"),CWSL.t("Di"),CWSL.t("Wo"),CWSL.t("Do"),CWSL.t("Vr"),CWSL.t("Za")];
-      const label=(cx,cy,value,available,kind,alternative="")=>{
-        const shown=printTextWidth(value,font,750)<=available?value:alternative&&printTextWidth(alternative,font,750)<=available?alternative:"";
-        return shown?text(cx,cy,shown,font,750,"middle",`data-print-calendar="${kind}"`):"";
-      };
-      let out="",xx=x;
-      segments("month").forEach(seg=>{
-        const w=seg.count*dayWidth,d=date(seg.start),name=MONTHS[d.getUTCMonth()],year=String(d.getUTCFullYear());
-        out+=rect(xx,y,w,scale==="month"?24:7);
-        if(scale==="month")out+=label(xx+w/2,y+7,name,w-1,"month",name.slice(0,3))+label(xx+w/2,y+17,year,w-1,"year");
-        else out+=label(xx+w/2,y+3.5,seg.label,w-1,"month",name.slice(0,3)+" "+year);
-        xx+=w;
-      });
-      if(scale==="month")return out;
-      xx=x;segments("week").forEach(seg=>{
-        const w=seg.count*dayWidth;
-        out+=rect(xx,y+7,w,scale==="day"?6:17,"#f3f6fa","#667b90",.18)+label(xx+w/2,y+(scale==="day"?10:12),seg.label,w-1,"week");
-        if(scale==="week")out+=label(xx+w/2,y+19,nl(seg.start).slice(0,5),w-1,"week-start");
-        xx+=w;
-      });
-      if(scale==="day")days.forEach((day,index)=>{
-        const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day);
-        out+=rect(cx,y+13,dayWidth,5.5,fill,"#95a4b5",.07)+rect(cx,y+18.5,dayWidth,5.5,fill,"#95a4b5",.07)
-          +label(cx+dayWidth/2,y+15.75,pad(d.getUTCDate()),dayWidth-1,"day")+label(cx+dayWidth/2,y+21.25,dayNames[d.getUTCDay()],dayWidth-1,"weekday");
-      });
-      return out;
-    }
+    const font=printTypography(data).font(2.5),scale=data.printSettings?.scale||"week",dayNames=[CWSL.t("Zo"),CWSL.t("Ma"),CWSL.t("Di"),CWSL.t("Wo"),CWSL.t("Do"),CWSL.t("Vr"),CWSL.t("Za")];
+    const label=(cx,cy,value,w,h,kind,alternative="")=>{
+      // Never discard an axis label because the column is narrow. Turn the
+      // smallest labels to use the cell height and fit both dimensions.
+      const shown=alternative&&printTextWidth(value,font,750)>w-.6?alternative:value;
+      const rotate=w<font*1.8&&w<h,across=rotate?h:w,high=rotate?w:h;
+      const sx=Math.min(1,across*.9/(printTextWidth(shown,font,750)+font*.35)),sy=Math.min(1,high*.67/font);
+      const transform=`translate(${cx} ${cy})${rotate?" rotate(-90)":""} scale(${sx} ${sy}) translate(${-cx} ${-cy})`;
+      return text(cx,cy,shown,font,750,"middle",`data-print-calendar="${kind}" transform="${transform}"`);
+    };
     let out="",xx=x;
-    segments("month").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y,w,5)+text(xx+w/2,y+2.5,seg.label,Math.min(1.45,w/Math.max(3,seg.label.length)*1.5),850);xx+=w;});
-    if(data.printSettings?.scale==="month"){
-      xx=x;segments("week").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y+5,w,13,"#f3f6fa","#667b90",.18)+text(xx+w/2,y+11.5,seg.label,Math.min(1.6,w/Math.max(2,seg.label.length)),750);xx+=w;});
-      return out;
-    }
-    const dayNames=[CWSL.t("Zo"),CWSL.t("Ma"),CWSL.t("Di"),CWSL.t("Wo"),CWSL.t("Do"),CWSL.t("Vr"),CWSL.t("Za")],step=Math.max(1,Math.ceil(.72/Math.max(dayWidth,.01)));
-    days.forEach((day,index)=>{const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day),font=clamp(dayWidth*.55,.4,.85);out+=rect(cx,y+5,dayWidth,4,fill,"#95a4b5",.07)+rect(cx,y+9,dayWidth,4,fill,"#95a4b5",.07);if(index%step===0||d.getUTCDate()===1)out+=text(cx+dayWidth/2,y+7,pad(d.getUTCDate()),font,650)+text(cx+dayWidth/2,y+11,dayNames[d.getUTCDay()],font*.9,550);});
-    xx=x;segments("week").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y+13,w,5,"#fff","#667b90",.18)+text(xx+w/2,y+15.5,seg.label,Math.min(1.1,w/Math.max(2,seg.label.length)),750);xx+=w;});
+    segments("month").forEach(seg=>{
+      const w=seg.count*dayWidth,d=date(seg.start),name=MONTHS[d.getUTCMonth()],year=String(d.getUTCFullYear());
+      out+=rect(xx,y,w,scale==="month"?24:7);
+      if(scale==="month")out+=label(xx+w/2,y+7,name,w,12,"month",name.slice(0,3))+label(xx+w/2,y+17,year,w,10,"year");
+      else out+=label(xx+w/2,y+3.5,seg.label,w,7,"month",name.slice(0,3)+" "+year);
+      xx+=w;
+    });
+    if(scale==="month")return out;
+    xx=x;segments("week").forEach(seg=>{
+      const w=seg.count*dayWidth;
+      out+=rect(xx,y+7,w,scale==="day"?6:17,"#f3f6fa","#667b90",.18)+label(xx+w/2,y+(scale==="day"?10:12),seg.label,w,6,"week");
+      if(scale==="week")out+=label(xx+w/2,y+19,nl(seg.start).slice(0,5),w,8,"week-start");
+      xx+=w;
+    });
+    if(scale==="day")days.forEach((day,index)=>{
+      const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day);
+      out+=rect(cx,y+13,dayWidth,5.5,fill,"#95a4b5",.07)+rect(cx,y+18.5,dayWidth,5.5,fill,"#95a4b5",.07)
+        +label(cx+dayWidth/2,y+15.75,pad(d.getUTCDate()),dayWidth,5.5,"day")+label(cx+dayWidth/2,y+21.25,dayNames[d.getUTCDay()],dayWidth,5.5,"weekday");
+    });
     return out;
   }
 
+  function labelGeometry(data,rowH){
+    const {font,scale}=printTypography(data);
+    const routeGap=Math.min(1.6*scale,rowH*.25),labelGap=routeGap+Math.min(.8*scale,rowH*.15);
+    const barH=Math.min(rowH*.65,5.2*scale);
+    return {routeGap,labelGap,barH,barFs:Math.min(font(2.5),barH*.6),phaseFs:Math.min(font(2.5),rowH*.32),
+      milestoneSize:Math.min(2*scale,rowH*.35),milestoneFs:Math.min(font(2.5),rowH*.55)};
+  }
+  const milestoneAfter=row=>clean(row.labels?.after).split(" | ").filter(value=>value!==row.name).join(" | ");
+  function outsideLabel(value,size,chartW,neighbor=""){
+    // Adjacent labels share one budget in proportion to their measured width.
+    // In particular, a short duration should leave room for a long task name.
+    const width=printTextWidth(value,size,600);
+    const combined=width+(neighbor?printTextWidth(neighbor,size,600):0);
+    const limit=chartW*.28;
+    return fullLabel(value,size,600,combined>limit?limit*width/combined:width);
+  }
+  const insideFits=(value,width,size)=>printTextWidth(value,size,900)+size*.2<=width-1.2;
+
+  function includeDiagramLabels(data,{chartW,rowH}){
+    if(data.lockedPeriod)return data.range;
+    const {labelGap,barFs,phaseFs,milestoneSize,milestoneFs}=labelGeometry(data,rowH);
+    const range=data.range,rows=data.rows.filter(row=>row.start&&row.end&&row.start>=range.start&&row.end<=range.end).map(row=>({
+      row,from:daysBetween(range.start,row.start),to:daysBetween(row.end,range.end),span:daysBetween(row.start,row.end)+1
+    }));
+    // A longer calendar makes each day narrower. Refit until the outermost ink
+    // has a full week of clear space at each edge, rounded to whole days.
+    let left=0,right=0;
+    for(;;){
+      const dayW=chartW/(range.days.length+left+right);
+      let nextLeft=left,nextRight=right;
+      for(const {row,from,to,span} of rows){
+        const {before="",inside="",after=""}=row.labels||{},fs=isSummary(row)?phaseFs:row.milestone?milestoneFs:barFs;
+        const extent=(value,neighbor="")=>value?labelGap+outsideLabel(value,fs,chartW,neighbor).width+fs*.2:0;
+        let l=extent(before),r=extent(after);
+        if(isSummary(row)){
+          if(inside)r=Math.max(r,.6+extent(inside)-labelGap-span*dayW);
+        }else if(row.milestone){
+          const extra=milestoneAfter(row);
+          l+=milestoneSize-dayW/2;
+          r=milestoneSize-(span-.5)*dayW+extent(row.name,extra)+extent(extra,row.name);
+        }else if(inside&&!insideFits(inside,span*dayW,fs)){
+          r=extent(inside,after)+extent(after,inside);
+        }
+        nextLeft=Math.max(nextLeft,Math.ceil(l/dayW)+PRINT_MARGIN_DAYS-from);
+        nextRight=Math.max(nextRight,Math.ceil(r/dayW)+PRINT_MARGIN_DAYS-to);
+      }
+      if(nextLeft===left&&nextRight===right)break;
+      left=nextLeft;right=nextRight;
+    }
+    if(!left&&!right)return range;
+    const start=addDays(range.start,-left),end=addDays(range.end,right);
+    return {start,end,days:Array.from({length:range.days.length+left+right},(_,i)=>addDays(start,i))};
+  }
+
   function timelineSvg(data,{chartX,chartW,bodyY,calendarY,rowH,visibleRows,screen=false,showToday=true,shade=true,grid=true}){
-    const {readable,scale:fontScale,font}=printTypography(data);
+    const {readable,scale:fontScale}=printTypography(data);
     const barNodes=[],labelObstacles=[],bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,dayWidth=chartW/data.range.days.length;
-    const routeGap=Math.min(1.6*fontScale,rowH*.25),labelGap=routeGap+Math.min(.8*fontScale,rowH*.15);
+    const {routeGap,labelGap,barH,barFs,phaseFs,milestoneSize,milestoneFs}=labelGeometry(data,rowH);
+    const autoFit=!screen&&!data.lockedPeriod;
     let out="";
     data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(shade&&dayFill(data,day)!=="#fff")out+=rect(x,bodyY,dayWidth,bodyH,dayFill(data,day),"none",0,`data-date="${day}" data-nonworking="${isNonWork(data,day)}"`);if(grid||d.getUTCDate()===1||d.getUTCDay()===1)out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.45:d.getUTCDay()===1?.3:.075,d.getUTCDate()===1||d.getUTCDay()===1?"#657b91":"#9aaaba");});
     for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,Math.min(.07,rowH*.04),"#777");
     const today=iso(new Date()),hasToday=today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0;
-    if(showToday&&hasToday){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#176be8");if(!readable)out+=text(x+1,calendarY+2,CWSL.t("Vandaag"),1.05,900,"start",`fill="#176be8"`);}
-    const appendLabel=(kind,row,value,x,y,available,size,anchor='start')=>{
-      const fitted=fitPrintLabel(value,Math.max(0,available),size);if(!fitted.value)return 0;
-      out+=text(x,y,fitted.value,size,600,anchor,`fill="#142b44" data-label-${kind}="1" data-row-id="${esc(row.id)}" data-full-label="${esc(clean(value))}"`);
+    if(showToday&&hasToday){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,screen?calendarY:bodyY,x,bottomCalendarY,.45,"#176be8");if(!readable)out+=text(x+1,calendarY+2,CWSL.t("Vandaag"),1.05,900,"start",`fill="#176be8"`);}
+    const appendLabel=(kind,row,value,x,y,available,size,anchor='start',neighbor='')=>{
+      if(!value)return 0;
+      const fitted=autoFit&&row.start>=data.range.start&&row.end<=data.range.end?outsideLabel(value,size,chartW,neighbor):fitPrintLabel(value,Math.max(0,available),size);if(!fitted.value)return 0;
+      out+=text(x,y,fitted.value,size,600,anchor,`fill="#142b44" data-label-${kind}="1" data-row-id="${esc(row.id)}" data-full-label="${esc(clean(value))}"${fitted.attrs||""}`);
       const left=anchor==='end'?x-fitted.width:x;
       labelObstacles.push({id:`${row.id}:${kind}`,left,right:left+fitted.width,top:y-size*.8,bottom:y+size*.8});
       return fitted.width;
@@ -373,7 +406,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if(isSummary(row)){
         // A standard 8 mm row retains the same readable 2.5 mm phase text as
         // task labels; only compressed rows reduce it to their available space.
-        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.32),stroke=Math.min(.8,rowH*.12);
+        const cy=y+rowH*.3,fs=phaseFs,stroke=Math.min(.8,rowH*.12);
         barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
         out+=line(x,cy,x+width,cy,stroke,"#455f78",`data-phase-bar="${esc(row.id)}"`)+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
         appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');
@@ -382,34 +415,35 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         return;
       }
       if(row.milestone){
-        const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2*fontScale,rowH*.35),fs=Math.min(font(2.5),rowH*.55);
+        const cx=x+dayWidth/2,cy=y+rowH/2,size=milestoneSize,fs=milestoneFs;
         barNodes.push({id:row.id,left:cx-size,right:cx+size,top:cy-size,bottom:cy+size,centerY:cy});
         out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#a65500":"#142b44"}" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
         appendLabel('before',row,row.labels?.before,cx-size-labelGap,cy,cx-size-labelGap-chartX,fs,'end');
-        const nameX=cx+size+labelGap,nameW=appendLabel('milestone',row,row.name,nameX,cy,chartX+chartW-nameX,fs);
-        const after=clean(row.labels?.after).split(' | ').filter(value=>value!==row.name).join(' | '),afterX=nameX+nameW+labelGap;
-        appendLabel('after',row,after,afterX,cy,chartX+chartW-afterX,fs);
+        const after=milestoneAfter(row),nameX=cx+size+labelGap;
+        const nameW=appendLabel('milestone',row,row.name,nameX,cy,chartX+chartW-nameX,fs,'start',after);
+        const afterX=nameX+nameW+labelGap;
+        appendLabel('after',row,after,afterX,cy,chartX+chartW-afterX,fs,'start',row.name);
         return;
       }
-      const barH=Math.min(rowH*.65,5.2*fontScale),barY=y+(rowH-barH)/2,labelFs=Math.min(font(2.5),barH*.6),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      const barY=y+(rowH-barH)/2,labelFs=barFs,before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
       const barShape=normalizeBarShape(row.barShape),barRadius=barShape==="rectangle"?0:barShape==="capsule"?Math.min(width,barH)/2:Math.min(.45,barH*.15,width/2);
       barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
       // A narrow task can be shorter than its duration label on a phone.
       // Reserve room on one side before placing the other labels or routing links.
       const inner=inside?fitPrintLabel(inside,width-1.2,labelFs,900).value:"";
-      const moveDuration=screen&&inside&&inner!==inside&&inside.length<=10;
+      const moveDuration=inside&&(autoFit?!insideFits(inside,width,labelFs):screen&&inner!==inside&&inside.length<=10);
       let left=x-labelGap,right=x+width+labelGap;
       const cy=barY+barH/2;
       if(moveDuration){
-        if(chartX+chartW-right>=printTextWidth(inside,labelFs,600)+labelFs*.8)
-          right+=appendLabel('inside',row,inside,right,cy,chartX+chartW-right,labelFs)+labelGap;
+        if(autoFit||chartX+chartW-right>=printTextWidth(inside,labelFs,600)+labelFs*.8)
+          right+=appendLabel('inside',row,inside,right,cy,chartX+chartW-right,labelFs,'start',after)+labelGap;
         else left-=appendLabel('inside',row,inside,left,cy,left-chartX,labelFs,'end')+labelGap;
       }
       appendLabel('before',row,before,left,cy,left-chartX,labelFs,'end');
       out+=`<rect data-task-bar="${esc(row.id)}" data-bar-shape="${barShape}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${barRadius}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
       if(row.critical)out+=line(x,barY,x+width,barY,Math.min(.6,rowH*.1),"#a65500",`data-critical="${esc(row.id)}"`);
       if(!moveDuration&&inside&&width>1.2)out+=text(x+.6,cy,inner,labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
-      appendLabel('after',row,after,right,cy,chartX+chartW-right,labelFs);
+      appendLabel('after',row,after,right,cy,chartX+chartW-right,labelFs,'start',moveDuration?inside:'');
     });
     if(data.meta?.showDeps){
       const routing=window.CWS_GanttDependencyRouting||window.parent?.CWS_GanttDependencyRouting;
@@ -441,10 +475,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     };
   }
 
-  function renderSvg(data,logoDataUrl=""){
-    const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
-    const {readable,scale:fontScale,font}=printTypography(data);
-    const W=420,H=297,m=4,headerH=24,calendarH=readable?24:18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
+  function pageLayout(data){
+    const {scale:fontScale,font}=printTypography(data);
+    const W=420,H=297,m=4,headerH=24,calendarH=24,calendarY=m+headerH;
     // A department may use a different task colour for each project phase.
     // Keep those colours in one swatch beside a single department name.
     const departments=new Map();
@@ -461,9 +494,22 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const availableBodyH=H-m-(calendarY+calendarH)-calendarH-1-legendH;
     const rowH=Math.min(ROW_HEIGHT_MM*fontScale,availableBodyH/visibleRows);
     const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1;
-    const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129];
+    const taskFs=Math.min(font(2.7),rowH*.58);
+    const measured=data.rows.reduce((max,row)=>Math.max(max,taskIndent(row)+printTextWidth(row.name,taskFs,taskWeight(row))),0);
+    // Keep at least 175 mm of the A3 viewBox for the diagram. Only excessive
+    // lengths need horizontal compression after measuring all selected names.
+    const cols=[10,clamp(measured+4+taskFs*.65,20,145),28,41,13];
+    const colX=cols.map((_,i)=>m+cols.slice(0,i).reduce((a,b)=>a+b,0));
+    const leftW=cols.reduce((a,b)=>a+b),chartX=m+leftW,chartW=W-2*m-leftW;
+    return {W,H,m,headerH,calendarH,calendarY,leftW,chartX,chartW,legendRows,legendH,legendTitleH,legendRowH,legendFs,visibleRows,rowH,taskFs,bodyY,bodyH,bottomCalendarY,legendY,cols,colX};
+  }
+
+  function renderSvg(data,logoDataUrl=""){
+    const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
+    const {readable,scale:fontScale,font}=printTypography(data);
+    const {W,H,m,headerH,calendarH,calendarY,leftW,chartX,chartW,legendRows,legendH,legendTitleH,legendRowH,legendFs,visibleRows,rowH,taskFs,bodyY,bodyH,bottomCalendarY,legendY,cols,colX}=pageLayout(data);
     const rowStroke=Math.min(.1,rowH*.05);
-    let out=CWSL.html`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297" data-print-layout="single" data-row-count="${data.rows.length}" data-range-start="${data.range.start}" data-range-end="${data.range.end}">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
+    let out=CWSL.html`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297" data-print-layout="single" data-chart-x="${chartX}" data-chart-width="${chartW}" data-row-count="${data.rows.length}" data-range-start="${data.range.start}" data-range-end="${data.range.end}">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
     out+=rect(m,m,82,headerH,"#fff","#000",.18);
     if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="${branding.internal?17.5:14.5}" preserveAspectRatio="xMidYMid meet" aria-label="${esc(branding.name)}"/>`;}
     if(!logoDataUrl||!branding.internal)out+=text(m+41,m+(logoDataUrl?21:12),readable?fitPrintLabel(branding.name,78,font(logoDataUrl?2:2.6),800).value:shorten(branding.name,48),font(logoDataUrl?2:2.6),800);
@@ -472,11 +518,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(data.pageCount>1)out+=text(W-m-3,m+22,CWSL.text`Blad ${data.pageNumber} / ${data.pageCount} · regels ${data.rowStart+1}–${data.rowStart+data.rows.length} van ${data.totalRows}`,font(1.4),700,"end");
     out+=rect(m,calendarY,leftW,calendarH)+calendarSvg(data,chartX,calendarY,chartW);cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
     if(data.meta?.printSelection){const selection=data.meta.printSelection;out+=text(m+leftW/2,calendarY+6,fitPrintLabel(selection.departmentLabel,leftW-4,font(2.5),800).value,font(2.5),800,"middle",`data-print-department="${esc(selection.department)}"`);if(selection.resource||selection.search)out+=text(m+leftW/2,calendarY+12,CWSL.t("Huidige resource- en zoekfilters"),font(2.5),600);}
-    [[m+5,CWSL.t("Regel")],[m+35,CWSL.t("Naam")],[m+74,CWSL.t("Bouwkundig")],[m+108.5,CWSL.t("Resource")],[m+135.5,CWSL.t("Dagen")]].forEach((item,index)=>out+=compactCell(item[0],calendarY+calendarH-font(2.5),item[1],cols[index]-.8,font(1.5),900,'data-print-header="1"'));
+    [CWSL.t("Regel"),CWSL.t("Naam"),CWSL.t("Bouwkundig"),CWSL.t("Resource"),CWSL.t("Dagen")].forEach((item,index)=>out+=compactCell(colX[index]+cols[index]/2,calendarY+calendarH-font(2.5),item,cols[index]-.8,font(1.5),900,'data-print-header="1"'));
     for(let index=0;index<visibleRows;index++){
       const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#eaf3ff":index%2?"#f4f8fc":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",rowStroke));
       if(row){
-        const taskFs=Math.min(font(2.7),rowH*.58),cellFs=Math.min(font(2.5),rowH*.55),indent=clamp(Number(row.level||0)*2,0,8);
+        const cellFs=Math.min(font(2.5),rowH*.55),indent=taskIndent(row);
         // Chrome may paint long left-aligned text up to 0.56 em beyond its
         // advance. Reserve room for that ink without reducing the print font.
         const cell=(kind,x,value,available,size,weight=700,anchor="start")=>{
@@ -484,8 +530,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
           if(anchor==="middle")return compactCell(x,y+rowH/2,value,available,size,weight,attrs);
           return text(x,y+rowH/2,fitPrintLabel(value,available,size,weight,.65).value,size,weight,anchor,attrs);
         };
-        out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+taskNameCell(m+12+indent,y+rowH/2,row.name,46-indent,rowH,taskFs,isSummary(row)?900:700)
-          +cell("department",m+62,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",m+90,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",m+135.5,row.durationText,11,cellFs,700,"middle");
+        out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+taskNameCell(colX[1]+2+indent,y+rowH/2,row.name,cols[1]-4-indent,taskFs,taskWeight(row))
+          +cell("department",colX[2]+2,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",colX[3]+2,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",colX[4]+cols[4]/2,row.durationText,11,cellFs,700,"middle");
       }
     }
     const plot=timelineSvg(data,{chartX,chartW,bodyY,calendarY,rowH,visibleRows});
@@ -508,10 +554,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     // One physical page is the contract, including callers with old saved
     // layout/maxRows options. Never partition rows, dates or dependencies.
     const settings={paper:Object.hasOwn(PAPER_SIZE,options.paper)?options.paper:"A3",layout:"single",scale:PRINT_SCALES.includes(options.scale)?options.scale:"week"};
-    return [{...data,printSettings:settings,pageNumber:1,pageCount:1,rowStart:0,totalRows:data.rows.length}];
+    const page={...data,printSettings:settings,pageNumber:1,pageCount:1,rowStart:0,totalRows:data.rows.length};
+    page.range=includeDiagramLabels(page,pageLayout(page));
+    return [page];
   }
-  function buildHtml(data,logoDataUrl="",options={}){
-    const name=fileName(data),page=printPages(data,options)[0],paper=page.printSettings.paper;
+  function buildHtml(data,logoDataUrl="",options={},page=printPages(data,options)[0]){
+    const name=fileName(page),paper=page.printSettings.paper;
     const [width,height]=PAPER_SIZE[paper];
     return CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.gantt-print-page{width:${width}mm;height:${height}mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.gantt-print-page svg{width:100%;height:100%;display:block}@media screen{body{background:#e8eef5}.gantt-print-page{background:white;margin:0 auto;max-width:100%;height:auto}.gantt-print-page svg{height:auto}}</style></head><body data-cws-print-kind="gantt" data-pages="1" data-dependency-register="0"><section class="gantt-print-page" data-page="1">${renderSvg(page,logoDataUrl)}</section></body></html>`;
   }
@@ -538,6 +586,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const data=selectPrintModel(snapshot,choices,{department:choices.current,scope:"current"});
     const count=daysBetween(period.start,period.end)+1;
     if(count<1||count>36600)throw new Error(CWSL.t("Kies een geldige afdrukperiode."));
+    data.lockedPeriod=true; // Archived revisions use the explicitly chosen date interval.
     data.range={...period,days:Array.from({length:count},(_,index)=>addDays(period.start,index))};
     const parents=new Map(data.rows.map(row=>[row.id,row.parent])),keep=new Set();
     for(const row of data.rows){
@@ -580,7 +629,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const menu=document.getElementById("ganttContextMenu");menu?.classList?.remove("show");menu?.setAttribute?.("aria-hidden","true");
     const snapshot=source?.rows&&source?.range?source:prepareModel({scope:"all"}),choices=printDepartmentChoices(snapshot),version=snapshot.revision?CWSL.text`Revisie ${snapshot.revision.revNo||""}`:snapshot.meta?.generatedFromPreview?CWSL.t("Voorbeeld · nog niet opgeslagen"):CWSL.t("Live planning");
     const scale=PRINT_SCALES.includes(snapshot.meta?.zoom)?snapshot.meta.zoom:"week";
-    const describe=data=>CWSL.text`${projectTitle(data.project)} · ${version} · ${data.meta.printSelection.departmentLabel} · ${data.meta.printSelection.scope==="all"?CWSL.t("Alle projectregels"):CWSL.t("Huidige resource- en zoekfilters")}. Eén pagina met precies 14 kalenderdagen vóór en ná de inbegrepen taken.`;
+    const describe=data=>CWSL.text`${projectTitle(data.project)} · ${version} · ${data.meta.printSelection.departmentLabel} · ${data.meta.printSelection.scope==="all"?CWSL.t("Alle projectregels"):CWSL.t("Huidige resource- en zoekfilters")}. Eén pagina met een week ruimte aan beide kanten van de balken en teksten.`;
     const defaults={scope:"current",department:choices.current,paper:"A3",layout:"single",scale};
     resetLegacyPagePreference();
     return helper.openPrintPreview({
@@ -590,13 +639,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         {key:"department",label:CWSL.t("Afdeling"),persist:false,options:choices.options,help:CWSL.t("Kies alle afdelingen of de taken van één afdeling. Bijbehorende fasen blijven zichtbaar.")},
         {key:"scope",label:CWSL.t("Projectregels"),persist:false,options:[{value:"current",label:CWSL.t("Huidige resource- en zoekfilters")},{value:"all",label:CWSL.t("Alle projectregels")}],help:CWSL.t("De afdelingskeuze blijft bij beide opties gelden.")},
         {key:"paper",label:CWSL.t("Papier · liggend"),options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value})),help:CWSL.t("Vaste regelhoogte van 8 mm. Alleen bij ruimtegebrek verkleinen om op één pagina te passen. Groter papier geeft meer ruimte.")},
-        {key:"layout",label:CWSL.t("Verdeling"),persist:false,options:[{value:"single",label:CWSL.t("Altijd één pagina")}],help:CWSL.t("Het bereik volgt automatisch de inbegrepen taken, met 14 kalenderdagen vóór en ná.")},
+        {key:"layout",label:CWSL.t("Verdeling"),persist:false,options:[{value:"single",label:CWSL.t("Altijd één pagina")}],help:CWSL.t("De tijdlijn laat vóór de eerste en na de laatste balk of tekst een week vrij.")},
         {key:"scale",label:CWSL.t("Tijdschaal"),options:[{value:"day",label:CWSL.t("Dag")},{value:"week",label:CWSL.t("Week")},{value:"month",label:CWSL.t("Maand")}]}
       ],
       render:async options=>{
-        const data=selectPrintModel(snapshot,choices,options);
+        const data=printPages(selectPrintModel(snapshot,choices,options),options)[0];
         if(!data.rows.some(row=>!isSummary(row)))throw new Error(CWSL.t("Geen taken binnen deze afdeling en filters. Kies een andere afdeling of alle projectregels."));
-        const logo=await resolveLogoDataUrl(data),html=buildHtml(data,logo,options);
+        const logo=await resolveLogoDataUrl(data),html=buildHtml(data,logo,options,data);
         window.__CWS_BWS_PRINT_LAST_HTML__=html;window.__CWS_BWS_PRINT_LAST_MODEL__=data;window.__CWS_BWS_PRINT_LAST_FILENAME__=fileName(data);
         return {html,description:describe(data),summary:CWSL.text`${data.rows.length} regels · 1 planningsblad · ${options.paper} liggend · ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${data.meta.printSelection.departmentLabel}`};
       }
@@ -608,9 +657,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   async function printCurrentProject(){return showPrintPreview();}
 
   window.CWS_GanttSheet=Object.freeze({
-    prepareDelivery:src=>prepareSourceModel(src,""),
+    // The scrollable delivery reader keeps its existing navigation buffer.
+    prepareDelivery:src=>prepareSourceModel(src,"",14),
     departmentChoices:printDepartmentChoices,
-    select:selectPrintModel,
+    select:(snapshot,choices,options)=>selectPrintModel(snapshot,choices,options,14),
     readTimeline, showPrintPreview, safeRasterData
   });
 
