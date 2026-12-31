@@ -1,0 +1,514 @@
+[
+  {
+    "paths": [
+      "/",
+      "/en/",
+      "/de/"
+    ],
+    "next": "/functies/planning-delen-opdrachtgever/",
+    "nl": [
+      "De levering komt later. Wie moet dat weten?",
+      "De staalbouwer belt op donderdag. De laatste vracht komt dinsdagmiddag in plaats van maandagochtend. De uitvoerder wil vooral weten of de gevelploeg woensdag nog kan beginnen. Dat hangt ervan af wat er op die vracht ligt.",
+      "Kijk samen op de tekening waar de gevelploeg begint. Zitten de kolommen van die gevel al op vracht één, dan kun je dat deel apart bespreken. Stuur de voorman de plek, de nieuwe volgorde en het tijdstip waarop hij antwoord krijgt over de rest.",
+      "Hoe voorkom je dat iedereen alvast zijn planning omgooit?",
+      "Vraag eerst aan de betrokken partners welk deel van hun afspraak nog haalbaar is. Laat de uitvoerder de nieuwe volgorde bevestigen en zet de afgesproken overdracht bij het juiste werkvak.",
+      "Zo bespreek je een datum met je onderaannemer"
+    ],
+    "en": [
+      "A delivery is running late. Whose schedule changes?",
+      "The steel contractor calls on Thursday. The last load will arrive on Tuesday afternoon instead of Monday morning. The site manager needs to know whether the cladding crew can still start on Wednesday. It depends on what’s on that truck.",
+      "Open the drawing together and find the bay where the crew plans to start. If the columns for that bay are already on the first load, discuss a separate handover. Tell the foreman exactly where to begin and when to expect a decision on the rest.",
+      "How do you avoid rescheduling the entire site too soon?",
+      "Ask each affected trade which commitments it can keep. Have the site manager confirm the sequence and record the handover against the right bay.",
+      "Agree on dates with a subcontractor"
+    ],
+    "de": [
+      "Die Lieferung kommt später. Wen betrifft das?",
+      "Am Donnerstag ruft der Stahlbauer an. Die letzte Ladung kommt erst Dienstagnachmittag statt Montagfrüh. Kann die Fassadenkolonne am Mittwoch trotzdem anfangen? Für die Bauleitung zählt jetzt, welche Bauteile auf dem Lkw liegen.",
+      "Schauen Sie gemeinsam in den Plan. An welcher Achse soll die Kolonne beginnen? Wenn die Stützen dort schon mit der ersten Ladung kommen, lässt sich eine Teilübergabe besprechen. Der Polier braucht den genauen Abschnitt und einen Termin für die Rückmeldung zum Rest.",
+      "Wie lässt sich unnötiges Umplanen vermeiden?",
+      "Fragen Sie jedes betroffene Gewerk, welche Zusage noch gilt. Die Bauleitung bestätigt die Reihenfolge und hält die Übergabe am jeweiligen Bauabschnitt fest.",
+      "Termine mit Nachunternehmern abstimmen"
+    ]
+  },
+  {
+    "paths": [
+      "/demo/",
+      "/en/demo/",
+      "/de/demo/"
+    ],
+    "next": "/demo/project-plannen/",
+    "nl": [
+      "Welke demo lijkt op jouw drukste werkdag?",
+      "Denk even aan de laatste keer dat je voor acht uur al drie mensen moest bellen. Ging het om een levering die te laat kwam? Kies dan een project met een duidelijke volgorde van taken. Ontbrak er iemand in de werkplaats, begin dan bij de bezetting.",
+      "Schrijf vooraf één vraag op die je na de demo wilt kunnen beantwoorden. Bijvoorbeeld of je een dag kunt inlopen met een extra monteur, terwijl je ook nog wacht op materiaal. Loop eerst de voorbeeldplanning door en kijk dan waar die extra handen werkelijk helpen.",
+      "Wat neem je mee naar het overleg met je collega?",
+      "Bekijk allebei dezelfde wijziging en schrijf los van elkaar op wie je zou bellen. Verschillen de antwoorden, kijk dan welke afspraak nog ontbreekt in de planning.",
+      "Volg een project vanaf de eerste taak"
+    ],
+    "en": [
+      "Which demo fits your busiest day?",
+      "Think of the last morning you had to call three people before eight. Was a delivery running late? Start with a project where one task depends on another. If the trouble was a missing team member, look at available hours first.",
+      "Write down one question you want the demo to answer. Could an extra installer save a day while you’re still waiting for materials? Walk through the sample schedule and find the first task where an extra pair of hands would actually help.",
+      "What makes a useful test with a colleague?",
+      "Look at the same change independently and write down who you’d call. If your answers differ, find out which handover detail is missing from the plan.",
+      "Follow a project from its first task"
+    ],
+    "de": [
+      "Welche Demo passt zu Ihrem Arbeitsalltag?",
+      "Denken Sie an den letzten Morgen, an dem Sie vor acht Uhr schon drei Leute anrufen mussten. Kam eine Lieferung zu spät? Dann wählen Sie ein Projekt mit voneinander abhängigen Vorgängen. Fehlte ein Kollege in der Werkstatt, beginnen Sie bei den verfügbaren Stunden.",
+      "Schreiben Sie vorher eine konkrete Frage auf. Lässt sich mit einem zusätzlichen Monteur ein Tag aufholen, obwohl noch Material fehlt? Gehen Sie den Beispielplan durch und suchen Sie die erste Aufgabe, bei der ein weiterer Kollege tatsächlich helfen würde.",
+      "Wie testen Sie das gemeinsam mit einem Kollegen?",
+      "Betrachten Sie dieselbe Änderung getrennt voneinander. Wen würden Sie anrufen? Weichen die Antworten ab, fehlt im Plan vielleicht eine Vereinbarung zur Übergabe.",
+      "Ein Projekt vom ersten Vorgang an verfolgen"
+    ]
+  },
+  {
+    "paths": [
+      "/tarieven/",
+      "/en/tarieven/",
+      "/de/tarieven/"
+    ],
+    "next": "/functies/",
+    "nl": [
+      "Welke onderdelen gaat je team echt gebruiken?",
+      "Pak de agenda van het laatste werkoverleg erbij. Ging de discussie over een leverdatum en het werk dat daarna begint? Probeer die volgorde eerst in Gantt vast te leggen. Dat is ook een goed vertrekpunt als je vooral afspraken met onderaannemers wilt maken.",
+      "Kwam het gesprek steeds terug op de vraag of er donderdag genoeg monteurs zijn, bekijk dan Capaciteit. Wil de voorman aan het begin van de dienst concrete klussen over de ploeg verdelen, probeer dan het Planbord met diezelfde donderdag als voorbeeld.",
+      "Hoe vergelijk je de pakketten met je collega’s?",
+      "Laat de projectleider en de voorman ieder een terugkerende beslissing aanwijzen. Kies de combinatie waarmee ze allebei uit de voeten kunnen en bekijk daarvoor het maandbedrag en het jaarbedrag.",
+      "Vergelijk wat de onderdelen van CWS Planning doen"
+    ],
+    "en": [
+      "Which parts of the software will your team use?",
+      "Look at the notes from your last planning meeting. Were you working out how a delivery date affects the next trade? Start by putting the sequence into Gantt. It’s also a useful starting point for agreeing on dates with subcontractors.",
+      "If the discussion kept coming back to how many installers are available on Thursday, try Capacity. If the foreman needs to assign individual jobs at the start of the shift, try the planning board for that same Thursday.",
+      "How do you compare plans with your colleagues?",
+      "Ask the project manager and foreman to pick one decision they make every week. Find the combination that supports both decisions and compare its monthly and annual prices.",
+      "Explore the features of CWS Planning"
+    ],
+    "de": [
+      "Welche Funktionen braucht Ihr Team im Alltag?",
+      "Nehmen Sie das Protokoll der letzten Baubesprechung zur Hand. Ging es um einen Liefertermin und die Folgen für das nächste Gewerk? Bilden Sie diese Abfolge zuerst im Gantt-Diagramm ab. Das hilft auch bei der Terminabstimmung mit Nachunternehmern.",
+      "Kam immer wieder die Frage auf, ob am Donnerstag genug Monteure da sind? Dann lohnt sich ein Blick auf die Kapazitätsplanung. Will der Meister morgens einzelne Aufträge verteilen, probieren Sie die Plantafel für denselben Donnerstag aus.",
+      "Wie vergleichen Sie die Pakete gemeinsam?",
+      "Bitten Sie Projektleiter und Meister, je eine regelmäßig anstehende Entscheidung zu nennen. Wählen Sie die passende Kombination und vergleichen Sie dafür Monats- und Jahrespreis.",
+      "Die Funktionen von CWS Planning kennenlernen"
+    ]
+  },
+  {
+    "paths": [
+      "/contact/",
+      "/en/contact/",
+      "/de/contact/"
+    ],
+    "next": "/veelgestelde-vragen/",
+    "nl": [
+      "Welke informatie helpt bij een planningsvraag?",
+      "Een voorbeeld van twee zinnen zegt vaak al genoeg. “We werken aan drie hallen met één montageploeg. Hoe zie ik op welke dag de tweede hal in de knel komt?” Daarmee kunnen we gericht kijken naar de volgorde van het werk en de uren van de ploeg.",
+      "Gaat er in een scherm iets anders dan verwacht? Vermeld op welk apparaat je werkt, welk scherm openstaat en wat je als laatste hebt aangeklikt. Vertel ook wat je op dat moment had willen zien.",
+      "Moet ik mijn hele planning meesturen?",
+      "Een korte beschrijving met verzonnen projectnamen is meestal voldoende. Laat klantgegevens, inlogcodes en persoonlijke uitnodigingslinks weg. Bij een vraag over capaciteit helpen de geplande en beschikbare uren van één dag.",
+      "Bekijk de antwoorden op veelgestelde vragen"
+    ],
+    "en": [
+      "What helps us understand your planning question?",
+      "Two sentences are often enough. “We have three buildings and one installation crew. How do I spot the first day the second building runs into trouble?” That gives us a clear starting point for looking at the sequence of work and the hours available.",
+      "If a screen behaves differently from what you expected, tell us which device you used, which view was open and what you clicked last. Include what you expected to see.",
+      "Do I need to send the entire schedule?",
+      "A short description with made-up project names usually works. Leave out client details, login codes and personal invitation links. For a capacity question, give the planned and available hours for one day.",
+      "Read answers to common questions"
+    ],
+    "de": [
+      "Welche Angaben helfen bei einer Frage zur Planung?",
+      "Oft genügen zwei Sätze. „Wir bauen drei Hallen mit einer Montagekolonne. Woran erkenne ich, an welchem Tag es bei der zweiten Halle eng wird?“ Damit können wir gezielt auf die Reihenfolge der Arbeiten und die verfügbaren Stunden eingehen.",
+      "Verhält sich eine Ansicht anders als erwartet? Nennen Sie das Gerät, die geöffnete Ansicht und den letzten Arbeitsschritt. Beschreiben Sie kurz, was Sie an dieser Stelle erwartet haben.",
+      "Muss ich meinen gesamten Terminplan mitschicken?",
+      "Meist reicht ein Beispiel mit erfundenen Projektnamen. Lassen Sie Kundendaten, Anmeldecodes und persönliche Einladungslinks weg. Bei einer Kapazitätsfrage helfen die geplanten und verfügbaren Stunden eines Tages.",
+      "Antworten auf häufige Fragen lesen"
+    ]
+  },
+  {
+    "paths": [
+      "/veelgestelde-vragen/",
+      "/en/veelgestelde-vragen/",
+      "/de/veelgestelde-vragen/"
+    ],
+    "next": "/demo/bedrijf-inrichten/",
+    "nl": [
+      "Waarom ziet een collega een andere planning?",
+      "Je zit samen in het werkoverleg. Op jouw scherm staat het montagewerk voor volgende week al klaar, maar je collega kijkt naar een leeg overzicht. Begin met de bedrijfsnaam en het projectnummer. Vooral als je voor meerdere bedrijven werkt, kan een bekende projectnaam je op het verkeerde been zetten.",
+      "Kies vervolgens allebei dezelfde week en vergelijk de geselecteerde afdeling. Open één taak waarvan je zeker weet dat die voor jullie allebei bedoeld is. Zo kun je gericht aan de beheerder uitleggen waar het verschil begint.",
+      "Moet mijn collega daarvoor beheerder worden?",
+      "Laat de beheerder eerst controleren voor welk project of planbord je collega is uitgenodigd en welke rol daarbij hoort. Voor iemand die de planning alleen raadpleegt, is een passende leesrol vaak genoeg.",
+      "Bekijk hoe je een bedrijfsomgeving inricht"
+    ],
+    "en": [
+      "Why does my colleague see a different schedule?",
+      "You’re in the same meeting. Next week’s installation work is on your screen, but your colleague is looking at an empty view. Compare the company name and project number first. A familiar project name can be misleading if you work across several companies.",
+      "Select the same week and compare the selected department. Pick one task you both expect to see. That gives the administrator a specific example of where your views differ.",
+      "Does my colleague need to become an administrator?",
+      "Ask the administrator to check which project or planning board the invitation covers and what role it grants. Read access is often enough for someone who only needs to consult the schedule.",
+      "See how to set up a company workspace"
+    ],
+    "de": [
+      "Warum sieht mein Kollege einen anderen Plan?",
+      "Sie sitzen in derselben Besprechung. Auf Ihrem Bildschirm steht die Montage für nächste Woche, beim Kollegen ist die Ansicht leer. Vergleichen Sie zuerst Firmenname und Projektnummer. Wer für mehrere Firmen arbeitet, kann ähnlich benannte Projekte leicht verwechseln.",
+      "Wählen Sie anschließend dieselbe Kalenderwoche und prüfen Sie die ausgewählte Abteilung. Suchen Sie einen Vorgang, den Sie beide sehen sollten. So können Sie der Verwaltung genau zeigen, ab welcher Stelle sich die Ansichten unterscheiden.",
+      "Braucht mein Kollege dafür Administratorrechte?",
+      "Lassen Sie prüfen, für welches Projekt oder welche Plantafel die Einladung gilt und welche Rolle zugewiesen wurde. Wer den Plan nur einsehen möchte, kommt oft mit Leserechten aus.",
+      "Eine Firmenumgebung einrichten"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/planning-software-vergelijken/",
+      "/en/functies/compare-planning-software/",
+      "/de/functies/planungssoftware-vergleichen/"
+    ],
+    "next": "/functies/planning-delen-opdrachtgever/",
+    "nl": [
+      "Laat de onderaannemer ook aan tafel schuiven",
+      "Bij een demonstratie van planningssoftware zit de planner meestal achter het toetsenbord. Geef de telefoon eens aan de uitvoerder van een andere partij. Laat hem uitzoeken op welke verdieping hij donderdag wordt verwacht en aan wie hij een wijziging moet doorgeven.",
+      "Geef hem daarna één lastige opdracht. De mensen voor de tweede verdieping zijn beschikbaar, die voor de derde pas maandag. Kan hij de eerste afspraak laten staan en voor de andere een nieuwe dag voorstellen? Kijk mee wat de planner vervolgens terugziet.",
+      "Hoe beoordeel je zo’n proef eerlijk?",
+      "Gebruik bij elk pakket dezelfde twee taken. Schrijf op waar iemand uitleg nodig had, wat de ontvanger moest installeren en welke datum na afloop op beide schermen staat. Bespreek de verschillen met de mensen die dagelijks buiten werken.",
+      "Probeer zelf een afspraak met een onderaannemer te wijzigen"
+    ],
+    "en": [
+      "Give the subcontractor a turn at the controls",
+      "In most scheduling demos, the planner gets the keyboard. Hand a phone to a trade supervisor instead. Ask them to find the floor their crew is due on this Thursday and who needs to hear about a change.",
+      "Now add one complication. The crew can cover the second floor, but the team for the third floor won’t be available until Monday. Can the supervisor keep the first commitment and suggest a new date for the other? Check what the planner receives.",
+      "How do you make the comparison fair?",
+      "Use the same two tasks in each product. Record where the supervisor needed help, what they had to install and the dates both parties saw at the end. Discuss the differences with the site team.",
+      "Try changing a subcontractor’s appointment"
+    ],
+    "de": [
+      "Lassen Sie auch den Nachunternehmer testen",
+      "Bei einer Softwarevorführung sitzt meist der Terminplaner an der Tastatur. Geben Sie dem Polier eines Nachunternehmers ein Smartphone. Findet er heraus, in welchem Geschoss er am Donnerstag anfangen soll und wem er eine Änderung melden muss?",
+      "Die Kolonne für das zweite Obergeschoss ist verfügbar, die für das dritte erst am Montag. Kann der Polier die erste Zusage stehen lassen und für die zweite einen anderen Termin vorschlagen? Schauen Sie sich an, was beim Terminplaner ankommt.",
+      "Wie wird der Vergleich aussagekräftig?",
+      "Nutzen Sie in jedem Programm dieselben zwei Vorgänge. Halten Sie fest, wo eine Erklärung nötig war, was der Empfänger installieren musste und welche Termine beide Seiten am Ende sehen. Besprechen Sie das Ergebnis mit dem Baustellenteam.",
+      "Eine Terminänderung mit dem Nachunternehmer durchspielen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/planning-delen/",
+      "/en/functies/share-project-schedules/",
+      "/de/functies/projektplanung-teilen/"
+    ],
+    "next": "/functies/praktijkgids/bouwplanning-6-weken/",
+    "nl": [
+      "Eén trappenhuis, drie bedrijven en een vrijdagochtend",
+      "De tegelzetter wil vrijdag in het trappenhuis beginnen. De installateur heeft boven nog twee uur werk en moet zijn spullen langs dezelfde route afvoeren. In beide bedrijfsplanningen staat vrijdag keurig op groen. Op de bouwplaats zitten de ploegen elkaar in de weg.",
+      "De uitvoerder spreekt met de installateur af dat het trappenhuis om tien uur leeg is. De tegelzetter kan tot die tijd in de entree werken. De uitvoerder loopt om kwart voor tien even mee en laat de tegelzetter weten of de wissel doorgaat.",
+      "Wat deel je met een leverancier die later aansluit?",
+      "Geef de leverancier het definitieve losmoment, de afgesproken ingang en de naam van de contactpersoon. Verandert alleen het werk boven, controleer dan eerst of die wijziging ook het lossen raakt.",
+      "Plan de overdracht tussen vakken in een zeswekenplanning"
+    ],
+    "en": [
+      "One stairwell, three contractors and a Friday morning",
+      "The tiler is due to start in the stairwell on Friday. The installer has two hours of work left upstairs and needs the same stairs to carry equipment out. Both companies have Friday marked as available. On site the crews will be in each other’s way.",
+      "The site manager agrees with the installer that the stairs will be clear by ten. The tiler can start in the entrance hall. At a quarter to ten the site manager checks progress and calls the tiler to confirm the handover.",
+      "What does a supplier joining later need to know?",
+      "Share the confirmed unloading slot, entrance and site contact. If the work upstairs changes, check whether it affects access for the delivery before moving the booking.",
+      "Schedule trade handovers in a six-week lookahead"
+    ],
+    "de": [
+      "Ein Treppenhaus, drei Firmen und ein Freitagvormittag",
+      "Der Fliesenleger will am Freitag im Treppenhaus beginnen. Der Installateur hat oben noch zwei Stunden zu tun und muss sein Werkzeug über dieselbe Treppe hinaustragen. Beide Firmen haben ihre Einsätze für Freitag bestätigt. Vor Ort kommen sich die Kolonnen in die Quere.",
+      "Die Bauleitung vereinbart mit dem Installateur, dass die Treppe um zehn Uhr frei ist. Bis dahin arbeitet der Fliesenleger im Foyer. Um Viertel vor zehn prüft die Bauleitung den Stand und gibt dem Fliesenleger Bescheid.",
+      "Welche Angaben braucht der Lieferant, der später dazukommt?",
+      "Nennen Sie ihm das bestätigte Zeitfenster zum Entladen, die Zufahrt und den Ansprechpartner. Verschieben sich die Arbeiten oben, prüfen Sie zuerst, ob das auch die Anlieferung betrifft.",
+      "Gewerke in der Sechs-Wochen-Vorschau abstimmen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/planning-delen-medewerkers/",
+      "/en/functies/share-schedules-with-employees/",
+      "/de/functies/planung-mit-mitarbeitern-teilen/"
+    ],
+    "next": "/functies/modules/planbord/",
+    "nl": [
+      "De vroege ploeg begint voordat de planner er is",
+      "Om half zeven staat de eerste ploeg in de werkplaats. De planner begint om acht uur. Als op het bord alleen “order 416” staat, gaat het eerste telefoontje waarschijnlijk naar iemand die nog onderweg is. Noem daarom ook de bewerking, het aantal en de plek waar het werk klaarligt.",
+      "Probeer de overdracht aan het einde van de dienst hardop. “Zes frames staan bij bank 2. Begin met de vier van hal A. Voor de andere twee belt de werkvoorbereider om acht uur.” Vraag de ploegleider wat hij als eerste zou oppakken.",
+      "Wie geeft een afwijking door?",
+      "Spreek af wie het resterende aantal noteert en wie de volgorde mag aanpassen. Als er drie frames klaar zijn in plaats van vier, weet de ochtendploeg meteen bij wie ze terechtkan.",
+      "Verdeel taken op het digitale planbord"
+    ],
+    "en": [
+      "When the first shift starts before the planner arrives",
+      "The workshop opens at 6.30. The planner starts at eight. If the board says only “order 416”, the first phone call will probably go to someone still on the road. Include the operation, quantity and location of the work.",
+      "Try reading the handover aloud before leaving. “Six frames are at bench 2. Start with the four for building A. The planner will call at eight about the other two.” Ask the shift lead which job they’d pick up first.",
+      "Who reports a discrepancy?",
+      "Agree who records the outstanding quantity and who can change the order of work. If only three frames are ready instead of four, the early shift will know whom to contact.",
+      "Assign jobs on the digital planning board"
+    ],
+    "de": [
+      "Die Frühschicht beginnt vor der Arbeitsvorbereitung",
+      "Um halb sieben öffnet die Werkstatt. Die Arbeitsvorbereitung beginnt um acht. Steht auf der Plantafel nur „Auftrag 416“, geht der erste Anruf vermutlich an jemanden, der noch unterwegs ist. Ergänzen Sie Arbeitsgang, Stückzahl und Ablageort.",
+      "Lesen Sie die Übergabe zum Schichtende einmal vor. „Sechs Rahmen liegen an Werkbank 2. Zuerst kommen die vier für Halle A dran. Wegen der beiden anderen meldet sich die Arbeitsvorbereitung um acht.“ Fragen Sie den Schichtleiter, womit er beginnen würde.",
+      "Wer meldet eine Abweichung?",
+      "Vereinbaren Sie, wer die Restmenge erfasst und wer die Reihenfolge ändern darf. Sind nur drei statt vier Rahmen fertig, kennt die Frühschicht ihren Ansprechpartner.",
+      "Aufträge auf der digitalen Plantafel verteilen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/planning-delen-opdrachtgever/",
+      "/en/functies/share-schedules-with-clients/",
+      "/de/functies/planung-mit-auftraggebern-teilen/"
+    ],
+    "next": "/functies/planning-revisies-delen/",
+    "nl": [
+      "Wat zet je in de uitnodiging voor de montageploeg?",
+      "“Kunnen jullie volgende week?” levert vaak een wedervraag op. Schrijf liever wat er klaarstaat, waar de ploeg wordt verwacht en welke beslissing je vandaag nodig hebt. Houd de levering en de montage uit elkaar als die op verschillende momenten plaatsvinden.",
+      "Een voorbeeld voor de uitvoerder. “Op dinsdag lossen we de kozijnen bij ingang B. Kunnen jullie woensdag vanaf zeven uur de eerste zes woningen doen? Laat vanmiddag weten of ook de tweede ploeg beschikbaar is. Dan reserveer ik de lift.”",
+      "Wat krijgt de opdrachtgever te horen als de tweede ploeg nog twijfelt?",
+      "Meld welke woningen de eerste ploeg zeker kan doen en wanneer je uitsluitsel verwacht over de rest. Zo kan de opdrachtgever bewoners van het eerste blok al gericht informeren.",
+      "Deel een gewijzigde afspraak met de juiste partijen"
+    ],
+    "en": [
+      "What should the installation crew’s invitation say?",
+      "“Are you free next week?” usually prompts another question. Give the crew a location, say what will be ready and explain which decision you need today. Keep delivery and installation separate if they take place on different days.",
+      "Here’s a message a site manager could send. “The window frames arrive at entrance B on Tuesday. Can you start on the first six homes at seven on Wednesday? Let me know this afternoon if your second crew is available too, so I can book the lift.”",
+      "What can you tell the client while the second crew is undecided?",
+      "Identify the homes the first crew can cover and give a time for the remaining decision. The client can then contact residents in the first block.",
+      "Share revised dates with the people affected"
+    ],
+    "de": [
+      "Was gehört in die Einladung an die Montagekolonne?",
+      "„Habt ihr nächste Woche Zeit?“ führt meist zu Rückfragen. Schreiben Sie, wo die Kolonne erwartet wird, was dort bereitliegt und welche Entscheidung Sie heute brauchen. Trennen Sie Lieferung und Einbau, wenn beides an unterschiedlichen Tagen stattfindet.",
+      "So könnte die Nachricht lauten. „Am Dienstag laden wir die Fensterrahmen an Eingang B ab. Könnt ihr am Mittwoch ab sieben Uhr die ersten sechs Häuser übernehmen? Gebt mir heute Nachmittag Bescheid, ob die zweite Kolonne auch kommt. Dann reserviere ich den Aufzug.“",
+      "Was erfährt der Auftraggeber, solange die zweite Zusage fehlt?",
+      "Nennen Sie die Häuser, die die erste Kolonne sicher schafft, und einen Termin für die Rückmeldung zum Rest. So kann der Auftraggeber die ersten Bewohner informieren.",
+      "Geänderte Termine gezielt weitergeben"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/planning-revisies-delen/",
+      "/en/functies/share-schedule-revisions/",
+      "/de/functies/planrevisionen-teilen/"
+    ],
+    "next": "/functies/planning-delen/",
+    "nl": [
+      "Een oude afdruk hangt nog in de keet",
+      "Op het prikbord staat dinsdag als leverdag. De chauffeur heeft een bericht voor woensdag. Voordat iemand de vrachtwagen terugstuurt, pakt de uitvoerder de laatste bevestigde afspraak erbij. Was woensdag een voorstel of had de leverancier die dag al bevestigd?",
+      "Maak bij een wijziging een korte notitie die ook zonder de vorige planning te begrijpen is. “Vracht 3 gaat van dinsdag 10.00 uur naar woensdag 08.00 uur. De losplek blijft gelijk. De vervoerder heeft bevestigd. De kraanverhuurder belt maandag terug.”",
+      "Wanneer vervang je de papieren planning?",
+      "Vervang de afdruk zodra de nieuwe werkafspraak geldt. Vermeld datum en tijd op het nieuwe exemplaar en loop de wijziging door met de ploeg die er als eerste mee te maken krijgt.",
+      "Stem vervolgafspraken af met bouwpartners"
+    ],
+    "en": [
+      "An old printout is still on the site office wall",
+      "The printout says Tuesday. The driver has a message saying Wednesday. Before turning the truck away, the site manager checks the last confirmed booking. Was Wednesday a suggestion, or had the supplier agreed to it?",
+      "Write the change so it makes sense without the previous schedule. “Load 3 moves from Tuesday at 10 am to Wednesday at 8 am. Same unloading bay. The haulier has confirmed. The crane company will call back on Monday.”",
+      "When should you replace the paper copy?",
+      "Replace it as soon as the new arrangement takes effect. Add the date and time to the printout and talk the first affected crew through the change. Point out any outstanding confirmation that could still affect their start.",
+      "Coordinate follow-up dates with other contractors"
+    ],
+    "de": [
+      "Im Baucontainer hängt noch der alte Ausdruck",
+      "Am schwarzen Brett steht Dienstag als Liefertermin. Der Fahrer hat eine Nachricht für Mittwoch. Bevor die Bauleitung den Lkw wegschickt, prüft sie die letzte bestätigte Vereinbarung. War Mittwoch ein Vorschlag oder hatte der Lieferant bereits zugesagt?",
+      "Formulieren Sie die Änderung so, dass sie auch ohne den alten Plan verständlich ist. „Ladung 3 kommt statt Dienstag um 10 Uhr am Mittwoch um 8 Uhr. Entladestelle unverändert. Spedition hat bestätigt. Kranvermietung ruft am Montag zurück.“",
+      "Wann wird der Ausdruck ausgetauscht?",
+      "Ersetzen Sie ihn, sobald die neue Vereinbarung gilt. Vermerken Sie Datum und Uhrzeit und besprechen Sie die Änderung mit der zuerst betroffenen Kolonne.",
+      "Folgetermine mit den Baupartnern abstimmen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkgids/",
+      "/en/functies/field-guide/",
+      "/de/functies/praxiswissen/"
+    ],
+    "next": "/functies/praktijkgids/dag-en-weekcapaciteit/",
+    "nl": [
+      "Waar begin je als de opleverdatum al vaststaat?",
+      "Misschien zoek je een voorbeeldplanning omdat er vrijdag een planning bij de offerte moet. Pak dan eerst drie datums uit de aanvraag. Wanneer mag je naar binnen, wanneer moet het werk klaar zijn en wanneer levert de opdrachtgever de laatste informatie aan?",
+      "Zet die datums op één regel. Teken daaronder de werkzaamheden die er echt tussen moeten passen. Ligt de eerste bestelling al vóór het besluit van de opdrachtgever, dan heb je een concrete vraag voor het offertegesprek. De urenverdeling per dag kan daarna.",
+      "Welke gids helpt als de volgorde klopt en het toch knelt?",
+      "Schrijf de naam van de drukste afdeling naast elke taak. Komt die naam in dezelfde week bij meerdere projecten terug, pak dan de gids over dag- en weekcapaciteit erbij. Een vrij uur op vrijdag kan al te laat zijn voor de montage op donderdag.",
+      "Vergelijk de dagbezetting met het weektotaal"
+    ],
+    "en": [
+      "Where do you start when the completion date is fixed?",
+      "Perhaps you need a sample schedule because a tender is due on Friday. Pull three dates from the brief first. When can you get on site, when must the work be finished and when will the client supply the last piece of information?",
+      "Put those dates on one line. Underneath, draw the activities that have to fit between them. If you have to place the first order before the client makes a decision, you’ve found a question for the tender meeting. Daily staffing can follow.",
+      "Which guide helps when the sequence works but the team is stretched?",
+      "Write the busiest department beside each task. If it appears on several projects in the same week, check the guide to daily and weekly capacity. An hour free on Friday may come too late for Thursday’s installation.",
+      "Compare daily workloads with the weekly total"
+    ],
+    "de": [
+      "Wo fängt man an, wenn der Endtermin feststeht?",
+      "Vielleicht brauchen Sie einen Musterterminplan für ein Angebot, das am Freitag abgegeben werden muss. Suchen Sie zunächst drei Termine in den Unterlagen. Wann ist die Baustelle zugänglich, wann muss die Arbeit fertig sein und wann liefert der Auftraggeber die letzten Angaben?",
+      "Tragen Sie die Termine in eine Zeile ein. Zeichnen Sie darunter die notwendigen Vorgänge ein. Müssen Sie schon bestellen, bevor der Auftraggeber entscheidet? Dann haben Sie eine konkrete Frage für das Vergabegespräch. Die Stunden je Arbeitstag können Sie später verteilen.",
+      "Welcher Leitfaden hilft bei knapper Besetzung?",
+      "Schreiben Sie die am stärksten ausgelastete Abteilung neben jeden Vorgang. Taucht sie in derselben Woche bei mehreren Projekten auf, vergleichen Sie Tages- und Wochenkapazität. Eine freie Stunde am Freitag hilft bei der Montage am Donnerstag wenig.",
+      "Tagesauslastung und Wochensumme vergleichen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkgids/productieplanning-staalbouw/",
+      "/en/functies/field-guide/steel-fabrication-schedule/",
+      "/de/functies/praxiswissen/produktionsplanung-stahlbau/"
+    ],
+    "next": "/functies/praktijkgids/werkplaatsplanning-staalbouw/",
+    "nl": [
+      "Vier keer hetzelfde merk, drie stuks op de bok",
+      "Op de vrachtlijst staat ligger L02 één keer. In de kolom aantal staat vier. Bij de controle voor het laden telt de voorman drie liggers. De vierde ligt nog bij de conserveerder voor een kleine reparatie aan de coating. Wie alleen kijkt of het merk is afgevinkt, mist dat verschil.",
+      "Pak de montagetekening erbij en laat de montageleider aanwijzen op welke assen de vier liggers nodig zijn. Vraag de conserveerder hoe laat het laatste stuk kan worden opgehaald. Noteer bij vracht 2 hoeveel stuks meegaan en waar de ontbrekende ligger blijft. Zet de nalevering pas vast als de vervoerder en de montageleider de afspraak hebben bevestigd.",
+      "Wat gebeurt er met het merknummer bij een nalevering?",
+      "In dit voorbeeld blijft het dezelfde ligger volgens dezelfde tekening. Houd L02 aan en splits de aantallen op de vrachtlijsten. Drie stuks op vracht 2 en één op de nalevering moeten samen weer vier zijn. Leg ook vast wie op de bouwplaats het laatste stuk in ontvangst neemt.",
+      "Stem de werkplaatsplanning af op de montagevolgorde"
+    ],
+    "en": [
+      "Four beams on the list, three on the rack",
+      "Beam L02 appears once on the load list. The quantity column says four. On Monday the foreman counts three beams on the rack. The fourth is still at the coating shop for a small touch-up. A single tick beside the mark would hide the shortage.",
+      "Open the erection drawing and ask the erection supervisor to point out the grid lines where the four beams are needed. Find out when the coating shop can release the last piece. Record how many will travel on load 2 and where the remaining beam is. Confirm the extra trip with the haulier and the supervisor before committing to a time.",
+      "Does the last beam need a new mark for the separate trip?",
+      "The beam and its drawing are unchanged in this example. Keep L02 and split the quantities between the two load lists. Three on load 2 and one on the follow-up trip must still add up to four. Name the person who will receive that last beam on site.",
+      "Match fabrication work to the erection sequence"
+    ],
+    "de": [
+      "Vier Träger auf der Liste, drei auf dem Gestell",
+      "Der Träger L02 steht einmal auf der Ladeliste. In der Spalte Stückzahl steht eine Vier. Beim Verladen am Montag zählt der Meister drei Träger. Der vierte ist zum Ausbessern noch beim Beschichter. Ein Haken an der Positionsnummer würde die Fehlmenge verdecken.",
+      "Lassen Sie sich vom Montageleiter im Montageplan zeigen, an welchen Achsen die vier Träger gebraucht werden. Fragen Sie beim Beschichter nach, ab wann das letzte Stück abgeholt werden kann. Vermerken Sie bei Ladung 2 die tatsächliche Stückzahl und den Verbleib des fehlenden Trägers. Stimmen Sie die Nachlieferung mit Spedition und Montageleitung ab.",
+      "Braucht der nachgelieferte Träger eine neue Positionsnummer?",
+      "Bauteil und Zeichnung bleiben in diesem Beispiel unverändert. Behalten Sie L02 bei und verteilen Sie die Mengen auf beide Ladelisten. Drei Stück auf Ladung 2 und eines auf der zweiten ergeben wieder vier. Halten Sie auch fest, wer den letzten Träger vor Ort entgegennimmt.",
+      "Die Werkstattplanung auf die Montagereihenfolge abstimmen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkgids/bouwplanning-6-weken/",
+      "/en/functies/field-guide/six-week-lookahead-schedule/",
+      "/de/functies/praxiswissen/sechs-wochen-vorschau-bau/"
+    ],
+    "next": "/functies/planning-revisies-delen/",
+    "nl": [
+      "Wat bespreek je op vrijdag na de wissel van oost en west?",
+      "Vrijdagmiddag in week 13 zijn beide rasters klaar. Toch wil de installateur maandag graag in de westvleugel beginnen. Daar ligt zijn materiaal al. Op de oude planning staat de elektricien maandagochtend ook in de westvleugel, met een hoogwerker die de gang grotendeels in beslag neemt.",
+      "Pak de plattegrond erbij. Spreek per ruimte af wie er eerst in gaat en wanneer de volgende vakman erin kan. De elektricien kan bijvoorbeeld in de kantoren aan de oostkant beginnen, mits de armaturen daar al staan. Laat hem dat voor het weekend controleren. Vraag de plafondmonteur welke vakken hij als eerste nodig heeft om de platen te kunnen leggen.",
+      "Welke week voeg je nu toe aan de zeswekenplanning?",
+      "Als week 13 is afgesloten, loopt het nieuwe overzicht van week 14 tot en met 19. Week 15 blijft de overdrachtsweek voor deze verdieping. Neem voor de weken erna bijvoorbeeld de volgende verdieping op. Houd de open punten van de eerste verdieping apart, met een naam en een terugkomdatum.",
+      "Geef de nieuwe werkvolgorde door met een revisie"
+    ],
+    "en": [
+      "What goes on Friday’s agenda after switching wings?",
+      "It’s Friday afternoon in week 13 and both ceiling grids are complete. The mechanical contractor wants to start in the west wing on Monday because the materials are already there. On the old schedule the electrician is also due in the west corridor with a lift that takes up most of the space.",
+      "Open the floor plan and agree who gets each room first and when the next trade can enter. The electrician could start in the east offices if the light fittings are there. Have someone check before the weekend. Ask the ceiling crew which bays they need first to start fitting tiles.",
+      "Which week joins the six-week lookahead now?",
+      "Once week 13 closes, the new window runs from week 14 through week 19. Handover for this floor stays in week 15. Use the later weeks to plan the next floor, for example. Keep any outstanding items from the first floor on a separate list with an owner and a return date.",
+      "Issue a revision with the new trade sequence"
+    ],
+    "de": [
+      "Was steht nach dem Tausch der Gebäudeflügel am Freitag an?",
+      "Freitagnachmittag in KW 13 sind beide Deckenraster fertig. Der Installateur möchte am Montag im Westflügel beginnen, weil sein Material dort liegt. Im alten Plan ist für denselben Morgen der Elektriker im Westflur eingetragen. Seine Arbeitsbühne nimmt fast den ganzen Flur ein.",
+      "Gehen Sie den Grundriss Raum für Raum durch. Wer beginnt und wann kann das nächste Gewerk hinein? Der Elektriker könnte in den Büros im Osten anfangen, wenn die Leuchten schon dort sind. Lassen Sie das vor dem Wochenende prüfen. Fragen Sie den Trockenbauer, welche Felder er zuerst zum Einlegen der Platten braucht.",
+      "Welche Woche kommt jetzt zur Vorschau hinzu?",
+      "Nach Abschluss der KW 13 reicht die Vorschau von KW 14 bis einschließlich KW 19. Die Übergabe dieser Etage bleibt in KW 15. Für die Zeit danach lässt sich etwa die nächste Etage eintragen. Führen Sie offene Punkte der ersten Etage mit Zuständigkeit und Rückkehrtermin getrennt weiter.",
+      "Die geänderte Reihenfolge als neuen Planstand weitergeben"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkgids/capaciteitsplanning-werkplaats/",
+      "/en/functies/field-guide/workshop-capacity-planning/",
+      "/de/functies/praxiswissen/kapazitaetsplanung-werkstatt/"
+    ],
+    "next": "/functies/praktijkgids/dag-en-weekcapaciteit/",
+    "nl": [
+      "Wat als de lasser donderdag twee uur later kan beginnen?",
+      "Woensdag blijkt dat de laatste onderdelen voor de bordessen pas donderdag om tien uur bij de lasplek liggen. De collega uit de samenstelploeg kan die dag nog zes van de acht beloofde uren aan de bordessen lassen. Probeer dat hierboven met de schuifregelaar. De lasafdeling komt op 70 beschikbare uren voor 72 uur werk.",
+      "Kijk nu naar de volgorde van de twee orders. Als er voor de machineframes al twee uur passend laswerk klaarligt, kan de collega daarmee beginnen en om tien uur overstappen op de bordessen. Controleer of dat werk binnen de oorspronkelijke 72 uur viel en of de lasplek ’s morgens vrij is. Anders tel je de winst twee keer.",
+      "Kun je de laatste twee uur op vrijdagochtend inhalen?",
+      "Op vrijdag staat ook de eindcontrole van de bordessen gepland. Vraag eerst welke delen daarvoor klaar moeten zijn en hoe laat het transport vertrekt. Zit het resterende laswerk op de frames, bekijk dan de afzonderlijke leverafspraak van die order. Dat kan voor de bordessen het verschil maken.",
+      "Vergelijk de capaciteit per dag en per week"
+    ],
+    "en": [
+      "What if Thursday’s welding starts two hours late?",
+      "On Wednesday you learn that the last platform parts won’t reach the welding bay until ten on Thursday. The fitter can now spend six of the promised eight hours welding those parts. Try six hours on the slider above. That gives the welding team 70 hours for 72 hours of work.",
+      "Check the sequence of the two jobs. If two hours of suitable frame welding are ready first thing, the fitter could start there and switch to platforms at ten. Check that the frame work was included in the original 72 hours and that a welding bay is available that morning. Otherwise you may count the same saving twice.",
+      "Could the last two hours move to Friday morning?",
+      "The platforms are due for final inspection that morning. Find out which pieces the inspector needs and when the truck leaves. If the remaining welding belongs to the frames, check that order’s delivery slot separately. The platforms may still be able to leave on time.",
+      "Compare capacity by day and week"
+    ],
+    "de": [
+      "Was passiert, wenn der Schweißer zwei Stunden später anfängt?",
+      "Am Mittwoch erfahren Sie, dass die letzten Podestteile erst am Donnerstag um zehn Uhr am Schweißplatz liegen. Der Kollege aus dem Zusammenbau kann noch sechs der zugesagten acht Stunden an den Podesten schweißen. Stellen Sie den Regler oben auf sechs Stunden. Für 72 Stunden Schweißarbeit stehen jetzt 70 Stunden zur Verfügung.",
+      "Prüfen Sie die Reihenfolge beider Aufträge. Liegen morgens schon passende Rahmen für zwei Stunden Schweißarbeit bereit? Dann könnte der Kollege damit anfangen und um zehn Uhr zu den Podesten wechseln. Prüfen Sie, ob diese Arbeit in den ursprünglichen 72 Stunden enthalten und der Schweißplatz morgens frei ist. Sonst rechnen Sie die Entlastung doppelt an.",
+      "Lassen sich die letzten zwei Stunden am Freitagvormittag nachholen?",
+      "Dann steht auch die Endkontrolle der Podeste an. Welche Teile müssen dafür fertig sein und wann fährt der Lkw ab? Betreffen die Restarbeiten die Rahmen, prüfen Sie deren Liefertermin gesondert. Die Podeste könnten trotzdem pünktlich abfahren.",
+      "Tages- und Wochenkapazität vergleichen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkvoorbeelden/klantervaring-tasche-staalbouw/",
+      "/en/functies/worked-examples/customer-experience-tasche-staalbouw/",
+      "/de/functies/praxisbeispiele/kundenerfahrung-tasche-staalbouw/"
+    ],
+    "next": "/functies/praktijkgids/productieplanning-staalbouw/",
+    "nl": [
+      "Hoe zou dit er in je eigen staalbedrijf uitzien?",
+      "Lees de ervaring hierboven eens met een werkvoorbereider en een montageleider. Kies daarna één vracht uit je eigen planning. Vraag de werkvoorbereider welke merken al naar de werkplaats mogen en de montageleider welke hij op de eerste ochtend nodig heeft.",
+      "Leg de twee lijstjes naast elkaar. Een ligger die pas op de derde dag nodig is, staat misschien al klaar. Intussen wacht de eerste kolom nog op een aangepaste voetplaat. Zo’n verschil geeft je een goed onderwerp voor een proef met je eigen planning.",
+      "Waar kun je dit met voorbeeldgegevens uitproberen?",
+      "In de praktijkgids hieronder volg je een fictieve hal met drie vrachten. Je kunt de aantallen en de volgorde met je eigen werk vergelijken. Het rekenvoorbeeld staat los van de klantervaring van Tasche Staalbouw.",
+      "Bekijk het vrijgaveschema voor drie vrachten staal"
+    ],
+    "en": [
+      "How would this work in your own fabrication shop?",
+      "Read the account above with a production planner and an erection supervisor. Then choose one load from your own schedule. Ask the planner which marks can go to the shop and the supervisor which pieces the crew needs on the first morning.",
+      "Compare the two lists. A beam needed on day three might be ready while the first column is waiting for a revised base plate. That gap gives you a useful starting point for a trial with your own schedule.",
+      "Where can you try this with sample data?",
+      "The guide below follows a fictional steel building through three loads. Compare the quantities and sequence with your projects. The worked example is separate from the experience reported by Tasche Staalbouw.",
+      "Explore the release schedule for three steel loads"
+    ],
+    "de": [
+      "Wie sähe das in Ihrem Stahlbaubetrieb aus?",
+      "Lesen Sie den Erfahrungsbericht gemeinsam mit einem Arbeitsvorbereiter und einem Montageleiter. Wählen Sie anschließend eine Ladung aus Ihrer eigenen Planung. Welche Positionen kann die Arbeitsvorbereitung für die Werkstatt freigeben? Welche Teile braucht die Montagekolonne am ersten Morgen?",
+      "Legen Sie die Listen nebeneinander. Vielleicht ist ein Träger für den dritten Tag schon fertig, während bei der ersten Stütze noch die geänderte Fußplatte fehlt. An diesem Punkt lohnt sich ein Versuch mit dem eigenen Terminplan.",
+      "Wo lässt sich das mit Beispieldaten ausprobieren?",
+      "Der folgende Leitfaden begleitet drei Ladungen für eine fiktive Stahlhalle. Vergleichen Sie Stückzahlen und Reihenfolge mit Ihren Aufträgen. Das Rechenbeispiel ist unabhängig vom Erfahrungsbericht von Tasche Staalbouw.",
+      "Den Freigabeplan für drei Stahlladungen ansehen"
+    ]
+  },
+  {
+    "paths": [
+      "/functies/praktijkvoorbeelden/kiezen-en-overstappen/",
+      "/en/functies/worked-examples/choose-and-migrate/",
+      "/de/functies/praxisbeispiele/auswaehlen-und-umsteigen/"
+    ],
+    "next": "/functies/praktijkgids/excel-naar-gedeelde-planning/",
+    "nl": [
+      "Wat doe je met de laatste Excel-versie?",
+      "Donderdagmiddag zet de planner de eerste opdracht over. Vrijdagochtend blijkt dat de werkvoorbereider donderdagavond nog een leverdatum in Excel heeft aangepast. Dat verschil wil je ontdekken voordat de eerste werkbon wordt uitgedeeld.",
+      "Spreek voor het proefproject een duidelijk overstapmoment af. Bewaar een kopie van de spreadsheet met datum en tijd. Laat een tweede collega de open taken, resterende uren en eerstvolgende leveringen nalopen. Werk daarna voor dit project op één plek verder en houd de kopie beschikbaar om iets terug te zoeken.",
+      "Hoe weet je of het team klaar is voor het volgende project?",
+      "Laat iemand die de overstap niet heeft uitgevoerd de eerstvolgende levering opzoeken en een wijziging uitleggen aan de voorman. Als diegene daarvoor alsnog de oude spreadsheet moet openen, weet je welke informatie je nog moet aanvullen.",
+      "Neem een Excel-planning stap voor stap over"
+    ],
+    "en": [
+      "What happens to the last Excel file?",
+      "The planner transfers the first job on Thursday afternoon. On Friday morning it turns out that a colleague changed a delivery date in Excel on Thursday evening. You want to catch that difference before the first work order goes out.",
+      "Agree on a clear cutover time for the pilot project. Keep a dated copy of the workbook with the time in its name. Ask a second person to check open tasks, remaining hours and upcoming deliveries. From then on, update the project in one place and keep the copy for reference.",
+      "When is the team ready for the next project?",
+      "Ask someone who didn’t run the transfer to find the next delivery and explain a change to the foreman. If they still need the old workbook, you know which information to add.",
+      "Move an Excel schedule across step by step"
+    ],
+    "de": [
+      "Was passiert mit der letzten Excel-Datei?",
+      "Am Donnerstagnachmittag überträgt der Planer den ersten Auftrag. Am Freitagmorgen stellt sich heraus, dass die Arbeitsvorbereitung am Vorabend noch einen Liefertermin in Excel geändert hat. Das sollte vor Ausgabe des ersten Arbeitsauftrags auffallen.",
+      "Vereinbaren Sie für das Pilotprojekt einen festen Zeitpunkt für den Wechsel. Speichern Sie eine Kopie der Tabelle mit Datum und Uhrzeit. Lassen Sie offene Vorgänge, Reststunden und anstehende Lieferungen gegenlesen. Pflegen Sie das Projekt anschließend an einer Stelle weiter und bewahren Sie die Kopie zum Nachschlagen auf.",
+      "Wann ist das Team für das nächste Projekt bereit?",
+      "Bitten Sie einen unbeteiligten Kollegen, die nächste Lieferung zu finden und dem Meister eine Änderung zu erklären. Muss er dafür noch die alte Tabelle öffnen, wissen Sie, welche Angaben fehlen.",
+      "Einen Excel-Terminplan Schritt für Schritt übernehmen"
+    ]
+  }
+]

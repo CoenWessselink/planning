@@ -1,0 +1,71 @@
+/* A readable example and a practical follow-up. Keep long technical words
+   inside the text column on small screens and within narrow guide layouts. */
+main .cws-editorial{
+  box-sizing:border-box;
+  width:min(1120px,calc(100% - 40px));
+  margin:clamp(36px,5vw,72px) auto;
+  container-type:inline-size;
+  color:#112d50;
+  text-align:left;
+  overflow-wrap:anywhere;
+  hyphens:auto;
+}
+main.growth-content .cws-editorial,main.practice-content .cws-editorial{width:100%}
+main .cws-editorial .cws-editorial-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:24px;
+  align-items:start;
+}
+main .cws-editorial .cws-editorial-text{max-width:70ch}
+main .cws-editorial h2,main .cws-editorial h3{
+  max-width:none;
+  text-align:left;
+  text-wrap:balance;
+  margin:0 0 .65em;
+  font-weight:700;
+  letter-spacing:-.02em;
+  line-height:1.24;
+  color:#112d50;
+}
+main .cws-editorial h2{font-size:clamp(23px,3.8cqi,32px)}
+main .cws-editorial h3{font-size:clamp(19px,2.7cqi,22px)}
+main .cws-editorial p{
+  margin:0;
+  max-width:none;
+  color:#304863;
+  line-height:1.7;
+  font-size:clamp(16px,2.2cqi,17px);
+  text-align:left;
+}
+main .cws-editorial p+p{margin-top:1em}
+main .cws-editorial .cws-editorial-answer{
+  padding:clamp(18px,3.1cqi,30px);
+  background:#edf4ff;
+  border-top:3px solid #2466cd;
+  border-radius:0 0 12px 12px;
+}
+main .cws-editorial .cws-editorial-answer a{
+  display:inline-block;
+  max-width:100%;
+  margin:14px 0 0;
+  color:#104fa9;
+  font-size:16px;
+  line-height:1.55;
+  text-decoration:underline;
+  text-underline-offset:.2em;
+  font-weight:700;
+  white-space:normal;
+}
+main .cws-editorial a:focus-visible{outline:3px solid #104fa9;outline-offset:4px}
+@container (min-width:800px){
+  main .cws-editorial .cws-editorial-layout{
+    grid-template-columns:minmax(0,1.56fr) minmax(0,1fr);
+    gap:clamp(32px,5cqi,68px);
+  }
+}
+@media print{
+  main .cws-editorial{width:100%;margin:1em auto}
+  main .cws-editorial h2,main .cws-editorial h3{break-after:avoid}
+  main .cws-editorial .cws-editorial-answer{break-inside:avoid}
+}

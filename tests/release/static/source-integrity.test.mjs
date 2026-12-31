@@ -158,8 +158,11 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "xlsx_convert.mjs"
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth")).sort(), [
-    "LICENSE.txt", "analytics.mjs", "articles.json", "collaboration.mjs", "comparison.js", "content.mjs", "customer-proof.mjs", "growth.mjs", "home-experience.css", "home-experience.js", "home-experience.mjs", "home-focus.mjs", "library.mjs",
+    "LICENSE.txt", "analytics.mjs", "articles.json", "collaboration.mjs", "comparison.js", "content.mjs", "customer-proof.mjs", "editorial", "growth.mjs", "home-experience.css", "home-experience.js", "home-experience.mjs", "home-focus.mjs", "library.mjs",
     "partner-demo.css", "partner-demo.js", "partner-demo.mjs", "planning-cases", "planning-guides.json", "planning-tools.mjs", "practice.css", "practice.mjs", "questions.json", "r11", "r12-copy.mjs", "r12.css", "r12.mjs", "r13-capacity.js", "r13.css", "r13.mjs", "r14", "r15", "reading.css", "search-journeys.mjs", "site-shell.js", "site-shell.mjs", "sources.json", "style.css", "tools.js", "trial-navigation.mjs", "workflow.css", "workflow.mjs", "zip.js"
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth/editorial")).sort(), [
+    "editorial.css", "examples.json", "features.json", "guides.json", "render.mjs", "scenarios.json"
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth/planning-cases")).sort(), [
     "audit.mjs", "build.json", "capacity.json", "cases.css", "cases.js", "render.mjs", "steel.json"
