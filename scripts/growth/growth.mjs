@@ -64,7 +64,7 @@ for(let [i,l] of langs.entries()){
  if(p!==0)write(file,original.replace('</main>','</main>'+block))
  else {
  const headline=t('Kennisbank en gratis planningstools|Guides and free planning tools|Wissen und kostenlose Planungstools')
- const copy=t('Maak zelf een planning, bereken capaciteit of download een Excel-template. Leer met twintig praktijkgidsen hoe je projecten, medewerkers en afdelingen op elkaar afstemt.|Build a schedule, calculate capacity or download an Excel template. Explore twenty practical guides on coordinating projects, staff and departments.|Einen Plan erstellen, Kapazität berechnen oder eine Excel-Vorlage herunterladen. Zwanzig Praxisleitfäden zeigen, wie Projekte, Personal und Abteilungen abgestimmt werden.')
+ const copy=t('Maak zelf een planning, bereken capaciteit of download een Excel-template. Leer met onze praktijkgidsen hoe je projecten, medewerkers en afdelingen op elkaar afstemt.|Build a schedule, calculate capacity or download an Excel template. Explore our practical guides on coordinating projects, staff and departments.|Einen Plan erstellen, Kapazität berechnen oder eine Excel-Vorlage herunterladen. Unsere Praxisleitfäden zeigen, wie Projekte, Personal und Abteilungen abgestimmt werden.')
  const links=[{url:reading.url,title:reading.hub},...newTools.pages,{url:urls(l,1),title:compare}]
  const focusGuides = [
   [['projectplanning-software-kiezen','Projectplanningsoftware kiezen'],['capaciteitsplanning-berekenen','Capaciteitsplanning berekenen'],['weekplanning-maken','Een weekplanning maken']],
@@ -99,7 +99,7 @@ if(index){
  let list=extra.filter(u=>f==='sitemap.xml'||u.loc.startsWith(host+'/nl/'))
  write(f,s.replace('</urlset>',list.map(u=>'<url><loc>'+u.loc+'</loc>'+(u.lastmod?'<lastmod>'+u.lastmod+'</lastmod>':'')+Object.entries(u.alternates).map(([v,href])=>'<xhtml:link rel="alternate" hreflang="'+v+'" href="'+href+'"/>').join('')+'</url>').join('\n')+'\n</urlset>'))
  }
- if(extra.length!==(p===0?111:33)||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
+ if(extra.length!==(p===0?120:33)||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
 }
 if(index){let urls=[...fs.readFileSync(out+'/sitemap.xml','utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]),issues=[],titles=new Set()
 for(let url of urls){
@@ -115,5 +115,5 @@ if(p===0){for(const x of extra){const file=path.join(out,new URL(x.loc).pathname
 if(!urls.length||new Set(urls).size!==urls.length||issues.length)throw Error('Sitemap audit '+JSON.stringify(issues.slice(0,8)))
 console.log('SEO validated: '+urls.length+' unique pages, titles, canonical URLs, H1 and description')
 }
-console.log(name+' growth: '+(p===0?111:33)+' pages; sitemap additions '+extra.length)
+console.log(name+' growth: '+(p===0?120:33)+' pages; sitemap additions '+extra.length)
 }

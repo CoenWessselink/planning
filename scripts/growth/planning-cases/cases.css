@@ -1,0 +1,60 @@
+.growth-content .pc [hidden]{display:none!important}
+.pc .pc-intro,.pc .pc-split{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);align-items:center;gap:clamp(20px,4vw,56px)}
+.pc .pc-intro{padding:10px 0 24px}
+.pc .pc-intro h1{max-width:23ch;line-height:1.09;letter-spacing:-.036em;font-size:clamp(32px,3.8vw,52px);margin:18px 0}
+.pc .pc-intro .links{margin-top:24px}
+.pc .pc-intro .cta,.pc .pc-demo .cta{color:white;background:var(--blue)}
+.pc .pc-test{border-radius:16px;background:#edf4ff;padding:clamp(18px,2.4vw,32px);border:1px solid #d5e2fb}
+.pc .pc-test label{font-size:clamp(18px,1.6vw,23px);line-height:1.3;margin:10px 0}
+.pc .pc-test select{min-height:44px;max-width:100%;margin-top:8px}
+.pc .pc-test input{accent-color:var(--blue);display:block;height:42px;width:100%;padding:0;margin:6px 0;cursor:pointer}
+.pc .pc-test output{display:block;color:#125541;background:white;border-left:4px solid #178466;border-radius:4px 10px 10px 4px;line-height:1.5;font-weight:650;white-space:pre-line;padding:14px 18px;margin-top:12px}
+.pc .pc-test output[data-deficit="true"]{color:#8e331d;border-color:#c64f28}
+.pc .pc-example h2{margin-top:10px}
+.pc table{width:100%;text-align:left;border-spacing:0;font-variant-numeric:tabular-nums}
+.pc caption{text-align:left;font-weight:700;padding:4px 0 12px}
+.pc table :is(td,th){padding:12px 15px;line-height:1.45;border-bottom:1px solid #dde6ee;font-size:16px;vertical-align:middle}
+.pc table thead th{background:#173853;color:white}
+.pc table tbody tr:nth-child(even){background:#f3f7fc}
+.pc[data-case="steel"] tbody tr:nth-child(3),.pc[data-case="capacity"] tbody tr:nth-child(4){color:#87351a;background:#fff2e8}
+.pc[data-case="capacity"] tbody tr:last-child{font-weight:bold;background:#eaf1ff}
+.pc[data-case="capacity"] tr>:not(:first-child){text-align:right}
+.pc .pc-insight{padding:3px 0 3px 18px;border-left:4px solid var(--blue);margin:24px 0 0;color:var(--ink);font-weight:550}
+.pc .pc-steps ol{counter-reset:pc;list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin:26px 0 0}
+.pc .pc-steps li{position:relative;padding-left:48px;counter-increment:pc}
+.pc .pc-steps li::before{content:counter(pc);position:absolute;left:0;top:0;background:#eaf1ff;color:var(--blue);border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:750}
+.pc .pc-steps h3{margin:4px 0;font-size:20px;line-height:1.3}
+.pc .pc-steps p{margin:8px 0 0}
+.pc .pc-split{align-items:stretch;gap:20px}
+.pc .pc-split section{margin:0}
+.pc .pc-list label,.pc .pc-progress{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 0;border-top:1px solid #dbe5ee;margin:0;font-weight:500;cursor:pointer}
+.pc .pc-list input{flex:none;width:19px;height:19px;margin:0 6px 0 0;accent-color:var(--blue)}
+.pc .pc-list input:checked+span{color:#246249;text-decoration:line-through}
+.pc .pc-progress{justify-content:space-between;padding:15px 0 0;cursor:auto}
+.pc .pc-progress output{color:var(--ink);background:none;padding:0}
+.pc .pc-progress button{background:#eaf1ff;color:#1547a4}
+.pc .pc-demo{background:#f3f7ff}
+.pc summary{padding:12px 0;line-height:1.45;cursor:pointer;font-weight:650}
+.pc section p,.pc .pc-list label{line-height:1.6}
+@media(max-width:850px){
+  .pc .pc-intro,.pc .pc-split,.pc .pc-steps ol{grid-template-columns:minmax(0,1fr)}
+  .pc .pc-intro{padding:0}
+  .pc table :is(td,th){padding:9px;font-size:15px}
+}
+@media(max-width:670px){
+  .pc table,.pc tbody,.pc tr,.pc table tbody th,.pc table caption{display:block}
+  .pc table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pc table tr{margin-bottom:14px;border:1px solid #dae4ed;border-radius:10px;padding:8px 12px}
+  .pc table tbody th{padding:6px 0;font-size:17px}
+  .pc table td,.pc[data-case="capacity"] tr>td{display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:10px;padding:7px 0;text-align:left;border:0}
+  .pc table td::before{content:attr(data-label);font-size:14px;font-weight:600;hyphens:auto}
+  .pc[data-case="capacity"] table td{display:flex;justify-content:space-between}
+  .pc .pc-steps li{padding-left:40px}
+}
+@media print{
+  .pc .pc-test,.pc .links,.pc .pc-progress,.pc .guide-list{display:none!important}
+  .pc .pc-intro,.pc .pc-split{display:block}
+  .pc .pc-intro h1{max-width:none;font-size:24pt}
+  .pc table tr,.pc li,.pc label,.pc details{break-inside:avoid}
+  .pc table thead th{color:#111}
+}

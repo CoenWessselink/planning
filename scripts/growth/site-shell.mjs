@@ -54,7 +54,7 @@ export async function addSiteShell(root) {
     if(!html.includes('class="growth-content')||!html.includes('class="brand-mark"'))throw Error('Site chrome failed: '+file);
     await writeFile(target,html);count++;
   }
-  if(count!==111)throw Error('Expected 111 growth pages, found '+count);
+  if(count!==120)throw Error('Expected 120 growth pages, found '+count);
   for(const file of ['style.css','reading.css']){
     const target=path.join(root,'assets/cws-growth',file);
     await writeFile(target,scopeStyles(await readFile(target,'utf8')));

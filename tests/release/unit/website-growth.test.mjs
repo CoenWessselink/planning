@@ -10,7 +10,7 @@ import {WEBSITE_LANGUAGES,localizedPath} from '../../../website/i18n.mjs';
 import {sections} from '../../../scripts/growth/home-focus.mjs';
 const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
-test('growth website publishes 300 searchable pages with localized resources and safe preview behavior',async t=>{
+test('growth website publishes 309 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
  for(const f of ['website','assets','js/core/import_excel.js','node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/jspdf/LICENSE','js/core/locale.js','js/core/trial-start.js','css/trial-start.css','scripts/build-website.mjs','scripts/r07.mjs','scripts/r08.mjs','scripts/r09.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
@@ -18,11 +18,11 @@ test('growth website publishes 300 searchable pages with localized resources and
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
  const get=p=>readFile(path.join(temp,'dist-website',p),'utf8');
  build(true);
- const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,300);assert.equal(new Set(urls).size,300);
+ const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,309);assert.equal(new Set(urls).size,309);
  const manifest=JSON.parse(await readFile(path.join(temp,'website/pages.json'),'utf8'));
  const rendered=manifest.flatMap(p=>WEBSITE_LANGUAGES.map(l=>({...p,path:localizedPath(p.path,l)})));
  reviewSitemap(urls,expectedSitemap(rendered,host,true));
- assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,300*4);
+ assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,309*4);
  let fullWorkflows=0,compactWorkflows=0;
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
@@ -180,7 +180,32 @@ test('growth website publishes 300 searchable pages with localized resources and
    assert.ok(doc.includes('name="twitter:description" content="'+description+'"'));
   }
  }
+ const cases = [];
+ for(const [i,[prefix,guide]] of locales.entries()){
+  const hub=prefix+'functies/'+guide+'/';
+  const hubHtml=await get(hub+'index.html');
+  const links=[...hubHtml.match(/<section id="cases">[\s\S]*?<\/section>/)[0].matchAll(/href="([^"]+)"/g)];
+  assert.equal(links.length,3);
+  for(const [,route] of links){
+   const file=route.slice(1)+'index.html';
+   cases.push(file);
+   assert.ok(route.startsWith('/'+hub) && urls.includes(host+route));
+   const html=await get(file);
+   assert.ok(html.includes('rel="canonical" href="'+host+route+'"'));
+   assert.equal((html.match(/<tbody>[\s\S]*?<\/tbody>/)[0].match(/<tr>/g)||[]).length,6);
+   assert.equal((html.match(/<summary>/g)||[]).length,3);
+   assert.equal((html.match(/<link rel="alternate" hreflang=/g)||[]).length,4);
+   const schema=JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)/)[1]);
+   assert.equal(schema['@graph'][1].url,host+route);
+   assert.equal(schema['@graph'][1].inLanguage,['nl','en','de'][i]);
+   const csv=await get(html.match(/href="(\/assets\/cws-growth\/[^"]+\.csv)" download/)[1].slice(1));
+   assert.ok(csv.startsWith('\uFEFF'));
+   assert.equal(csv.trim().split('\r\n').length,7);
+  }
+ }
+ assert.equal(new Set(cases).size,9);
  build(false);
+ for(const file of cases)assert.match(await get(file),/noindex,follow/);
  assert.doesNotMatch(await get('sitemap.xml'),/<loc>/);
  assert.match(await get('de/functies/praxisbeispiele/stahlbau/index.html'),/noindex,follow/);
  assert.match(await get('functies/gratis-tools/weekplanning-maken/index.html'),/noindex,follow/);

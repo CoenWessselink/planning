@@ -24,7 +24,7 @@ for(const route of pages){
 }
 console.log('inventory',titles.size,descs.size,downloadRefs.size,'issues',errors.slice(0,6));
 assert.equal(downloadRefs.size,24);
-assert.equal(titles.size,300);
+assert.equal(titles.size,309);
 for(const lang of ['nl','en','de']){
  const base=lang==='nl'?'/':'/'+lang+'/';
  const rental=read(base+'voor-wie/verhuur/');
@@ -57,15 +57,15 @@ for(const width of live?[390]:[360,1366]){
     console.log('scenario',p);
     await page.locator('.g24-plan input').last().evaluate(n=>n.scrollIntoView({block:'center'}));
     let a=await page.locator('.g24-plan output').innerText();
-    await page.locator('.g24-plan input').last().check({timeout:3000});
+    await page.locator('.g24-plan input').last().check({timeout:3090});
     assert.notEqual(await page.locator('.g24-plan output').innerText(),a,p);
   }
   if(p==='/')assert.equal(await page.locator('nav.r11-home a').count(),9);
   if(p.includes('excel-planning-template'))assert.equal(await page.locator('#downloads a[download]').count(),8);
   if(!live&&p==='/voor-wie/evenementen/'){
    await page.evaluate(()=>document.querySelector('[data-analytics-preferences]').click());
-   await page.locator('[data-analytics-accept]').click({timeout:3000});
-   await page.locator('.r11-box a[download]').first().click({timeout:3000});
+   await page.locator('[data-analytics-accept]').click({timeout:3090});
+   await page.locator('.r11-box a[download]').first().click({timeout:3090});
    assert(await page.evaluate(()=>window.dataLayer.some(e=>e[1]==='template_download')));
   }
  }

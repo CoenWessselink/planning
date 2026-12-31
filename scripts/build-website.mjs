@@ -77,6 +77,8 @@ import {construction} from './growth/r15/build.mjs';
 construction(out);
 import {addPartnerDemo} from './growth/partner-demo.mjs';
 await addPartnerDemo(out);
+import {linkPlanningCases} from './growth/planning-cases/render.mjs';
+linkPlanningCases(out);
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}
 await walk(out);

@@ -72,7 +72,7 @@ test('public sitemap review includes localized guides and calculators, never pri
   const host = ENVIRONMENTS.production.publicOrigin;
   assert.deepEqual(expectedSitemap(pages, host, false), []);
   const expected = expectedSitemap(pages, host, true);
-  assert.equal(expected.length, 205);
+  assert.equal(expected.length, 214);
   assert.ok(expected.includes(host + '/'));
   assert.ok(expected.includes(host + '/functies/balkenplanning-capaciteit/'));
   assert.ok(expected.includes(host + '/en/functies/field-guide/daily-weekly-capacity/'));
@@ -86,21 +86,21 @@ test('public sitemap review includes localized guides and calculators, never pri
   assert.throws(() => expectedSitemap([...pages, pages[0]], host, true), /Dubbele/);
 });
 
-test('the current independent sitemap inventory covers all 300 public pages and rejects missing, duplicate or unapproved routes', async () => {
+test('the current independent sitemap inventory covers all 309 public pages and rejects missing, duplicate or unapproved routes', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url),'utf8'));
   const rendered = manifest.flatMap(page => WEBSITE_LANGUAGES.map(language => ({...page,path:localizedPath(page.path,language)})));
   const host = ENVIRONMENTS.production.publicOrigin;
   const expected = expectedSitemap(rendered,host,true);
-  assert.equal(expected.length,300);
+  assert.equal(expected.length,309);
   for (const prefix of ['/', '/en/', '/de/']) {
     const pages = expected.filter(url => {
       const route = new URL(url).pathname;
       return prefix === '/' ? !route.startsWith('/en/') && !route.startsWith('/de/') : route.startsWith(prefix);
     });
-    assert.equal(pages.length,100,prefix);
+    assert.equal(pages.length,103,prefix);
   }
   for(const language of WEBSITE_LANGUAGES)assert.ok(expected.includes(host+localizedPath('/functies/modules/planbord/',language)),language+' public Planbord');
-  assert.deepEqual(reviewSitemap([...expected].reverse(),expected),{entries:300});
+  assert.deepEqual(reviewSitemap([...expected].reverse(),expected),{entries:309});
   assert.throws(() => reviewSitemap(expected.filter(url=>url!==host+'/functies/planning-revisies-delen/'),expected), /ontbrekende/);
   assert.throws(() => reviewSitemap([...expected,expected[0]],expected), /dubbele/);
   assert.throws(() => reviewSitemap([...expected,host+'/account/'],expected), /onverwachte/);

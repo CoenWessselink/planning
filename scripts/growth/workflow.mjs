@@ -91,6 +91,6 @@ export async function addWorkflow(out){
  const sitemapFile=path.join(out,'sitemap.xml');let sitemap=await readFile(sitemapFile,'utf8');
  sitemap=sitemap.replace(/<url>([\s\S]*?)<\/url>/g,(all,body)=>{const loc=body.match(/<loc>(.*?)<\/loc>/)?.[1];return loc&&changed.has(new URL(loc).pathname)?'<url>'+body.replace(/<lastmod>.*?<\/lastmod>/,'').replace('</loc>','</loc><lastmod>2026-12-19</lastmod>')+'</url>':all});
  await writeFile(sitemapFile,sitemap);
- if(full!==24||compact!==132||headers!==288)throw Error('Unexpected public workflow inventory: '+JSON.stringify({full,compact,headers}));
+ if(full!==24||compact!==132||headers!==297)throw Error('Unexpected public workflow inventory: '+JSON.stringify({full,compact,headers}));
  console.log('Workflow published: '+full+' full pages, '+compact+' compact pages, '+headers+' public navigation headers');
 }

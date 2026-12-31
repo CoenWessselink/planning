@@ -9,7 +9,7 @@ const resolve=u=>path.join(out,u,u.endsWith('/')?'index.html':'');
 const read=u=>fs.readFileSync(resolve(u),'utf8');
 const errors=[];
 const sitemap=[...read('/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>new URL(m[1]).pathname);
-assert.equal(new Set(sitemap).size,300);
+assert.equal(new Set(sitemap).size,309);
 const trades=sitemap.filter(url=>read(url).includes('data-r14-trade="'));
 assert.equal(trades.length,72);
 for(const url of trades){

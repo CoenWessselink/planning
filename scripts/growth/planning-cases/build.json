@@ -1,0 +1,302 @@
+[
+  {
+    "title": "Voorbeeld bouwplanning voor 6 weken | CWS Planning",
+    "description": "Maak van je overall planning een 6-wekenplanning voor de bouw. Bekijk het weekschema, de afspraken met de onderaannemer en een verschoven overdracht.",
+    "h1": "Voorbeeld van een bouwplanning voor de komende 6 weken",
+    "lead": "De plafondmonteur komt maandag, maar de installateur is nog bezig. Waar kan de ploeg wél starten? Een voortschrijdende 6-wekenplanning toont per werkvak wie wanneer moet beslissen.",
+    "caseTitle": "Van overall planning naar zes weken afbouw",
+    "caseIntro": "In week 15 draagt de aannemer een kantoorverdieping over. De onderaannemer heeft één plafondploeg. Die monteert het raster in twee werkdagen per vleugel. De uitvoerder plant eerst oost, dan west. Woensdag in week 13 is de uitloopdag.",
+    "columns": [
+      "Week",
+      "Werk op de verdieping",
+      "Wie neemt het besluit?",
+      "Afspraak voor de volgende ploeg"
+    ],
+    "rows": [
+      [
+        "10",
+        "Plafondplan afstemmen",
+        "Werkvoorbereider",
+        "Vrijdag liggen de posities van roosters en armaturen vast."
+      ],
+      [
+        "11",
+        "Kanalen en bekabeling aanbrengen",
+        "Installateur",
+        "Vrijdag meldt hij per vleugel wat nog openstaat."
+      ],
+      [
+        "12",
+        "Installaties boven het plafond controleren",
+        "Uitvoerder",
+        "Donderdag bevestigt hij welke vleugels vrij zijn."
+      ],
+      [
+        "13",
+        "Raster monteren",
+        "Plafondmonteur",
+        "Maandag en dinsdag oost, donderdag en vrijdag west. Vrijdag draagt hij beide rasters over."
+      ],
+      [
+        "14",
+        "Armaturen, roosters en plafondplaten plaatsen",
+        "Uitvoerder",
+        "Vrijdag controleert hij alle ruimten met beide partijen."
+      ],
+      [
+        "15",
+        "Restpunten oplossen en verdieping overdragen",
+        "Projectleider",
+        "Donderdag rondgang met de opdrachtgever, vrijdag overdracht."
+      ]
+    ],
+    "insight": "Donderdag in week 12 is het beslismoment. Dan kan de onderaannemer de werkvolgorde nog aanpassen voordat de ploeg maandag op de bouwplaats staat.",
+    "howTitle": "Zo schuif je de planning elke week door",
+    "steps": [
+      [
+        "Werk terug vanaf de overdracht",
+        "Open het overleg met de opleverdatum uit de hoofdplanning. Welke werkzaamheden moeten klaar zijn voordat de volgende ploeg begint?"
+      ],
+      [
+        "Benoem de blokkade per werkvak",
+        "Noteer wie elk open punt oplost en wanneer. Een ontbrekend rooster in oost hoeft het werk in west niet te vertragen."
+      ],
+      [
+        "Vraag om een concrete toezegging",
+        "Vraag de onderaannemer om bevestiging van vleugel, startdag, bezetting en einddag. Noteer eventuele voorbehouden apart."
+      ],
+      [
+        "Voeg één nieuwe week toe",
+        "Vergelijk vrijdag het uitgevoerde werk met de afspraken. Bewaar wat klaar is en geef open punten een nieuwe datum. Voeg na week 10 week 16 toe. Bekijk nu week 11 tot en met 16."
+      ]
+    ],
+    "scenarioTitle": "Wat als de oostvleugel donderdag nog niet vrij is?",
+    "scenario": [
+      "Een luchtkanaal in oost moet worden verplaatst. De installateur verwacht dinsdag in week 13 klaar te zijn. De uitvoerder heeft west al vrijgegeven en vraagt de onderaannemer om maandag daar te beginnen.",
+      "Maandag en dinsdag monteert de ploeg het raster in west. Woensdag controleert de uitvoerder oost opnieuw. Na akkoord werkt de ploeg daar donderdag en vrijdag. Anders bespreekt hij die woensdag met de installateur wat in week 14 nog haalbaar is."
+    ],
+    "checklist": [
+      "Markeer op de tekening welke ruimten vrij zijn.",
+      "Noteer wie het kanaal verplaatst en wanneer dat klaar is.",
+      "Bevestig de nieuwe volgorde met de plafondploeg.",
+      "Plan de hercontrole op woensdag.",
+      "Geef de installateur de actuele overdrachtsdatum per vleugel."
+    ],
+    "faq": [
+      [
+        "Wat is het verschil met een overall planning?",
+        "De overall planning legt de grote fasen en mijlpalen vast. In het zeswekenschema werk je uit welke ploeg welk werkvak wanneer kan overnemen."
+      ],
+      [
+        "Moet je alle zes weken definitief vastleggen?",
+        "Spreek af voor welke dagen de bezetting vaststaat. Gebruik de latere weken om tekeningen, leveringen en toegang tot de werkplek op tijd te regelen."
+      ],
+      [
+        "Wat doe je met een gemiste afspraak?",
+        "Bewaar de oorspronkelijke afspraak en noteer de oorzaak. Vraag de verantwoordelijke om een nieuwe datum en laat de volgende ploeg bevestigen of die nog past."
+      ]
+    ],
+    "cws": "Maak in het Gantt-diagram van CWS Planning aparte taken voor oost en west. Voeg de overdracht in week 15 toe als mijlpaal. Nodig de onderaannemer uit voor de geselecteerde taken en vraag een reactie op de volgorde.",
+    "teaser": "Bekijk hoe een plafondploeg van vleugel wisselt als de installateur uitloopt."
+  },
+  {
+    "title": "Six-week lookahead schedule example | CWS Planning",
+    "description": "Turn a master programme into a six-week construction lookahead. See how a site manager checks handovers and agrees a new sequence with a subcontractor.",
+    "h1": "A six-week lookahead schedule for construction",
+    "lead": "The ceiling crew arrives on Monday, but the installers are still working overhead. Where can work start? A rolling six-week lookahead shows who can release each area and when.",
+    "caseTitle": "Six weeks of office fit-out from the master programme",
+    "caseIntro": "An office floor is due for handover in week 15. One crew needs two working days per wing to install the ceiling grid. The site manager schedules east first, then west, keeping Wednesday of week 13 in reserve.",
+    "columns": [
+      "Week",
+      "Work on site",
+      "Who decides?",
+      "Commitment to the next trade"
+    ],
+    "rows": [
+      [
+        "10",
+        "Coordinate the ceiling layout",
+        "Design coordinator",
+        "Confirm grille and lighting positions by Friday."
+      ],
+      [
+        "11",
+        "Install ducts and cabling",
+        "Services contractor",
+        "List outstanding items for each wing on Friday."
+      ],
+      [
+        "12",
+        "Inspect services above the ceiling",
+        "Site manager",
+        "Confirm on Thursday which wings are ready for the crew."
+      ],
+      [
+        "13",
+        "Install the ceiling grid",
+        "Ceiling subcontractor",
+        "Monday and Tuesday east, Thursday and Friday west. Hand over both grids on Friday."
+      ],
+      [
+        "14",
+        "Fit lights, grilles and ceiling tiles",
+        "Site manager",
+        "Check every room with both trades on Friday."
+      ],
+      [
+        "15",
+        "Close out defects and hand over the floor",
+        "Project manager",
+        "Walkthrough with the client on Thursday, handover on Friday."
+      ]
+    ],
+    "insight": "The subcontractor needs a decision on Thursday of week 12 to change the sequence before Monday.",
+    "howTitle": "How to roll the schedule forward each week",
+    "steps": [
+      [
+        "Work back from handover",
+        "Open the meeting with the handover date in the master programme. Ask each trade which tasks must finish before it starts."
+      ],
+      [
+        "Identify constraints by area",
+        "Assign each issue an owner and a deadline. A missing grille in one wing need not delay the other."
+      ],
+      [
+        "Get a specific commitment",
+        "Ask the subcontractor to confirm the wing, start day, crew size and finish day. List any outstanding conditions separately."
+      ],
+      [
+        "Bring in one more week",
+        "On Friday, check progress against commitments. Record finished tasks and agree new dates for open items. After week 10, add week 16. Review weeks 11 to 16."
+      ]
+    ],
+    "scenarioTitle": "What if the east wing is still unavailable on Thursday?",
+    "scenario": [
+      "The services contractor needs until Tuesday of week 13 to move a duct in the east wing. The west wing is ready, so the site manager asks the subcontractor to start there instead.",
+      "The crew installs the west grid on Monday and Tuesday. On Wednesday the site manager checks the east wing again. If clear, the crew works there on Thursday and Friday. Otherwise, meet the services contractor that Wednesday to review which activities can still proceed in week 14."
+    ],
+    "checklist": [
+      "Mark the rooms ready for work on the drawing.",
+      "Record who will move the duct and by when.",
+      "Confirm the new sequence with the ceiling crew.",
+      "Book the follow-up inspection for Wednesday.",
+      "Update the services contractor on handover dates."
+    ],
+    "faq": [
+      [
+        "How does a lookahead differ from a master programme?",
+        "The master programme sets major phases and milestones. The lookahead shows when each crew can take over a specific area."
+      ],
+      [
+        "Does the team commit to all six weeks?",
+        "Agree which days have confirmed crews. Use the later weeks to arrange drawings, deliveries and access before work is due to start."
+      ],
+      [
+        "What happens if a trade misses a commitment?",
+        "Record the original date and reason for delay. Agree a new date and check it with the next trade."
+      ]
+    ],
+    "cws": "Create separate tasks for each wing in the CWS Planning Gantt chart. Add a milestone for the week 15 handover. Invite the subcontractor to the selected tasks and ask for feedback on the proposed sequence.",
+    "teaser": "See how a ceiling crew switches wings when ductwork takes longer than planned."
+  },
+  {
+    "title": "6-Wochen-Vorschau im Bau mit Beispiel | CWS Planning",
+    "description": "Erstellen Sie aus dem Gesamtterminplan eine 6-Wochen-Vorschau für den Bau. Das Beispiel zeigt, wie Bauleitung und Nachunternehmer die Reihenfolge ändern.",
+    "h1": "Beispiel für eine 6-Wochen-Vorschau auf der Baustelle",
+    "lead": "Am Montag kommen die Deckenmonteure. Über der geplanten Decke laufen noch Installationsarbeiten. In welchen Räumen kann die Kolonne anfangen? Eine rollierende Sechswochenplanung zeigt, wer welchen Bereich freigeben muss und wann die Entscheidung ansteht.",
+    "caseTitle": "Vom Gesamtterminplan zu sechs Wochen Innenausbau",
+    "caseIntro": "Ein Bürogeschoss soll in KW 15 übergeben werden. Für die Unterkonstruktion der abgehängten Decken braucht die einzige Kolonne des Nachunternehmers zwei Arbeitstage pro Flügel. Der Bauleiter plant erst Ost, dann West. Mittwoch in KW 13 bleibt als Puffer frei.",
+    "columns": [
+      "Woche",
+      "Arbeiten vor Ort",
+      "Verantwortlich",
+      "Vereinbarung für die Übergabe"
+    ],
+    "rows": [
+      [
+        "KW 10",
+        "Deckenplan abstimmen",
+        "Fachplaner",
+        "Bis Freitag stehen die Positionen der Lüftungsgitter und Leuchten fest."
+      ],
+      [
+        "KW 11",
+        "Lüftungskanäle und Kabel verlegen",
+        "Haustechnikfirma",
+        "Am Freitag meldet sie offene Arbeiten je Gebäudeflügel."
+      ],
+      [
+        "KW 12",
+        "Installationen im Deckenhohlraum prüfen",
+        "Bauleiter",
+        "Am Donnerstag entscheidet er für jeden Flügel über die Freigabe."
+      ],
+      [
+        "KW 13",
+        "Unterkonstruktion montieren",
+        "Deckenbauer",
+        "Montag und Dienstag im Osten, Donnerstag und Freitag im Westen. Am Freitag übergibt er beide Bereiche."
+      ],
+      [
+        "KW 14",
+        "Leuchten, Lüftungsgitter und Deckenplatten einsetzen",
+        "Bauleiter",
+        "Am Freitag prüft er mit beiden Gewerken alle Räume."
+      ],
+      [
+        "KW 15",
+        "Restarbeiten abschließen und Geschoss übergeben",
+        "Projektleiter",
+        "Donnerstag Begehung mit dem Auftraggeber, Freitag Übergabe."
+      ]
+    ],
+    "insight": "Am Donnerstag in KW 12 kann der Nachunternehmer die Reihenfolge noch vor dem Montagseinsatz ändern.",
+    "howTitle": "So schreiben Sie die Vorschau jede Woche fort",
+    "steps": [
+      [
+        "Von der Übergabe zurückplanen",
+        "Beginnen Sie die Baubesprechung mit dem Übergabetermin aus dem Gesamtterminplan. Welche Vorleistungen braucht jedes Gewerk?"
+      ],
+      [
+        "Hindernisse je Bereich festhalten",
+        "Benennen Sie für jeden offenen Punkt Verantwortliche und Rückmeldetermin. Ein fehlendes Lüftungsgitter im Osten muss die Arbeiten im Westen nicht verzögern."
+      ],
+      [
+        "Eine konkrete Zusage einholen",
+        "Lassen Sie sich vom Nachunternehmer Gebäudeflügel, Starttag, Mannschaftsstärke und Endtermin bestätigen. Halten Sie Vorbehalte gesondert fest."
+      ],
+      [
+        "Eine weitere Woche aufnehmen",
+        "Vergleichen Sie freitags den Fortschritt mit den Zusagen. Dokumentieren Sie abgeschlossene Aufgaben und vereinbaren Sie neue Termine für offene Punkte. Ergänzen Sie nach KW 10 die KW 16. Die Vorschau umfasst jetzt KW 11 bis 16."
+      ]
+    ],
+    "scenarioTitle": "Was passiert, wenn der Ostflügel am Donnerstag noch gesperrt ist?",
+    "scenario": [
+      "Die Haustechnikfirma braucht bis Dienstag in KW 13, um einen Lüftungskanal im Ostflügel zu versetzen. Der Bauleiter bittet den Nachunternehmer, am Montag im bereits freigegebenen Westflügel anzufangen.",
+      "Montag und Dienstag montiert die Kolonne die Unterkonstruktion im Westflügel. Am Mittwoch prüft der Bauleiter den Ostflügel erneut. Nach Freigabe kann die Kolonne dort Donnerstag und Freitag arbeiten. Andernfalls klärt er noch am Mittwoch mit der Haustechnikfirma, welche Arbeiten in KW 14 möglich bleiben."
+    ],
+    "checklist": [
+      "Markieren Sie die freigegebenen Räume im Plan.",
+      "Halten Sie fest, wer den Kanal bis wann versetzt.",
+      "Bestätigen Sie mit den Deckenmonteuren die neue Reihenfolge.",
+      "Vereinbaren Sie die Nachkontrolle für Mittwoch.",
+      "Teilen Sie der Haustechnikfirma den aktuellen Übergabetermin je Flügel mit."
+    ],
+    "faq": [
+      [
+        "Was unterscheidet die Vorschau vom Gesamtterminplan?",
+        "Der Gesamtterminplan enthält die wesentlichen Bauphasen und Meilensteine. In der Vorschau legen Sie fest, wann welche Kolonne einen konkreten Arbeitsbereich übernimmt."
+      ],
+      [
+        "Müssen alle sechs Wochen verbindlich feststehen?",
+        "Vereinbaren Sie, für welche Tage der Personaleinsatz feststeht. Nutzen Sie die späteren Wochen, um Pläne, Lieferungen und Zugang zu den Räumen rechtzeitig zu organisieren."
+      ],
+      [
+        "Was tun, wenn ein Gewerk eine Zusage nicht einhält?",
+        "Dokumentieren Sie die ursprüngliche Zusage und den Grund der Verzögerung. Vereinbaren Sie einen neuen Termin und stimmen Sie ihn mit dem Folgegewerk ab."
+      ]
+    ],
+    "cws": "Legen Sie im Gantt-Diagramm von CWS Planning getrennte Aufgaben für Ost und West an. Tragen Sie die Übergabe in KW 15 als Meilenstein ein. Laden Sie den Nachunternehmer zu den ausgewählten Aufgaben ein und bitten Sie ihn um Rückmeldung zur Reihenfolge.",
+    "teaser": "So wechselt die Kolonne den Gebäudeflügel, wenn sich die Lüftungsmontage verzögert."
+  }
+]

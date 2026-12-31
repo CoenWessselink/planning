@@ -1,0 +1,131 @@
+[
+  {
+    "title": "Capaciteitsplanning werkplaats per bewerking | CWS Planning",
+    "description": "Je werkplaats heeft 16 uur over en komt toch 8 lasuren tekort. Bereken de capaciteit per bewerking en zie hoe je het tekort op donderdag oplost.",
+    "h1": "Capaciteitsplanning voor de werkplaats per bewerking",
+    "lead": "Kun je naast de machineframes ook de bordessen op vrijdag leveren? In de werkplaats zijn nog 16 uur vrij. Toch komt de lasafdeling een hele werkdag tekort. Met een berekening per bewerking zie je wie je wanneer nodig hebt.",
+    "caseTitle": "Twee orders, vijf bewerkingen en één tekort",
+    "caseIntro": "Een metaalbedrijf heeft komende week nog 126 uur werk aan machineframes (A) en 82 uur aan bordessen (B). De beschikbare uren per bewerking zijn al verminderd met verlof en overleg.",
+    "columns": ["Bewerking", "Beschikbaar", "Benodigd", "Verschil"],
+    "rows": [
+      ["Zagen", "32", "26", "+6"],
+      ["Boren", "32", "30", "+2"],
+      ["Samenstellen", "72", "60", "+12"],
+      ["Lassen", "64", "72", "−8"],
+      ["Eindcontrole", "24", "20", "+4"],
+      ["Totaal", "224", "208", "+16"]
+    ],
+    "insight": "Voor de frames is 44 uur laswerk nodig en voor de bordessen 28 uur. Dat is samen 72 uur. Met 64 uur beschikbaar kom je 8 uur tekort. Bij het samenstellen zit 12 uur ruimte. Kun je daar een lasser vrijmaken?",
+    "howTitle": "Zo bereken je de bezetting per bewerking",
+    "steps": [
+      ["Splits elke order uit", "Noteer de resturen in de volgorde van de tabel. Order A vergt 16, 18, 36, 44 en 12 uur. Voor B is dat 10, 12, 24, 28 en 8 uur."],
+      ["Tel de orders per afdeling op", "De samenstellers hebben 36 + 24 = 60 uur werk. Voeg omsteltijd alleen toe als die nog ontbreekt in de orderuren."],
+      ["Bereken de ruimte", "Trek per bewerking de benodigde uren af van de beschikbare uren. Voor samenstellen blijft 72 − 60 = 12 uur over. Controleer of die uren bij iemand zitten die het laswerk mag en kan uitvoeren."],
+      ["Controleer de volgorde per dag", "Kijk wanneer de onderdelen gereed zijn voor de volgende bewerking. Een vrije lasplek op maandag helpt weinig als de laatste bordesdelen pas woensdagmiddag klaarstaan."]
+    ],
+    "scenarioTitle": "Donderdag één collega anders inzetten",
+    "scenario": [
+      "Een samensteller die ook gekwalificeerd is voor dit laswerk kan donderdag acht uur bijspringen. De rest van de ploeg kan het samenstelwerk op tijd afronden. Woensdagmiddag liggen de laatste bordesdelen klaar en donderdag is er een lasplek vrij.",
+      "Boek donderdag 8 uur af bij samenstellen en voeg die toe aan lassen. Voor samenstellen blijven 64 uur beschikbaar voor 60 uur werk. Voor lassen is er nu precies 72 uur. De laatste 2 uur voor de eindcontrole van de bordessen staan al ingepland voor vrijdagochtend. De totale reserve blijft 16 uur."
+    ],
+    "checklist": [
+      "Controleer welke onderdelen woensdagmiddag gereed zijn.",
+      "Bevestig wie donderdag de lasplek gebruikt.",
+      "Pas de inzet van de collega op beide afdelingen aan.",
+      "Houd vrijdagochtend de laatste 2 uur voor eindcontrole vrij."
+    ],
+    "faq": [
+      ["Kan ik de 16 vrije uren aan een nieuwe order besteden?", "Dat hangt af van de bewerkingen en de leverdatum. Een extra zaagklus van vier uur past mogelijk. Voor extra laswerk is deze week na de verschuiving geen ruimte meer."],
+      ["Wat als er donderdag geen lasplek vrij is?", "Zoek een ander tijdvak waarin zowel de lasser als de lasplek beschikbaar is en de onderdelen gereed zijn. Lukt dat niet vóór de eindcontrole, bespreek dan bijvoorbeeld een deellevering met de klant."],
+      ["Hoe verdeel ik één medewerker over twee afdelingen?", "Boek de uren waar iemand werkt. Drie uur samenstellen en vijf uur lassen leveren samen acht werkplaatsuren op."]
+    ],
+    "cws": "Maak in CWS Planning voor beide orders een taak per bewerking in de Gantt-planning. Vergelijk in Capaciteit per afdeling de beschikbare en benodigde uren voor de hele week. Open daarna de dagweergave en controleer de inzet op donderdag en de eindcontrole op vrijdag.",
+    "teaser": "Bereken hoe je met 16 uur reserve toch 8 lasuren tekortkomt en los het tekort op."
+  },
+  {
+    "title": "Workshop capacity planning by operation | CWS Planning",
+    "description": "Your workshop has 16 hours to spare but needs 8 more welding hours. Calculate capacity by operation and see how one change on Thursday closes the gap.",
+    "h1": "Workshop capacity planning by operation",
+    "lead": "Can you deliver the access platforms on Friday along with the machine frames? The workshop has 16 hours to spare, yet the welders are a full day short. Breaking the work down by operation shows where to move a shift.",
+    "caseTitle": "Two orders, five operations and one bottleneck",
+    "caseIntro": "A fabrication shop needs 126 hours next week for machine frames (A) and 82 for access platforms (B). The table shows labour hours by operation, excluding leave and meetings.",
+    "columns": ["Operation", "Available", "Required", "Balance"],
+    "rows": [
+      ["Sawing", "32", "26", "+6"],
+      ["Drilling", "32", "30", "+2"],
+      ["Fit-up", "72", "60", "+12"],
+      ["Welding", "64", "72", "−8"],
+      ["Final inspection", "24", "20", "+4"],
+      ["Total", "224", "208", "+16"]
+    ],
+    "insight": "The frames need 44 welding hours and the platforms 28. That leaves welding 8 hours short. Can a fitter cover the gap using some of the 12 spare hours?",
+    "howTitle": "How to calculate the workload for each operation",
+    "steps": [
+      ["Break down each order", "Follow the table order. Order A needs 16, 18, 36, 44 and 12 hours. Order B needs 10, 12, 24, 28 and 8 hours."],
+      ["Add up the hours for each team", "Fit-up needs 36 + 24 = 60 hours. Add setup time only if the estimates exclude it."],
+      ["Calculate the hours to spare", "Subtract the required hours from the available hours for each operation. Fit-up has 72 − 60 = 12 hours to spare. Check whether a fitter qualified for the welding job is available during those hours."],
+      ["Check the sequence day by day", "Check when parts will be ready. A free welding bay on Monday is little use if the last platform sections arrive on Wednesday afternoon."]
+    ],
+    "scenarioTitle": "Move one fitter to welding on Thursday",
+    "scenario": [
+      "A fitter who is also qualified for this welding job can spend eight hours in the welding bay on Thursday. The other fitters can finish on time. The last platform sections will be ready on Wednesday afternoon and a bay is free on Thursday.",
+      "Take 8 hours out of fit-up on Thursday and add them to welding. The fitters now have 64 hours for 60 hours of work. Welding has exactly the 72 hours required. The last 2 hours of platform inspection are already booked for Friday morning. The workshop still has 16 hours to spare."
+    ],
+    "checklist": [
+      "Check which sections will be ready on Wednesday afternoon.",
+      "Confirm who will use the welding bay on Thursday.",
+      "Update the fitter’s hours in both teams.",
+      "Keep the last 2 hours of inspection booked for Friday morning."
+    ],
+    "faq": [
+      ["Can I use the 16 spare hours for another order?", "That depends on the operations and the delivery date. You might be able to fit in four hours of sawing. After moving the shift, there is no spare welding time this week."],
+      ["What if no welding bay is free on Thursday?", "Find a slot when the parts, a qualified welder and a bay are available. If there is no slot before final inspection, discuss a partial delivery with the customer."],
+      ["How do I count someone working across two teams?", "Allocate each hour once. Three hours on fit-up and five on welding give eight workshop hours in total."]
+    ],
+    "cws": "In CWS Planning, create a Gantt task for each operation on both orders. In the capacity view, compare available and required hours by department for the week. Switch to the daily view to check Thursday’s staffing and Friday’s final inspection.",
+    "teaser": "See why 16 spare hours still leave welding 8 hours short and how to cover the gap."
+  },
+  {
+    "title": "Kapazitätsplanung in der Werkstatt | CWS Planning",
+    "description": "Die Werkstatt hat 16 Stunden frei, beim Schweißen fehlen aber 8 Stunden. Berechnen Sie die Kapazität je Arbeitsgang und planen Sie den Donnerstag neu.",
+    "h1": "Kapazitätsplanung in der Werkstatt nach Arbeitsgang",
+    "lead": "Können Sie am Freitag neben den Maschinenrahmen auch die Podeste liefern? In der Werkstatt sind noch 16 Stunden frei. Beim Schweißen fehlt trotzdem ein ganzer Arbeitstag. Die Rechnung je Arbeitsgang zeigt, wo Sie die Besetzung ändern können.",
+    "caseTitle": "Zwei Aufträge, fünf Arbeitsgänge und ein Engpass",
+    "caseIntro": "Ein Metallbaubetrieb plant nächste Woche 126 Stunden für Maschinenrahmen (A) und 82 Stunden für Podeste (B). Die Tabelle zeigt die Arbeitsstunden je Arbeitsgang nach Abzug von Urlaub und Besprechungen.",
+    "columns": ["Arbeitsgang", "Verfügbar", "Bedarf", "Differenz"],
+    "rows": [
+      ["Sägen", "32", "26", "+6"],
+      ["Bohren", "32", "30", "+2"],
+      ["Zusammenbau", "72", "60", "+12"],
+      ["Schweißen", "64", "72", "−8"],
+      ["Endkontrolle", "24", "20", "+4"],
+      ["Gesamt", "224", "208", "+16"]
+    ],
+    "insight": "Die Rahmen erfordern 44 Schweißstunden, die Podeste weitere 28. Es fehlen 8 Stunden. Beim Zusammenbau sind noch 12 Stunden frei. Kann jemand aus diesem Team beim Schweißen aushelfen?",
+    "howTitle": "So berechnen Sie die Auslastung je Arbeitsgang",
+    "steps": [
+      ["Aufträge aufteilen", "Erfassen Sie die Reststunden in der Reihenfolge der Tabelle. Für Auftrag A sind es 16, 18, 36, 44 und 12 Stunden. Für B sind es 10, 12, 24, 28 und 8 Stunden."],
+      ["Stunden je Abteilung addieren", "Der Zusammenbau erfordert 36 + 24 = 60 Stunden. Ergänzen Sie Rüstzeiten nur, wenn diese in den Auftragsstunden noch fehlen."],
+      ["Freie Stunden ermitteln", "Ziehen Sie den Bedarf von den verfügbaren Stunden je Arbeitsgang ab. Für den Zusammenbau bleiben 72 − 60 = 12 Stunden übrig. Prüfen Sie, ob in dieser Zeit ein Mitarbeiter mit der passenden Schweißqualifikation verfügbar ist."],
+      ["Reihenfolge tageweise prüfen", "Wann stehen die Bauteile für den nächsten Arbeitsgang bereit? Ein freier Schweißplatz am Montag hilft wenig, wenn die letzten Podestteile erst am Mittwochnachmittag fertig sind."]
+    ],
+    "scenarioTitle": "Am Donnerstag einen Mitarbeiter anders einsetzen",
+    "scenario": [
+      "Ein Mitarbeiter aus dem Zusammenbau ist für diese Schweißarbeiten qualifiziert und kann am Donnerstag acht Stunden aushelfen. Seine Kollegen können den restlichen Zusammenbau rechtzeitig abschließen. Am Mittwochnachmittag liegen die letzten Podestteile bereit. Am Donnerstag ist ein Schweißplatz frei.",
+      "Ziehen Sie am Donnerstag 8 Stunden beim Zusammenbau ab und buchen Sie diese beim Schweißen ein. Im Zusammenbau stehen jetzt 64 Stunden für 60 Stunden Arbeit zur Verfügung. Beim Schweißen sind die benötigten 72 Stunden genau gedeckt. Die letzten 2 Stunden der Endkontrolle der Podeste sind für Freitagvormittag eingeplant. Insgesamt bleiben 16 Stunden frei."
+    ],
+    "checklist": [
+      "Prüfen Sie, welche Bauteile am Mittwochnachmittag bereitliegen.",
+      "Klären Sie, wer am Donnerstag den Schweißplatz nutzt.",
+      "Passen Sie die Stunden des Mitarbeiters in beiden Abteilungen an.",
+      "Halten Sie am Freitagvormittag die letzten 2 Stunden für die Endkontrolle frei."
+    ],
+    "faq": [
+      ["Kann ich die 16 freien Stunden für einen weiteren Auftrag nutzen?", "Das hängt von den Arbeitsgängen und dem Liefertermin ab. Vier Stunden Sägearbeit passen eventuell noch in die Woche. Für zusätzliche Schweißarbeiten bleibt nach der Umplanung keine Zeit mehr."],
+      ["Was tun, wenn am Donnerstag kein Schweißplatz frei ist?", "Suchen Sie einen Termin, an dem die Teile bereitliegen und sowohl ein qualifizierter Schweißer als auch ein Schweißplatz verfügbar sind. Falls das vor der Endkontrolle nicht gelingt, besprechen Sie mit dem Kunden eine Teillieferung."],
+      ["Wie erfasse ich einen Mitarbeiter in zwei Abteilungen?", "Buchen Sie jede Stunde nur einmal. Drei Stunden Zusammenbau und fünf Stunden Schweißen ergeben insgesamt acht Stunden."]
+    ],
+    "cws": "Legen Sie in CWS Planning im Gantt-Diagramm für beide Aufträge je eine Aufgabe pro Arbeitsgang an. Vergleichen Sie in der Kapazitätsansicht pro Abteilung die verfügbaren und benötigten Wochenstunden. Prüfen Sie anschließend in der Tagesansicht die Besetzung am Donnerstag und die Endkontrolle am Freitag.",
+    "teaser": "So beheben Sie beim Schweißen einen Engpass von 8 Stunden mit freien Kapazitäten aus dem Zusammenbau."
+  }
+]

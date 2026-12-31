@@ -1,3 +1,4 @@
+import {planningCases, renderCase} from './planning-cases/render.mjs'
 import {readFileSync} from 'node:fs'
 
 const questions = JSON.parse(readFileSync(new URL('./questions.json',import.meta.url), 'utf8'))
@@ -27,13 +28,15 @@ function validate(articles,p) {
 export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t,toolLinks=''}) {
   const articles=p===0?[...baseArticles,...planningArticles]:baseArticles
   validate(articles,p)
+  const cases=p===0?planningCases:[]
+  const catalogue=[...cases,...articles]
   const guide = t('Praktijkgidsen|Practical guides|Praxisleitfäden')
   const comparisons = t('Software vergelijken|Compare software|Softwarevergleich')
   const hub = t(['Kennisbank voor projectplanning|Project planning guides|Wissen zur Projektplanung',
     'Kennisbank voor materieelbeheer|Equipment management guides|Wissen zur Geräteverwaltung',
     'Kennisbank voor lasinspectie|Weld inspection guides|Wissen zur Schweißprüfung'][p])
   const intro = t([
-    'Leer projectplanning, Gantt, digitaal planbord en capaciteitsplanning met twintig praktijkgidsen, rekenvoorbeelden en gratis hulpmiddelen voor bouw, techniek en productie.|Learn project planning, Gantt charts, digital planning boards and capacity planning with twenty practical guides, worked examples and free tools for construction, engineering and fabrication.|Lernen Sie Projektplanung, Gantt, digitale Plantafeln und Kapazitätsplanung anhand von zwanzig Praxisleitfäden, Rechenbeispielen und kostenlosen Werkzeugen für Bau, Technik und Fertigung.',
+    'Leer projectplanning, Gantt, digitaal planbord en capaciteitsplanning met praktijkgidsen, rekenvoorbeelden en gratis hulpmiddelen voor bouw, techniek en productie.|Learn project planning, Gantt charts, digital planning boards and capacity planning with practical guides, worked examples and free tools for construction, engineering and fabrication.|Lernen Sie Projektplanung, Gantt, digitale Plantafeln und Kapazitätsplanung anhand von Praxisleitfäden, Rechenbeispielen und kostenlosen Werkzeugen für Bau, Technik und Fertigung.',
     'Volg gereedschap van uitgifte tot retour, plan keuringen en vergelijk vijf oplossingen voor de werkplaats en bouwplaats.|Track tools from issue to return, schedule inspections and compare five options for the workshop and construction site.|Verfolgen Sie Werkzeuge von der Ausgabe bis zur Rückgabe, planen Sie Prüfungen und vergleichen Sie fünf Lösungen für Werkstatt und Baustelle.',
     'Volg een las van tekening tot rapport en vergelijk vijf manieren om inspecties, bevindingen en bewijsstukken vast te leggen.|Follow a weld from drawing to report and compare five ways to document inspections, findings and supporting records.|Verfolgen Sie eine Schweißnaht von der Zeichnung bis zum Bericht und vergleichen Sie fünf Möglichkeiten zur Dokumentation von Prüfungen, Befunden und Nachweisen.'
   ][p])
@@ -71,18 +74,19 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
   const download='<section id="example"><small>'+t('Fictief praktijkvoorbeeld|Fictional example|Fiktives Beispiel')+'</small><h2>'+esc(caption)+'</h2><p>'+esc(hint)+'</p><div class="links"><a class="cta" href="'+filename+'" download>'+t('Voorbeeld downloaden|Download example|Beispiel herunterladen')+' (CSV)</a></div></section>'
   const help='<section id="questions"><h2>'+t('Veelgestelde praktijkvragen|Practical questions|Fragen aus der Praxis')+'</h2>'+items.map(([q,answer,label,href])=>
     '<details><summary>'+esc(q)+'</summary><p>'+esc(answer)+'</p>'+link(href,label)+'</details>').join('')+'</section>'
+  const highlights = cases.length ? '<section id="cases"><h2>'+t('Uitgewerkte planningen met download|Worked schedules with downloads|Planungsbeispiele zum Herunterladen')+'</h2>'+list(cases)+'</section>' : ''
   const directory = groups.map((items,j)=>'<section id="'+(j?'compare':'guides')+'"><h2>'+(j?comparisons:guide)+'</h2>'+list(items)+'</section>').join('')
   const imageLabel = t(['Gantt-weergave|Gantt view|Gantt-Ansicht','Materieeloverzicht|Equipment overview|Geräteübersicht','Projectoverzicht|Projects view|Projektübersicht'][p])
   const actions = '<div class="links">'+link(urls(l,0),tool,'cta')+link(urls(l,1)+'#cost0',cost)+link(demo,'Demo')+link(price,prices)+'</div>'
   const absolute = (language,a) => host+pathFor(language,a)
   write(dir+'reading.css',css)
-  for(const a of [null,...articles]){
+  for(const a of [null,...catalogue]){
     const page = a?.[l]
     const title = page?.title || hub
     const description = page?.description || intro
     const canonical = absolute(l,a)
     const category = a?.source ? comparisons : guide
-    const headings = page?.sections.map(([heading],i)=>link('#s'+i,heading)).join('') || ''
+    const headings = page?.sections?.map(([heading],i)=>link('#s'+i,heading)).join('') || ''
     const crumb = [ [name,host+root(l)], [hub,absolute(l)] ]
     if(a)crumb.push([title,canonical])
     const schema = {
@@ -91,12 +95,14 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
         {'@type':a?'Article':'CollectionPage',name:title,headline:title,description,url:canonical,inLanguage:l,
           mainEntityOfPage:canonical,image:host+image,author:{'@type':'Organization',name,url:host+root(l)},
           ...(a?.source?{citation:a.source}:{}),
-          ...(!a?{hasPart:articles.map(item=>({'@type':'Article',url:absolute(l,item),name:item[l].title}))}:{})}
+          ...(!a?{hasPart:catalogue.map(item=>({'@type':'Article',url:absolute(l,item),name:item[l].title}))}:{})}
       ]
     }
     const alternates=[...langs,'x-default'].map(lang=>'<link rel="alternate" hreflang="'+lang+'" href="'+absolute(lang==='x-default'?defaultLang:lang,a)+'">').join('\n')
     let body
-    if(a){
+    if(a?.caseId){
+      body=renderCase({a,page,esc,l,t,dir,write,demo,price,home:root(l),mainLink,related:list(cases.filter(item=>item!==a))})
+    } else if(a){
       const sections = page.sections.map(([h,text],i)=>'<section id="s'+i+'"><h2>'+esc(h)+'</h2>'+text.split(/\n+/).map(v=>'<p>'+esc(v)+'</p>').join('')+'</section>').join('')
       const steps = page.steps.map(step=>'<li>'+esc(step)+'</li>').join('')
       const source = a.source ? '<p class="reference">'+t('Bron van de leverancier|Vendor source|Quelle des Anbieters')+' · '+link(a.source,new URL(a.source).hostname.replace(/^www\./,''))+'</p>' : ''
@@ -114,7 +120,7 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
       <section><h2>${t('Verder lezen|Related guides|Weiterlesen')}</h2>${list(related)}</section>`
     } else {
       body = `<div class="hero"><div><small>${name}</small><h1>${hub}</h1><p class="lead">${intro}</p>${actions}</div>
-      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${toolLinks}${directory}${download}${help}`
+      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${highlights}${toolLinks}${directory}${download}${help}`
     }
     const html = `<!doctype html>
 <html lang="${l}"><head>
@@ -127,6 +133,7 @@ ${alternates}
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${host+image}"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="${dir}style.css?v=20261215-seo-r01"><link rel="stylesheet" href="${dir}reading.css?v=20261215-seo-r01">
+${a?.caseId?'<link rel="stylesheet" href="'+dir+'cases.css?v=20261231"><script src="'+dir+'cases.js?v=20261231" defer></script>':''}
 <script type="application/ld+json">${json(schema)}</script></head>
 <body class="reading" data-file="${['gantt','equipment','weld'][p]}">
 <header><nav>${link(root(l),name)}${mainLink}${langs.map(v=>'<a lang="'+v+'" href="'+pathFor(v,a)+'"'+(l===v?' aria-current="page"':'')+'>'+v.toUpperCase()+'</a>').join('')}</nav></header>
@@ -134,7 +141,7 @@ ${alternates}
 <footer><div class="links">${link(root(l),name)}${mainLink}${link(urls(l,0),tool)}${link(urls(l,1),comparisons)}${link(price,prices)}</div></footer>
 </body></html>`
     write(pathFor(l,a)+'index.html',html)
-    if(index)extra.push({loc:canonical,alternates:Object.fromEntries([...langs,'x-default'].map(lang=>[lang,absolute(lang==='x-default'?defaultLang:lang,a)]))})
+    if(index)extra.push({loc:canonical,...(a?.caseId?{lastmod:'2026-12-31'}:{}),alternates:Object.fromEntries([...langs,'x-default'].map(lang=>[lang,absolute(lang==='x-default'?defaultLang:lang,a)]))})
   }
   return {hub,url:pathFor(l),listing:k=>'<section class="reading"><h2>'+mainLink+'</h2><ul>'+groups[k].slice(0,6).map(a=>'<li>'+link(pathFor(l,a),a[l].title)+'</li>').join('')+'</ul></section>'}
 }

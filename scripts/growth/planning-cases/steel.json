@@ -1,0 +1,302 @@
+[
+  {
+    "title": "Productieplanning staalbouw per vracht | CWS Planning",
+    "description": "Maak een productieplanning voor de staalbouw. Bekijk per vracht welke merken zijn vrijgegeven voor productie en hoe je een gewijzigde tekening verwerkt.",
+    "h1": "Productieplanning staalbouw van tekening tot montage",
+    "lead": "Dinsdag arriveert de eerste vracht. Intussen wijzigt een aansluiting in het tweede haldeel. Welke merken kan de werkplaats alvast maken? Een vrijgaveschema per vracht laat zien welk werk kan doorgaan.",
+    "caseTitle": "Een staalhal in drie vrachten",
+    "caseIntro": "Op woensdag in week 18 bekijkt de werkvoorbereider drie vrachten met kolommen (K), liggers (L) en verbanden (V). Per groep zie je de montagedag, de tekeningrevisie en de geplande startweek.",
+    "columns": [
+      "Vracht en montage",
+      "Merken",
+      "Revisie",
+      "Werkplaats"
+    ],
+    "rows": [
+      [
+        "1 · di week 21",
+        "K01, L01",
+        "R1 vrij",
+        "Week 18 · gestart"
+      ],
+      [
+        "1 · di week 21",
+        "V01",
+        "R1 vrij",
+        "Week 18 · gestart"
+      ],
+      [
+        "2 · di week 22",
+        "K02, L02",
+        "R2 in controle",
+        "Week 19 · wacht"
+      ],
+      [
+        "2 · di week 22",
+        "V02",
+        "R1 vrij",
+        "Week 19 · gepland"
+      ],
+      [
+        "3 · di week 23",
+        "K03, L03",
+        "R1 vrij",
+        "Week 20 · gepland"
+      ],
+      [
+        "3 · di week 23",
+        "V03",
+        "R1 vrij",
+        "Week 20 · gepland"
+      ]
+    ],
+    "insight": "Alleen K02 en L02 wachten op vrijgave. De werkplaats kan de verbanden voor vracht 2 al maken. De leverdatum blijft voorlopig.",
+    "howTitle": "Zo maak je een productieplanning per vracht",
+    "steps": [
+      [
+        "Begin bij de montagevolgorde",
+        "Vraag de montageleider welk haldeel eerst komt. Noteer per vracht de losdag, het tijdvak en alle merken met aantallen. Neem ook losse aansluitplaten mee op de paklijst."
+      ],
+      [
+        "Plan terug vanaf de losdag",
+        "Reserveer voor vracht 2 in dit voorbeeld week 21 voor eindcontrole en laden, week 20 voor conservering en week 19 voor productie. De werkvoorbereider heeft de tekeningen uiterlijk vrijdag in week 18 nodig."
+      ],
+      [
+        "Controleer de vrijgave per merk",
+        "Vergelijk tekening, stuklijst en machinebestanden. Controleer bij een gewijzigde aansluiting ook het aansluitende onderdeel en kijk of hetzelfde merk in andere vrachten voorkomt."
+      ],
+      [
+        "Bevestig de overdracht",
+        "Laat de werkplaats melden welke aantallen klaar zijn. Stem met de conserveerder de aanleverdag af. Vergelijk vóór het laden de paklijst met de gereedgemelde aantallen en bespreek eventuele verschillen met de montageleider."
+      ]
+    ],
+    "scenarioTitle": "Wat als de tekening pas dinsdag terugkomt?",
+    "scenario": [
+      "Het gatenpatroon in de kopplaat van ligger L02 verandert. Ook de gaten in kolom K02 wijzigen. De tekenaar bevestigt dat de aansluiting van V02 gelijk blijft. De werkvoorbereider trekt de oude bestanden voor K02 en L02 in en zet V02 vooraan in de werkvolgorde.",
+      "Op dinsdag in week 19 komt R2 vrij. Voor K02 en L02 resteert samen 28 uur werk. Tot en met vrijdag heeft de ploeg nog 32 uur beschikbaar op de benodigde werkplekken. Dat geeft vier uur speling. Als de conserveerder de afspraak voor week 20 bevestigt, kan de montage op dinsdag in week 22 blijven staan."
+    ],
+    "checklist": [
+      "Leg per vracht het haldeel en de losdag vast.",
+      "Controleer merknummers, aantallen en revisies.",
+      "Wijs iemand aan die de vrijgave bewaakt.",
+      "Bevestig de afspraak voor conservering.",
+      "Meld ontbrekende merken vóór het laden aan de montageleider."
+    ],
+    "faq": [
+      [
+        "Wanneer is een vracht klaar voor productie?",
+        "Zodra voor alle bijbehorende merken de juiste tekeningen zijn vrijgegeven en materiaal en machinebestanden beschikbaar zijn. Splits de vracht in taken als slechts een deel kan starten."
+      ],
+      [
+        "Wat doe ik als hetzelfde merk in twee vrachten zit?",
+        "Noteer de aantallen per vracht afzonderlijk. Controleer bij een revisie beide vrachten en laat de tekenaar bepalen voor welke exemplaren de wijziging geldt."
+      ],
+      [
+        "Wanneer moet ik de montage verplaatsen?",
+        "Past het werk niet meer vóór de conservering, vraag dan een nieuw tijdvak op en reken door tot de losdag. Bespreek de uitkomst met de montageploeg."
+      ]
+    ],
+    "cws": "Maak in CWS Planning voor elke vracht een fase in de Gantt-planning. Voeg taken toe voor productie, conservering en transport. Zet de tekeningvrijgave als mijlpaal vóór de productie. Nodig de montagepartner uit voor de relevante taken en vraag om een reactie op de voorgestelde losdag.",
+    "teaser": "Bekijk welke merken na een tekeningwijziging vrij blijven voor productie en wat dat betekent voor drie vrachten."
+  },
+  {
+    "title": "Steel fabrication schedule by truckload | CWS Planning",
+    "description": "Plan steel fabrication by truckload. Follow three deliveries from drawing release to erection and see which steelwork can proceed after a revision.",
+    "h1": "Steel fabrication scheduling from drawing release to erection",
+    "lead": "The first delivery is due on Tuesday. Meanwhile, a connection changes in the second section of the building. Which assemblies can the shop start? A release schedule by truckload shows where work can proceed.",
+    "caseTitle": "Three deliveries for a steel-framed building",
+    "caseIntro": "On Wednesday of week 18, the planner reviews three loads of columns (K), beams (L) and bracing (V). Each row shows the erection date, drawing revision and planned fabrication week.",
+    "columns": [
+      "Load and erection",
+      "Marks",
+      "Revision",
+      "Fabrication"
+    ],
+    "rows": [
+      [
+        "1 · Tue W21",
+        "K01, L01",
+        "R1 released",
+        "W18 · started"
+      ],
+      [
+        "1 · Tue W21",
+        "V01",
+        "R1 released",
+        "W18 · started"
+      ],
+      [
+        "2 · Tue W22",
+        "K02, L02",
+        "R2 in review",
+        "W19 · on hold"
+      ],
+      [
+        "2 · Tue W22",
+        "V02",
+        "R1 released",
+        "W19 · planned"
+      ],
+      [
+        "3 · Tue W23",
+        "K03, L03",
+        "R1 released",
+        "W20 · planned"
+      ],
+      [
+        "3 · Tue W23",
+        "V03",
+        "R1 released",
+        "W20 · planned"
+      ]
+    ],
+    "insight": "Only K02 and L02 are on hold. The shop can fabricate the bracing for load 2. Its delivery date remains provisional.",
+    "howTitle": "How to schedule fabrication by truckload",
+    "steps": [
+      [
+        "Start with the erection sequence",
+        "Ask the erection supervisor which section the crew needs first. Record the unloading date, time slot, assembly marks and quantities for each load. Include loose connection plates on the packing list."
+      ],
+      [
+        "Work back from unloading",
+        "For load 2, allow week 21 for final checks and loading, week 20 for coating and week 19 for fabrication. The production planner needs the released drawings by Friday of week 18."
+      ],
+      [
+        "Check the release for each mark",
+        "Cross-check drawings, bills of materials and machine files. For a revised connection, check the mating part too. Look for the same mark on other loads."
+      ],
+      [
+        "Confirm each handover",
+        "Ask the shop to report completed quantities. Agree a delivery date with the coating contractor. Before loading, compare the packing list with the quantities reported complete and flag any shortfall to the erection supervisor."
+      ]
+    ],
+    "scenarioTitle": "What if the drawing comes back on Tuesday?",
+    "scenario": [
+      "The hole pattern changes in the end plate of beam L02 and in column K02. The detailer confirms that the connection for brace V02 is unchanged. The planner withdraws the old files for K02 and L02 and moves V02 to the front of the queue.",
+      "Revision R2 is released on Tuesday of week 19. K02 and L02 need another 28 labour hours in total. The crew has 32 hours available at the required workstations through Friday, leaving four hours to spare. If the coating contractor confirms the slot in week 20, erection can stay on Tuesday of week 22."
+    ],
+    "checklist": [
+      "Record the building section and unloading day for each load.",
+      "Check assembly marks, quantities and revisions.",
+      "Assign someone to follow up on drawing releases.",
+      "Confirm the coating slot.",
+      "Tell the erection supervisor about missing items before loading."
+    ],
+    "faq": [
+      [
+        "When is a load ready for fabrication?",
+        "All marks need released drawings, material and current machine files. If only part of the load can proceed, split it into separate tasks."
+      ],
+      [
+        "What if the same mark appears on two loads?",
+        "Record quantities separately for each load. When a revision arrives, check both loads and ask the detailer which pieces the change affects."
+      ],
+      [
+        "When should I reschedule erection?",
+        "If fabrication will miss the coating slot, request another slot and recalculate the earliest unloading date. Discuss the result with the erection crew."
+      ]
+    ],
+    "cws": "Create a phase for each load in the CWS Planning Gantt chart. Add tasks for fabrication, coating and transport. Set a drawing release milestone before fabrication. Invite the erection contractor to the relevant tasks and ask them to respond to the proposed unloading date.",
+    "teaser": "See which assemblies can proceed after a drawing revision and how it affects three deliveries."
+  },
+  {
+    "title": "Produktionsplanung im Stahlbau je Ladung | CWS Planning",
+    "description": "Planen Sie die Stahlbaufertigung je Lkw-Ladung. Das Beispiel zeigt, welche Positionen nach einer Zeichnungsänderung weiter bearbeitet werden können.",
+    "h1": "Produktionsplanung im Stahlbau von der Freigabe bis zur Montage",
+    "lead": "Die erste Lieferung ist für Dienstag geplant. Inzwischen ändert sich ein Anschluss im zweiten Hallenabschnitt. Welche Positionen kann die Werkstatt schon fertigen? Der Freigabeplan zeigt, welche Arbeiten weiterlaufen können.",
+    "caseTitle": "Eine Stahlhalle in drei Lkw-Ladungen",
+    "caseIntro": "Am Mittwoch der KW 18 prüft die Arbeitsvorbereitung drei Ladungen mit Stützen (K), Trägern (L) und Verbänden (V). Jede Zeile zeigt den Montagetermin, den Zeichnungsstand und die geplante Fertigungswoche.",
+    "columns": [
+      "Ladung und Montage",
+      "Positionen",
+      "Zeichnungsstand",
+      "Fertigung"
+    ],
+    "rows": [
+      [
+        "1 · Di KW 21",
+        "K01, L01",
+        "R1 freigegeben",
+        "KW 18 · läuft"
+      ],
+      [
+        "1 · Di KW 21",
+        "V01",
+        "R1 freigegeben",
+        "KW 18 · läuft"
+      ],
+      [
+        "2 · Di KW 22",
+        "K02, L02",
+        "R2 in Prüfung",
+        "KW 19 · gesperrt"
+      ],
+      [
+        "2 · Di KW 22",
+        "V02",
+        "R1 freigegeben",
+        "KW 19 · geplant"
+      ],
+      [
+        "3 · Di KW 23",
+        "K03, L03",
+        "R1 freigegeben",
+        "KW 20 · geplant"
+      ],
+      [
+        "3 · Di KW 23",
+        "V03",
+        "R1 freigegeben",
+        "KW 20 · geplant"
+      ]
+    ],
+    "insight": "Nur K02 und L02 warten auf die Freigabe. Die Werkstatt kann die Verbände für Ladung 2 bereits fertigen. Der Liefertermin bleibt vorläufig.",
+    "howTitle": "So planen Sie die Fertigung je Lkw-Ladung",
+    "steps": [
+      [
+        "Mit der Montagereihenfolge beginnen",
+        "Fragen Sie die Montageleitung, welchen Hallenabschnitt der Trupp zuerst benötigt. Erfassen Sie je Ladung den Entladetag, das Zeitfenster und alle Positionen mit Stückzahl. Berücksichtigen Sie auch lose Anschlussbleche auf der Packliste."
+      ],
+      [
+        "Vom Entladetermin zurückrechnen",
+        "Reservieren Sie für Ladung 2 die KW 21 für Endkontrolle und Verladung, die KW 20 für die Beschichtung und die KW 19 für die Fertigung. Die Arbeitsvorbereitung benötigt die freigegebenen Zeichnungen spätestens am Freitag der KW 18."
+      ],
+      [
+        "Jede Position einzeln prüfen",
+        "Vergleichen Sie Zeichnung, Stückliste und Maschinendateien. Prüfen Sie bei geänderten Anschlüssen auch das Gegenstück. Suchen Sie nach derselben Position in anderen Ladungen."
+      ],
+      [
+        "Übergaben abstimmen",
+        "Lassen Sie sich die fertigen Stückzahlen aus der Werkstatt melden. Vereinbaren Sie den Anlieferungstermin mit dem Beschichter. Vergleichen Sie vor der Verladung die Packliste mit den Fertigmeldungen und besprechen Sie Abweichungen mit der Montageleitung."
+      ]
+    ],
+    "scenarioTitle": "Was passiert, wenn die Zeichnung erst am Dienstag zurückkommt?",
+    "scenario": [
+      "Das Lochbild in der Stirnplatte des Trägers L02 und an der Stütze K02 ändert sich. Der Konstrukteur bestätigt, dass der Anschluss von V02 unverändert bleibt. Die Arbeitsvorbereitung sperrt die alten Dateien für K02 und L02 und zieht V02 in der Fertigung vor.",
+      "Am Dienstag der KW 19 wird R2 freigegeben. Für K02 und L02 fallen zusammen noch 28 Arbeitsstunden an. Bis einschließlich Freitag stehen dem Team an den benötigten Arbeitsplätzen 32 Stunden zur Verfügung. Damit bleiben vier Stunden Reserve. Bestätigt der Beschichter den Termin in KW 20, kann die Montage am Dienstag der KW 22 stattfinden."
+    ],
+    "checklist": [
+      "Hallenabschnitt und Entladetag je Ladung festhalten.",
+      "Positionsnummern, Stückzahlen und Zeichnungsstände prüfen.",
+      "Eine Person mit der Überwachung der Freigaben beauftragen.",
+      "Den Beschichtungstermin bestätigen lassen.",
+      "Fehlende Positionen vor der Verladung an die Montageleitung melden."
+    ],
+    "faq": [
+      [
+        "Wann kann die Werkstatt eine ganze Ladung fertigen?",
+        "Für alle Positionen müssen freigegebene Zeichnungen, Material und aktuelle Maschinendateien vorliegen. Können nur einzelne Positionen starten, legen Sie dafür separate Vorgänge an."
+      ],
+      [
+        "Was mache ich mit einer Position, die auf zwei Ladungen verteilt ist?",
+        "Erfassen Sie die Stückzahlen je Ladung getrennt. Prüfen Sie bei einer Änderung beide Ladungen und klären Sie mit der Konstruktion, welche Bauteile betroffen sind."
+      ],
+      [
+        "Wann muss ich die Montage verschieben?",
+        "Reicht die Zeit bis zur Beschichtung nicht aus, fragen Sie einen Ersatztermin an und berechnen Sie den frühesten Entladetag neu. Besprechen Sie das Ergebnis mit dem Montagetrupp."
+      ]
+    ],
+    "cws": "Legen Sie in CWS Planning für jede Ladung eine Phase im Gantt-Diagramm an. Ergänzen Sie Vorgänge für Fertigung, Beschichtung und Transport. Setzen Sie die Zeichnungsfreigabe als Meilenstein vor die Fertigung. Laden Sie den Montagepartner zu den betreffenden Vorgängen ein und bitten Sie um Rückmeldung zum vorgeschlagenen Entladetermin.",
+    "teaser": "Welche Positionen können nach einer Zeichnungsänderung weiterlaufen und was bedeutet das für drei Ladungen?"
+  }
+]
