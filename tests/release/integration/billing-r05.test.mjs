@@ -121,6 +121,10 @@ function fakeMollie(t){
   t.after(()=>{globalThis.fetch=original;});return state;
 }
 async function fixture(t,{mode='live',configure=true,trialWorkspace=false}={}){
+  // The provider fixtures settle on 1 December 2026. Anchor their clock
+  // inside the paid period, regardless of the day the suite runs. Module
+  // trials use their own current timestamps. Keep real network timers.
+  if(!trialWorkspace)t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-02T10:00:00.000Z')});
   const db=createMigratedDb();t.after(()=>db.close());const provider=fakeMollie(t);
   await provisionCompany(db,{id:'company_a',name:'Bedrijf A',ownerEmail:'a@example.test',...(trialWorkspace?{status:'active',startTrial:true,starterDemo:true}:{})});
   await provisionCompany(db,{id:'company_b',name:'Bedrijf B',ownerEmail:'b@example.test'});
@@ -777,7 +781,6 @@ test('out-of-order annual callbacks do not append an older year or erase a newer
 });
 
 for(const partialRefund of [false,true])test('paid first-year '+(partialRefund?'partial-refund ':'')+'replay after the unpaid anniversary preserves company past_due and expired access',async t=>{
-  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-02T10:00:00.000Z')});
   const f=await paidAnnual(t);
   if(partialRefund){f.p.amountRefunded={currency:'EUR',value:'10.00'};assert.equal((await f.notify(f.p.id)).status,200);}
   t.mock.timers.setTime(Date.parse('2027-12-03T10:00:00.000Z'));
