@@ -240,6 +240,8 @@ test('redirect rules keep private deep links out of the public URL and retain a 
     ['?next=/beheer/#tab-private','/beheer/?lang=nl#tab-private'],
     ['?app=gantt&projectId=projectA&qrCompany=coA#task-7','/app/?app=gantt&projectId=projectA&qrCompany=coA#task-7'],
     ['#cws-alias/?project=test-private','/app/?project=test-private'],
+    ['#cws-alias/gantt/?projectId=project-private&app=other','/app/?projectId=project-private&app=gantt'],
+    ['#cws-alias/login/?next=%2Fapp%2F%3Fapp%3Dgantt','/app/?app=gantt'],
     ['#cws-alias/inloggen/?next='+encodeURIComponent('/beheer/?company=company-private&lang=de'),'/beheer/?company=company-private&lang=de'],
     ['#cws-alias/revisie/index.html?lang=en&token=test%2Fpart-private','/revisie/?lang=en&token=test%2Fpart-private'],
     ['#cws-alias/betalen/status/?orderId=order-private&company=c-private','/betalen/status/?orderId=order-private&company=c-private']
@@ -258,6 +260,26 @@ test('redirect rules keep private deep links out of the public URL and retain a 
     await expect(page.locator('[data-login-copy]')).toContainText('onvolledig');
     await expect(page.locator('[data-login-method]')).toHaveCount(0);
   }
+});
+
+test('empty module bookmarks show four choices without probing Access, returning sessions require 204',async({page,context,baseURL})=>{
+  await install(context,baseURL,{sessionCheck:true});
+  let probes=0;
+  await context.route(protectedOrigin+'/api/signin-status',route=>{
+    probes++;
+    return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':website,'Access-Control-Allow-Credentials':'true'}});
+  });
+  for(const path of ['app/?app=gantt','gantt/','login/','ketenplanning/']){
+    await page.goto('about:blank');
+    await page.goto(chooser+'#cws-alias/'+path);
+    await expect(page.locator('[data-login-method]')).toHaveCount(4);
+    expect(probes).toBe(0);
+  }
+  await page.evaluate(()=>localStorage.setItem('cws.planning.lastReturn',String(Date.now())));
+  await page.goto('about:blank');
+  await page.goto(chooser+'#cws-alias/app/?app=gantt',{waitUntil:'commit'});
+  await expect(page).toHaveURL(protectedOrigin+'/app/?app=gantt');
+  expect(probes).toBe(1);
 });
 
 test('captured trial and project emails survive blocked images and resume at the intended company and project',async({page,context,baseURL})=>{

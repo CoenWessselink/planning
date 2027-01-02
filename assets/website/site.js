@@ -567,12 +567,43 @@
       for(const other of films)if(other!==productVideo&&!other.paused)other.pause();
     });
     if(!videoSound)continue;
+    const feedback=$("[data-video-feedback]",card);
+    let startupTimer;
+    const clearStartup=()=>{
+      clearTimeout(startupTimer);
+      if(feedback)feedback.hidden=true;
+    };
+    const showFallback=()=>{
+      clearTimeout(startupTimer);
+      if(!feedback)return;
+      const copy={
+        nl:"De video start niet. Kies ‘Open MP4’ onder de video om de film rechtstreeks te openen.",
+        de:"Das Video startet nicht. Öffnen Sie die MP4-Datei über den Link unter dem Video.",
+        en:"The video has not started. Use the MP4 link below the video to open it directly."
+      };
+      CWSUI.setText(feedback,()=>copy[L.get()]||copy.nl);
+      feedback.hidden=false;
+    };
+    const watchStartup=()=>{
+      clearStartup();
+      const start=productVideo.currentTime;
+      startupTimer=setTimeout(()=>{
+        if(!productVideo.paused&&!productVideo.ended&&productVideo.currentTime<=start+0.05)showFallback();
+      },7000);
+    };
+    productVideo.addEventListener("play",watchStartup);
+    productVideo.addEventListener("timeupdate",()=>{
+      if(!productVideo.paused&&!productVideo.seeking&&productVideo.currentTime>0)clearStartup();
+    });
+    productVideo.addEventListener("pause",clearStartup);
+    productVideo.addEventListener("ended",clearStartup);
+    productVideo.addEventListener("error",showFallback);
     const syncVideoButton=()=>{CWSUI.setText(videoSound, () => productVideo.paused?_t("Afspelen met geluid"):_t("Pauzeren"));videoSound.setAttribute("aria-label",productVideo.id==="product-video"?(productVideo.paused?_t("CWS Planning-video afspelen met geluid"):_t("CWS Planning-video pauzeren")):videoSound.textContent+" · "+productVideo.getAttribute("aria-label"));};
     videoSound.addEventListener("click",async()=>{
-      const feedback=$("[data-video-feedback]",card);if(feedback)feedback.hidden=true;
+      clearStartup();
       if(!productVideo.paused){productVideo.pause();return;}
       productVideo.muted=false;productVideo.volume=0.9;
-      try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;CWSUI.setText(feedback, () => _t("Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort."));}productVideo.focus();}
+      try{await productVideo.play();}catch(error){if(error.name!=="AbortError"){showFallback();productVideo.focus();}}
     });
     ["play","pause","ended"].forEach(event=>productVideo.addEventListener(event,syncVideoButton));
     syncVideoButton();
@@ -734,12 +765,16 @@
     // arrive here. A query, including private fields, stays in the fragment.
     if(site && !resume && location.hash.startsWith("#cws-alias/")){
       const raw=location.hash.slice("#cws-alias".length);
-      const match=/^\/(?:(app|beheer|inloggen|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?|(?:index\.html\/?)?)(\?[^#]*)?$/.exec(raw);
+      const match=/^\/(?:(app|beheer|login|gantt|inloggen|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?|(?:index\.html\/?)?)(\?[^#]*)?$/.exec(raw);
       let next="";
       if(match){
         const path=match[1]||"app";
         const query=match[2]||"";
-        if(path==="inloggen"){
+        if(path==="gantt"){
+          const incoming=new URLSearchParams(query);
+          incoming.set("app","gantt");
+          next="/app/?"+incoming;
+        }else if(path==="inloggen"||path==="login"){
           const incoming=new URLSearchParams(query);
           const plan=incoming.get("plan");
           next=incoming.has("next")?(incoming.getAll("next").length===1?incoming.get("next"):""):
@@ -772,6 +807,16 @@
     // app route stays in the Planning tab and still passes through Access.
     const storagePrefix="cws.planning.signin.";
     const lifetime=15*60*1000;
+    // A hint only permits a probe. It contains no identity or destination
+    // and is never accepted as proof of authentication.
+    const hintKey="cws.planning.lastReturn";
+    const rememberReturn=()=>{try{localStorage.setItem(hintKey,String(Date.now()));}catch{}};
+    const recentReturn=()=>{
+      try{
+        const age=Date.now()-Number(localStorage.getItem(hintKey));
+        return age>=0 && age<30*86400000;
+      }catch{return false;}
+    };
     if(resume && params.getAll("resume").length===1 && /^[a-f0-9]{32}$/.test(params.get("resume"))){
       try{
         const key=storagePrefix+params.get("resume");
@@ -787,6 +832,7 @@
             /^\/(?:app|beheer|uitnodiging|revisie|planning-delen|ketenplanning|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?$/.test(target.pathname)){
             target.pathname='/cws-hervat'+target.pathname.replace(/\/index\.html\/?$/,'/').replace(/\/?$/,'/');
           }
+          if(productWebsite && target.origin===productionApp)rememberReturn();
           location.replace(target.href);
           return;
         }
@@ -822,19 +868,26 @@
         url=requestedUrl;
         if(!opened && !url.searchParams.has("lang"))url.searchParams.set("lang",L.get());
       }
-      if(productWebsite && result.sessionCheck===true && (invited || opened) && !opened?.has('method')){
+      // Generic bookmarks in a fresh browser can show the choices directly.
+      // Private links still probe Access so an active session can resume.
+      const simpleLaunch=opened && !url.hash && ["/app/","/ketenplanning/"].includes(url.pathname)
+        && [...url.searchParams.keys()].every(key=>key==="app"||key==="lang");
+      if(productWebsite && result.sessionCheck===true && (invited || opened) && !opened?.has('method')
+          && (!simpleLaunch || recentReturn())){
         // Only a positive reply from the protected origin may skip the chooser.
         // Never follow a redirect to an identity provider from a background
         // request. Cookie restrictions and timeouts leave normal sign-in intact.
         try {
           const status=await fetch(productionApp+'/api/signin-status',{
-            credentials:'include',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',
+            credentials:'include',mode:'cors',redirect:'manual',referrerPolicy:'no-referrer',
             cache:'no-store',signal:AbortSignal.timeout(2500)
           });
           if(status.status===204 && !status.redirected){
+            rememberReturn();
             location.replace(url.href);
             return;
           }
+          if(status.type==="opaqueredirect")localStorage.removeItem(hintKey);
         }catch(_){ /* Access or browser policy requires interactive sign-in. */ }
       }
       if(!productWebsite)primary.href=invited?url.href:CWSUI.url(url.href);
@@ -873,7 +926,7 @@
         const intro=$("[data-login-copy]",panel);
         panel.lang=loginLanguage;panel.translate=false;
         intro.removeAttribute("data-cws-i18n-node");
-        CWSUI.setText(intro,()=>resume ? t.expired : opened ? t.opened : invited ? t.invited : invite ? t.badInvite : t.intro);
+        CWSUI.setText(intro,()=>resume ? t.expired : opened && !simpleLaunch ? t.opened : invited ? t.invited : invite ? t.badInvite : t.intro);
         const accountLink=(href,label)=>{
           const a=document.createElement("a");
           a.href=href;

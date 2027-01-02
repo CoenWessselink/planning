@@ -42,6 +42,9 @@ if(origin){
     ['','/','/index.html','/index.html/'].map(suffix=>'/'+prefix+route+suffix+
       ' https://www.cws-planning.com/inloggen/oud/'+prefix+route+'/ 302'))):
     routes.slice(0,3).flatMap(route=>['/'+route+' '+parsed.origin+'/'+route+'/ 302','/'+route+'/* '+parsed.origin+'/'+route+'/:splat 302']);
+  for(const prefix of ['','nl/'])for(const suffix of ['','/','/index.html','/index.html/']){
+    redirects.push('/'+prefix+'prijzen'+suffix+' /tarieven/ 301');
+  }
   await writeFile(path.join(out,'_redirects'),redirects.join('\n')+'\n');
 }
 growth(out,0);

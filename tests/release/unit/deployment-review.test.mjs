@@ -59,12 +59,12 @@ test('robots review requires both crawler exclusions and only the assigned produ
 });
 
 test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
-  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261229-qr23"><script src="/assets/website/site.js?v=20261229-qr23" defer></script>';
-  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261229-qr23');
-  const previous=current.replace('site.css?v=20261229-qr23','site.css?v=20261216-revision-login-templates');
+  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20270102-login"><script src="/assets/website/site.js?v=20270102-login" defer></script>';
+  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20270102-login');
+  const previous=current.replace('site.css?v=20270102-login','site.css?v=20261216-revision-login-templates');
   assert.notEqual(previous,current);
   assert.throws(()=>reviewPageAssets(previous),/Actuele CSS-verwijzing ontbreekt/);
-  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261229-qr23','site.css')),/Actuele CSS-verwijzing ontbreekt/);
+  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20270102-login','site.css')),/Actuele CSS-verwijzing ontbreekt/);
 });
 
 test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {
