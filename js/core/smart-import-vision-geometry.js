@@ -357,8 +357,18 @@
           const k=(j*w+x)*4,r=data[k],g=data[k+1],b=data[k+2];
           if(max(r,g,b)-min(r,g,b)>52&&r+g+b<610)hits++;
         }
-        // Exclude the continuous vertical "today" marker.
-        return hits>height*.26&&hits<height*.88;
+        if(hits<=height*.26)return false;
+        if(hits<height*.88)return true;
+        // On CWS prints the blue today line is drawn behind the bars.
+        // Only count a saturated column if both black horizontal borders
+        // of a bar cross it. A marker alone or in a real gap has neither.
+        if(!framed)return false;
+        let upper=false,lower=false;
+        for(let d=ceil(height*.1);d<=height*.3;d++){
+          upper ||= value(x,y+d)<54;
+          lower ||= value(x,y+height-d)<54;
+        }
+        return upper&&lower&&value(x,y+floor(height/2))>=54;
       },max(1,floor(min(height*.08,step*.49)))).filter(([a,b])=>b-a>=max(2,step*.42));
       // Never fill a break between distinct bars. Keep the row available
       // for manual review with its dates blank and the interruption flagged.

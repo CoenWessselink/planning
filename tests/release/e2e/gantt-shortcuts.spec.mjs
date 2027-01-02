@@ -1,4 +1,5 @@
 import {enableMobileEditing} from '../helpers/mobile-view.mjs';
+import {showCalendarYear} from '../helpers/calendar-year.mjs';
 import {test, expect} from '@playwright/test';
 
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -106,12 +107,15 @@ test('calendar popup saves working-week and date changes, updates Gantt shading 
   const frame=await open(page),before=(await snapshot(request)).state;
   const {editor}=await popup(page,frame,'nonWorkingDaysBtn','kalender');await expect(editor.locator('#calendarBack')).toBeHidden();
   await editor.getByLabel('Zaterdag werkdag',{exact:true}).check();
-  const year=Number(await editor.locator('#calendarYear').innerText());const date=`${year}-12-02`;
+  await showCalendarYear(editor,2026);
+  const date='2026-12-02';
   await editor.locator(`[data-date="${date}"]`).click();await persist(page);await closePopup(page);
   const after=(await snapshot(request)).state;expect(after.settings.calendar.workweek[6]).toBe(true);expect(after.settings.calendar.overrides[date]).toBe(true);expect(after.settings.calendar.overrides['2026-12-25']).toBe(true);expect(after.projects).toEqual(before.projects);expect(after.ganttV2.byProject[PROJECT]).toEqual(before.ganttV2.byProject[PROJECT]);
   expect(await frame.evaluate(()=>CWS_GanttFrameAPI.getUi().projectId)).toBe(PROJECT);
   await expect(frame.locator(`.nonwork-shade[data-iso="${date}"]`).first()).toBeVisible();
-  const reopened=await popup(page,frame,'nonWorkingDaysBtn','kalender');await expect(reopened.editor.getByLabel('Zaterdag werkdag',{exact:true})).toBeChecked();await expect(reopened.editor.locator(`[data-date="${date}"]`)).toHaveClass(/exception/);
+  const reopened=await popup(page,frame,'nonWorkingDaysBtn','kalender');await expect(reopened.editor.getByLabel('Zaterdag werkdag',{exact:true})).toBeChecked();
+  await showCalendarYear(reopened.editor,2026);
+  await expect(reopened.editor.locator(`[data-date="${date}"]`)).toHaveClass(/exception/);
 });
 
 test('mobile shortcuts use the same popup editors and Escape returns to the planning',async({page},testInfo)=>{

@@ -136,6 +136,8 @@ test('A CWS phase bracket groups tasks and the centre of a milestone determines 
 
 test('A flattened CWS PDF recovers the inclusive dates without a text layer',async({page,request,baseURL})=>{
   test.setTimeout(180000);
+  // Keep the vertical today line inside Productie, including after January.
+  await page.clock.setFixedTime(new Date('2027-01-02T12:00:00Z'));
   await seed(request,baseURL);
   const bytes=await printSchedule(page,'week');
   // Simulate a scanner. Print only the raster, discarding the original text,

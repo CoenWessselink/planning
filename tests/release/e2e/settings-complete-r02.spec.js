@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {showCalendarYear} from '../helpers/calendar-year.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -102,6 +103,7 @@ for(const [id,key,field,pdfPage]of tables)test(`settings ${id}: create, edit, CS
   if(id==='afdelingen')expect(saved.state.projects.byId.KEEP).toMatchObject(before.state.projects.byId.KEEP);else expect(saved.state.projects.byId.KEEP).toEqual(before.state.projects.byId.KEEP);expect(saved.state.settings.calendar.overrides).toEqual(before.state.settings.calendar.overrides);
 });
 
+
 test('weekend controls preserve date overrides, show mixed days, reload and agree across company/personal/capacity views',async({page,request})=>{
   let frame=await open(page);await expect(frame.locator('#r02BlockWeekends')).not.toBeChecked();await expect(frame.locator('#r02HighlightWeekends')).toBeChecked();
   await frame.locator('#r02BlockWeekends').check();await frame.locator('#r02HighlightWeekends').uncheck();await frame.locator('#r02SettingsSave').click();await persist(page);
@@ -109,7 +111,8 @@ test('weekend controls preserve date overrides, show mixed days, reload and agre
   frame=await open(page,'nietwerkbaredagen');await frame.getByLabel('Zaterdag werkdag',{exact:true}).check();await persist(page);expect(await frame.locator('#calendarBlockWeekends').evaluate(el=>el.indeterminate)).toBe(true);
   expect(await page.evaluate(()=>[CWS.calendar.isNonWorkingDate(CWS.getState(),'2026-12-12'),CWS_CapacityModel.globalNonWorking(CWS.getState(),'2026-12-12')])).toEqual([false,false]);
   frame=await open(page);expect(await frame.locator('#r02BlockWeekends').evaluate(el=>el.indeterminate)).toBe(true);await expect(frame.locator('#r02HighlightWeekends')).not.toBeChecked();
-  frame=await open(page,'werknemerswerkweek');await expect(frame.locator('[data-date="2026-12-25"]')).toBeDisabled();await screenshot(page,'p66-personal-company-closure');
+  frame=await open(page,'werknemerswerkweek');await showCalendarYear(frame,2026);
+  await expect(frame.locator('[data-date="2026-12-25"]')).toBeDisabled();await screenshot(page,'p66-personal-company-closure');
 });
 
 test('real color choices keep custom values on open and store the selected named color after reload',async({page,request})=>{
@@ -128,6 +131,7 @@ test('employee calendar opens the resource selection rather than the first emplo
   });
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','werknemerswerkweek');const frame=page.frameLocator('#appFrame');
   await expect(frame.locator('#calendarEmployee')).toHaveValue('SECOND');await expect(frame.getByLabel('Woensdag werkdag',{exact:true})).not.toBeChecked();
+  await showCalendarYear(frame,2026);
   await expect(frame.locator('[data-date="2026-12-25"]')).toBeDisabled();
 });
 

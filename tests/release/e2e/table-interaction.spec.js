@@ -213,6 +213,12 @@ test('Projecten: laatste kleine scroll van de mobiele lijst sluit het menu niet,
   const card=f.locator('.mobile-project-card[data-project-id="table-project-2"]');
   const menu=f.getByRole('menu',{name:/Beta project/});
   await card.locator('[data-project-menu]').scrollIntoViewIfNeeded();
+  // Let the mobile resize and web fonts settle before measuring scroll.
+  // The menu and the final 3px scroll still happen in the same frame.
+  await f.locator('html').evaluate(async()=>{
+    await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
   await card.evaluate(node => {
     const panel=node.closest('.projects-infinite-panel');
     panel.scrollTo({top:Math.max(0, panel.scrollTop-10),behavior:'instant'});

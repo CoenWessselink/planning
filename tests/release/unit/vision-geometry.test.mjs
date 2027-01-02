@@ -120,6 +120,9 @@ test('Ruled PDF scan uses one row per task and keeps interrupted bars out of the
   assert.deepEqual(chart.rows.map(r=>[r.from,r.to]),[[0,0],[1,3],[null,null],[7,7]]);
   assert.equal(chart.rows[2].uncertain,true);
   assert.deepEqual(chart.rows[2].segments,[{from:2,to:2},{from:5,to:6}]);
+  // A full-height blue line inside the gap is not another task.
+  fill(620,274,10,81,[23,107,232]);
+  assert.deepEqual(globalThis.CWSVisionGeometry.detectPrint(data,w,h).rows[2].segments,chart.rows[2].segments);
   fill(220,20,800,420,[255,255,255]);
   assert.equal(globalThis.CWSVisionGeometry.detectPrint(data,w,h),null);
 });
